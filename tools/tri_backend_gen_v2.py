@@ -230,8 +230,15 @@ vec3 sand_shade(vec3 p, float d, float t, vec3 v, float shadow) {
   vec2 off = gp - feat;
   vec2 tilt = vec2(hash21(idcell, 37.0) - 0.5, hash21(idcell, 39.0) - 0.5) * 0.38;
   vec3 gn = normalize(vec3(off.x * 0.72 + tilt.x, 1.05, off.y * 0.72 + tilt.y));
+  float wind_warp = fbm(vec3(p.x * 0.14, 29.0, p.z * 0.14), 2);
+  float wind = fbm(vec3(p.x * 0.22 + p.z * 0.10, 31.0, p.z * 2.40 - p.x * 0.55 + wind_warp * 1.6), 2);
+  float wind_fine = fbm(vec3(p.x * 0.85 + p.z * 0.35, 37.0, p.z * 6.50 - p.x * 1.45 + wind_warp * 3.0), 2);
+  float wind_streak = (wind - 0.5) * 0.72 + (wind_fine - 0.5) * 0.28;
+  float wind_fade = (1.0 - wet * 0.35) * clamp(1.15 - fp * 22.0, 0.35, 1.0);
+  albedo = albedo * (1.0 + wind_streak * 0.30 * wind_fade);
   float ripple_ph = dot(p.xz, vec2(0.30, 2.4)) + fbm(vec3(p.x * 0.5, 2.0, p.z * 0.5), 2) * 4.0;
-  vec3 rn = vec3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.25, 1.0, grain_fade);
+  vec3 rn = vec3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.40, 1.0, grain_fade);
+  rn = rn + vec3(wind_streak * 0.10, 0.0, wind_streak * 0.50) * wind_fade;
   vec3 n = normalize(mix(vec3(0.0, 1.0, 0.0), gn, grain_norm * (1.0 - wet * 0.72)) + rn);
   albedo = albedo * (1.0 - 0.48 * wet);
   float wrap = clamp((dot(n, SUN_DIR) + 0.30) / 1.30, 0.0, 1.0);
@@ -252,12 +259,13 @@ vec3 sand_shade(vec3 p, float d, float t, vec3 v, float shadow) {
   float lace = fbm(vec3(p.x * 1.6, 5.0, p.z * 1.6), 3);
   float bubble = fbm(vec3(p.x * 6.0, 5.0, p.z * 6.0), 2);
   float foam_fine = fbm(vec3(p.x * 13.0, 7.0, p.z * 13.0), 2);
-  float foam_tex = clamp(lace + bubble * 0.60 + foam_fine * 0.60 - 0.55, 0.0, 1.0);
+  float foam_chip = fbm(vec3(p.x * 24.0, 11.0, p.z * 24.0), 2);
+  float foam_tex = clamp(lace + bubble * 0.60 + foam_fine * 0.60 + foam_chip * 0.65 - 0.88, 0.0, 1.0);
   float foam_shade = 0.55 + 0.45 * foam_tex;
   float foam_break = mix(0.10, 1.0, smoothstep(0.42, 0.78, fbm(vec3(p.x * 0.62, 9.0, p.z * 0.62), 2)));
   float wash = (1.0 - smoothstep(0.0, 1.7, d)) *
-               smoothstep(0.44, 0.96, lace + 0.30 * bubble + foam_fine * 0.30 + 0.18 * sin(d * 3.2)) * foam_break;
-  wash = wash * 0.74;
+               smoothstep(0.44, 0.96, lace + 0.30 * bubble + foam_fine * 0.30 + 0.18 * sin(d * 3.2) + (foam_chip - 0.5) * 0.80) * foam_break;
+  wash = wash * 0.68;
   col = mix(col, vec3(0.93, 0.90, 0.87) * foam_shade * (0.35 + 0.65 * shadow), wash);
   return col;
 }
@@ -276,6 +284,8 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
   vec3 col = vec3(0.0);
   if (d < 0.0) {
     vec3 n = water_normal(p.xz, t);
+    vec3 n_base = n;
+    float face_patch = fbm(vec3(p.x * 0.30, 17.0, p.z * 0.30), 2);
     float slope_n0 = fbm(vec3(p.x * 2.30, 13.0, p.z * 2.30), 2);
     float slope_nx = fbm(vec3((p.x + 0.14) * 2.30, 13.0, p.z * 2.30), 2);
     float slope_nz = fbm(vec3(p.x * 2.30, 13.0, (p.z + 0.14) * 2.30), 2);
@@ -286,6 +296,7 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     float slope_lz = fbm(vec3(p.x * 0.45, 23.0, (p.z + 0.55) * 0.45), 2);
     float slope_lamp = 1.25 * exp(-t * 0.010);
     n = normalize(n + vec3((slope_l0 - slope_lx) * slope_lamp * 1.65, 0.0, (slope_l0 - slope_lz) * slope_lamp));
+    n = normalize(mix(n, n_base, 0.50 * smoothstep(0.25, 0.75, face_patch)));
     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
     vec3 refl = reflect(dir, n);
     refl.y = abs(refl.y);
@@ -304,14 +315,13 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     vec3 deep = vec3(0.008, 0.04, 0.06);
     float wave_h = wave_height(p.xz);
     float crest = clamp(wave_h * 1.6 + 0.25, 0.0, 1.0);
-    float trough = 1.0 - smoothstep(-0.08, 0.16, wave_h);
+    float trough = 1.0 - smoothstep(-0.16, 0.26, wave_h);
     deep = mix(deep, vec3(0.028, 0.042, 0.050), trough * 0.80);
-    float face_patch = fbm(vec3(p.x * 0.30, 17.0, p.z * 0.30), 2);
     float sss_gate = 0.10 + 0.90 * smoothstep(0.06, 0.32, wave_h);
     sss_gate = sss_gate * mix(0.32, 1.0, smoothstep(0.35, 0.70, face_patch));
     vec3 sss = vec3(0.020, 0.072, 0.066) * sss_gate * 0.60 *
                pow(max(dot(dir, SUN_DIR), 0.0), 3.0) * shadow;
-    float face_lift = 0.62 * trough * smoothstep(0.32, 0.68, face_patch);
+    float face_lift = 0.62 * trough * smoothstep(0.22, 0.78, face_patch);
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0));
     col = mix(col, vec3(refl_lum) * vec3(0.99, 1.00, 1.01), face_lift) + sss;
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0));
@@ -322,22 +332,23 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     float lace = fbm(vec3(p.x * 1.7, 5.0, p.z * 1.7), 3);
     float bubble = fbm(vec3(p.x * 6.0, 5.0, p.z * 6.0), 2);
     float foam_fine = fbm(vec3(p.x * 13.0, 7.0, p.z * 13.0), 2);
-    float foam_tex = clamp(lace + bubble * 0.60 + foam_fine * 0.60 - 0.55, 0.0, 1.0);
+  float foam_chip = fbm(vec3(p.x * 24.0, 11.0, p.z * 24.0), 2);
+    float foam_tex = clamp(lace + bubble * 0.60 + foam_fine * 0.60 + foam_chip * 0.65 - 0.88, 0.0, 1.0);
     float foam_shade = 0.55 + 0.45 * foam_tex;
     float band = sin(d * 2.4 + lace * 5.0);
     float shore_foam = smoothstep(-4.5, -0.4, d) *
-                       smoothstep(0.66, 1.24, band * 0.5 + lace * 0.55 + bubble * 0.38 + foam_fine * 0.30);
+                       smoothstep(0.66, 1.24, band * 0.5 + lace * 0.55 + bubble * 0.38 + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80);
     float crest_foam = smoothstep(0.72, 0.95, crest) *
-                       smoothstep(0.60, 1.10, lace + bubble * 0.25 + foam_fine * 0.30);
+                       smoothstep(0.60, 1.10, lace + bubble * 0.25 + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80);
     float rd = rock_xz_dist(p.xz);
     float ring = smoothstep(1.5, 0.15, rd) * smoothstep(-0.4, 0.25, rd);
     float foam_break = mix(0.10, 1.0, smoothstep(0.42, 0.78, fbm(vec3(p.x * 0.62, 9.0, p.z * 0.62), 2)));
-    float ring_foam = ring * smoothstep(0.42, 0.93, lace + bubble * 0.35 + foam_fine * 0.30) * foam_break;
+    float ring_foam = ring * smoothstep(0.42, 0.93, lace + bubble * 0.35 + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80) * foam_break;
     vec3 shallow = vec3(0.065, 0.085, 0.068) + SUN_COL * 0.06 * shadow;
     float shallow_mix = pow(smoothstep(-17.0, -1.0, d), 2.0) * (0.18 + 0.22 * lace);
     col = mix(col, shallow, shallow_mix);
     float foam = clamp(shore_foam * mix(0.45, 1.0, foam_break) + crest_foam * 0.7 + ring_foam, 0.0, 1.0);
-    foam = foam * 0.74;
+    foam = foam * 0.68;
     col = mix(col, vec3(0.93, 0.90, 0.87) * foam_shade * (0.35 + 0.65 * shadow), foam);
   } else {
     col = sand_shade(p, d, t, v, shadow);
@@ -345,11 +356,12 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     float ring = smoothstep(1.2, 0.1, rd) * smoothstep(-0.3, 0.2, rd);
     float lace = fbm(vec3(p.x * 1.4, 5.0, p.z * 1.4), 3);
     float foam_fine = fbm(vec3(p.x * 13.0, 7.0, p.z * 13.0), 2);
-    float foam_tex = clamp(lace + foam_fine * 0.60 - 0.25, 0.0, 1.0);
+  float foam_chip = fbm(vec3(p.x * 24.0, 11.0, p.z * 24.0), 2);
+    float foam_tex = clamp(lace + foam_fine * 0.60 + foam_chip * 0.65 - 0.58, 0.0, 1.0);
     float foam_shade = 0.55 + 0.45 * foam_tex;
     float foam_break = mix(0.10, 1.0, smoothstep(0.42, 0.78, fbm(vec3(p.x * 0.62, 9.0, p.z * 0.62), 2)));
     col = mix(col, vec3(0.93, 0.90, 0.87) * foam_shade * (0.35 + 0.65 * shadow),
-              ring * smoothstep(0.62, 1.05, lace + foam_fine * 0.30) * 0.35 * foam_break);
+              ring * smoothstep(0.62, 1.05, lace + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80) * 0.35 * foam_break);
   }
   float rd2 = rock_xz_dist(p.xz);
   float contact_core = mix(0.45, 1.0, smoothstep(-0.25, 0.50, rd2));
@@ -560,6 +572,40 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v19 look pass (2026-12-26 twenty-first cut, preset v17):
+# (1) waterline flat-white foam patches: foam_chip fbm
+# freq foam_chip_freq 24.0 jitters every foam threshold
+# by (foam_chip-0.5)*foam_chip_amp 0.80 (shore/crest/
+# ring/wash; Metal lead/breaker/ring equivalents) so
+# patch shapes break into lace/holes instead of slabs,
+# foam_tex gains chip*0.65 with offset -0.88 (sand ring
+# -0.58) so internal shade stops saturating to flat
+# white, foam_alpha_max 0.74->0.68. (2) mid/far sand
+# over-flat: anisotropic warped wind-streak noise
+# (sand_wind_freq 2.40 / sand_wind_fine_freq 6.50,
+# diagonal, warp fbm 0.14) modulates albedo by
+# sand_wind_albedo_amp 0.30 and ripple normal by
+# sand_wind_normal_amp 0.50, wind_fade=(1-wet*0.35)*
+# clamp(1.15-fp*22,0.35,1) so streaks survive into the
+# mid/far field instead of dying with grain_fade;
+# sand_ripple_floor 0.25->0.40. (3) central slate
+# wave-face hard edge: water normal blended back toward
+# the pre-slope-detail base normal by
+# sea_face_normal_soften 0.50*smoothstep(0.25,0.75,
+# face_patch) (face_patch computed before slope detail
+# in both sources), face-lift gate sea_face_patch_lo/hi
+# 0.32/0.68->0.22/0.78, trough gate
+# sea_trough_gate_lo/hi -0.08/0.16->-0.16/0.26.
+# Sky/cloud/composition/ACES/rocks untouched, top third
+# pixel-identical to v18. Trials + metrics in preset
+# v17 note / advance21 m8_v19_metrics.json. Still NOT
+# photo-real: foam still reads as paste in places and
+# flat white remains under the left rock, far wet sand
+# still a fairly flat tan band, central slate patches
+# and a teal crest segment remain (edges softer), rocks
+# vein-cracked blobs, far rocks float, cloud slabs, sky
+# wash, washed sun; owner judges v19, 4K not rendered.
+# MSL/WGSL generated text only NOT_VERIFIED.
 # v18 look pass (2026-12-26 twentieth cut, preset v16):
 # (1) foam chunky slabs: fine foam layer foam_fine fbm
 # freq foam_fine_freq 13.0 added at foam_fine_weight 0.30

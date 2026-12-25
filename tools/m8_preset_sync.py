@@ -37,6 +37,25 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v17, checks the v17 look (twenty-first
+cut, preview v19: waterline flat-white foam breakup --
+foam_chip fbm foam_chip_freq 24.0 jittering every foam
+threshold by (foam_chip-0.5)*foam_chip_amp 0.80 and
+desaturating foam_tex (chip*0.65, offset -0.88/-0.58),
+foam_alpha_max 0.74->0.68; mid/far sand wind streaks --
+anisotropic warped streak noise sand_wind_freq 2.40 /
+sand_wind_fine_freq 6.50, albedo amp
+sand_wind_albedo_amp 0.30, normal amp
+sand_wind_normal_amp 0.50, ripple floor
+sand_ripple_floor 0.25->0.40; central slate wave-face
+hard edge -- normal blended back toward the base water
+normal by sea_face_normal_soften 0.50*smoothstep(0.25,
+0.75,face_patch), face patch gate sea_face_patch_lo/hi
+0.32/0.68->0.22/0.78, trough gate sea_trough_gate_lo/hi
+-0.08/0.16->-0.16/0.26; pre-v17 defaults below name
+older drift by value) in BOTH sources against
+docs/reports/m8-m11-advance21-20261225/
+m8_sunset_preset_v17.json.
 With --preset-v16, checks the v16 look (twentieth cut,
 preview v18: foam chunky-slab refinement -- fine foam
 layer foam_fine_freq 13.0 weight foam_fine_weight 0.30
@@ -319,7 +338,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 16 if "--preset-v16" in sys.argv else \
+    look_ver = 17 if "--preset-v17" in sys.argv else \
+        16 if "--preset-v16" in sys.argv else \
         15 if "--preset-v15" in sys.argv else \
         14 if "--preset-v14" in sys.argv else \
         13 if "--preset-v13" in sys.argv else \
@@ -336,7 +356,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
@@ -486,6 +506,16 @@ def main():
                        ("sea_glitter_wide_rough_mult", 0.0),
                        ("sea_face_patch_lo", 0.38),
                        ("sea_face_patch_hi", 0.72),
+                       # pre-v17: no foam chip breakup /
+                       # sand wind streaks / face normal
+                       # softening
+                       ("foam_chip_freq", 0.0),
+                       ("foam_chip_amp", 0.0),
+                       ("sand_wind_freq", 0.0),
+                       ("sand_wind_fine_freq", 0.0),
+                       ("sand_wind_albedo_amp", 0.0),
+                       ("sand_wind_normal_amp", 0.0),
+                       ("sea_face_normal_soften", 0.0),
                        ("sea_deep_color", (0.006, 0.045, 0.075)),
                        ("sea_sss_color", (0.01, 0.11, 0.10)),
                        ("aces_shoulder_coeff", 2.43),
@@ -644,7 +674,8 @@ def main():
                 r"crest_foam = smoothstep\(0\.72, 0\.95, "
                 r"crest\) \*\s*smoothstep\(([\d.]+), "
                 r"([\d.]+), lace \+ bubble \* [\d.]+"
-                r"(?: \+ foam_fine \* [\d.]+)?\)",
+                r"(?: \+ foam_fine \* [\d.]+"
+                r"(?: \+ \(foam_chip - 0\.5\) \* [\d.]+)?)?\)",
                 text)
             # v12 layered rock bump (freq per layer x3 axes,
             # weights on the combine line)
@@ -916,7 +947,7 @@ def main():
             check_all(
                 source, ("foam_fine_weight",),
                 r"\+ foam_fine \* ([\d.]+)"
-                r"(?: \+ 0\.18 \* sin|\))",
+                r"(?: \+ 0\.18 \* sin| \+ \(foam_chip|\))",
                 text, min_count=5)
             check_all(
                 source,
@@ -977,6 +1008,45 @@ def main():
                 r"face_lift = [\d.]+ \* trough \* "
                 r"smoothstep\(([\d.]+), ([\d.]+), "
                 r"face_patch\)", text)
+            # v17 foam chip breakup / sand wind streaks /
+            # face normal softening (defaults above name
+            # pre-v17 drift by value)
+            check_all(
+                source,
+                ("foam_chip_freq", "foam_chip_freq"),
+                rf"foam_chip = fbm\({vec}\(p\.x \* "
+                r"([\d.]+), 11\.0, p\.z \* ([\d.]+)\)",
+                text, min_count=3)
+            check_all(
+                source, ("foam_chip_amp",),
+                r"\(foam_chip - 0\.5\) \* ([\d.]+)\)",
+                text, min_count=5)
+            check_all(
+                source, ("sand_wind_freq",),
+                rf"wind = fbm\({vec}\(p\.x \* 0\.22 "
+                r"\+ p\.z \* 0\.10, 31\.0, p\.z \* "
+                r"([\d.]+) - p\.x \* 0\.55", text)
+            check_all(
+                source, ("sand_wind_fine_freq",),
+                rf"wind_fine = fbm\({vec}\(p\.x \* "
+                r"0\.85 \+ p\.z \* 0\.35, 37\.0, "
+                r"p\.z \* ([\d.]+) - p\.x \* 1\.45",
+                text)
+            check_all(
+                source, ("sand_wind_albedo_amp",),
+                r"albedo = albedo \* \(1\.0 \+ "
+                r"wind_streak \* ([\d.]+) \* "
+                r"wind_fade\);", text)
+            check_all(
+                source, ("sand_wind_normal_amp",),
+                rf"rn = rn \+ {vec}\(wind_streak \* "
+                r"0\.10, 0\.0, wind_streak \* "
+                r"([\d.]+)\) \* wind_fade;", text)
+            check_all(
+                source, ("sea_face_normal_soften",),
+                r"n = normalize\(mix\(n, n_base, "
+                r"([\d.]+) \* smoothstep\(0\.25, "
+                r"0\.75, face_patch\)\)\);", text)
             if look_ver >= 3:
                 check_all(
                     source,

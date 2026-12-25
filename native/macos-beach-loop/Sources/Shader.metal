@@ -593,8 +593,15 @@ float3 sand_shade(float3 p, float d, float t, float3 v, float shadow, constant U
   float2 off = gp - feat;
   float2 tilt = float2(hash21(idcell, 37.0, U) - 0.5, hash21(idcell, 39.0, U) - 0.5) * 0.38;
   float3 gn = normalize(float3(off.x * 0.72 + tilt.x, 1.05, off.y * 0.72 + tilt.y));
+  float wind_warp = fbm(float3(p.x * 0.14, 29.0, p.z * 0.14), 2, U);
+  float wind = fbm(float3(p.x * 0.22 + p.z * 0.10, 31.0, p.z * 2.40 - p.x * 0.55 + wind_warp * 1.6), 2, U);
+  float wind_fine = fbm(float3(p.x * 0.85 + p.z * 0.35, 37.0, p.z * 6.50 - p.x * 1.45 + wind_warp * 3.0), 2, U);
+  float wind_streak = (wind - 0.5) * 0.72 + (wind_fine - 0.5) * 0.28;
+  float wind_fade = (1.0 - wet * 0.35) * clamp(1.15 - fp * 22.0, 0.35, 1.0);
+  albedo = albedo * (1.0 + wind_streak * 0.30 * wind_fade);
   float ripple_ph = dot(p.xz, float2(0.30, 2.4)) + fbm(float3(p.x * 0.5, 2.0, p.z * 0.5), 2, U) * 4.0;
-  float3 rn = float3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.25, 1.0, grain_fade);
+  float3 rn = float3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.40, 1.0, grain_fade);
+  rn = rn + float3(wind_streak * 0.10, 0.0, wind_streak * 0.50) * wind_fade;
   float3 n = normalize(mix(float3(0.0, 1.0, 0.0), gn, grain_norm * (1.0 - wet * 0.72)) + rn);
   albedo = albedo * (1.0 - 0.48 * wet);
   float wrap = clamp((dot(n, SUN_DIR) + 0.30) / 1.30, 0.0, 1.0);
@@ -618,19 +625,20 @@ float3 sand_shade(float3 p, float d, float t, float3 v, float shadow, constant U
   float lace = fbm(float3(p.x * 1.6, 5.0, p.z * 1.6), 3, U);
   float bubble = foam_bubbles(p.xz, 6.0, U);
   float foam_fine = fbm(float3(p.x * 13.0, 7.0, p.z * 13.0), 2, U);
-  float foam_tex = clamp(lace + bubble * 0.60 + foam_fine * 0.60 - 0.55, 0.0, 1.0);
+  float foam_chip = fbm(float3(p.x * 24.0, 11.0, p.z * 24.0), 2, U);
+  float foam_tex = clamp(lace + bubble * 0.60 + foam_fine * 0.60 + foam_chip * 0.65 - 0.88, 0.0, 1.0);
   float foam_shade = 0.55 + 0.45 * foam_tex;
   float sw_edge = swash_edge(p.x, U);
   float phase = swash_phase(p.x, U);
   float lead = (1.0 - smoothstep(0.0, 0.9, abs(d - sw_edge))) *
-                  smoothstep(0.34, 0.90, lace + 0.45 * bubble + foam_fine * 0.30);
+                  smoothstep(0.34, 0.90, lace + 0.45 * bubble + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80);
   float riv = rivulet(p, U) * backwash_env(phase, U) * wet *
                  smoothstep(0.35, 0.80,
                             fbm(float3(p.x * 2.2, 6.0, p.z * 0.45 + phase * 2.2), 2, U) +
                             0.4 * bubble);
   float foam_break = mix(0.10, 1.0, smoothstep(0.42, 0.78, fbm(float3(p.x * 0.62, 9.0, p.z * 0.62), 2, U)));
   float wash = clamp(lead + riv * 0.45, 0.0, 1.0) * foam_break;
-  wash = wash * 0.74;
+  wash = wash * 0.68;
   col = mix(col, float3(0.93, 0.90, 0.87) * foam_shade * (0.35 + 0.65 * shadow), wash);
   return col;
 }
@@ -651,6 +659,8 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
   float3 col = float3(0.0);
   if (d < sw_edge) {
     float3 n = water_normal(p.xz, t, U);
+    float3 n_base = n;
+    float face_patch = fbm(float3(p.x * 0.30, 17.0, p.z * 0.30), 2, U);
     float slope_n0 = fbm(float3(p.x * 2.30, 13.0, p.z * 2.30), 2, U);
     float slope_nx = fbm(float3((p.x + 0.14) * 2.30, 13.0, p.z * 2.30), 2, U);
     float slope_nz = fbm(float3(p.x * 2.30, 13.0, (p.z + 0.14) * 2.30), 2, U);
@@ -661,6 +671,7 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     float slope_lz = fbm(float3(p.x * 0.45, 23.0, (p.z + 0.55) * 0.45), 2, U);
     float slope_lamp = 1.25 * exp(-t * 0.010);
     n = normalize(n + float3((slope_l0 - slope_lx) * slope_lamp * 1.65, 0.0, (slope_l0 - slope_lz) * slope_lamp));
+    n = normalize(mix(n, n_base, 0.50 * smoothstep(0.25, 0.75, face_patch)));
     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
     float3 refl = reflect(dir, n);
     refl.y = abs(refl.y);
@@ -679,14 +690,13 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     float3 deep = float3(0.008, 0.04, 0.06);
     float wave_h = wave_height(p.xz, U);
     float crest = clamp(wave_h * 1.6 + 0.25, 0.0, 1.0);
-    float trough = 1.0 - smoothstep(-0.08, 0.16, wave_h);
+    float trough = 1.0 - smoothstep(-0.16, 0.26, wave_h);
     deep = mix(deep, float3(0.028, 0.042, 0.050), trough * 0.80);
-    float face_patch = fbm(float3(p.x * 0.30, 17.0, p.z * 0.30), 2, U);
     float sss_gate = 0.10 + 0.90 * smoothstep(0.06, 0.32, wave_h);
     sss_gate = sss_gate * mix(0.32, 1.0, smoothstep(0.35, 0.70, face_patch));
     float3 sss = float3(0.020, 0.072, 0.066) * sss_gate * 0.60 *
                pow(max(dot(dir, SUN_DIR), 0.0), 4.0) * shadow;
-    float face_lift = 0.62 * trough * smoothstep(0.32, 0.68, face_patch);
+    float face_lift = 0.62 * trough * smoothstep(0.22, 0.78, face_patch);
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0));
     col = mix(col, float3(refl_lum) * float3(0.99, 1.00, 1.01), face_lift) + sss;
     float depth = sw_edge - d;
@@ -702,29 +712,30 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
           max(dot(n, SUN_DIR), 0.0) * shadow;
     float bubble = foam_bubbles(p.xz, 6.0, U);
     float foam_fine = fbm(float3(p.x * 13.0, 7.0, p.z * 13.0), 2, U);
-    float foam_tex = clamp(lace + bubble * 0.60 + foam_fine * 0.60 - 0.55, 0.0, 1.0);
+  float foam_chip = fbm(float3(p.x * 24.0, 11.0, p.z * 24.0), 2, U);
+    float foam_tex = clamp(lace + bubble * 0.60 + foam_fine * 0.60 + foam_chip * 0.65 - 0.88, 0.0, 1.0);
     float foam_shade = 0.55 + 0.45 * foam_tex;
     float lead = exp(-abs(depth - 0.18) * 1.9) *
-                    smoothstep(0.32, 0.90, lace + 0.50 * bubble + foam_fine * 0.30);
+                    smoothstep(0.32, 0.90, lace + 0.50 * bubble + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80);
     float br = fract((-d) / 11.0 - U.time / SWASH_T + 0.15 * sin(p.x * 0.06));
     float breaker = smoothstep(0.0, 0.08, br) * (1.0 - smoothstep(0.08, 0.24, br)) *
                        (1.0 - smoothstep(-9.0, -4.0, d)) *
-                       smoothstep(0.42, 0.93, lace + 0.4 * bubble + foam_fine * 0.30);
+                       smoothstep(0.42, 0.93, lace + 0.4 * bubble + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80);
     float streak = backwash_env(phase, U) * (1.0 - smoothstep(0.0, 3.2, depth)) *
                       smoothstep(0.42, 0.82,
                                  fbm(float3(p.x * 2.4, 6.0, p.z * 0.38 + phase * 2.4), 2, U) +
                                  0.35 * bubble);
     float crest_foam = smoothstep(0.72, 0.95, crest) *
-                          smoothstep(0.60, 1.10, lace + bubble * 0.35 + foam_fine * 0.30);
+                          smoothstep(0.60, 1.10, lace + bubble * 0.35 + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80);
     float rd = rock_xz_dist(p.xz, U);
     float ring = smoothstep(1.5, 0.15, rd) * smoothstep(-0.4, 0.25, rd);
     float pulse = 0.55 + 0.85 * swash_profile(phase, U) * swash_profile(phase, U);
     float foam_break = mix(0.10, 1.0, smoothstep(0.42, 0.78, fbm(float3(p.x * 0.62, 9.0, p.z * 0.62), 2, U)));
     float ring_foam = ring * pulse *
-                         smoothstep(0.40, 0.93, lace + bubble * 0.45 + foam_fine * 0.30) * foam_break;
+                         smoothstep(0.40, 0.93, lace + bubble * 0.45 + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80) * foam_break;
     float foam = clamp(lead * mix(0.45, 1.0, foam_break) + breaker * 0.8 + streak * 0.55 +
                           crest_foam * 0.7 + ring_foam, 0.0, 1.0);
-    foam = foam * 0.74;
+    foam = foam * 0.68;
     col = mix(col, float3(0.93, 0.90, 0.87) * foam_shade * (0.35 + 0.65 * shadow), foam);
   } else {
     col = sand_shade(p, d, t, v, shadow, U);
@@ -732,11 +743,12 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     float ring = smoothstep(1.2, 0.1, rd) * smoothstep(-0.3, 0.2, rd);
     float lace = fbm(float3(p.x * 1.4, 5.0, p.z * 1.4), 3, U);
     float foam_fine = fbm(float3(p.x * 13.0, 7.0, p.z * 13.0), 2, U);
-    float foam_tex = clamp(lace + foam_fine * 0.60 - 0.25, 0.0, 1.0);
+  float foam_chip = fbm(float3(p.x * 24.0, 11.0, p.z * 24.0), 2, U);
+    float foam_tex = clamp(lace + foam_fine * 0.60 + foam_chip * 0.65 - 0.58, 0.0, 1.0);
     float foam_shade = 0.55 + 0.45 * foam_tex;
     float foam_break = mix(0.10, 1.0, smoothstep(0.42, 0.78, fbm(float3(p.x * 0.62, 9.0, p.z * 0.62), 2, U)));
     col = mix(col, float3(0.93, 0.90, 0.87) * foam_shade * (0.35 + 0.65 * shadow),
-              ring * smoothstep(0.62, 1.05, lace + foam_fine * 0.30) * 0.35 * foam_break *
+              ring * smoothstep(0.62, 1.05, lace + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80) * 0.35 * foam_break *
               (0.55 + 0.85 * swash_profile(phase, U) * swash_profile(phase, U)));
   }
   float rd2 = rock_xz_dist(p.xz, U);
