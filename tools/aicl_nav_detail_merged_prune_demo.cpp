@@ -1,0 +1,820 @@
+// Shuttleforge AICL nav + error-detail merged +
+// prune-event demo (advance32, 2026-12-26): real
+// .aicl scripts (three packages, one real
+// AiclHotReloader per script, vendored AICL
+// runtime, AiPolicy default offline --
+// online_allowed asserted false and authorize()
+// asserted denied, A3 online channel untouched,
+// a3_online_authorized=false) driven healthy ->
+// broken -> healed through the real poll path,
+// with keyboard navigation (ArrowDown / ArrowUp /
+// NextError / Enter, boundary refusals recorded),
+// per-step error-detail blocks merged under the
+// marker panel (advance31), and every expanded-
+// detail transition named and asserted
+// (build_aicl_nav_detail_merged_prune_sequence()):
+// ENTER_EXPAND on Enter, ENTER_COLLAPSE when Enter
+// collapses the focused expanded row, and
+// ENTER_TOGGLE_PRUNED:<id>:reason=row_healed:
+// via=poll when the heal poll prunes healed
+// expansions. Expected events are the real toggle
+// events filtered to those three kinds, compared
+// exactly against the derived list; the advance27
+// expansion diff carried per step must agree too.
+//
+//   1 healthy: focus script:hud, ArrowDown x2 to
+//      script:solo, AT_END + NO_NEXT_ERROR refusals,
+//      ArrowUp x2 back; all [>], no detail blocks.
+//   2 broken: hud.aicl breaks (game PARTIAL
+//      isolated, hud rolls back to active v1), Enter
+//      expands script:hud, NextError refuses,
+//      ArrowUp x4 to pkg:game, Enter expands it too
+//      (two detail blocks), Enter collapses
+//      pkg:game (ENTER_COLLAPSE, hud detail stays),
+//      Enter re-expands it, AT_START refusal,
+//      NextError back to pkg:game.
+//   3 healed: hud.aicl fixed (all ALL_LOADED, hud
+//      v2), poll prunes both expansions by name
+//      (detail section back to expanded=0), Enter
+//      on healthy pkg:game refuses by name.
+//
+// Probes: a flipped expected glyph sequence, an
+// AiPolicy-widened claim, a missing detail input,
+// an extra detail input and a dropped expected
+// prune event must refuse by name with no partial
+// sequence. No GUI, no terminal control, no file
+// watcher (polling is explicit batch reload).
+// Carrier 0/4, template 0/7, READY NONE,
+// formal_assets=0.
+//
+// Build (single demo TU + vendored runtime sources,
+// serial, low memory; same line as advance31):
+//   g++ -std=c++20 -O0 -Wall -Wextra -I include
+//     -isystem third_party/aicl
+//     tools/aicl_nav_detail_merged_prune_demo.cpp
+//     third_party/aicl/util.cpp third_party/aicl/lexer.cpp
+//     third_party/aicl/parser.cpp
+//     third_party/aicl/compiler.cpp
+//     third_party/aicl/vm.cpp third_party/aicl/stdlib.cpp
+//     third_party/aicl/ai.cpp
+//     src/framework/aicl_runtime.cpp -pthread
+//     -o /tmp/aicl_nav_detail_merged_prune_demo
+// Usage: aicl_nav_detail_merged_prune_demo [temp-dir]
+//   (default: fresh temp dir, removed on exit;
+//   explicit dir is left for inspection)
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "weftforge/framework/aicl_hot_reload.h"
+#include "weftforge/render/m8_m11_advance32.h"
+
+namespace fs = std::filesystem;
+using namespace wf::milestone;
+using wf::framework::AiclPackageDependency;
+using wf::framework::AiclPackageManifest;
+
+namespace {
+
+bool write_script(const fs::path& path,
+                  const std::string& content) {
+  std::ofstream out(path, std::ios::binary | std::ios::trunc);
+  out << content;
+  return out.good();
+}
+int fail(const std::string& error) {
+  std::fprintf(
+      stderr,
+      "AICL_NAV_DETAIL_MERGED_PRUNE_DEMO_FAILED:%s\n",
+      error.c_str());
+  return 2;
+}
+int check_failed(const char* what) {
+  std::fprintf(
+      stderr,
+      "AICL_NAV_DETAIL_MERGED_PRUNE_DEMO_CHECK_"
+      "FAILED:%s\n",
+      what);
+  return 3;
+}
+bool contains(const std::string& hay, const char* needle) {
+  return hay.find(needle) != std::string::npos;
+}
+AiclPackageManifest make_manifest(
+    const std::string& name,
+    const std::vector<std::pair<std::string, std::string>>&
+        scripts,
+    const std::vector<AiclPackageDependency>& deps = {}) {
+  AiclPackageManifest m;
+  m.name = name;
+  m.version = "1.0.0";
+  for (const auto& [path, src] : scripts)
+    m.scripts.push_back({path, formal_asset_sha256_hex(src)});
+  m.dependencies = deps;
+  return m;
+}
+// Expected marker sequence from panel row order and
+// the hard-coded expanded set for the phase (never
+// from the toggle's own expanded set).
+std::string expected_sequence(
+    const std::vector<AiclPanelRow>& rows,
+    const std::set<std::string>& expanded) {
+  std::string sequence;
+  for (const AiclPanelRow& row : rows)
+    sequence += expanded.count(row.id) ? "[v]" : "[>]";
+  return sequence;
+}
+// Expected marker+focus glyph sequence from panel
+// row order, the hard-coded expanded set and the
+// hard-coded expected focus for the step.
+std::string expected_glyph_sequence(
+    const std::vector<AiclPanelRow>& rows,
+    const std::set<std::string>& expanded,
+    const std::string& focused_id) {
+  std::string sequence;
+  for (const AiclPanelRow& row : rows) {
+    sequence += expanded.count(row.id) ? "[v]" : "[>]";
+    sequence += (row.id == focused_id ? '>' : '-');
+  }
+  return sequence;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  // AiPolicy caliber first: default offline, online
+  // authorization denied, A3 not widened by any step.
+  const wf::aicl_host::HotReloadConfig default_cfg;
+  if (default_cfg.ai_policy.online_allowed)
+    return fail("DEMO_AI_POLICY_ONLINE_ALLOWED_BY_DEFAULT");
+  if (default_cfg.ai_policy.authorize("ASK") !=
+      wf::aicl_host::AiclError::AiOnlineDenied)
+    return fail("DEMO_AI_POLICY_AUTHORIZE_NOT_DENIED");
+  std::printf(
+      "ai_policy default online_allowed=false "
+      "authorize=AiOnlineDenied a3_online_authorized=false\n");
+
+  const bool keep_dir = argc > 1;
+  fs::path dir;
+  if (keep_dir) {
+    dir = argv[1];
+  } else {
+    dir = fs::temp_directory_path() /
+          "wf_aicl_nav_detail_merged_prune_demo";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+  }
+  struct Cleanup {
+    fs::path dir;
+    bool keep;
+    ~Cleanup() {
+      if (!keep) {
+        std::error_code ec;
+        fs::remove_all(dir, ec);
+      }
+    }
+  } cleanup{dir, keep_dir};
+  std::error_code ec;
+  fs::create_directories(dir, ec);
+  if (ec)
+    return fail("DEMO_TEMP_DIR_CREATE_FAILED:" + dir.string());
+
+  const std::string base_src =
+      "ENGINE_LOG(\"base loaded\")\nLET a = 1\n";
+  const std::string util_src =
+      "ENGINE_LOG(\"util loaded\")\nLET u = 1\n";
+  const std::string hud_good =
+      "ENGINE_LOG(\"hud v1\")\nLET h = 1\n";
+  const std::string hud_broken =
+      "ENGINE_LOG(\"hud v2 candidate\")\nLET = broken\n";
+  const std::string hud_fixed =
+      "ENGINE_LOG(\"hud v2\")\nLET h = 2\n";
+  const std::string menu_src =
+      "ENGINE_LOG(\"menu loaded\")\nLET m = 1\n";
+  const std::string solo_src =
+      "ENGINE_LOG(\"solo loaded\")\nLET s = 1\n";
+  const std::vector<std::pair<std::string, std::string>>
+      fixed_scripts = {{"base.aicl", base_src},
+                       {"util.aicl", util_src},
+                       {"menu.aicl", menu_src},
+                       {"solo.aicl", solo_src}};
+  for (const auto& [path, src] : fixed_scripts)
+    if (!write_script(dir / path, src))
+      return fail("DEMO_SCRIPT_WRITE_FAILED:" + path);
+  const std::vector<std::string> script_paths = {
+      "base.aicl", "util.aicl", "hud.aicl", "menu.aicl",
+      "solo.aicl"};
+
+  std::map<std::string,
+           std::unique_ptr<wf::aicl_host::AiclHotReloader>>
+      reloaders;
+  std::map<std::string, wf::aicl_host::ReloadResult>
+      last_result;
+  AiclBatchLoader loader;
+  loader.load = [&](const AiclBatchScript& s) {
+    AiclScriptLoadResult r;
+    const std::string full = (dir / s.path).string();
+    std::ifstream in(full, std::ios::binary);
+    if (!in) {
+      r.error = "AICL_BATCH_SCRIPT_FILE_MISSING:" + s.path;
+      return r;
+    }
+    const std::string bytes(
+        (std::istreambuf_iterator<char>(in)),
+        std::istreambuf_iterator<char>());
+    r.actual_content_hash = formal_asset_sha256_hex(bytes);
+    auto& slot = reloaders[s.path];
+    if (!slot)
+      slot = std::make_unique<wf::aicl_host::AiclHotReloader>(
+          full);
+    const wf::aicl_host::ReloadResult res = slot->poll();
+    last_result[s.path] = res;
+    if (res.outcome !=
+            wf::aicl_host::ReloadOutcome::Reloaded &&
+        res.outcome != wf::aicl_host::ReloadOutcome::NoChange)
+      r.error = res.message;
+    return r;
+  };
+  loader.unload = [&](const AiclBatchScript& s) {
+    reloaders.erase(s.path);
+    return std::string("");
+  };
+
+  AiclEditorPanelModel panel;
+  AiclPanelPollDiffer differ;
+  AiclPanelErrorDetailToggle toggle;
+  std::vector<AiclNavDetailMergedPruneStepInput> steps;
+  std::vector<AiclPanelErrorDetailInput>
+      current_detail_inputs;
+  AiclPanelPollDiff last_poll_diff;
+  std::vector<std::string> prev_expanded;
+
+  auto poll = [&](const char* step, const std::string& hud_src,
+                  const std::map<std::string, std::string>&
+                      expect_status,
+                  std::size_t expect_loaded,
+                  std::size_t expect_failed,
+                  const std::vector<AiclPanelErrorDetailInput>&
+                      detail_inputs,
+                  std::vector<std::string>& events_out) -> int {
+    if (!write_script(dir / "hud.aicl", hud_src))
+      return fail("DEMO_SCRIPT_WRITE_FAILED:hud.aicl");
+    const std::vector<AiclPackageManifest> manifests = {
+        make_manifest("game",
+                      {{"hud.aicl", hud_src},
+                       {"menu.aicl", menu_src}},
+                      {{"core-lib", "1.0.0"}}),
+        make_manifest("core-lib",
+                      {{"base.aicl", base_src},
+                       {"util.aicl", util_src}}),
+        make_manifest("solo-lib", {{"solo.aicl", solo_src}}),
+    };
+    const AiclBatchLoadResult batch = aicl_batch_load_packages(
+        manifests, {}, AiclBatchRollbackPolicy::KeepGood,
+        loader);
+    if (!batch.ok()) return fail(batch.error);
+    const AiclPackageConsoleSummary summary =
+        aicl_package_console_rows(batch);
+    std::vector<wf::aicl_host::AiclConsoleRow> script_rows;
+    for (const std::string& path : script_paths) {
+      wf::aicl_host::AiclConsoleRow row;
+      row.name = path.substr(0, path.size() - 5);
+      row.script_path = (dir / path).string();
+      const auto& reloader = reloaders.at(path);
+      row.has_active = reloader->has_active();
+      row.version = reloader->version();
+      const wf::aicl_host::ReloadResult& res =
+          last_result.at(path);
+      row.outcome =
+          wf::aicl_host::reload_outcome_name(res.outcome);
+      row.message = res.message;
+      row.unrestored_entities = res.unrestored_entities;
+      script_rows.push_back(row);
+    }
+    panel.rebuild(summary, script_rows);
+    const AiclPanelPollDiff diff = differ.poll(panel.rows());
+    if (!diff.ok()) return fail(diff.error);
+    last_poll_diff = diff;
+    std::printf(
+        "poll %s loaded=%zu failed=%zu skipped=%zu rows=%zu "
+        "hud_outcome=%s hud_version=%llu\n",
+        step, batch.loaded_count, batch.failed_count,
+        batch.skipped_count, panel.rows().size(),
+        wf::aicl_host::reload_outcome_name(
+            last_result.at("hud.aicl").outcome),
+        static_cast<unsigned long long>(
+            reloaders.at("hud.aicl")->version()));
+    AiclPanelEnterToggleResult applied;
+    if (!toggle.seeded()) {
+      applied = toggle.reset(panel.rows(), "script:hud",
+                             "script:hud", 2, detail_inputs);
+    } else {
+      applied = toggle.apply(diff, panel.rows(), detail_inputs);
+    }
+    if (!applied.ok()) return fail(applied.error);
+    if (applied.ai_policy_widened)
+      return fail("DEMO_AI_POLICY_WIDENED");
+    current_detail_inputs = detail_inputs;
+    events_out = applied.events;
+    for (const std::string& event : applied.events)
+      std::printf("poll_event %s\n", event.c_str());
+    if (batch.loaded_count != expect_loaded ||
+        batch.failed_count != expect_failed ||
+        batch.skipped_count != 0)
+      return fail(std::string("DEMO_BATCH_COUNTS_UNEXPECTED:") +
+                  step);
+    for (const AiclPackageConsoleRow& row : summary.rows) {
+      const auto it = expect_status.find(row.package_name);
+      const std::string status =
+          aicl_package_status_name(row.status);
+      if (it == expect_status.end() || it->second != status)
+        return fail(
+            std::string("DEMO_PACKAGE_STATUS_UNEXPECTED:") +
+            step + ":" + row.package_name + "=" + status);
+    }
+    return 0;
+  };
+
+  // Record one marker+keyboard-nav step: expansion
+  // diff folded from the last poll diff + this
+  // transition's toggle events; expected focus /
+  // expanded set hard-coded per step, expected
+  // marker+glyph sequences derived from panel row
+  // order and those hard-coded expectations.
+  auto record = [&](const char* label, const char* key_name,
+                    const std::string& focused_before,
+                    const char* expected_focus,
+                    const std::vector<std::string>&
+                        expected_expanded,
+                    const std::string& refusal_error,
+                    const std::vector<std::string>&
+                        events) -> int {
+    if (toggle.focused_id() != expected_focus)
+      return fail(std::string("DEMO_FOCUS_UNEXPECTED:") +
+                  label + ":focus=" + toggle.focused_id() +
+                  ":expected=" + expected_focus);
+    if (toggle.expanded_ids() != expected_expanded)
+      return fail(std::string("DEMO_EXPANDED_UNEXPECTED:") +
+                  label);
+    AiclPanelExpansionDiffInput diff_in;
+    diff_in.base = last_poll_diff;
+    diff_in.prev_expanded_ids = prev_expanded;
+    diff_in.next_expanded_ids = toggle.expanded_ids();
+    diff_in.events = events;
+    const AiclPanelExpansionDiff diff =
+        diff_aicl_panel_expansion(diff_in);
+    if (!diff.ok()) return fail(diff.error);
+    AiclMarkerKeyboardNavStepInput in;
+    in.label = label;
+    in.key = key_name;
+    in.rows = toggle.rows();
+    in.selected_id = toggle.selected_id();
+    in.focused_before = focused_before;
+    in.focused_after = toggle.focused_id();
+    in.expanded_ids = toggle.expanded_ids();
+    in.expected_expanded_ids = expected_expanded;
+    in.expected_focused_id = expected_focus;
+    const std::set<std::string> expanded_set(
+        expected_expanded.begin(), expected_expanded.end());
+    in.expected_marker_sequence =
+        expected_sequence(in.rows, expanded_set);
+    in.expected_glyph_sequence = expected_glyph_sequence(
+        in.rows, expanded_set, expected_focus);
+    in.refusal_error = refusal_error;
+    in.diff = diff;
+    std::printf(
+        "record step=%s key=%s focus=%s expanded=%zu "
+        "expected_glyph_sequence=%s refused=%s\n",
+        label, key_name, expected_focus,
+        in.expanded_ids.size(),
+        in.expected_glyph_sequence.c_str(),
+        refusal_error.empty() ? "false" : "true");
+    prev_expanded = toggle.expanded_ids();
+    AiclNavDetailMergedPruneStepInput prune_in;
+    prune_in.merged.expected_detail_ids =
+        expected_expanded;
+    for (const AiclPanelErrorDetailInput& d :
+         current_detail_inputs)
+      if (expanded_set.count(d.row_id) != 0)
+        prune_in.merged.detail_inputs.push_back(d);
+    prune_in.merged.nav = std::move(in);
+    // Expected events: the real toggle events of
+    // this transition, filtered to the three named
+    // detail-transition kinds.
+    for (const std::string& event : events)
+      if (event.rfind("ENTER_EXPAND:", 0) == 0 ||
+          event.rfind("ENTER_COLLAPSE:", 0) == 0 ||
+          event.rfind("ENTER_TOGGLE_PRUNED:", 0) == 0)
+        prune_in.expected_events.push_back(event);
+    steps.push_back(std::move(prune_in));
+    return 0;
+  };
+
+  // One applied key, recorded as a nav step.
+  auto key = [&](const char* label, const char* name,
+                 const char* expect_action,
+                 const char* expect_focus,
+                 const std::vector<std::string>&
+                     expected_expanded) -> int {
+    const std::string focused_before = toggle.focused_id();
+    const AiclPanelEnterToggleResult r =
+        toggle.handle_key_name(name);
+    if (!r.ok()) return fail(r.error);
+    if (r.ai_policy_widened)
+      return fail("DEMO_AI_POLICY_WIDENED");
+    std::printf("key %s action=%s focus %s -> %s expanded=%zu\n",
+                name, r.action.c_str(),
+                r.focused_before.c_str(),
+                r.focused_after.c_str(),
+                r.expanded_ids.size());
+    if (r.action != expect_action ||
+        r.focused_after != expect_focus ||
+        r.focused_before != focused_before)
+      return fail(std::string("DEMO_KEY_UNEXPECTED:") + name +
+                  ":action=" + r.action +
+                  ":focus=" + r.focused_after);
+    return record(label, name, focused_before, expect_focus,
+                  expected_expanded, "", r.events);
+  };
+
+  // One boundary key: named refusal, snapshot
+  // unchanged, recorded as a refusal step.
+  auto key_refused = [&](const char* label, const char* name,
+                         const char* expect_needle,
+                         const char* expect_focus,
+                         const std::vector<std::string>&
+                             expected_expanded) -> int {
+    const std::string focused_before = toggle.focused_id();
+    const std::vector<std::string> expanded_before =
+        toggle.expanded_ids();
+    const AiclPanelEnterToggleResult r =
+        toggle.handle_key_name(name);
+    if (r.ok() || !contains(r.error, expect_needle))
+      return fail(std::string("DEMO_KEY_REFUSAL_UNEXPECTED:") +
+                  name + ":error=" + r.error +
+                  ":expected_needle=" + expect_needle);
+    if (r.ai_policy_widened)
+      return fail("DEMO_AI_POLICY_WIDENED");
+    if (toggle.focused_id() != focused_before ||
+        toggle.expanded_ids() != expanded_before)
+      return fail(std::string(
+                      "DEMO_REFUSAL_SNAPSHOT_CHANGED:") +
+                  name);
+    std::printf("key_refused %s focus=%s error=%s\n", name,
+                focused_before.c_str(), r.error.c_str());
+    return record(label, name, focused_before, expect_focus,
+                  expected_expanded, r.error, {});
+  };
+
+  std::vector<std::string> events;
+  // 1. Healthy poll, focus seeded on script:hud.
+  if (int rc = poll("1-healthy", hud_good,
+                    {{"core-lib", "ALL_LOADED"},
+                     {"game", "ALL_LOADED"},
+                     {"solo-lib", "ALL_LOADED"}},
+                    5, 0, {}, events))
+    return rc;
+  if (int rc = record("initial-healthy", "initial", "",
+                      "script:hud", {}, "", events))
+    return rc;
+  // 2. ArrowDown to the panel end, then boundary
+  //    refusals: AT_END and NextError with no errors.
+  if (int rc = key("arrow-down-menu", "ArrowDown",
+                   "FOCUS_MOVED", "script:menu", {}))
+    return rc;
+  if (int rc = key("arrow-down-solo", "ArrowDown",
+                   "FOCUS_MOVED", "script:solo", {}))
+    return rc;
+  if (int rc = key_refused("arrow-down-at-end", "ArrowDown",
+                           "AICL_KEY_NAV_AT_END:script:solo",
+                           "script:solo", {}))
+    return rc;
+  if (int rc = key_refused("next-error-healthy", "NextError",
+                           "AICL_KEY_NAV_NO_NEXT_ERROR",
+                           "script:solo", {}))
+    return rc;
+  if (int rc = key("arrow-up-menu", "ArrowUp", "FOCUS_MOVED",
+                   "script:menu", {}))
+    return rc;
+  if (int rc = key("arrow-up-hud", "ArrowUp", "FOCUS_MOVED",
+                   "script:hud", {}))
+    return rc;
+
+  // 3. hud breaks: game PARTIAL, hud rolled back to
+  //    v1, focus preserved, still all [>].
+  const std::string hud_path = (dir / "hud.aicl").string();
+  const std::string focus_before_broken =
+      toggle.focused_id();
+  if (int rc = poll("2-broken", hud_broken,
+                    {{"core-lib", "ALL_LOADED"},
+                     {"game", "PARTIAL"},
+                     {"solo-lib", "ALL_LOADED"}},
+                    4, 1,
+                    {{"script:hud", "ACTIVE_VERSION_KEPT", 1,
+                      hud_path},
+                     {"pkg:game", "NOT_APPLICABLE", -1, ""}},
+                    events))
+    return rc;
+  if (!reloaders.at("hud.aicl")->has_active() ||
+      reloaders.at("hud.aicl")->version() != 1 ||
+      last_result.at("hud.aicl").outcome !=
+          wf::aicl_host::ReloadOutcome::RolledBack)
+    return fail("DEMO_HUD_ROLLBACK_LOST:2-broken");
+  if (int rc = record("poll-broken", "poll",
+                      focus_before_broken, "script:hud", {},
+                      "", events))
+    return rc;
+
+  // 4. Enter expands script:hud; NextError after it
+  //    refuses (both error rows are at/above focus).
+  if (int rc = key("enter-expand-hud", "Enter", "EXPANDED",
+                   "script:hud", {"script:hud"}))
+    return rc;
+  if (int rc = key_refused("next-error-none-after-hud",
+                           "NextError",
+                           "AICL_KEY_NAV_NO_NEXT_ERROR",
+                           "script:hud", {"script:hud"}))
+    return rc;
+  // 5. ArrowUp across the panel to pkg:game, Enter
+  //    expands it too, up to pkg:core-lib, AT_START
+  //    refusal, NextError back down to pkg:game.
+  for (const auto& [label, focus] :
+       {std::pair<const char*, const char*>{
+            "arrow-up-util", "script:util"},
+        {"arrow-up-base", "script:base"},
+        {"arrow-up-solo-lib", "pkg:solo-lib"},
+        {"arrow-up-game", "pkg:game"}})
+    if (int rc = key(label, "ArrowUp", "FOCUS_MOVED", focus,
+                     {"script:hud"}))
+      return rc;
+  if (int rc = key("enter-expand-game", "Enter", "EXPANDED",
+                   "pkg:game", {"pkg:game", "script:hud"}))
+    return rc;
+  // Enter collapses pkg:game (ENTER_COLLAPSE, the
+  // script:hud detail block stays), Enter
+  // re-expands it (ENTER_EXPAND again).
+  if (int rc = key("enter-collapse-game", "Enter",
+                   "COLLAPSED", "pkg:game", {"script:hud"}))
+    return rc;
+  if (int rc = key("enter-reexpand-game", "Enter",
+                   "EXPANDED", "pkg:game",
+                   {"pkg:game", "script:hud"}))
+    return rc;
+  if (int rc = key("arrow-up-core-lib", "ArrowUp",
+                   "FOCUS_MOVED", "pkg:core-lib",
+                   {"pkg:game", "script:hud"}))
+    return rc;
+  if (int rc = key_refused("arrow-up-at-start", "ArrowUp",
+                           "AICL_KEY_NAV_AT_START:pkg:core-"
+                           "lib",
+                           "pkg:core-lib",
+                           {"pkg:game", "script:hud"}))
+    return rc;
+  if (int rc = key("next-error-game", "NextError",
+                   "FOCUS_MOVED", "pkg:game",
+                   {"pkg:game", "script:hud"}))
+    return rc;
+
+  // 6. hud fixed: v2, all ALL_LOADED, poll prunes
+  //    both healed expansions, focus kept on
+  //    pkg:game; Enter on the healthy row refuses.
+  const std::string focus_before_healed =
+      toggle.focused_id();
+  if (int rc = poll("3-healed", hud_fixed,
+                    {{"core-lib", "ALL_LOADED"},
+                     {"game", "ALL_LOADED"},
+                     {"solo-lib", "ALL_LOADED"}},
+                    5, 0, {}, events))
+    return rc;
+  if (reloaders.at("hud.aicl")->version() != 2)
+    return fail("DEMO_HUD_VERSION_UNEXPECTED:3-healed:2");
+  if (!toggle.expanded_ids().empty())
+    return fail("DEMO_EXPANDED_NOT_PRUNED:3-healed");
+  bool pruned_game = false;
+  bool pruned_hud = false;
+  for (const std::string& e : events) {
+    if (contains(e, "ENTER_TOGGLE_PRUNED:pkg:game"))
+      pruned_game = true;
+    if (contains(e, "ENTER_TOGGLE_PRUNED:script:hud"))
+      pruned_hud = true;
+  }
+  if (!pruned_game || !pruned_hud)
+    return fail("DEMO_PRUNE_EVENTS_MISSING:3-healed");
+  if (int rc = record("poll-healed-pruned", "poll",
+                      focus_before_healed, "pkg:game", {},
+                      "", events))
+    return rc;
+  if (int rc = key_refused("enter-healthy-game", "Enter",
+                           "EXPAND_HEALTHY_ROW:pkg:game",
+                           "pkg:game", {}))
+    return rc;
+
+  // Whole-sequence nav + detail-merged + prune
+  // event assertion.
+  const AiclNavDetailMergedPruneSequence seq =
+      build_aicl_nav_detail_merged_prune_sequence(steps);
+  if (!seq.ok()) return fail(seq.error);
+  for (const AiclNavDetailMergedStep& step :
+       seq.merged.steps) {
+    std::printf(
+        "=== merged step %s key=%s glyph_sequence=%s "
+        "refused=%s detail_ids=%zu ===\n",
+        step.label.c_str(), step.key.c_str(),
+        step.nav_step.glyph_sequence.c_str(),
+        step.nav_step.refused ? "true" : "false",
+        step.detail_ids.size());
+    std::fputs(step.merged_text.c_str(), stdout);
+    if (!contains(step.merged_text,
+                  "a3_online_authorized=false") ||
+        !contains(step.merged_text,
+                  "[ERROR DETAIL EXPANSION]") ||
+        step.detail.ai_policy_widened ||
+        seq.ai_policy_widened || seq.a3_online_authorized ||
+        seq.merged.ai_policy_widened ||
+        seq.merged.a3_online_authorized)
+      return check_failed("step policy flags drift");
+    if (step.detail_ids.empty() &&
+        contains(step.merged_text, "ERROR DETAIL id="))
+      return check_failed("detail block without expansion");
+  }
+  for (const std::string& line : seq.lines)
+    std::printf("%s\n", line.c_str());
+  if (seq.step_count != 22 ||
+      seq.merged.nav_sequence.key_steps != 14 ||
+      seq.merged.nav_sequence.refusal_steps != 5 ||
+      seq.merged.nav_sequence.focus_moves != 10 ||
+      seq.merged.nav_sequence.enter_toggles != 4 ||
+      seq.merged.detail_steps != 12 ||
+      seq.merged.detail_blocks != 17 ||
+      seq.merged.max_expanded != 2 ||
+      seq.expand_events != 3 || seq.collapse_events != 1 ||
+      seq.prune_events != 2 || seq.prune_steps != 1 ||
+      seq.ai_policy_widened || seq.a3_online_authorized)
+    return check_failed("merged prune sequence shape drift");
+  for (const AiclNavDetailMergedPruneStep& step :
+       seq.steps) {
+    std::printf("prune_step %s key=%s events=%zu\n",
+                step.label.c_str(), step.key.c_str(),
+                step.events.size());
+    for (const std::string& event : step.events)
+      std::printf("  event %s\n", event.c_str());
+  }
+  if (!contains(seq.text, "[DETAIL PRUNE EVENTS] "
+                          "step=poll-healed-pruned") ||
+      !contains(seq.text,
+                "ENTER_TOGGLE_PRUNED:pkg:game:reason="
+                "row_healed:via=poll") ||
+      !contains(seq.text,
+                "ENTER_TOGGLE_PRUNED:script:hud:reason="
+                "row_healed:via=poll") ||
+      !contains(seq.text,
+                "ENTER_COLLAPSE:pkg:game:expanded=1") ||
+      !contains(seq.text, "a3_online_authorized=false"))
+    return check_failed("prune event text drift");
+  for (std::size_t i = 1; i < seq.merged.steps.size(); ++i)
+    if (seq.merged.steps[i].nav_step.refused &&
+        seq.merged.steps[i].nav_step.glyph_sequence !=
+            seq.merged.steps[i - 1].nav_step
+                .glyph_sequence)
+      return check_failed("refusal glyph sequence drift");
+  const AiclNavDetailMergedStep* enter_hud = nullptr;
+  const AiclNavDetailMergedStep* enter_game = nullptr;
+  const AiclNavDetailMergedStep* healed = nullptr;
+  for (const AiclNavDetailMergedStep& step :
+       seq.merged.steps) {
+    if (step.label == "enter-expand-hud") enter_hud = &step;
+    if (step.label == "enter-expand-game")
+      enter_game = &step;
+    if (step.label == "poll-healed-pruned") healed = &step;
+  }
+  if (enter_hud == nullptr || enter_game == nullptr ||
+      healed == nullptr ||
+      enter_hud->detail_ids !=
+          (std::vector<std::string>{"script:hud"}) ||
+      enter_game->detail_ids !=
+          (std::vector<std::string>{"pkg:game",
+                                    "script:hud"}) ||
+      !healed->detail_ids.empty() ||
+      !contains(enter_hud->merged_text,
+                "+-- ERROR DETAIL id=script:hud") ||
+      !contains(enter_hud->merged_text,
+                "rollback_state=ACTIVE_VERSION_KEPT") ||
+      !contains(enter_hud->merged_text,
+                "active_version=1") ||
+      !contains(enter_game->merged_text,
+                "+-- ERROR DETAIL id=pkg:game") ||
+      !contains(enter_game->merged_text,
+                "rollback_state=NOT_APPLICABLE") ||
+      contains(healed->merged_text, "ERROR DETAIL id=") ||
+      !contains(healed->merged_text,
+                "cause=ENTER_TOGGLE_PRUNED"))
+    return check_failed("detail merged step shape drift");
+  {
+    const std::string& text = enter_game->merged_text;
+    if (!(text.find("ERROR DETAIL id=pkg:game") <
+          text.find("ERROR DETAIL id=script:hud")))
+      return check_failed("detail block order drift");
+  }
+
+  // Probe 1: flipped expected glyph sequence refuses.
+  std::vector<AiclNavDetailMergedPruneStepInput>
+      flipped = steps;
+  for (AiclNavDetailMergedPruneStepInput& in : flipped)
+    if (in.merged.nav.label == "enter-expand-game")
+      in.merged.nav.expected_glyph_sequence =
+          std::string(in.merged.nav.rows.size() * 4, 'x');
+  const AiclNavDetailMergedPruneSequence flipped_r =
+      build_aicl_nav_detail_merged_prune_sequence(flipped);
+  if (flipped_r.ok() || !flipped_r.steps.empty() ||
+      !contains(flipped_r.error, "GLYPH_SEQUENCE_MISMATCH"))
+    return check_failed("flipped glyph sequence not refused");
+  std::printf("glyph_sequence_mismatch_refused: %s\n",
+              flipped_r.error.c_str());
+  // Probe 2: AiPolicy-widened claim refuses.
+  AiclNavDetailMergedSequenceConfig widened_cfg;
+  widened_cfg.ai_policy_widened = true;
+  const AiclNavDetailMergedPruneSequence widened_r =
+      build_aicl_nav_detail_merged_prune_sequence(
+          steps, widened_cfg);
+  if (widened_r.ok() || !widened_r.steps.empty() ||
+      !contains(widened_r.error, "AI_POLICY_WIDENED"))
+    return check_failed("widened claim not refused");
+  std::printf("ai_policy_widened_refused: %s\n",
+              widened_r.error.c_str());
+
+  // Probe 3: missing detail input for an expanded
+  // row refuses with no partial sequence.
+  std::vector<AiclNavDetailMergedPruneStepInput>
+      missing = steps;
+  for (AiclNavDetailMergedPruneStepInput& in : missing)
+    if (in.merged.nav.label == "enter-expand-game")
+      in.merged.detail_inputs.pop_back();
+  const AiclNavDetailMergedPruneSequence missing_r =
+      build_aicl_nav_detail_merged_prune_sequence(missing);
+  if (missing_r.ok() || !missing_r.steps.empty() ||
+      !missing_r.text.empty() ||
+      !contains(missing_r.error, "DETAIL_INPUT_MISSING"))
+    return check_failed("missing detail input not refused");
+  std::printf("missing_detail_input_refused: %s\n",
+              missing_r.error.c_str());
+  // Probe 4: extra detail input for a collapsed row.
+  std::vector<AiclNavDetailMergedPruneStepInput>
+      extra = steps;
+  AiclPanelErrorDetailInput extra_input;
+  extra_input.row_id = "script:hud";
+  extra_input.rollback_state = "ACTIVE_VERSION_KEPT";
+  extra_input.active_version = 1;
+  extra.front().merged.detail_inputs.push_back(
+      extra_input);
+  const AiclNavDetailMergedPruneSequence extra_r =
+      build_aicl_nav_detail_merged_prune_sequence(extra);
+  if (extra_r.ok() || !extra_r.steps.empty() ||
+      !contains(extra_r.error, "DETAIL_INPUT_EXTRA"))
+    return check_failed("extra detail input not refused");
+  std::printf("extra_detail_input_refused: %s\n",
+              extra_r.error.c_str());
+
+  // Probe 5: dropped expected prune event refuses.
+  std::vector<AiclNavDetailMergedPruneStepInput> dropped =
+      steps;
+  for (AiclNavDetailMergedPruneStepInput& in : dropped)
+    if (in.merged.nav.label == "poll-healed-pruned")
+      in.expected_events.pop_back();
+  const AiclNavDetailMergedPruneSequence dropped_r =
+      build_aicl_nav_detail_merged_prune_sequence(dropped);
+  if (dropped_r.ok() || !dropped_r.steps.empty() ||
+      !dropped_r.text.empty() ||
+      !contains(dropped_r.error,
+                "EXPECTED_EVENTS_MISMATCH"))
+    return check_failed("dropped prune event not refused");
+  std::printf("dropped_prune_event_refused: %s\n",
+              dropped_r.error.c_str());
+
+  std::printf(
+      "AICL_NAV_DETAIL_MERGED_PRUNE_DEMO_OK rows=8 "
+      "steps=22 key_steps=14 refusal_steps=5 "
+      "focus_moves=10 enter_toggles=4 detail_steps=12 "
+      "detail_blocks=17 max_expanded=2 expand_events=3 "
+      "collapse_events=1 prune_events=2 prune_steps=1 "
+      "initial_glyph_sequence=%s "
+      "enter_hud_glyph_sequence=%s "
+      "enter_game_glyph_sequence=%s "
+      "healed_glyph_sequence=%s "
+      "enter_expand=pkg:game,script:hud pruned_on_fix=2 "
+      "fixed_version=2 sequence_hash=%016llx "
+      "ai_policy_widened=false "
+      "a3_online_authorized=false\n",
+      seq.merged.nav_sequence.glyph_sequences.front()
+          .c_str(),
+      enter_hud->nav_step.glyph_sequence.c_str(),
+      enter_game->nav_step.glyph_sequence.c_str(),
+      healed->nav_step.glyph_sequence.c_str(),
+      static_cast<unsigned long long>(seq.hash));
+  return 0;
+}
