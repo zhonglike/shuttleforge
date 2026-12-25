@@ -502,6 +502,37 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v13 look pass (2026-12-26 fifteenth cut, preset v11): cloud
+# colour-temperature separation, de-brown the cloud body.
+# Diagnosis vs v12: shadowed cloud (top-third proxy lum<95,
+# R-B<60) mean RGB (71.3,55.4,52.9) R-B +18.5, hue 79% in
+# 0-30deg, cool hue (190-260) 0% -- shadow was residual
+# orange direct + warm-taupe haze because cool ambient was
+# scaled by (0.25+0.75*lt) and vanished in shadow. Levers,
+# preset fields only (+1 new field cloud_ambient_shadow_
+# floor): shadow floor 0.25->0.50 so cool ambient survives
+# in shadow; ambient base (0.058,0.052,0.062)->(0.048,
+# 0.058,0.082), ambient top (0.34,0.36,0.44)->(0.335,0.36,
+# 0.405) blue-grey; haze (0.44,0.37,0.36)->(0.39,0.405,
+# 0.43) cool aerial; cirrus shadow (0.42,0.35,0.34)->
+# (0.37,0.385,0.42); sun tint desaturated toward warm
+# white: base (0.65,0.27,0.15)->(0.80,0.46,0.30), top
+# (0.92,0.585,0.38)->(0.99,0.73,0.54), cirrus lit (0.92,
+# 0.565,0.42)->(0.98,0.71,0.55). Sky/density untouched.
+# Trials: strong-cool first render shadow R-B -7.2 but
+# lavender (top-third B>R+8) 16.96% -- a truly blue shadow
+# over ~30% of the top third is incompatible with the
+# <0.5% lavender gate, so cool push was walked back in
+# 5 steps (16.96->7.01->1.26->0.46->0.43->0.40%).
+# Result 1080 Vulkan llvmpipe: mean lum 152.25->154.90,
+# cream 34.04->29.41% (<=36), lavender 0.024->0.401%
+# (<0.5, residual all in top 60 rows: zenith gaps/cloud
+# tops), gradient 2.359->2.572 (>=2.2), shadow mean RGB
+# (67.9,62.1,63.5) R-B +18.47->+4.36, lit R-B +32.21->
+# +28.19, shadow-lit R-B separation 13.7->23.8, cool hue
+# share of saturated cloud-proxy pixels 0->9.4%. Cloud
+# still soft blobby masses, sky still cream/lavender wash,
+# not photo-real; owner judges v13.
 # v12 look pass (2026-12-25 fourteenth cut, preset v10):
 # darkness rolled back about half from v11 toward v10.
 # Exact-half rollback of every v9 lever rendered first:
@@ -677,16 +708,16 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
     if (dens > 0.004) {
       float lt = light_transmittance(p);
       float hf = clamp((p.y - SLAB_LO) / (SLAB_HI - SLAB_LO), 0.0, 1.0);
-      vec3 ambient = mix(vec3(0.058, 0.052, 0.062), vec3(0.34, 0.36, 0.44), hf);
+      vec3 ambient = mix(vec3(0.048, 0.058, 0.082), vec3(0.335, 0.360, 0.405), hf);
       float ao = exp(-dens * 2.0);
       ambient = ambient * (0.18 + 0.82 * ao);
       ambient = ambient * mix(0.40, 1.0, smoothstep(0.0, 0.52, hf));
-      vec3 sun_tint = mix(vec3(0.65, 0.27, 0.15), vec3(0.92, 0.585, 0.38), hf);
+      vec3 sun_tint = mix(vec3(0.80, 0.46, 0.30), vec3(0.99, 0.73, 0.54), hf);
       float powder = 1.0 - exp(-dens * dt * 0.10);
       vec3 direct = sun_tint * 2.02 * lt * phase * mix(0.35, 1.0, powder);
-      vec3 lit = direct + ambient * (0.25 + 0.75 * lt);
+      vec3 lit = direct + ambient * (0.50 + 0.50 * lt);
       float haze = 1.0 - exp(-t * 0.00032);
-      lit = mix(lit, vec3(0.44, 0.37, 0.36), haze * 0.22);
+      lit = mix(lit, vec3(0.39, 0.405, 0.43), haze * 0.22);
       float alpha = 1.0 - exp(-dens * dt * 0.011);
       acc = acc + trans * alpha * lit;
       trans = trans * (1.0 - alpha);
@@ -710,7 +741,7 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       float wisp = fbm(cq + vec3(31.0), 3);
       float dens = clamp((wisp - 0.58) * 2.6, 0.0, 1.0);
       float alpha = 1.0 - exp(-dens * cdt * 0.00065);
-      vec3 lit = mix(vec3(0.42, 0.35, 0.34), vec3(0.92, 0.565, 0.42),
+      vec3 lit = mix(vec3(0.37, 0.385, 0.42), vec3(0.98, 0.71, 0.55),
                      pow(max(mu, 0.0), 3.0));
       cirrus_acc = cirrus_acc + ctrans * alpha * lit;
       ctrans = ctrans * (1.0 - alpha);
