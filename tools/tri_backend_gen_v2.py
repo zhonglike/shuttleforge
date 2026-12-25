@@ -165,8 +165,10 @@ vec3 shade_rock(vec3 p, vec3 dir, float t) {
   float tone = fbm(p * 0.85 + vec3(3.0), 3);
   vec3 albedo = mix(vec3(0.14, 0.125, 0.11), vec3(0.36, 0.30, 0.24), tone);
   albedo = albedo * strata;
-  float crack = smoothstep(0.014, 0.0, abs(fbm(p * 1.35 + vec3(9.0), 3) - 0.5));
-  albedo = albedo * (1.0 - 0.38 * crack);
+  float crack_lo = 1.0 - smoothstep(0.0, 0.016, abs(fbm(p * 1.15 + vec3(9.0), 3) - 0.5));
+  float crack_hi = 1.0 - smoothstep(0.0, 0.011, abs(fbm(p * 3.4 + vec3(19.0), 3) - 0.5));
+  float crack = clamp(crack_lo + 0.55 * crack_hi, 0.0, 1.0);
+  albedo = albedo * (1.0 - 0.32 * crack);
   float speck = hash21(floor(p.xz * 26.0) + floor(p.y * 26.0), 41.0);
   albedo = albedo * (0.9 + 0.25 * speck);
   float wet = smoothstep(0.55, 0.05, p.y);
@@ -182,7 +184,7 @@ vec3 shade_rock(vec3 p, vec3 dir, float t) {
         max(dot(n, SUN_DIR), 0.0) * shadow;
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col = col + vec3(1.0, 0.55, 0.30) * fres * 0.35 * shadow;
-  float ao = 0.55 + 0.45 * clamp(p.y * 0.8 + 0.5, 0.0, 1.0);
+  float ao = (0.55 + 0.45 * clamp(p.y * 0.8 + 0.5, 0.0, 1.0)) * (1.0 - 0.30 * crack);
   return col * ao;
 }
 vec3 sand_shade(vec3 p, float d, float t, vec3 v, float shadow) {
@@ -268,10 +270,15 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     vec3 sky_refl = sky_color(refl);
     float cloud_tint = fbm(vec3(p.x * 0.004 - 3.6, 1.0, p.z * 0.004 + 2.0), 2);
     sky_refl = mix(sky_refl, vec3(0.80, 0.48, 0.36),
-                   clamp((cloud_tint - 0.42) * 1.6, 0.0, 0.50) * fres);
+                   clamp((cloud_tint - 0.42) * 1.6, 0.0, 0.36) * fres);
+    float refl_excess = sky_refl.x - sky_refl.z - 0.44;
+    float refl_warm = max(refl_excess, 0.0) * smoothstep(-0.10, 0.15, refl_excess);
+    sky_refl = sky_refl - vec3(refl_warm, refl_warm * 0.35, 0.0);
     vec3 deep = vec3(0.008, 0.04, 0.06);
-    float crest = clamp(wave_height(p.xz) * 1.6 + 0.25, 0.0, 1.0);
-    vec3 sss = vec3(0.012, 0.085, 0.075) * crest *
+    float wave_h = wave_height(p.xz);
+    float crest = clamp(wave_h * 1.6 + 0.25, 0.0, 1.0);
+    float sss_gate = 0.10 + 0.90 * smoothstep(0.06, 0.32, wave_h);
+    vec3 sss = vec3(0.012, 0.085, 0.075) * sss_gate * 0.90 *
                pow(max(dot(dir, SUN_DIR), 0.0), 3.0) * shadow;
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0)) + sss;
     float rough = mix(0.028, 0.20, clamp(t / 900.0, 0.0, 1.0));
@@ -507,6 +514,46 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v15 look pass (2026-12-26 seventeenth cut, preset v13):
+# (1) central teal crest-band governance: SSS intensity
+# gated by wave height -- gate = sea_sss_gate_floor 0.10
+# + 0.90*smoothstep(sea_sss_gate_lo 0.06, sea_sss_gate_hi
+# 0.32, wave_h), sea_sss_strength 0.90 (pre-v13 linear
+# crest=clamp(h*1.6+0.25) at strength 1.0 tri / 1.1
+# Metal; troughs/mid waves no longer paint teal, only
+# real crests glow; Metal pow4 vs tri pow3 divergence
+# unchanged). (2) rock albedo crack network: dual-scale
+# iso-contour cracks rock_crack_freq_lo/_hi 1.15/3.4,
+# width 0.016/0.011, hi_weight 0.55, albedo_strength
+# 0.32 (was single fbm(p*1.35) contour w0.014 s0.38) +
+# rock_crack_ao_strength 0.30 multiplying rock AO.
+# (3) cream callback, sea-reflection warm suppression:
+# sea_refl_cloud_tint_mix 0.50->0.36, soft R-B cap
+# sea_refl_rb_cap 0.44 (excess soft-gated
+# smoothstep(-0.10,0.15), G cut sea_refl_warm_g_cut
+# 0.35x to avoid mint/pink iso-contours). 16 new preset
+# fields, sync --preset-v13 zero drift tri+Metal,
+# --preset-v12 names 34 drift items. Sky/cloud/
+# composition/ACES/sand untouched (top third
+# pixel-identical to v14). Trials: t1 hard cap 0.40 +
+# crack 0.85/2.6 albedo0.42/ao0.35 (cream 29.40 teal
+# 8.61, mint bands + marble veins), t2 warm-excess cut
+# G0.45 (cream 29.31 teal 8.35, pink contours), t3
+# soft-gated cap0.44 G0.35 + crack 1.15/3.4 final.
+# Result 1080 Vulkan llvmpipe vs v14: mean lum
+# 153.04->152.39, cream 31.00->29.53% (<=32; sea-rows
+# cream 9.26->7.80% of frame), lavender 0.411% (<0.5),
+# gradient 2.352 (>=2.3), shadow R-B +3.69 (<=+8), lit
+# R-B +28.40 (cloud metrics unchanged). Nearshore teal
+# px 18.05->8.53% (<12), teal index -4.28->-6.88,
+# central band rows600-760/cols700-1220 teal px
+# 15.70->5.32%. Rock grad mean left 4.131->4.594
+# right 3.257->3.762, grad@dark +21.8/+16.4%, rock
+# mean lum -1.4/-0.8 (crack AO). Still NOT photo-real:
+# dark teal trough strip remains centre-frame, rock
+# cracks denser/finer yet vein-loop drawn-on, sea
+# reflection greyer mauve-grey, cloud soft slabs, sky
+# cream/lavender wash; owner judges v15.
 # v14 look pass (2026-12-26 sixteenth cut, preset v12):
 # (1) silver-lining softening: HG dual-lobe forward weight
 # 0.72->0.66, forward g 0.72->0.64 (broader lobe), back g
