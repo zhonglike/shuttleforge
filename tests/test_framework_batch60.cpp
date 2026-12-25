@@ -21,6 +21,7 @@
 #if defined(__linux__)
 #include <sys/resource.h>
 #endif
+#include "wf_win_rusage_shim.h"
 #include "weftforge/physics/physics_observatory.h"
 #include "weftforge/physics/physics_world.h"
 #include "weftforge/world/partition.h"
@@ -308,7 +309,7 @@ TEST_CASE("b60 measurement baseline", "[framework][b60]") {
   struct Ev{double cpu,wall,usr,sys; long minflt,niv,nvc; int mig;};
   std::vector<Ev> arms[5];
   std::size_t stall=0; double ident_max=0;
-  auto tv_ms=[](const timeval& t){
+  auto tv_ms=[](const auto& t){
     return double(t.tv_sec)*1000.0+double(t.tv_usec)/1000.0;};
   auto run_arm=[&](int arm)->Ev{
     rusage r0{}, r1{};
