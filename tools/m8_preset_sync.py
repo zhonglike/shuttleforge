@@ -37,6 +37,41 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v26, checks the v26 look (thirtieth
+cut, preview v28: horizon band cream callback --
+NEW sky_band_w window smoothstep(0,sky_band_desat_rise
+0.008,h)*(1-smoothstep(sky_band_desat_lo 0.055,
+sky_band_desat_hi 0.11,h)) after the saturation mix,
+col desaturated toward its lum by sky_band_desat_amp
+0.092 and darkened by sky_band_dark_amp 0.085 inside
+the window (true horizon line h<0.008 kept saturated,
+lum gradient above the band untouched); sun disc
+depth -- NEW refraction squash sun_refr_squash 1.18
+(disc/mu from sd_disc on a vertically stretched dir,
+oblate disc, glow stays circular), limb lift/exp/
+floor 0.14/0.85/0.48->0.08/1.15/0.44, disc glow
+colour (1.0,0.50,0.20) strength 0.55->0.95 exp
+3.40->5.00 (hot centre), vgrad extinction
+0.26->0.32, NEW lower-limb extinction
+sun_lower=clamp((SUN_DIR.y-dir.y)*
+sun_lower_extinct_scale 55.0,0,1), disc *=
+(1-sun_lower_extinct_amp 0.22*sun_lower^2) reddened
+toward fixed (1.0,0.72,0.55) ratios, glow mid/inner/
+core strengths 0.13/0.20/0.28->0.10/0.13/0.17 (ring
+r15-25 excess over core 16.4->7.7 lum, still brighter
+than the disc); mauve sea anisotropy -- detail_patch
+freq split sea_detail_patch_freq_x/z 0.07/0.26 (was
+isotropic sea_detail_patch_freq 0.16, patches
+x-elongated), detail freq var 0.45->0.62, amp var
+0.28->0.34, NEW slope detail freq mults
+sea_detail_freq_x_mult 1.55 / sea_detail_freq_z_mult
+0.58 on all three slope taps, face_patch freq split
+sea_face_patch_freq_x/z 0.18/0.38 (was isotropic
+sea_face_patch_freq 0.30), face normal soften
+0.46->0.42; pre-v26 defaults below name older drift
+by value, split-freq defaults inherit the old
+isotropic field) in BOTH sources against docs/reports/
+m8-m11-advance30-20261226/m8_sunset_preset_v26.json.
 With --preset-v25, checks the v25 look (twenty-ninth
 cut, preview v27: flat rose-grey sky vertical gradient
 -- zenith blend smoothstep(0.07,0.38)->NEW
@@ -603,7 +638,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 25 if "--preset-v25" in sys.argv else \
+    look_ver = 26 if "--preset-v26" in sys.argv else \
+        25 if "--preset-v25" in sys.argv else \
         24 if "--preset-v24" in sys.argv else \
         23 if "--preset-v23" in sys.argv else \
         22 if "--preset-v22" in sys.argv else \
@@ -629,7 +665,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -921,9 +957,37 @@ def main():
                        ("sea_detail_patch_freq", 0.0),
                        ("sea_detail_freq_var", 0.0),
                        ("sea_detail_amp_var", 0.0),
+                       # pre-v26: no horizon band desat/
+                       # dark window (amps/rise/lo/hi 0
+                       # held), circular disc (squash 1.0),
+                       # no lower-limb extinction (amp/
+                       # scale 0), isotropic slope detail
+                       # (freq mults 1.0); split patch
+                       # freqs inherit the old isotropic
+                       # field below
+                       ("sky_band_desat_rise", 0.0),
+                       ("sky_band_desat_lo", 0.0),
+                       ("sky_band_desat_hi", 0.0),
+                       ("sky_band_desat_amp", 0.0),
+                       ("sky_band_dark_amp", 0.0),
+                       ("sun_refr_squash", 1.0),
+                       ("sun_lower_extinct_amp", 0.0),
+                       ("sun_lower_extinct_scale", 0.0),
+                       ("sea_detail_freq_x_mult", 1.0),
+                       ("sea_detail_freq_z_mult", 1.0),
                        ("aces_shoulder_coeff", 2.43),
                        ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
+        # v26 split patch freqs: pre-v26 presets carry
+        # the isotropic field, inherit it for both axes
+        look.setdefault("sea_detail_patch_freq_x",
+                        look.get("sea_detail_patch_freq", 0.0))
+        look.setdefault("sea_detail_patch_freq_z",
+                        look.get("sea_detail_patch_freq", 0.0))
+        look.setdefault("sea_face_patch_freq_x",
+                        look.get("sea_face_patch_freq", 0.0))
+        look.setdefault("sea_face_patch_freq_z",
+                        look.get("sea_face_patch_freq", 0.0))
         for field in ("cloud_base_m", "cloud_top_m", "coverage",
                       "sun_elevation_deg", "sun_azimuth_deg",
                       "march_steps", "light_steps"):
@@ -1234,11 +1298,21 @@ def main():
             # carries sea_slope_detail_freq)
             check_all(
                 source,
-                ("sea_detail_patch_freq",
-                 "sea_detail_patch_freq"),
+                ("sea_detail_patch_freq_x",
+                 "sea_detail_patch_freq_z"),
                 rf"detail_patch = fbm\({vec}\(p\.x \* "
                 r"([\d.]+), 27\.0, p\.z \* ([\d.]+)\)",
                 text)
+            # v26 slope detail frequency anisotropy
+            # (defaults above name pre-v26 drift)
+            check_all(
+                source, ("sea_detail_freq_x_mult",),
+                r"detail_freq \* ([\d.]+), 13\.0",
+                text, min_count=3)
+            check_all(
+                source, ("sea_detail_freq_z_mult",),
+                r"detail_freq \* ([\d.]+)\)",
+                text, min_count=3)
             check_all(
                 source,
                 ("sea_slope_detail_freq",
@@ -1275,7 +1349,8 @@ def main():
                 min_count=2)
             check_all(
                 source,
-                ("sea_face_patch_freq", "sea_face_patch_freq"),
+                ("sea_face_patch_freq_x",
+                 "sea_face_patch_freq_z"),
                 rf"face_patch = fbm\({vec}\(p\.x \* "
                 r"([\d.]+), 17\.0, p\.z \* ([\d.]+)\)",
                 text)
@@ -1575,12 +1650,34 @@ def main():
                 source,
                 ("sun_disc_edge_lo", "sun_disc_edge_hi"),
                 r"sun_disc = smoothstep\(([\d.]+), "
-                r"([\d.]+), sd\);", text)
+                r"([\d.]+), sd_disc\);", text)
+            # v26 refraction squash + lower-limb
+            # extinction (defaults above name pre-v26
+            # drift by value)
+            check_all(
+                source, ("sun_refr_squash",),
+                rf"sun_refr_dir = normalize\({vec}\(dir\.x, "
+                r"SUN_DIR\.y \+ \(dir\.y - SUN_DIR\.y\) "
+                r"\* ([\d.]+), dir\.z\)\);", text)
+            check_all(
+                source, ("sun_lower_extinct_scale",),
+                r"sun_lower = clamp\(\(SUN_DIR\.y - "
+                r"dir\.y\) \* ([\d.]+), 0\.0, 1\.0\);",
+                text)
+            check_all(
+                source,
+                ("sun_lower_extinct_amp",
+                 "sun_lower_extinct_amp"),
+                rf"sun_disc_col = sun_disc_col \* "
+                rf"\(1\.0 - ([\d.]+) \* sun_lower \* "
+                rf"sun_lower\) \* mix\({vec}\(1\.0, 1\.0, "
+                rf"1\.0\), {vec}\(1\.0, 0\.72, 0\.55\), "
+                r"([\d.]+) \* sun_lower\);", text)
             # v25 sun_mu normalisation ref = edge_hi
             check_all(
                 source, ("sun_disc_edge_hi",),
                 r"sun_mu = sqrt\(clamp\(1\.0 - "
-                r"\(1\.0 - sd\) / \(1\.0 - ([\d.]+)\),",
+                r"\(1\.0 - sd_disc\) / \(1\.0 - ([\d.]+)\),",
                 text)
             check_vec3(
                 source, "sun_disc_edge_color",
@@ -1982,6 +2079,26 @@ def main():
                         r"col = col \* \(1\.0 - ([\d.]+) "
                         r"\* smoothstep\(([\d.]+), "
                         r"([\d.]+), h\)\);", text)
+                    # v26 horizon band desat/dark window
+                    # (defaults above name pre-v26 drift)
+                    check_all(
+                        source,
+                        ("sky_band_desat_rise",
+                         "sky_band_desat_lo",
+                         "sky_band_desat_hi"),
+                        r"sky_band_w = smoothstep\(0\.0, "
+                        r"([\d.]+), h\) \* \(1\.0 - "
+                        r"smoothstep\(([\d.]+), ([\d.]+), "
+                        r"h\)\);", text)
+                    check_all(
+                        source, ("sky_band_desat_amp",),
+                        rf"col = mix\({vec}\(sky_band_lum\), "
+                        r"col, 1\.0 - ([\d.]+) \* "
+                        r"sky_band_w\);", text)
+                    check_all(
+                        source, ("sky_band_dark_amp",),
+                        r"col = col \* \(1\.0 - ([\d.]+) "
+                        r"\* sky_band_w\);", text)
                     check_vec3(
                         source, "cloud_shadow_tint",
                         rf"cloud_temp_tint = mix\({vec}\("
