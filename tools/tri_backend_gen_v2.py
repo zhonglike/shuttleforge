@@ -241,13 +241,15 @@ vec3 sand_shade(vec3 p, float d, float t, vec3 v, float shadow) {
   float wind = fbm(vec3(sand_q.x * 0.22 + sand_q.y * 0.10 + wind_bend * 0.80 * 0.42, 31.0, (sand_q.y * 2.40 - sand_q.x * 0.55) * wind_fjit * wind_coarse_scale + wind_warp * 1.6 + wind_bend * 0.80), 2);
   float wind_fine = fbm(vec3(sand_q.x * 0.85 + sand_q.y * 0.35 + wind_bend * 0.80 * 0.54, 37.0, (sand_q.y * 6.50 - sand_q.x * 1.45) * wind_fjit * wind_coarse_scale + wind_warp * 3.0 + wind_bend * 0.80 * 1.62), 2);
   float wind_near = fbm(vec3(sand_q.x * 1.10 + sand_q.y * 0.45 + wind_bend * 0.80 * 0.72, 47.0, (sand_q.y * 9.50 - sand_q.x * 1.90) * wind_fjit * wind_dist_scale + wind_warp * 4.2 + wind_bend * 0.80 * 2.40), 2);
+  float sand_ripple_env_n = fbm(vec3(p.x * 0.35, 71.0, p.z * 0.05), 2);
+  float sand_ripple_env = mix(0.55, 1.82, sand_ripple_env_n);
   float wind_streak = (wind - 0.5) * mix(0.72, 0.10, wind_near_gate) + (wind_fine - 0.5) * 0.28 + (wind_near - 0.5) * 0.58 * wind_near_gate;
   float wind_fade = (1.0 - wet * 0.35) * clamp(1.15 - fp * 22.0, 0.35, 1.0);
-  albedo = albedo * (1.0 + wind_streak * 0.30 * wind_fade);
+  albedo = albedo * (1.0 + wind_streak * mix(0.35, 1.0, sand_ripple_env_n) * 0.30 * wind_fade);
   float ripple_ph = dot(sand_q, vec2(0.30, 2.4)) * wind_coarse_scale + fbm(vec3(p.x * 0.5, 2.0, p.z * 0.5), 2) * 4.0 + wind_bend * 0.80 * 1.80;
   float ripple_near_ph = dot(sand_q, vec2(0.90, 7.20)) * wind_dist_scale + fbm(vec3(p.x * 0.9, 3.0, p.z * 0.9), 2) * 5.0 + wind_bend * 0.80 * 2.60;
-  vec3 rn = vec3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.40, 1.0, grain_fade) * mix(1.0, 0.14, wind_near_gate);
-  rn = rn + vec3(cos(ripple_near_ph) * 0.018, 0.0, cos(ripple_near_ph) * 0.058) * (1.0 - wet) * mix(0.40, 1.0, grain_fade) * wind_near_gate * 0.72;
+  vec3 rn = vec3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.40, 1.0, grain_fade) * mix(1.0, 0.14, wind_near_gate) * sand_ripple_env;
+  rn = rn + vec3(cos(ripple_near_ph) * 0.018, 0.0, cos(ripple_near_ph) * 0.058) * (1.0 - wet) * mix(0.40, 1.0, grain_fade) * wind_near_gate * 0.72 * sand_ripple_env;
   rn = rn + vec3(wind_streak * 0.10, 0.0, wind_streak * 0.50) * wind_fade;
   vec3 n = normalize(mix(vec3(0.0, 1.0, 0.0), gn, grain_norm * (1.0 - wet * 0.72)) + rn);
   albedo = albedo * (1.0 - 0.48 * wet);
@@ -312,7 +314,7 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     float slope_nz = fbm(vec3(p.x * detail_freq * 1.55, 13.0, (p.z + 0.14) * detail_freq * 0.58), 2);
     float slope_amp = 2.3 * exp(-t * 0.016);
     slope_amp = slope_amp * mix(1.0 - 0.34, 1.0 + 0.34, detail_patch);
-    slope_amp = slope_amp * (1.0 + 0.70 * sea_near_w);
+    slope_amp = slope_amp * (1.0 + 0.42 * sea_near_w);
     n = normalize(n + vec3((slope_n0 - slope_nx) * slope_amp * 1.65, 0.0, (slope_n0 - slope_nz) * slope_amp));
     float slope_l0 = fbm(vec3(p.x * 0.45, 23.0, p.z * 0.45), 2);
     float slope_lx = fbm(vec3((p.x + 0.55) * 0.45, 23.0, p.z * 0.45), 2);
@@ -320,7 +322,7 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     float slope_lamp = 1.25 * exp(-t * 0.010);
     n = normalize(n + vec3((slope_l0 - slope_lx) * slope_lamp * 1.65, 0.0, (slope_l0 - slope_lz) * slope_lamp));
     n = normalize(mix(n, n_base, 0.42 * (1.0 - 0.45 * sea_near_w) * smoothstep(0.25, 0.75, face_patch)));
-    n = normalize(n + vec3((near_patch - near_patch_x) * 0.85, 0.0, (near_patch - near_patch_z) * 0.85) * sea_near_w);
+    n = normalize(n + vec3((near_patch - near_patch_x) * 0.40, 0.0, (near_patch - near_patch_z) * 0.40) * sea_near_w);
     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
     vec3 refl = reflect(dir, n);
     refl.y = abs(refl.y);
@@ -361,11 +363,11 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     face_sky = mix(vec3(face_lum), face_sky, 1.10 * (1.0 - 0.30 * sea_near_w));
     vec3 face_col = face_sky * (max(refl_lum, 0.24) / max(face_lum, 0.001)) * 1.26;
     face_lift = face_lift * mix(0.78, 1.0, face_fcurve) * (1.0 + (slope_n0 - 0.5) * 0.48);
-    face_lift = face_lift * mix(1.0, mix(0.92, 1.04, near_patch), sea_near_w);
+    face_lift = face_lift * mix(1.0, mix(0.95, 1.02, near_patch), sea_near_w);
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0));
     col = mix(col, face_col, clamp(face_lift, 0.0, 1.0)) + sss;
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w);
-    rough = rough * mix(1.0, mix(1.0 - 0.55, 1.0 + 0.55, near_patch), sea_near_w);
+    rough = rough * mix(1.0, mix(1.0 - 0.22, 1.0 + 0.55, near_patch), sea_near_w);
     col = col + SUN_COL * 8.5 * ggx(n, v, SUN_DIR, rough) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
     col = col + SUN_COL * 2.6 * ggx(n, v, SUN_DIR, rough * 4.4) *
@@ -620,6 +622,72 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v32 look pass (2026-12-26 thirty-fourth cut M8 part,
+# preset v30): (1) nearshore flat-bright mirror blocks
+# (v31 worsened flat-bright 0.56->0.89%, grad_dx
+# 8.77->9.28) -- patch roughness asymmetric: NEW
+# sea_near_patch_rough_lo_amp 0.22 low side (low patch
+# no longer sharpens into flat mirror), high side
+# sea_near_patch_rough_amp 0.55 kept; amplitude
+# callback sea_near_patch_normal_amp 0.85->0.40, face
+# 0.92/1.04->0.95/1.02, sea_near_slope_boost
+# 0.70->0.42 (patch scale 0.38/0.60 kept: 0.46/0.72
+# pattern flat 0.11 but central dark<110 15.5-15.9
+# FAIL t1/t2/t6, fine rough octave t4 flat unchanged
+# bright>=230 up, removed). Flat-bright blocks
+# 0.89->0.56%, nearshore grad_dx 9.282->8.707,
+# central 9.969->9.339, teal 0.19/0.09->0.10/0.06,
+# dark<110 14.49->14.56; bright>=230 5.623->6.364%
+# and bright>=210 10.24->11.05% worse disclosed,
+# mirror/teal bands between rocks remain.
+# (2) sand topographic bands -- NEW ripple amplitude
+# spatial envelope sand_ripple_env_n=fbm(p.x*
+# sand_ripple_env_freq_x 0.35, 71, p.z*
+# sand_ripple_env_freq_z 0.05) anisotropic along-crest,
+# sand_ripple_env=mix(sand_ripple_env_lo 0.55,
+# sand_ripple_env_hi 1.82, env_n) multiplies both
+# ripple normals; wind streak albedo scaled by
+# mix(sand_wind_env_floor 0.35,1,env_n). Mean<1
+# envelopes raised row-mean ratio (t1-t5 0.021-0.024),
+# mean>1 patchy envelope: col-mean variance ratio
+# 0.1902->0.1870, row-mean ratio 0.0173->0.0182
+# slightly worse disclosed, lum_std 20.94->21.20,
+# grad dx/dy 8.908/13.792->8.902/13.795, sand cream
+# 1.45->1.59; bands still wavy/topographic.
+# (3) cloud soft-slab base-dark/top-light seam -- NEW
+# single vertical coordinate cloud_vert_w=smoothstep(
+# cloud_vert_lo 0.04, cloud_base_dark_height 0.80, hf)
+# drives BOTH ambient base-dark mix(cloud_base_dark_
+# factor 0.62,1,cloud_vert_w) (was mix(0.48,1,
+# smoothstep(0,0.52,hf)), ramp ended before top gate
+# opened) and hf gradient 1+cloud_hf_grad_amp 0.34*
+# (cloud_vert_w-cloud_hf_grad_center 0.32)*
+# cloud_inner_w*(0.35+0.65*cloud_lt_sharp) (was linear
+# in hf, kinked ends); cloud_top gate 0.45/0.85->
+# 0.38/0.88 wider overlap, cloud_mottle_amp
+# 1.30->1.38. Rows0-179 mean lum 118.14->118.45,
+# dark<90 35.86->35.42%, dark<110 52.87->52.83,
+# gradient 2.598->2.587, rows0-179 grad dx/dy
+# 2.084/2.127->2.067/2.111, lavender 0.00; slab still
+# a flat dark warm-grey soft plate, no cumulus relief.
+# Gates (1080 Vulkan llvmpipe vs v31): cream
+# 10.08->10.22 (<=12), lavender 0.00 (<0.5), gradient
+# 2.587 (>=2.4), teal nearshore 0.10 central 0.06
+# (<1), dark<110 central 14.56 (<=15). Trials t1-t11
+# (t1 flat 0.11 dark 15.70 FAIL; t3 gates pass flat
+# 0.78 grad 8.997; t8 flat 0.56 grad 9.195; t9 slope
+# 0.42 flat 0.56 grad 8.707; t10 rough boost 1.60
+# bright>=230 6.771 rejected, cloud mottle kept;
+# t11 FINAL rendered into v32/). 7 new preset fields,
+# sync --preset-v30 zero drift tri+Metal, older
+# presets name drift by value, no NOT_FOUND/None.
+# glslangValidator vert+frag + spirv-val pass,
+# OpenGL vert+frag glslangValidator pass not
+# rendered. Still NOT photo-real; owner judges v32,
+# 4K not rendered. MSL/WGSL generated text only
+# NOT_VERIFIED, native Shader.metal synced as text
+# not compiled, real GPU NOT_VERIFIED.
+# Metrics advance34 m8_v32_metrics.json.
 # v31 look pass (2026-12-26 thirty-third cut M8 part,
 # preset v29): (1) top cloud soft-slab flat-dark
 # interior -- NEW in-march inner lighting gradient:
@@ -1883,12 +1951,13 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       float lt = light_transmittance(p);
       float cloud_lt_sharp = pow(lt, 1.08);
       float hf = clamp((p.y - SLAB_LO) / (SLAB_HI - SLAB_LO), 0.0, 1.0);
-      float cloud_top_w = smoothstep(0.45, 0.85, hf);
+      float cloud_top_w = smoothstep(0.38, 0.88, hf);
+      float cloud_vert_w = smoothstep(0.04, 0.80, hf);
       vec3 ambient = mix(vec3(0.065, 0.062, 0.075), vec3(0.365, 0.355, 0.385), hf);
       float ao = exp(-dens * 2.0);
       ambient = ambient * (0.18 + 0.82 * ao);
       ambient = ambient * (1.0 + 0.55 * cloud_top_w * (1.0 - ao));
-      ambient = ambient * mix(0.48, 1.0, smoothstep(0.0, 0.52, hf));
+      ambient = ambient * mix(0.62, 1.0, cloud_vert_w);
       vec3 sun_tint = mix(vec3(0.80, 0.46, 0.30), vec3(0.99, 0.73, 0.54), hf);
       float powder = 1.0 - exp(-dens * dt * 0.10);
       vec3 direct = sun_tint * 2.02 * cloud_lt_sharp * phase * mix(0.35, 1.0, powder);
@@ -1897,8 +1966,8 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       vec3 lit = direct + cloud_top_lit + cloud_bounce + ambient * (0.50 + 0.50 * cloud_lt_sharp);
       float cloud_mottle = fbm(vec3(p.x * 0.018, p.y * 0.008, p.z * 0.018) + vec3(53.0), 2);
       float cloud_inner_w = clamp(dens * 0.85, 0.0, 1.0) * (0.45 + 0.55 * cloud_top_w);
-      lit = lit * (1.0 + (cloud_mottle - 0.39) * 1.30 * cloud_inner_w);
-      lit = lit * (1.0 + 0.30 * (hf - 0.18) * cloud_inner_w * (0.35 + 0.65 * cloud_lt_sharp));
+      lit = lit * (1.0 + (cloud_mottle - 0.39) * 1.38 * cloud_inner_w);
+      lit = lit * (1.0 + 0.34 * (cloud_vert_w - 0.32) * cloud_inner_w * (0.35 + 0.65 * cloud_lt_sharp));
       vec3 cloud_temp_tint = mix(vec3(0.995, 1.00, 1.008), vec3(1.010, 1.00, 0.990), lt);
       lit = lit * cloud_temp_tint;
       float haze = 1.0 - exp(-t * 0.00032);
