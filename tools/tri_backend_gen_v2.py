@@ -435,6 +435,14 @@ PATCHES = [
      "vec3<f32>(0.30, 0.19, 0.20),\n                        vec3<f32>(0.34, 0.38, 0.50)"),
     # saturation 1.22 -> 1.08
     ("col, 1.22)", "col, 1.08)"),
+    # v8 (preset v6): ACES shoulder 2.43->2.58, exposure stays 1.02.
+    # Cream rim sits at ACES input x~0.5 (not deep shoulder), so this
+    # only trims the peak a few lum; simulated on v7 pixels it beats
+    # an exposure cut (cream p99 -4.0, whole mean -2.0, sand -1.2 vs
+    # exposure 0.97: cream mean similar, sand -3.1). Identity patch
+    # below pins the preset aces_exposure literal in all dialects.
+    ("(x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)", "(x * (2.51 * x + 0.03)) / (x * (2.58 * x + 0.59) + 0.14)"),
+    ("aces(col * 1.02)", "aces(col * 1.02)"),
     ("h += 0.03 * sin(dot(p, vec2(-1.4, 2.6)) + 2.3);",
      "h += 0.03 * sin(dot(p, vec2(-1.4, 2.6)) + 2.3); h += 0.045 * sin(dot(p, vec2(0.83, -0.47)) + 0.9); h += 0.02 * sin(dot(p, vec2(-2.9, 1.1)) + 5.2);"),
     ("h += 0.03 * sin(dot(p, vec2<f32>(-1.4, 2.6)) + 2.3);",
@@ -474,6 +482,16 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v8 look pass (2026-12-25 tenth cut, preset v6): high-frequency
+# edge-erosion layer in cloud_density -- fbm at 0.062/0.088
+# (~16m/11m cells, ~3x the centred erosion freq), coeff 1.55,
+# gated by a density band (rise -0.22->0.12, fall 0.50->1.05)
+# so it only breaks the fringe: cloud interior and clear sky
+# tend to zero weight, no whole-cloud noise. Centre 0.44 gives
+# a slight net
+# carve. Cheap density (light/shadow) unchanged, as with billow.
+# ACES shoulder 2.43->2.58 via PATCHES (see there). Cloud
+# composition/colour params unchanged from preset v5.
 # v7 look pass (2026-12-25 ninth cut, preset v5): lower-edge
 # cream pressed (base dark 0.52->0.40/height 0.45->0.52, ambient
 # base + sun tint base deepened), billow freq 0.0026->0.0034,
@@ -531,6 +549,9 @@ float cloud_density(vec3 p) {
   dens = dens + (billow2 - 0.45) * 0.70 * hf;
   float ero = fbm(vec3(p.x * 0.021, p.y * 0.031, p.z * 0.021) + vec3(7.0), 2);
   dens = dens - (ero - 0.5) * (0.30 + 1.0 * hf);
+  float edge_band = smoothstep(-0.22, 0.12, dens) * (1.0 - smoothstep(0.50, 1.05, dens));
+  float edge_n = fbm(vec3(p.x * 0.062, p.y * 0.088, p.z * 0.062) + vec3(17.0), 2);
+  dens = dens - (edge_n - 0.44) * 1.55 * edge_band;
   dens = clamp(dens, 0.0, 1.3);
   float base_flat = smoothstep(-0.01, 0.025, hf + (shape - 0.55) * 0.14);
   float top_fade = 1.0 - smoothstep(0.82, 1.05, hf);
