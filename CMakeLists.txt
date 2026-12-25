@@ -1427,6 +1427,57 @@ if(WF_BUILD_TESTS)
       PRIVATE weftforge_aicl Threads::Threads)
     wf_apply_warnings(aicl_text_sequence_diff_cross_demo)
   endif()
+  # advance36 test likewise carries its own main
+  # (pure data/text layer, no threads of its own).
+  add_executable(weftforge_advance36_tests
+    tests/test_m8_m11_advance36.cpp)
+  target_include_directories(weftforge_advance36_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance36_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance36_tests)
+  add_test(NAME weftforge_advance36_tests
+    COMMAND weftforge_advance36_tests)
+  # advance36 demo tools (header-only data layer; the
+  # M9 demo runs a real ffmpeg encode, the AICL demo
+  # links the vendored runtime when enabled).
+  add_executable(m9_rotate2_fresh_encode_demo
+    tools/m9_rotate2_fresh_encode_demo.cpp)
+  target_include_directories(m9_rotate2_fresh_encode_demo
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m9_rotate2_fresh_encode_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(m9_rotate2_fresh_encode_demo)
+  add_executable(m10_multi3_cross_fullchain_demo
+    tools/m10_multi3_cross_fullchain_demo.cpp)
+  target_include_directories(
+    m10_multi3_cross_fullchain_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(
+    m10_multi3_cross_fullchain_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(
+    m10_multi3_cross_fullchain_demo)
+  add_executable(m11_full_verify_console_merged_report_demo
+    tools/m11_full_verify_console_merged_report_demo.cpp)
+  target_include_directories(
+    m11_full_verify_console_merged_report_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(
+    m11_full_verify_console_merged_report_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(
+    m11_full_verify_console_merged_report_demo)
+  if(WF_ENABLE_AICL)
+    add_executable(aicl_cross_event_text_merge_demo
+      tools/aicl_cross_event_text_merge_demo.cpp)
+    target_include_directories(
+      aicl_cross_event_text_merge_demo
+      PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(aicl_cross_event_text_merge_demo
+      PRIVATE weftforge_aicl Threads::Threads)
+    wf_apply_warnings(aicl_cross_event_text_merge_demo)
+  endif()
   # WF-M5-003 design-phase benchmark candidates (benchmarks/) are
   # compiled into tests and bench only, never into runtime libraries.
   target_include_directories(weftforge_tests PRIVATE ${CMAKE_SOURCE_DIR})
