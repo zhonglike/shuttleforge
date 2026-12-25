@@ -8,9 +8,10 @@ one full render per frame with the U_TIME time uniform
 (push constant) advancing at 24fps: wave phase and cloud
 drift move because the shader re-evaluates, NOT because a
 still is panned/cropped (that was the eleventh-cut beach
-content, disclosed there). Camera is static; complexity
-comes from water/cloud motion only, so it is lower than
-the pan-crop content -- measured and reported, not hidden.
+content, disclosed there). Thirteenth cut: camera also
+moves from U_TIME (yaw pan +-0.06rad, lateral sway, 2.2m
+dolly-in, zero at t=0) so complexity includes true camera
+motion over re-evaluated geometry -- measured, not hidden.
 
 The shader dir must contain tri_vulkan.{vert,frag}.spv
 generated at the SAME resolution (res is baked into the
@@ -96,7 +97,8 @@ def finalize(out, w, h):
         fh.write(
             "source=per-frame true re-render, tri Vulkan shader "
             "(llvmpipe software) U_TIME push constant advancing "
-            "at 24fps (wave phase + cloud drift); static camera; "
+            "at 24fps (wave phase + cloud drift + camera yaw pan/"
+            "sway/dolly-in from U_TIME, zero at t=0); "
             "NOT pan-crop of a still\n"
             f"size={w}x{h} frames={FRAMES} fps=24 "
             f"complexity_min={min(complexity):.4f} "
