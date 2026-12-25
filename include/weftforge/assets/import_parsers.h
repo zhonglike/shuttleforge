@@ -615,14 +615,28 @@ inline bool accessor_span(const AccessorInfo& a,
     add_err(rep, "ByteStrideTooSmall", what);
     return false;
   }
-  __uint128_t need = a.count == 0
-                         ? 0
-                         : static_cast<__uint128_t>(a.byte_offset) +
-                               static_cast<__uint128_t>(stride) *
-                                   (a.count - 1) +
-                               elem;
-  if (need > v.byte_length ||
-      v.byte_offset + v.byte_length > b.data.size()) {
+  // Portable overflow-safe form of
+  //   need = byte_offset + stride * (count - 1) + elem
+  //   need > byte_length
+  // (MSVC has no __uint128_t): spend byte_length as a budget,
+  // checking the multiplication by division before forming it.
+  bool need_exceeds = false;
+  if (a.count != 0) {
+    std::uint64_t budget = v.byte_length;
+    if (a.byte_offset > budget) {
+      need_exceeds = true;
+    } else {
+      budget -= a.byte_offset;
+      if (stride != 0 && (a.count - 1) > budget / stride) {
+        need_exceeds = true;
+      } else {
+        budget -= stride * (a.count - 1);
+        need_exceeds = elem > budget;
+      }
+    }
+  }
+  if (need_exceeds || v.byte_offset > b.data.size() ||
+      v.byte_length > b.data.size() - v.byte_offset) {
     add_err(rep, "AccessorOutOfRange",
             std::string(what) + " count " + std::to_string(a.count) +
                 " exceeds bufferView/buffer bytes");
