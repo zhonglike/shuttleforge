@@ -27,6 +27,16 @@ shallow water, rock centres/radii) in BOTH
 tools/tri_backend_gen_v2.py and native Metal
 Shader.metal against docs/reports/
 m8-m11-advance7-20261225/m8_sunset_preset_v3.json.
+With --preset-v5, checks the v5 look (ninth cut:
+lower-edge cream pressed further, billow/erosion detail
+frequencies up; new fields cloud_billow_freq/_y,
+cloud_billow2_freq_mult, cloud_erosion_freq/_y, defaulted
+to the pre-v5 literals 0.0026/0.0042/2.7/0.016/0.024
+when checking v3/v4 so their drift vs current sources
+is named by value) in BOTH sources against
+docs/reports/m8-m11-advance9-20261225/
+m8_sunset_preset_v5.json; sky/cirrus checks apply to
+look_ver>=4.
 Composition fields are unchanged from v1 in both
 presets, so the v1 checks still apply. MSL is checked
 as text only here; it is not compiled on this VM.
@@ -149,14 +159,17 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 4 if "--preset-v4" in sys.argv else \
+    look_ver = 5 if "--preset-v5" in sys.argv else \
+        4 if "--preset-v4" in sys.argv else \
         3 if "--preset-v3" in sys.argv else \
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
-        if look_ver == 4:
+        if look_ver >= 4:
+            adv = 8 if look_ver == 4 else 9
             look = json.loads((ROOT / "docs/reports/"
-                               "m8-m11-advance8-20261225/"
-                               "m8_sunset_preset_v4.json").read_text())
+                               f"m8-m11-advance{adv}-20261225/"
+                               f"m8_sunset_preset_v{look_ver}.json"
+                               ).read_text())
             look_sources = (("tri_gen_v2", gen, "vec3"),
                             ("shader_metal", metal, "float3"))
         elif look_ver == 3:
@@ -170,6 +183,12 @@ def main():
                                "m8-m11-advance6-20261225/"
                                "m8_sunset_preset_v2.json").read_text())
             look_sources = (("tri_gen_v2", gen, "vec3"),)
+        for _f, _d in (("cloud_billow_freq", 0.0026),
+                       ("cloud_billow_freq_y", 0.0042),
+                       ("cloud_billow2_freq_mult", 2.7),
+                       ("cloud_erosion_freq", 0.016),
+                       ("cloud_erosion_freq_y", 0.024)):
+            look.setdefault(_f, _d)
         for field in ("cloud_base_m", "cloud_top_m", "coverage",
                       "sun_elevation_deg", "sun_azimuth_deg",
                       "march_steps", "light_steps"):
@@ -293,18 +312,35 @@ def main():
                           min_count=2)
                 check_all(
                     source,
-                    ("cloud_billow_remap_lo",
+                    ("cloud_billow_freq", "cloud_billow_freq_y",
+                     "cloud_billow_freq"),
+                    rf"bq = {vec}\(p\.x \* ([\d.]+), p\.y \* "
+                    r"([\d.]+), p\.z \* ([\d.]+)\);", text)
+                check_all(
+                    source,
+                    ("cloud_billow_freq",
+                     "cloud_billow_remap_lo",
                      "cloud_billow_remap_scale"),
                     r"billow = clamp\(\(worley3\(bq \+ FIELD_OFF "
-                    r"\* 0\.0026(?:, U)?\) - ([\d.]+)\) \* "
+                    r"\* ([\d.]+)(?:, U)?\) - ([\d.]+)\) \* "
                     r"([\d.]+), 0\.0, 1\.0\);", text)
                 check_all(
                     source,
-                    ("cloud_billow2_remap_lo",
+                    ("cloud_billow2_freq_mult",
+                     "cloud_billow2_remap_lo",
                      "cloud_billow2_remap_scale"),
-                    rf"billow2 = clamp\(\(worley3\(bq \* 2\.7 "
-                    rf"\+ {vec}\(5\.0\)(?:, U)?\) - ([\d.]+)\) "
-                    r"\* ([\d.]+), 0\.0, 1\.0\);", text)
+                    rf"billow2 = clamp\(\(worley3\(bq \* "
+                    rf"([\d.]+) \+ {vec}\(5\.0\)(?:, U)?\) - "
+                    r"([\d.]+)\) \* ([\d.]+), 0\.0, 1\.0\);",
+                    text)
+                check_all(
+                    source,
+                    ("cloud_erosion_freq",
+                     "cloud_erosion_freq_y",
+                     "cloud_erosion_freq"),
+                    rf"ero = fbm\({vec}\(p\.x \* ([\d.]+), "
+                    r"p\.y \* ([\d.]+), p\.z \* ([\d.]+)\)",
+                    text)
                 check_all(
                     source,
                     ("cloud_billow_center",
@@ -337,7 +373,7 @@ def main():
                      "cloud_base_dark_height"),
                     r"ambient = ambient \* mix\(([\d.]+), 1\.0, "
                     r"smoothstep\(0\.0, ([\d.]+), hf\)\);", text)
-                if look_ver == 4:
+                if look_ver >= 4:
                     check_vec3(
                         source, "sky_horizon",
                         rf"col = mix\({vec}\(([\d.]+), ([\d.]+), "
