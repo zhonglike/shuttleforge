@@ -309,12 +309,17 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     float near_patch_z = fbm(vec3(p.x * 0.38, 59.0, (p.z + 0.35) * 0.60), 2);
     float detail_patch = fbm(vec3(p.x * 0.07, 27.0, p.z * 0.26), 2);
     float detail_freq = 2.30 * mix(1.0 - 0.62, 1.0 + 0.62, detail_patch);
-    float slope_n0 = fbm(vec3(p.x * detail_freq * 1.55, 13.0, p.z * detail_freq * 0.58), 2);
-    float slope_nx = fbm(vec3((p.x + 0.14) * detail_freq * 1.55, 13.0, p.z * detail_freq * 0.58), 2);
-    float slope_nz = fbm(vec3(p.x * detail_freq * 1.55, 13.0, (p.z + 0.14) * detail_freq * 0.58), 2);
+    float ridge_warp_x = fbm(vec3(p.x * 0.13, 83.0, p.z * 0.13), 2);
+    float ridge_warp_z = fbm(vec3(p.x * 0.13, 89.0, p.z * 0.13), 2);
+    vec2 ridge_p = p.xz + vec2(ridge_warp_x - 0.5, ridge_warp_z - 0.5) * 2.0 * sea_near_w;
+    detail_freq = detail_freq * mix(1.0, 1.18, sea_near_w);
+    float slope_n0 = fbm(vec3(ridge_p.x * detail_freq * 1.55, 13.0, ridge_p.y * detail_freq * 0.58), 2);
+    float slope_nx = fbm(vec3((ridge_p.x + 0.14) * detail_freq * 1.55, 13.0, ridge_p.y * detail_freq * 0.58), 2);
+    float slope_nz = fbm(vec3(ridge_p.x * detail_freq * 1.55, 13.0, (ridge_p.y + 0.14) * detail_freq * 0.58), 2);
     float slope_amp = 2.3 * exp(-t * 0.016);
     slope_amp = slope_amp * mix(1.0 - 0.34, 1.0 + 0.34, detail_patch);
     slope_amp = slope_amp * (1.0 + 0.42 * sea_near_w);
+    slope_amp = slope_amp * mix(1.0, 0.82, sea_near_w);
     n = normalize(n + vec3((slope_n0 - slope_nx) * slope_amp * 1.65, 0.0, (slope_n0 - slope_nz) * slope_amp));
     float slope_l0 = fbm(vec3(p.x * 0.45, 23.0, p.z * 0.45), 2);
     float slope_lx = fbm(vec3((p.x + 0.55) * 0.45, 23.0, p.z * 0.45), 2);
@@ -625,6 +630,85 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v34 look pass (2026-12-26 thirty-sixth cut M8 part,
+# preset v32): (1) nearshore mirror geometric patches
+# -- normal-field spatial frequency / ridge-direction
+# perturbation: NEW ridge domain warp ridge_p=p.xz+
+# vec2(fbm(p*sea_ridge_warp_freq 0.13, seed 83)-0.5,
+# fbm(0.13, seed 89)-0.5)*sea_ridge_warp_amp_m 2.0*
+# sea_near_w feeds the slope-detail taps only (low-
+# freq slope layer unwarped: t1 both-layer warp +
+# freq 1.35 flat 0.33 but dark<110 15.49 FAIL, t3
+# warp-only dark 15.65/teal 0.27 FAIL, t6 warp 2.6/
+# freq 1.26 dark 15.11 flat 0.67 FAIL), detail_freq
+# *= mix(1, sea_near_detail_freq_mult 1.18,
+# sea_near_w), slope_amp *= mix(1,
+# sea_near_slope_amp_scale 0.82, sea_near_w) (higher
+# spatial frequency, tilt variance held). Flat-bright
+# blocks 0.56->0.33%, teal nearshore/central
+# 0.10/0.06->0.03/0.01, nearshore grad_dx
+# 8.513->9.042, central 9.144->9.765, bright>=210
+# 9.93->9.67; bright>=230 5.647->5.704% and dark
+# 14.56->14.70 slightly worse disclosed. White
+# mirror slabs + teal crest band between rocks still
+# plainly visible, geometry broken finer not cured.
+# (2) cloud soft-plate cumulus-tower prototype --
+# density vertical gradient + tower-top erosion: NEW
+# tower_core=smoothstep(cloud_tower_core_lo 0.58,
+# cloud_tower_core_hi 0.76, tower) on the existing
+# tower column, dens += tower_core*
+# cloud_tower_lift_amp 0.65*smoothstep(cloud_tower_
+# hf_lo 0.08, cloud_tower_hf_hi 0.55, hf), dens *=
+# mix(cloud_vert_grad_lo 0.88, cloud_vert_grad_hi
+# 0.74, hf) (base-heavy gradient, overall thinner:
+# t1/t2 gradient 1.08->0.82/0.75 + lift darkened
+# rows0-179 dark<90 to 38.46/37.74 FAIL direction),
+# tower-top erosion dens -= max(top_ero-
+# cloud_top_ero_center 0.40,0)*cloud_top_ero_amp
+# 1.40*smoothstep(cloud_top_ero_hf_lo 0.45,
+# cloud_top_ero_hf_hi 0.85,hf)*(1-
+# cloud_top_ero_core_keep 0.65*tower_core),
+# top_ero=fbm(p*cloud_top_ero_freq 0.009, seed 41)
+# (cores survive, between-tower tops notched).
+# Rows0-179 dark<90 35.59->24.48%, mean lum
+# 118.27->125.04, lum_std 40.39->39.81, grad dx
+# 2.062->2.453 dy 2.105->2.488, top-third gradient
+# 2.584->2.850, lavender 0.00; cream rows0-179
+# 7.74->8.29% worse disclosed (thinner slab, more
+# lit rim). Slab still reads as a dark warm-grey
+# plate on the right with a pale lens/hole upper
+# left; tower columns not readable as cumulus
+# towers from below -- prototype only.
+# (3) horizon thin bright orange line softened --
+# sky_horizon (1.10,0.415,0.205)->(0.88,0.42,0.27)
+# (dimmer, less saturated), sky_horizon_band_hi
+# 0.011->0.014, sky_haze_add_strength 0.24->0.14,
+# sky_band_desat_rise 0.008->0.004 (desat window
+# reaches nearer the line; t7 wider band_hi 0.020 +
+# (0.96,0.43,0.26) spread orange upward, row470
+# R-B 47.5 vs v33 36.7, rejected for t9 narrower/
+# dimmer). Off-sun row-mean R-B max |dy| rows
+# 455-514 45.20->25.87, row480 R-B 73.9->55.2,
+# horizon band cream 41.21->28.50%, band mean RGB
+# (213.25,193.31,180.97)->(209.84,190.00,179.11),
+# sky cream 6.85->5.86. Thin peach line still
+# visible at the sea horizon, softer not gone.
+# Gates (1080 Vulkan llvmpipe vs v33): cream
+# 9.89->8.94 (<=12), lavender 0.00 (<0.5), gradient
+# 2.850 (>=2.4), teal nearshore 0.03 central 0.01
+# (<1), dark<110 central 14.70 (<=15). Trials
+# t1-t9 (t8 erosion gentler cream-top 8.14 but
+# dark<90 27.45/gradient 2.784 worse than t7,
+# rejected; t9 FINAL). 15 new preset fields, sync
+# --preset-v32 zero drift tri+Metal, older presets
+# name drift by value, no NOT_FOUND/None. glslang-
+# Validator vert+frag + spirv-val pass, OpenGL
+# vert+frag glslangValidator pass not rendered.
+# Still NOT photo-real; owner judges v34, 4K not
+# rendered. MSL/WGSL generated text only
+# NOT_VERIFIED, native Shader.metal synced as text
+# not compiled, real GPU NOT_VERIFIED.
+# Metrics advance36 m8_v34_metrics.json.
 # v33 look pass (2026-12-26 thirty-fifth cut M8 part,
 # preset v31): (1) nearshore white mirror patches --
 # specular energy normalization: NEW rough floor
@@ -1924,6 +2008,11 @@ float cloud_density(vec3 p) {
   dens = dens + (billow2 - 0.45) * 0.70 * hf;
   float tower = fbm(vec3(p.x * 0.0019, 43.0, p.z * 0.0019), 2);
   dens = dens + (tower - 0.50) * 0.90 * smoothstep(0.08, 0.55, hf);
+  float tower_core = smoothstep(0.58, 0.76, tower);
+  dens = dens + tower_core * 0.65 * smoothstep(0.08, 0.55, hf);
+  dens = dens * mix(0.88, 0.74, hf);
+  float top_ero = fbm(vec3(p.x * 0.009, p.y * 0.009, p.z * 0.009) + vec3(41.0), 2);
+  dens = dens - max(top_ero - 0.40, 0.0) * 1.40 * smoothstep(0.45, 0.85, hf) * (1.0 - 0.65 * tower_core);
   float ero = fbm(vec3(p.x * 0.021, p.y * 0.021, p.z * 0.021) + vec3(7.0), 2);
   dens = dens - (ero - 0.5) * (0.30 + 1.0 * hf);
   float edge_band = smoothstep(-0.22, 0.12, dens) * (1.0 - smoothstep(0.50, 1.05, dens));
@@ -1952,16 +2041,16 @@ float cloud_density_cheap(vec3 p) {
 SKY_MARCH_GLSL = r"""
 vec3 sky_color(vec3 dir) {
   float h = clamp(dir.y, 0.0, 1.0);
-  vec3 col = mix(vec3(1.10, 0.415, 0.205), vec3(0.537, 0.368, 0.320),
-                 smoothstep(0.0, 0.011, h));
+  vec3 col = mix(vec3(0.88, 0.42, 0.27), vec3(0.537, 0.368, 0.320),
+                 smoothstep(0.0, 0.014, h));
   col = mix(col, vec3(0.488, 0.346, 0.312), smoothstep(0.034, 0.070, h));
   col = mix(col, vec3(0.215, 0.205, 0.280), smoothstep(0.065, 0.34, h));
   float haze_var = fbm(vec3(dir.x * 6.0, dir.y * 22.0, dir.z * 6.0), 2);
   col = col * (0.92 + 0.16 * haze_var * (1.0 - smoothstep(0.0, 0.25, h)));
-  col = col + vec3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.24;
+  col = col + vec3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.14;
   float sky_lum = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(sky_lum), col, mix(1.0, 0.87, smoothstep(0.010, 0.080, h)));
-  float sky_band_w = smoothstep(0.0, 0.008, h) * (1.0 - smoothstep(0.055, 0.11, h));
+  float sky_band_w = smoothstep(0.0, 0.004, h) * (1.0 - smoothstep(0.055, 0.11, h));
   float sky_band_lum = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(sky_band_lum), col, 1.0 - 0.085 * sky_band_w);
   col = col * (1.0 - 0.085 * sky_band_w);
