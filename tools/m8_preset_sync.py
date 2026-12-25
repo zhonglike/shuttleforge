@@ -37,6 +37,43 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v27, checks the v27 look (thirty-first
+cut M8 part, preview v29: nearshore glass mauve --
+NEW sea_near_w=1-smoothstep(sea_near_gate_lo_m 35,
+sea_near_gate_hi_m 90,t) gates slope detail amp
+*(1+sea_near_slope_boost 0.45*w), face normal soften
+*(1-sea_near_soften_cut 0.45*w), refl_desat +=
+sea_near_desat_boost 0.16*w, face chroma
+*(1-sea_near_face_chroma_cut 0.30*w), glitter rough
+*(1+sea_near_rough_boost 0.72*w); nearshore sat
+0.086->0.078, grad_dx 6.09->8.77, teal 0.02->0.10;
+sun moat ring -- disc feather edge_lo 0.99983->
+0.99993 (dark limb colour no longer spreads to
+r~21px), NEW moat fill sun_moat_w=1-smoothstep(
+sun_moat_fall_lo 0.62,sun_moat_fall_hi 0.92,sun_mu),
+disc += sun_moat_fill_color (1.0,0.55,0.24)*
+sun_moat_fill_amp 0.82*w, disc strength 3.60->5.15,
+limb floor 0.44->0.76, edge colour (0.97,0.13,0.03),
+disc glow 1.60/exp3.60, vgrad 0.32->0.24, lower
+extinct 0.22->0.13, rim feather 0.38->0.30, aureole
+wide/mid/inner/core 0.050/0.040/0.038/0.06; annuli
+r0-4..r45-80 monotone bar +0.11 plateau, ring-core
++7.7->-7.19, moat +11.48->+0.11; cloud soft-slab
+black top -- frame-top slab seen from below, NEW
+cloud_top_w=smoothstep(cloud_top_gate_lo 0.45,
+cloud_top_gate_hi 0.85,hf), ambient
+*(1+cloud_top_ambient_lift 0.55*w*(1-ao)), NEW
+cloud_top_lit=sun_tint*cloud_top_lit_amp 0.34*w*
+(cloud_top_lit_lt_floor 0.35+0.65*lt)*powder-mix,
+NEW shadow bounce cloud_bounce=cloud_bounce_color
+(0.55,0.42,0.34)*cloud_bounce_amp 0.06*(1-lt)*(1-w),
+ambient base (0.065,0.062,0.075), ambient top
+(0.365,0.355,0.385), base dark 0.40->0.48; rows0-179
+dark<90 53.39->40.70%, gradient 2.776->2.572,
+lavender 0.09->0.00; pre-v27 defaults below name
+older drift by value) in BOTH sources against docs/
+reports/m8-m11-advance31-20261226/
+m8_sunset_preset_v27.json.
 With --preset-v26, checks the v26 look (thirtieth
 cut, preview v28: horizon band cream callback --
 NEW sky_band_w window smoothstep(0,sky_band_desat_rise
@@ -638,7 +675,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 26 if "--preset-v26" in sys.argv else \
+    look_ver = 27 if "--preset-v27" in sys.argv else \
+        26 if "--preset-v26" in sys.argv else \
         25 if "--preset-v25" in sys.argv else \
         24 if "--preset-v24" in sys.argv else \
         23 if "--preset-v23" in sys.argv else \
@@ -665,7 +703,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -975,6 +1013,29 @@ def main():
                        ("sun_lower_extinct_scale", 0.0),
                        ("sea_detail_freq_x_mult", 1.0),
                        ("sea_detail_freq_z_mult", 1.0),
+                       # pre-v27: no nearshore gate/boosts
+                       # (gate/boost/cut 0 held), no sun
+                       # moat fill (fall/amp 0, colour
+                       # black), no cloud top gate/lift/
+                       # lit/bounce (0/black held)
+                       ("sea_near_gate_lo_m", 0.0),
+                       ("sea_near_gate_hi_m", 0.0),
+                       ("sea_near_slope_boost", 0.0),
+                       ("sea_near_soften_cut", 0.0),
+                       ("sea_near_desat_boost", 0.0),
+                       ("sea_near_face_chroma_cut", 0.0),
+                       ("sea_near_rough_boost", 0.0),
+                       ("sun_moat_fall_lo", 0.0),
+                       ("sun_moat_fall_hi", 0.0),
+                       ("sun_moat_fill_amp", 0.0),
+                       ("sun_moat_fill_color", (0.0, 0.0, 0.0)),
+                       ("cloud_top_gate_lo", 0.0),
+                       ("cloud_top_gate_hi", 0.0),
+                       ("cloud_top_ambient_lift", 0.0),
+                       ("cloud_top_lit_amp", 0.0),
+                       ("cloud_top_lit_lt_floor", 0.0),
+                       ("cloud_bounce_color", (0.0, 0.0, 0.0)),
+                       ("cloud_bounce_amp", 0.0),
                        ("aces_shoulder_coeff", 2.43),
                        ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
@@ -1401,6 +1462,8 @@ def main():
                 r"clamp\(t / 900\.0, 0\.0, 1\.0\)\)"
                 r"(?: \* mix\(1\.0 - [\d.]+, 1\.0 \+ "
                 r"[\d.]+, rough_patch\))?"
+                r"(?: \* \(1\.0 \+ [\d.]+ \* "
+                r"sea_near_w\))?"
                 r"(?: \*\s*\(0\.75 \+ 0\.50 \* gust\(U\)\))?;"
                 r"\s*col = col \+ SUN_COL \* ([\d.]+) "
                 r"\* ggx\(n, v, SUN_DIR, rough", text)
@@ -1574,11 +1637,17 @@ def main():
                 rf"rn = rn \+ {vec}\(wind_streak \* "
                 r"0\.10, 0\.0, wind_streak \* "
                 r"([\d.]+)\) \* wind_fade;", text)
+            # v27 nearshore soften cut rides on the
+            # soften literal (default above names
+            # pre-v27 drift by value)
             check_all(
-                source, ("sea_face_normal_soften",),
+                source, ("sea_face_normal_soften",
+                         "sea_near_soften_cut"),
                 r"n = normalize\(mix\(n, n_base, "
-                r"([\d.]+) \* smoothstep\(0\.25, "
-                r"0\.75, face_patch\)\)\);", text)
+                r"([\d.]+) \* \(1\.0 - ([\d.]+) "
+                r"\* sea_near_w\) \* "
+                r"smoothstep\(0\.25, 0\.75, "
+                r"face_patch\)\)\);", text)
             # v18 foam thickness / wind bend+jitter / sun
             # disc+glow layering (defaults above name
             # pre-v18 drift by value)
@@ -1877,10 +1946,15 @@ def main():
                 r"sun_disc_col, 1\.0 - ([\d.]+) \* "
                 r"\(1\.0 - pow\(sun_mu, ([\d.]+)\)\)\);",
                 text)
+            # v27 nearshore face chroma cut rides on
+            # the chroma literal (default above names
+            # pre-v27 drift by value)
             check_all(
-                source, ("sea_face_chroma",),
+                source, ("sea_face_chroma",
+                         "sea_near_face_chroma_cut"),
                 rf"face_sky = mix\({vec}\(face_lum\), "
-                r"face_sky, ([\d.]+)\);", text)
+                r"face_sky, ([\d.]+) \* \(1\.0 - "
+                r"([\d.]+) \* sea_near_w\)\);", text)
             if look_ver >= 3:
                 check_all(
                     source,
@@ -2133,6 +2207,94 @@ def main():
                         rf"lit = mix\({vec}\([\d.]+, [\d.]+, "
                         rf"[\d.]+\), {vec}\(([\d.]+), ([\d.]+), "
                         r"([\d.]+)\),\s*pow\(max\(mu", text)
+                    # v27 nearshore glass / sun moat /
+                    # cloud black top (defaults above
+                    # name pre-v27 drift by value)
+                    check_all(
+                        source,
+                        ("sea_near_gate_lo_m",
+                         "sea_near_gate_hi_m"),
+                        r"sea_near_w = 1\.0 - "
+                        r"smoothstep\(([\d.]+), "
+                        r"([\d.]+), t\);", text)
+                    check_all(
+                        source, ("sea_near_slope_boost",),
+                        r"slope_amp = slope_amp \* "
+                        r"\(1\.0 \+ ([\d.]+) \* "
+                        r"sea_near_w\);", text)
+                    check_all(
+                        source, ("sea_near_desat_boost",),
+                        r"refl_desat = refl_desat \+ "
+                        r"([\d.]+) \* sea_near_w;", text)
+                    check_all(
+                        source, ("sea_near_rough_boost",),
+                        r"rough_patch\) \* \(1\.0 \+ "
+                        r"([\d.]+) \* sea_near_w\)",
+                        text)
+                    check_all(
+                        source,
+                        ("sun_moat_fall_lo",
+                         "sun_moat_fall_hi"),
+                        r"sun_moat_w = 1\.0 - "
+                        r"smoothstep\(([\d.]+), "
+                        r"([\d.]+), sun_mu\);", text)
+                    check_vec3(
+                        source, "sun_moat_fill_color",
+                        rf"sun_disc_col = sun_disc_col "
+                        rf"\+ {vec}\(([\d.]+), ([\d.]+), "
+                        r"([\d.]+)\) \* [\d.]+ \* "
+                        r"sun_moat_w;", text)
+                    check_all(
+                        source, ("sun_moat_fill_amp",),
+                        rf"{vec}\([\d.]+, [\d.]+, "
+                        r"[\d.]+\) \* ([\d.]+) \* "
+                        r"sun_moat_w;", text)
+                    check_all(
+                        source,
+                        ("cloud_top_gate_lo",
+                         "cloud_top_gate_hi"),
+                        r"cloud_top_w = smoothstep\("
+                        r"([\d.]+), ([\d.]+), hf\);",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_top_ambient_lift",),
+                        r"ambient = ambient \* "
+                        r"\(1\.0 \+ ([\d.]+) \* "
+                        r"cloud_top_w \* \(1\.0 - "
+                        r"ao\)\);", text)
+                    mm = re.search(
+                        r"cloud_top_lit = sun_tint \* "
+                        r"([\d.]+) \* cloud_top_w \* "
+                        r"\(([\d.]+) \+ ([\d.]+) \* "
+                        r"lt\)", text)
+                    check(source, "cloud_top_lit_amp",
+                          look["cloud_top_lit_amp"],
+                          float(mm.group(1)) if mm
+                          else None, tol=1e-6)
+                    check(source,
+                          "cloud_top_lit_lt_floor",
+                          look["cloud_top_lit_lt_floor"],
+                          float(mm.group(2)) if mm
+                          else None, tol=1e-6)
+                    check(source,
+                          "cloud_top_lit_lt_complement",
+                          1.0
+                          - look["cloud_top_lit_lt_floor"],
+                          float(mm.group(3)) if mm
+                          else None, tol=1e-6)
+                    check_vec3(
+                        source, "cloud_bounce_color",
+                        rf"cloud_bounce = {vec}\("
+                        rf"([\d.]+), ([\d.]+), "
+                        r"([\d.]+)\) \* [\d.]+ \* "
+                        r"\(1\.0 - lt\)", text)
+                    check_all(
+                        source, ("cloud_bounce_amp",),
+                        r"cloud_bounce = .*? \* "
+                        r"([\d.]+) \* \(1\.0 - lt\) "
+                        r"\* \(1\.0 - cloud_top_w\);",
+                        text)
 
     if drift:
         print("\n".join(drift))
