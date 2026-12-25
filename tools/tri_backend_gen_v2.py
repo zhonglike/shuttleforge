@@ -233,17 +233,19 @@ vec3 sand_shade(vec3 p, float d, float t, vec3 v, float shadow) {
   float wind_warp = fbm(vec3(p.x * 0.14, 29.0, p.z * 0.14), 2);
   float wind_bend = fbm(vec3(p.x * 0.22, 41.0, p.z * 0.22), 2) - 0.5;
   float wind_fjit = 1.0 + (fbm(vec3(p.x * 0.16, 43.0, p.z * 0.16), 2) - 0.5) * 0.70;
-  float wind = fbm(vec3(p.x * 0.22 + p.z * 0.10 + wind_bend * 0.80 * 0.42, 31.0, (p.z * 2.40 - p.x * 0.55) * wind_fjit + wind_warp * 1.6 + wind_bend * 0.80), 2);
-  float wind_fine = fbm(vec3(p.x * 0.85 + p.z * 0.35 + wind_bend * 0.80 * 0.54, 37.0, (p.z * 6.50 - p.x * 1.45) * wind_fjit + wind_warp * 3.0 + wind_bend * 0.80 * 1.62), 2);
   float wind_near_gate = exp(-max(t - 11.0, 0.0) * 0.14);
-  float wind_near = fbm(vec3(p.x * 1.10 + p.z * 0.45 + wind_bend * 0.80 * 0.72, 47.0, (p.z * 9.50 - p.x * 1.90) * wind_fjit + wind_warp * 4.2 + wind_bend * 0.80 * 2.40), 2);
-  float wind_streak = (wind - 0.5) * mix(0.72, 0.30, wind_near_gate) + (wind_fine - 0.5) * 0.28 + (wind_near - 0.5) * 0.48 * wind_near_gate;
+  float wind_dist_scale = clamp(pow(11.0 / max(t, 2.0), 0.55), 1.0, 2.40);
+  float wind_coarse_scale = mix(1.0, wind_dist_scale, 0.85 * wind_near_gate);
+  float wind = fbm(vec3(p.x * 0.22 + p.z * 0.10 + wind_bend * 0.80 * 0.42, 31.0, (p.z * 2.40 - p.x * 0.55) * wind_fjit * wind_coarse_scale + wind_warp * 1.6 + wind_bend * 0.80), 2);
+  float wind_fine = fbm(vec3(p.x * 0.85 + p.z * 0.35 + wind_bend * 0.80 * 0.54, 37.0, (p.z * 6.50 - p.x * 1.45) * wind_fjit * wind_coarse_scale + wind_warp * 3.0 + wind_bend * 0.80 * 1.62), 2);
+  float wind_near = fbm(vec3(p.x * 1.10 + p.z * 0.45 + wind_bend * 0.80 * 0.72, 47.0, (p.z * 9.50 - p.x * 1.90) * wind_fjit * wind_dist_scale + wind_warp * 4.2 + wind_bend * 0.80 * 2.40), 2);
+  float wind_streak = (wind - 0.5) * mix(0.72, 0.10, wind_near_gate) + (wind_fine - 0.5) * 0.28 + (wind_near - 0.5) * 0.58 * wind_near_gate;
   float wind_fade = (1.0 - wet * 0.35) * clamp(1.15 - fp * 22.0, 0.35, 1.0);
   albedo = albedo * (1.0 + wind_streak * 0.30 * wind_fade);
-  float ripple_ph = dot(p.xz, vec2(0.30, 2.4)) + fbm(vec3(p.x * 0.5, 2.0, p.z * 0.5), 2) * 4.0 + wind_bend * 0.80 * 1.80;
-  float ripple_near_ph = dot(p.xz, vec2(0.90, 7.20)) + fbm(vec3(p.x * 0.9, 3.0, p.z * 0.9), 2) * 5.0 + wind_bend * 0.80 * 2.60;
-  vec3 rn = vec3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.40, 1.0, grain_fade) * mix(1.0, 0.35, wind_near_gate);
-  rn = rn + vec3(cos(ripple_near_ph) * 0.018, 0.0, cos(ripple_near_ph) * 0.058) * (1.0 - wet) * mix(0.40, 1.0, grain_fade) * wind_near_gate * 0.55;
+  float ripple_ph = dot(p.xz, vec2(0.30, 2.4)) * wind_coarse_scale + fbm(vec3(p.x * 0.5, 2.0, p.z * 0.5), 2) * 4.0 + wind_bend * 0.80 * 1.80;
+  float ripple_near_ph = dot(p.xz, vec2(0.90, 7.20)) * wind_dist_scale + fbm(vec3(p.x * 0.9, 3.0, p.z * 0.9), 2) * 5.0 + wind_bend * 0.80 * 2.60;
+  vec3 rn = vec3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.40, 1.0, grain_fade) * mix(1.0, 0.14, wind_near_gate);
+  rn = rn + vec3(cos(ripple_near_ph) * 0.018, 0.0, cos(ripple_near_ph) * 0.058) * (1.0 - wet) * mix(0.40, 1.0, grain_fade) * wind_near_gate * 0.72;
   rn = rn + vec3(wind_streak * 0.10, 0.0, wind_streak * 0.50) * wind_fade;
   vec3 n = normalize(mix(vec3(0.0, 1.0, 0.0), gn, grain_norm * (1.0 - wet * 0.72)) + rn);
   albedo = albedo * (1.0 - 0.48 * wet);
@@ -331,14 +333,14 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     sss_gate = sss_gate * mix(0.32, 1.0, smoothstep(0.35, 0.70, face_patch));
     vec3 sss = vec3(0.020, 0.072, 0.066) * sss_gate * 0.60 *
                pow(max(dot(dir, SUN_DIR), 0.0), 3.0) * shadow;
-    float face_lift = 0.62 * trough * smoothstep(0.22, 0.78, face_patch);
+    float face_lift = 0.72 * trough * smoothstep(0.22, 0.78, face_patch);
     float face_grad = smoothstep(0.02, 0.42, refl.y);
     float face_disp = 0.18 * (0.5 + 0.5 * face_patch);
     vec3 face_sky = mix(vec3(0.47, 0.385, 0.335), vec3(0.325, 0.335, 0.37), face_grad);
     face_sky = face_sky + vec3(0.145, 0.0, 0.035) * face_disp;
     float face_lum = dot(face_sky, vec3(0.299, 0.587, 0.114));
-    vec3 face_col = face_sky * (refl_lum / max(face_lum, 0.001)) * 0.94;
-    face_lift = face_lift * mix(0.85, 1.0, fres) * (1.0 + (slope_n0 - 0.5) * 0.72);
+    vec3 face_col = face_sky * (max(refl_lum, 0.17) / max(face_lum, 0.001)) * 1.04;
+    face_lift = face_lift * mix(0.90, 1.0, fres) * (1.0 + (slope_n0 - 0.5) * 0.48);
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0));
     col = mix(col, face_col, clamp(face_lift, 0.0, 1.0)) + sss;
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0));
@@ -596,6 +598,58 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v22 look pass (2026-12-26 twenty-fourth cut, preset v20):
+# (1) sun egg-yolk ring governance: limb curve lifted/
+# smoothed sun_limb=sun_limb_lift 0.30+(1-0.30)*pow(
+# sun_mu,sun_limb_exp 0.50) (was pow(mu,0.85) to zero
+# at the limb), edge colour sun_disc_edge_color
+# (0.93,0.115,0.024) pulled toward core sun_disc_color
+# (1.0,0.150,0.030) (was deep orange-red
+# (0.78,0.07,0.012) ring around yellow-orange
+# (1.0,0.17,0.032) core), sun_disc_strength
+# 2.25->2.18, brightness mix(sun_limb_floor 0.64,1,
+# sun_limb) (was 0.50). Disc gradient continuous:
+# core (242,192,84) hue 41.1, r4-8 (241,186,82) hue
+# 39.3, hue gap 6.71->1.85deg, lum drop 15.55->4.05;
+# disc now reads as a fairly flat uniform orange coin
+# with soft feather into the unchanged cream halo.
+# (2) foreground wide sand-dune bands: wind-streak
+# wavelength scales with distance, wind_dist_scale=
+# clamp(pow(sand_wind_dist_ref_m 11.0/max(t,2.0),
+# sand_wind_dist_exp 0.55),1.0,sand_wind_dist_max
+# 2.40) multiplies near streak coord + near ripple
+# phase; coarse/fine streak coords + coarse ripple
+# phase scale by wind_coarse_scale=mix(1,
+# wind_dist_scale,sand_wind_coarse_dist_mix 0.85*
+# wind_near_gate); coarse near weight
+# sand_wind_coarse_near_weight 0.30->0.10, near weight
+# sand_wind_near_weight 0.48->0.58, coarse ripple
+# sand_ripple_coarse_near_scale 0.35->0.14, near
+# ripple sand_ripple_near_amp 0.55->0.72. Near row-
+# profile std 4.69->4.17, FFT HF (<12px) share
+# 0.055->0.073, mid row-profile std 4.44->4.02;
+# smooth wavy bands finer but still visible.
+# (3) central dark<110 callback: wave-face reflection
+# brightness up, face_lift base sea_face_refl_floor
+# 0.62->0.72, face_col=face_sky*(max(refl_lum,
+# sea_face_lum_floor 0.17)/face_lum)*
+# sea_face_refl_gain 1.04 (was refl_lum*0.94, no
+# floor), face_lift*=mix(sea_face_fres_floor 0.90,1,
+# fres)*(1+(slope_n0-0.5)*sea_face_slope_var 0.48)
+# (was 0.85/0.72). Central dark<110 18.04->15.34%
+# (<=17), cream 20.70->20.07% (<=22), lavender 0.44,
+# gradient 2.418, teal near 1.11/central 0.35.
+# Trials: t1 dist exp 0.38/max 1.85/coarse_mix 0.65/
+# coarse weight 0.18/ripple scale 0.22/near weight
+# 0.52 (gates pass, dark<110 15.34, cream 20.11) but
+# broad bands still dominant; t2 FINAL above.
+# 6 new preset fields, sync --preset-v20 zero drift
+# tri+Metal, --preset-v19 names 40, --preset-v18 60,
+# --preset-v17 148. Still NOT photo-real; owner
+# judges v22, 4K not rendered. MSL/WGSL generated
+# text only NOT_VERIFIED, native Shader.metal synced
+# as text not compiled, real GPU NOT_VERIFIED.
+# Metrics advance24 m8_v22_metrics.json.
 # v21 look pass (2026-12-26 twenty-third cut, preset v19):
 # (1) sun disc core orange + limb darkening: disc is no
 # longer additive over the cream sky/glow (ACES-clipped
@@ -1098,8 +1152,8 @@ vec3 sky_color(vec3 dir) {
   col = col + SUN_COL * (pow(sd, 6.0) * 0.12 + pow(sd, 24.0) * 0.28 + pow(sd, 110.0) * 0.55 + pow(sd, 420.0) * 1.10);
   float sun_disc = smoothstep(0.99992, 0.99998, sd);
   float sun_mu = sqrt(clamp(1.0 - (1.0 - sd) / (1.0 - 0.99998), 0.0, 1.0));
-  float sun_limb = pow(sun_mu, 0.85);
-  vec3 sun_disc_col = mix(vec3(0.78, 0.07, 0.012), vec3(1.0, 0.17, 0.032), sun_limb) * 2.25 * mix(0.50, 1.0, sun_limb);
+  float sun_limb = 0.30 + 0.70 * pow(sun_mu, 0.50);
+  vec3 sun_disc_col = mix(vec3(0.93, 0.115, 0.024), vec3(1.0, 0.150, 0.030), sun_limb) * 2.18 * mix(0.64, 1.0, sun_limb);
   col = mix(col, sun_disc_col, sun_disc * 0.96);
   return col;
 }
