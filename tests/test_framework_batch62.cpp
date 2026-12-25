@@ -23,6 +23,7 @@
 #include <sys/resource.h>
 #include <sched.h>
 #endif
+#include "wf_win_rusage_shim.h"
 #include "weftforge/physics/physics_observatory.h"
 #include "weftforge/physics/physics_world.h"
 #include "weftforge/world/partition.h"
