@@ -1032,6 +1032,50 @@ if(WF_BUILD_TESTS)
       PRIVATE weftforge_aicl Threads::Threads)
     wf_apply_warnings(aicl_panel_expansion_diff_demo)
   endif()
+  # advance28 test likewise carries its own main
+  # (pure data/text layer, no threads of its own).
+  add_executable(weftforge_advance28_tests
+    tests/test_m8_m11_advance28.cpp)
+  target_include_directories(weftforge_advance28_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance28_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance28_tests)
+  add_test(NAME weftforge_advance28_tests
+    COMMAND weftforge_advance28_tests)
+  # advance28 demo tools (header-only data layer; the
+  # AICL marker demo is pure data, no vendored runtime).
+  add_executable(m9_four_category_dry_batch_demo
+    tools/m9_four_category_dry_batch_demo.cpp)
+  target_include_directories(m9_four_category_dry_batch_demo
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m9_four_category_dry_batch_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(m9_four_category_dry_batch_demo)
+  add_executable(m10_svg_batch_audit_index_cross_check_demo
+    tools/m10_svg_batch_audit_index_cross_check_demo.cpp)
+  target_include_directories(
+    m10_svg_batch_audit_index_cross_check_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(
+    m10_svg_batch_audit_index_cross_check_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(
+    m10_svg_batch_audit_index_cross_check_demo)
+  add_executable(aicl_panel_expanded_marker_demo
+    tools/aicl_panel_expanded_marker_demo.cpp)
+  target_include_directories(aicl_panel_expanded_marker_demo
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(aicl_panel_expanded_marker_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(aicl_panel_expanded_marker_demo)
+  add_executable(m11_deterministic_dual_text_demo
+    tools/m11_deterministic_dual_text_demo.cpp)
+  target_include_directories(m11_deterministic_dual_text_demo
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m11_deterministic_dual_text_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(m11_deterministic_dual_text_demo)
   # WF-M5-003 design-phase benchmark candidates (benchmarks/) are
   # compiled into tests and bench only, never into runtime libraries.
   target_include_directories(weftforge_tests PRIVATE ${CMAKE_SOURCE_DIR})
