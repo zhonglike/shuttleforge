@@ -725,7 +725,7 @@ if(WF_BUILD_TESTS)
   )
   target_link_libraries(weftforge_tests PRIVATE weftforge_core weftforge_graphics weftforge_world weftforge_physics weftforge_world_render weftforge_runtime weftforge_framework weftforge_editor_core weftforge_editor weftforge_imgui weftforge_catch2)
   if(WF_ENABLE_AICL)
-    target_sources(weftforge_tests PRIVATE tests/test_aicl_runtime.cpp tests/test_aicl_hot_reload.cpp tests/test_aicl_console.cpp tests/test_m8_m11_advance10.cpp tests/test_m8_m11_advance11.cpp tests/test_m8_m11_advance12.cpp tests/test_m8_m11_advance13.cpp tests/test_m8_m11_advance14.cpp)
+    target_sources(weftforge_tests PRIVATE tests/test_aicl_runtime.cpp tests/test_aicl_hot_reload.cpp tests/test_aicl_console.cpp tests/test_m8_m11_advance10.cpp tests/test_m8_m11_advance11.cpp tests/test_m8_m11_advance12.cpp tests/test_m8_m11_advance13.cpp tests/test_m8_m11_advance14.cpp tests/test_m8_m11_advance15.cpp)
     target_link_libraries(weftforge_tests PRIVATE weftforge_aicl)
   endif()
   # WF-M5-003 design-phase benchmark candidates (benchmarks/) are
