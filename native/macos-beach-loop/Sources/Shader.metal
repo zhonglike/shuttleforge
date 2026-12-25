@@ -177,7 +177,7 @@ float cloud_density(float3 p, constant Uniforms &U) {
   float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
   if (hf < -0.05 || hf > 1.05) { return 0.0; }
   float shape = cloud_base_shape(p, U);
-  float thr = (1.09 - COVERAGE) + hf * hf * 0.26;
+  float thr = (1.03 - COVERAGE) + hf * hf * 0.26;
   float dens = (shape - thr) * 8.0;
   if (dens < -0.35) { return 0.0; }
   float3 bq = float3(p.x * 0.0034, p.y * 0.0054, p.z * 0.0034);
@@ -203,7 +203,7 @@ float cloud_density_cheap(float3 p, constant Uniforms &U) {
   float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
   if (hf < 0.0 || hf > 1.0) { return 0.0; }
   float shape = cloud_base_shape(p, U);
-  float thr = (1.09 - COVERAGE) + hf * hf * 0.26;
+  float thr = (1.03 - COVERAGE) + hf * hf * 0.26;
   float dens = clamp((shape - thr) * 8.0, 0.0, 1.3);
   dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
   float base_flat = smoothstep(-0.01, 0.03, hf);
@@ -220,7 +220,7 @@ float light_transmittance(float3 p, constant Uniforms &U) {
 }
 float3 sky_color(float3 dir, constant Uniforms &U) {
   float h = clamp(dir.y, 0.0, 1.0);
-  float3 col = mix(float3(1.30, 0.45, 0.20), float3(0.54, 0.34, 0.28),
+  float3 col = mix(float3(0.94, 0.38, 0.20), float3(0.44, 0.31, 0.27),
                  smoothstep(0.0, 0.060, h));
   col = mix(col, float3(0.16, 0.18, 0.30), smoothstep(0.07, 0.38, h));
   float haze_var = fbm(float3(dir.x * 6.0, dir.y * 22.0, dir.z * 6.0), 2, U);
@@ -254,13 +254,13 @@ float4 march_clouds(float3 ro, float3 dir, float jitter, constant Uniforms &U) {
     if (dens > 0.004) {
       float lt = light_transmittance(p, U);
       float hf = clamp((p.y - SLAB_LO) / (SLAB_HI - SLAB_LO), 0.0, 1.0);
-      float3 ambient = mix(float3(0.058, 0.052, 0.062), float3(0.34, 0.36, 0.44), hf);
+      float3 ambient = mix(float3(0.058, 0.052, 0.062), float3(0.29, 0.31, 0.39), hf);
       float ao = exp(-dens * 2.0);
       ambient = ambient * (0.18 + 0.82 * ao);
       ambient = ambient * mix(0.40, 1.0, smoothstep(0.0, 0.52, hf));
-      float3 sun_tint = mix(float3(0.65, 0.27, 0.15), float3(0.96, 0.62, 0.40), hf);
+      float3 sun_tint = mix(float3(0.65, 0.27, 0.15), float3(0.88, 0.55, 0.36), hf);
       float powder = 1.0 - exp(-dens * dt * 0.10);
-      float3 direct = sun_tint * 2.15 * lt * phase * mix(0.35, 1.0, powder);
+      float3 direct = sun_tint * 1.88 * lt * phase * mix(0.35, 1.0, powder);
       float3 lit = direct + ambient * (0.25 + 0.75 * lt);
       float haze = 1.0 - exp(-t * 0.00032);
       lit = mix(lit, float3(0.44, 0.37, 0.36), haze * 0.22);
@@ -288,7 +288,7 @@ float4 march_clouds(float3 ro, float3 dir, float jitter, constant Uniforms &U) {
       float wisp = fbm(cq + float3(31.0), 3, U);
       float dens = clamp((wisp - 0.58) * 2.6, 0.0, 1.0);
       float alpha = 1.0 - exp(-dens * cdt * 0.00065);
-      float3 lit = mix(float3(0.42, 0.35, 0.34), float3(0.98, 0.60, 0.44),
+      float3 lit = mix(float3(0.42, 0.35, 0.34), float3(0.86, 0.53, 0.40),
                      pow(max(mu, 0.0), 3.0));
       cirrus_acc = cirrus_acc + ctrans * alpha * lit;
       ctrans = ctrans * (1.0 - alpha);
