@@ -30,6 +30,7 @@ technology in the game runtime. Formerly WEFTFORGE, renamed Shuttleforge on
 | M11+ 展示场景 Showcase scenes | 🔄 推进中，正式资产未完成 formal assets pending |
 | M8–M11 第六刀 Sixth cut (2026-12-25) | 🔄 云对比/近岸去带/礁石轮廓 v4 预览、严格 VBV GOP bits 预算、溶解播放合并求值、冰透光代理+天气草风 16s 闭合；软件层证据，非真实 GPU |
 | M8–M11 第七+八刀 Seventh+eighth cut (2026-12-25) | 🔄 云形状场 v5/sky 去紫 v6 预览、GOP 预算水位重分配、真捕获帧 240 帧编码全链、溶解双画面混合+播放时钟、冰材质图参数/编辑器数据层、formal 资产需求清单（present=0）；软件层证据，非真实 GPU，4K 未渲 |
+| M8–M11 第九刀 Ninth cut (2026-12-25) | 🔄 云下缘压暗/billow 频率 v7 预览、preset v5 三后端+Metal 同步、M9 捕获链 640×360（目标码率 88.3%，sliding-window FAIL 保留不掩盖）、M10 音频主时钟同步模型、M11 formal 资产许可证门（合成占位具名拒绝，present=0）；软件层证据，非真实 GPU/真实音频设备 |
 | 真实 GPU 验证 Real-GPU verification | ❌ **待验证** — 目前证据为 CPU 软件渲染与 llvmpipe/lavapipe 软件设备 |
 
 只有通过测试的功能才标记 VERIFIED；软件渲染图是引擎渲染图，**不是实机游戏截图**。
@@ -43,7 +44,11 @@ renders, **not gameplay screenshots**.
   坏脚本回滚旧版、实体状态保留策略）+控制台数据层——vendored 0.2.8 运行时
   （`third_party/aicl/`，MIT，随附 LICENSE；`WF_ENABLE_AICL` 默认 ON），
   宿主绑定 ECS、AI 指令默认离线具名拒绝、超时隔离+文件白名单沙箱。
-  A3 在线 AI 通道未授权未做。
+  包清单数据层（`include/weftforge/framework/aicl_package.h`）：semver 版本、
+  依赖约束（`^`/`~`/精确）、内容哈希锁定、确定性拓扑依赖解析（依赖先行、
+  字典序决胜）、严格文本序列化往返，具名报错不静默修复；仅本地数据，
+  无网络下载/注册表拉取、无脚本执行。
+  A3 在线 AI 通道**未授权未做**，包清单也不能放宽 A3。
   验证口径：单 TU 端到端测试实跑通过，**全量构建待内存门**，不冒充全量绿。
   规格见 `docs/design/AICL_SUPPORT_SPEC.md`。
 - **GLSL 450 / MSL** 着色器同源生成；**Swift** 原生 macOS 应用层；
@@ -56,7 +61,14 @@ renders, **not gameplay screenshots**.
   layer — vendored 0.2.8 runtime (`third_party/aicl/`, MIT with LICENSE
   included; `WF_ENABLE_AICL` default ON), ECS host bindings, AI directives
   denied offline by name, timeout isolation + file-whitelist sandbox.
-  A3 online AI channel is not authorized and not implemented.
+  Package-manifest data layer (`include/weftforge/framework/aicl_package.h`):
+  semver versions, dependency constraints (`^`/`~`/exact), content-hash
+  locking, deterministic topological dependency resolution (dependencies
+  first, lexicographic tie-break), strict text serialization round-trip,
+  named errors with no silent repair; local data only — no network
+  download/registry fetch, no script execution.
+  The A3 online AI channel is **not authorized and not implemented**, and a
+  package manifest cannot widen it.
   Verification scope: single-TU end-to-end tests pass; **full build pending
   the memory gate** — not claimed fully green. See
   `docs/design/AICL_SUPPORT_SPEC.md`.
