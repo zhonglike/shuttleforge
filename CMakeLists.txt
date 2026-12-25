@@ -1126,6 +1126,53 @@ if(WF_BUILD_TESTS)
     wf_apply_warnings(
       aicl_expanded_marker_poll_sequence_demo)
   endif()
+  # advance30 test likewise carries its own main
+  # (pure data/text layer, no threads of its own).
+  add_executable(weftforge_advance30_tests
+    tests/test_m8_m11_advance30.cpp)
+  target_include_directories(weftforge_advance30_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance30_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance30_tests)
+  add_test(NAME weftforge_advance30_tests
+    COMMAND weftforge_advance30_tests)
+  # advance30 demo tools (header-only data layer; the
+  # M9 demo runs a real ffmpeg encode, the AICL demo
+  # links the vendored runtime when enabled).
+  add_executable(m9_rotate_camera_encode_demo
+    tools/m9_rotate_camera_encode_demo.cpp)
+  target_include_directories(m9_rotate_camera_encode_demo
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m9_rotate_camera_encode_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(m9_rotate_camera_encode_demo)
+  add_executable(m10_batch_two_tamper_localize_demo
+    tools/m10_batch_two_tamper_localize_demo.cpp)
+  target_include_directories(
+    m10_batch_two_tamper_localize_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(
+    m10_batch_two_tamper_localize_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(m10_batch_two_tamper_localize_demo)
+  add_executable(m11_dual_text_progress_stream_demo
+    tools/m11_dual_text_progress_stream_demo.cpp)
+  target_include_directories(
+    m11_dual_text_progress_stream_demo
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m11_dual_text_progress_stream_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(m11_dual_text_progress_stream_demo)
+  if(WF_ENABLE_AICL)
+    add_executable(aicl_marker_keyboard_nav_demo
+      tools/aicl_marker_keyboard_nav_demo.cpp)
+    target_include_directories(aicl_marker_keyboard_nav_demo
+      PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(aicl_marker_keyboard_nav_demo
+      PRIVATE weftforge_aicl Threads::Threads)
+    wf_apply_warnings(aicl_marker_keyboard_nav_demo)
+  endif()
   # WF-M5-003 design-phase benchmark candidates (benchmarks/) are
   # compiled into tests and bench only, never into runtime libraries.
   target_include_directories(weftforge_tests PRIVATE ${CMAKE_SOURCE_DIR})
