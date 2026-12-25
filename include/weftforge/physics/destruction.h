@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <optional>
 #include <queue>
@@ -313,7 +314,7 @@ class StructureGraph {
       mix(static_cast<std::uint64_t>(n->stage));
       std::uint32_t bits;
       float health = n->node.health;
-      __builtin_memcpy(&bits, &health, 4);
+      std::memcpy(&bits, &health, 4);
       mix(bits);
     }
     for (const auto& e : links_) {
