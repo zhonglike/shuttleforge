@@ -37,6 +37,40 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v21, checks the v21 look (twenty-fifth
+cut, preview v23: flat orange coin sun governance --
+disc-internal glow gradient sun_disc_col +=
+sun_disc_glow_color (1.0,0.58,0.26)*
+sun_disc_glow_strength 0.42*pow(sun_mu,
+sun_disc_glow_exp 2.2), limb curve steepened
+sun_limb_lift 0.30->0.24 / sun_limb_exp 0.50->0.85,
+sun_disc_strength 2.18->2.22, brightness floor
+sun_limb_floor 0.64->0.62, vertical atmospheric
+extinction sun_vgrad=clamp(0.5+(dir.y-SUN_DIR.y)*
+sun_disc_vgrad_scale 79.0,0,1), disc *= (1-
+sun_disc_vgrad_strength 0.18*(1-sun_vgrad)) *
+mix((1.0,0.68,0.48),(1,1,1),sun_vgrad) (fixed
+channel ratios, lower limb dimmer/redder); cream
+halo narrowed -- broad glow lobes sun_glow_wide/
+mid/inner/core_strength 0.12/0.28/0.55/1.10 ->
+0.09/0.20/0.44/0.85, energy moved into an HG
+atmospheric forward-scattering lobe sun_fwd=
+sun_fwd_strength 0.0065*(1-sun_fwd_g 0.84^2)/
+(1+0.84^2-2*0.84*sd)^1.5 added as SUN_COL*sun_fwd;
+central slate wave face -- reflection colour follows
+the view-angle fresnel curve face_fcurve=
+pow(clamp(fres,0,1),sea_face_fres_exp 0.60):
+face_grad=clamp(face_grad*(1-sea_face_fres_grad_mix
+0.38)+(1-face_fcurve)*0.38,0,1) (grazing facets
+reflect warm horizon, steep faces cool zenith),
+face_lift*=mix(sea_face_fres_floor 0.78,1,
+face_fcurve) (was mix(0.90,1,fres)), compensated by
+sea_face_refl_floor 0.72->0.82, sea_face_lum_floor
+0.17->0.19 and sea_face_refl_gain 1.04->1.10;
+pre-v21 defaults
+below name older drift by value) in BOTH sources
+against docs/reports/m8-m11-advance25-20261226/
+m8_sunset_preset_v21.json.
 With --preset-v20, checks the v20 look (twenty-fourth
 cut, preview v22: sun egg-yolk ring governance --
 limb curve lifted/smoothed sun_limb=sun_limb_lift 0.30
@@ -440,7 +474,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 20 if "--preset-v20" in sys.argv else \
+    look_ver = 21 if "--preset-v21" in sys.argv else \
+        20 if "--preset-v20" in sys.argv else \
         19 if "--preset-v19" in sys.argv else \
         18 if "--preset-v18" in sys.argv else \
         17 if "--preset-v17" in sys.argv else \
@@ -461,9 +496,10 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
-                               f"m8-m11-advance{adv}-20261225/"
+                               f"m8-m11-advance{adv}-"
+                               f"{20261226 if adv >= 25 else 20261225}/"
                                f"m8_sunset_preset_v{look_ver}.json"
                                ).read_text())
             look_sources = (("tri_gen_v2", gen, "vec3"),
@@ -684,6 +720,20 @@ def main():
                        ("sand_wind_dist_max", 1.0),
                        ("sand_wind_coarse_dist_mix", 0.0),
                        ("sea_face_lum_floor", 0.0),
+                       # pre-v21: no HG forward lobe / disc
+                       # internal glow / vertical extinction
+                       # (strengths 0 held), face gradient by
+                       # refl.y only (grad_mix 0) and lift by
+                       # raw fres (fres_exp 1.0)
+                       ("sun_fwd_strength", 0.0),
+                       ("sun_fwd_g", 0.0),
+                       ("sun_disc_glow_color", (0.0, 0.0, 0.0)),
+                       ("sun_disc_glow_strength", 0.0),
+                       ("sun_disc_glow_exp", 0.0),
+                       ("sun_disc_vgrad_scale", 0.0),
+                       ("sun_disc_vgrad_strength", 0.0),
+                       ("sea_face_fres_exp", 1.0),
+                       ("sea_face_fres_grad_mix", 0.0),
                        ("sea_deep_color", (0.006, 0.045, 0.075)),
                        ("sea_sss_color", (0.01, 0.11, 0.10)),
                        ("aces_shoulder_coeff", 2.43),
@@ -1405,9 +1455,54 @@ def main():
                 ("sea_face_fres_floor",
                  "sea_face_slope_var"),
                 r"face_lift = face_lift \* "
-                r"mix\(([\d.]+), 1\.0, fres\) \* "
+                r"mix\(([\d.]+), 1\.0, face_fcurve\) \* "
                 r"\(1\.0 \+ \(slope_n0 - 0\.5\) "
                 r"\* ([\d.]+)\);", text)
+            # v21 HG forward lobe / disc glow+vgrad /
+            # face fresnel curve (defaults above name
+            # pre-v21 drift by value)
+            check_all(
+                source,
+                ("sun_fwd_strength", "sun_fwd_g",
+                 "sun_fwd_g", "sun_fwd_g", "sun_fwd_g",
+                 "sun_fwd_g"),
+                r"sun_fwd = ([\d.]+) \* \(1\.0 - "
+                r"([\d.]+) \* ([\d.]+)\) / pow\(1\.0 \+ "
+                r"([\d.]+) \* ([\d.]+) - 2\.0 \* "
+                r"([\d.]+) \* sd, 1\.5\);", text)
+            check_vec3(
+                source, "sun_disc_glow_color",
+                rf"sun_disc_col = sun_disc_col \+ {vec}\("
+                r"([\d.]+), ([\d.]+), ([\d.]+)\) \* "
+                r"[\d.]+ \* pow\(sun_mu,", text)
+            check_all(
+                source,
+                ("sun_disc_glow_strength",
+                 "sun_disc_glow_exp"),
+                r"\* ([\d.]+) \* pow\(sun_mu, "
+                r"([\d.]+)\);", text)
+            check_all(
+                source, ("sun_disc_vgrad_scale",),
+                r"sun_vgrad = clamp\(0\.5 \+ "
+                r"\(dir\.y - SUN_DIR\.y\) \* "
+                r"([\d.]+), 0\.0, 1\.0\);", text)
+            check_all(
+                source, ("sun_disc_vgrad_strength",),
+                r"sun_disc_col = sun_disc_col \* "
+                r"\(1\.0 - ([\d.]+) \* "
+                r"\(1\.0 - sun_vgrad\)\)", text)
+            check_all(
+                source, ("sea_face_fres_exp",),
+                r"face_fcurve = pow\(clamp\(fres, 0\.0, "
+                r"1\.0\), ([\d.]+)\);", text)
+            check_all(
+                source,
+                ("sea_face_fres_grad_mix",
+                 "sea_face_fres_grad_mix"),
+                r"face_grad = clamp\(face_grad \* "
+                r"\(1\.0 - ([\d.]+)\) \+ "
+                r"\(1\.0 - face_fcurve\) \* "
+                r"([\d.]+), 0\.0, 1\.0\);", text)
             if look_ver >= 3:
                 check_all(
                     source,
