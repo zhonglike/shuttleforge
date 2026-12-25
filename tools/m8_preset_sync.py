@@ -37,6 +37,45 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v29, checks the v29 look (thirty-third
+cut M8 part, preview v31: top cloud soft-slab
+flat-dark interior -- NEW cloud_lt_sharp=pow(lt,
+cloud_lt_sharp_pow 1.08) feeds direct/top-lit/
+bounce/ambient shadow mix (self-shadow depth),
+NEW cloud_mottle=fbm(xz*cloud_mottle_freq 0.018,
+y*cloud_mottle_freq_y 0.008,seed 53),
+cloud_inner_w=clamp(dens*cloud_inner_dens_scale
+0.85)*(cloud_inner_base_w 0.45+0.55*cloud_top_w),
+lit *= 1+(cloud_mottle-cloud_mottle_center 0.39)*
+cloud_mottle_amp 1.30*cloud_inner_w, NEW hf
+gradient lit *= 1+cloud_hf_grad_amp 0.30*(hf-
+cloud_hf_grad_center 0.18)*cloud_inner_w*(
+cloud_hf_grad_lt_floor 0.35+0.65*cloud_lt_sharp);
+rows0-179 dark<90 36.40->35.86, grad dx
+2.035->2.084, gradient 2.511->2.598, lavender
+0.00; nearshore mirror blocks -- NEW near_patch=
+fbm(p.x*sea_near_patch_freq_x 0.38,59,p.z*
+sea_near_patch_freq_z 0.60), gradient taps
+sea_near_patch_tap_m 0.35, normal tilt
+sea_near_patch_normal_amp 0.85*sea_near_w,
+refl_desat += sea_near_patch_desat_amp 0.18*
+sea_near_w*near_patch, face_lift *= mix(1,mix(
+sea_near_patch_face_lo 0.92,sea_near_patch_face_hi
+1.04,near_patch),sea_near_w), rough *= mix(1,
+mix(1-sea_near_patch_rough_amp 0.55,1+0.55,
+near_patch),sea_near_w), sea_near_slope_boost
+0.45->0.70; nearshore grad_dx 8.770->9.282,
+bright>=230 6.237->5.623%, flat-bright blocks
+0.56->0.89% worse disclosed, teal 0.19/0.09,
+dark 14.59->14.49; sand ripple regularity -- NEW
+direction-field warp sand_q=p.xz+vec2(fbm(p.xz*
+sand_dir_warp_freq 0.13,seed 63)-0.5,fbm(p.xz*
+0.13,seed 67)-0.5)*sand_dir_warp_amp_m 3.0 feeds
+wind streak coords + both ripple phases; sand
+row-mean variance ratio 0.0297->0.0173; pre-v29
+defaults below name older drift by value) in BOTH
+sources against docs/reports/
+m8-m11-advance33-20261226/m8_sunset_preset_v29.json.
 With --preset-v28, checks the v28 look (thirty-second
 cut M8 part, preview v30: sun coin sticker -- disc
 feather edge_lo 0.99993->0.99991, rim feather
@@ -707,7 +746,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 28 if "--preset-v28" in sys.argv else \
+    look_ver = 29 if "--preset-v29" in sys.argv else \
+        28 if "--preset-v28" in sys.argv else \
         27 if "--preset-v27" in sys.argv else \
         26 if "--preset-v26" in sys.argv else \
         25 if "--preset-v25" in sys.argv else \
@@ -736,7 +776,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -1081,6 +1121,33 @@ def main():
                        ("cloud_tower_amp", 0.0),
                        ("cloud_tower_hf_lo", 0.0),
                        ("cloud_tower_hf_hi", 0.0),
+                       # pre-v29: no cloud inner mottle/
+                       # hf gradient (freq/amp/center/
+                       # scale/base 0 held, lt pow 1.0 =
+                       # raw lt), no nearshore roughness
+                       # patch (freq/tap/amp 0, face
+                       # lo/hi 1.0 held), no sand
+                       # direction-field warp (0 held)
+                       ("cloud_lt_sharp_pow", 1.0),
+                       ("cloud_mottle_freq", 0.0),
+                       ("cloud_mottle_freq_y", 0.0),
+                       ("cloud_mottle_center", 0.0),
+                       ("cloud_mottle_amp", 0.0),
+                       ("cloud_inner_dens_scale", 0.0),
+                       ("cloud_inner_base_w", 0.0),
+                       ("cloud_hf_grad_amp", 0.0),
+                       ("cloud_hf_grad_center", 0.0),
+                       ("cloud_hf_grad_lt_floor", 0.0),
+                       ("sea_near_patch_freq_x", 0.0),
+                       ("sea_near_patch_freq_z", 0.0),
+                       ("sea_near_patch_tap_m", 0.0),
+                       ("sea_near_patch_normal_amp", 0.0),
+                       ("sea_near_patch_desat_amp", 0.0),
+                       ("sea_near_patch_face_lo", 1.0),
+                       ("sea_near_patch_face_hi", 1.0),
+                       ("sea_near_patch_rough_amp", 0.0),
+                       ("sand_dir_warp_freq", 0.0),
+                       ("sand_dir_warp_amp_m", 0.0),
                        ("aces_shoulder_coeff", 2.43),
                        ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
@@ -1197,11 +1264,11 @@ def main():
                   look["shallow_curve_exp"],
                   float(mm.group(3)) if mm else None, tol=1e-6)
             check_lit(source, "cloud_direct_strength",
-                      r"direct = sun_tint \* ([\d.]+) \* lt", text)
+                      r"direct = sun_tint \* ([\d.]+) \* (?:lt|cloud_lt_sharp)", text)
             # v11 ambient shadow floor (default above makes
             # pre-v11 checks name this drift by value)
             mm = re.search(
-                r"ambient \* \(([\d.]+) \+ ([\d.]+) \* lt\)", text)
+                r"ambient \* \(([\d.]+) \+ ([\d.]+) \* (?:lt|cloud_lt_sharp)\)", text)
             check(source, "cloud_ambient_shadow_floor",
                   look["cloud_ambient_shadow_floor"],
                   float(mm.group(1)) if mm else None, tol=1e-6)
@@ -1510,6 +1577,9 @@ def main():
                 r"(?: \* \(1\.0 \+ [\d.]+ \* "
                 r"sea_near_w\))?"
                 r"(?: \*\s*\(0\.75 \+ 0\.50 \* gust\(U\)\))?;"
+                r"(?:\s*rough = rough \* mix\(1\.0, "
+                r"mix\(1\.0 - [\d.]+, 1\.0 \+ [\d.]+, "
+                r"near_patch\), sea_near_w\);)?"
                 r"\s*col = col \+ SUN_COL \* ([\d.]+) "
                 r"\* ggx\(n, v, SUN_DIR, rough", text)
             check_all(
@@ -1660,17 +1730,17 @@ def main():
                 text, min_count=5)
             check_all(
                 source, ("sand_wind_freq",),
-                rf"wind = fbm\({vec}\(p\.x \* 0\.22 "
-                r"\+ p\.z \* 0\.10 \+ wind_bend \* "
-                r"[\d.]+ \* [\d.]+, 31\.0, \(p\.z \* "
-                r"([\d.]+) - p\.x \* 0\.55\) \* wind_fjit " r"\* wind_coarse_scale",
+                rf"wind = fbm\({vec}\((?:p\.x|sand_q\.x) \* 0\.22 "
+                r"\+ (?:p\.z|sand_q\.y) \* 0\.10 \+ wind_bend \* "
+                r"[\d.]+ \* [\d.]+, 31\.0, \((?:p\.z|sand_q\.y) \* "
+                r"([\d.]+) - (?:p\.x|sand_q\.x) \* 0\.55\) \* wind_fjit " r"\* wind_coarse_scale",
                 text)
             check_all(
                 source, ("sand_wind_fine_freq",),
-                rf"wind_fine = fbm\({vec}\(p\.x \* "
-                r"0\.85 \+ p\.z \* 0\.35 \+ wind_bend \* "
-                r"[\d.]+ \* [\d.]+, 37\.0, \(p\.z \* "
-                r"([\d.]+) - p\.x \* 1\.45\) \* wind_fjit " r"\* wind_coarse_scale",
+                rf"wind_fine = fbm\({vec}\((?:p\.x|sand_q\.x) \* "
+                r"0\.85 \+ (?:p\.z|sand_q\.y) \* 0\.35 \+ wind_bend \* "
+                r"[\d.]+ \* [\d.]+, 37\.0, \((?:p\.z|sand_q\.y) \* "
+                r"([\d.]+) - (?:p\.x|sand_q\.x) \* 1\.45\) \* wind_fjit " r"\* wind_coarse_scale",
                 text)
             check_all(
                 source, ("sand_wind_albedo_amp",),
@@ -1849,11 +1919,11 @@ def main():
                 text)
             check_all(
                 source, ("sand_wind_near_freq",),
-                rf"wind_near = fbm\({vec}\(p\.x \* "
-                r"1\.10 \+ p\.z \* 0\.45 \+ "
+                rf"wind_near = fbm\({vec}\((?:p\.x|sand_q\.x) \* "
+                r"1\.10 \+ (?:p\.z|sand_q\.y) \* 0\.45 \+ "
                 r"wind_bend \* [\d.]+ \* [\d.]+, "
-                r"47\.0, \(p\.z \* ([\d.]+) - "
-                r"p\.x \* 1\.90\) \* wind_fjit " r"\* wind_dist_scale",
+                r"47\.0, \((?:p\.z|sand_q\.y) \* ([\d.]+) - "
+                r"(?:p\.x|sand_q\.x) \* 1\.90\) \* wind_fjit " r"\* wind_dist_scale",
                 text)
             check_all(
                 source,
@@ -1868,7 +1938,7 @@ def main():
                 text)
             check_all(
                 source, ("sand_ripple_near_freq",),
-                r"ripple_near_ph = dot\(p\.xz, "
+                r"ripple_near_ph = dot\((?:p\.xz|sand_q), "
                 rf"{vec.replace('3','2')}\(0\.90, "
                 r"([\d.]+)\)\)", text)
             check_all(
@@ -2312,7 +2382,7 @@ def main():
                         r"cloud_top_lit = sun_tint \* "
                         r"([\d.]+) \* cloud_top_w \* "
                         r"\(([\d.]+) \+ ([\d.]+) \* "
-                        r"lt\)", text)
+                        r"(?:lt|cloud_lt_sharp)\)", text)
                     check(source, "cloud_top_lit_amp",
                           look["cloud_top_lit_amp"],
                           float(mm.group(1)) if mm
@@ -2333,11 +2403,11 @@ def main():
                         rf"cloud_bounce = {vec}\("
                         rf"([\d.]+), ([\d.]+), "
                         r"([\d.]+)\) \* [\d.]+ \* "
-                        r"\(1\.0 - lt\)", text)
+                        r"\(1\.0 - (?:lt|cloud_lt_sharp)\)", text)
                     check_all(
                         source, ("cloud_bounce_amp",),
                         r"cloud_bounce = .*? \* "
-                        r"([\d.]+) \* \(1\.0 - lt\) "
+                        r"([\d.]+) \* \(1\.0 - (?:lt|cloud_lt_sharp)\) "
                         r"\* \(1\.0 - cloud_top_w\);",
                         text)
                     # v28 sun edge scatter / cloud
@@ -2377,6 +2447,149 @@ def main():
                         rf"{vec}\([\d.]+, [\d.]+, "
                         r"[\d.]+\) \* ([\d.]+) \* "
                         r"sun_edge_scatter_w;", text)
+                    # v29 cloud inner gradient /
+                    # nearshore patch / sand warp
+                    # (defaults above name pre-v29
+                    # drift by value)
+                    check_all(
+                        source, ("cloud_lt_sharp_pow",),
+                        r"cloud_lt_sharp = pow\(lt, "
+                        r"([\d.]+)\);", text)
+                    check_all(
+                        source,
+                        ("cloud_mottle_freq",
+                         "cloud_mottle_freq_y",
+                         "cloud_mottle_freq"),
+                        rf"cloud_mottle = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), p\.y \* ([\d.]+), "
+                        r"p\.z \* ([\d.]+)\)", text)
+                    mm = re.search(
+                        r"cloud_inner_w = clamp\(dens \* "
+                        r"([\d.]+), 0\.0, 1\.0\) \* "
+                        r"\(([\d.]+) \+ ([\d.]+) \* "
+                        r"cloud_top_w\);", text)
+                    check(source,
+                          "cloud_inner_dens_scale",
+                          look["cloud_inner_dens_scale"],
+                          float(mm.group(1)) if mm
+                          else None, tol=1e-6)
+                    check(source, "cloud_inner_base_w",
+                          look["cloud_inner_base_w"],
+                          float(mm.group(2)) if mm
+                          else None, tol=1e-6)
+                    check(source,
+                          "cloud_inner_base_complement",
+                          1.0 - look["cloud_inner_base_w"],
+                          float(mm.group(3)) if mm
+                          else None, tol=1e-6)
+                    check_all(
+                        source,
+                        ("cloud_mottle_center",
+                         "cloud_mottle_amp"),
+                        r"lit = lit \* \(1\.0 \+ "
+                        r"\(cloud_mottle - ([\d.]+)\) "
+                        r"\* ([\d.]+) \* "
+                        r"cloud_inner_w\);", text)
+                    mm = re.search(
+                        r"lit = lit \* \(1\.0 \+ "
+                        r"([\d.]+) \* \(hf - ([\d.]+)\) "
+                        r"\* cloud_inner_w \* "
+                        r"\(([\d.]+) \+ ([\d.]+) \* "
+                        r"cloud_lt_sharp\)\);", text)
+                    check(source, "cloud_hf_grad_amp",
+                          look["cloud_hf_grad_amp"],
+                          float(mm.group(1)) if mm
+                          else None, tol=1e-6)
+                    check(source,
+                          "cloud_hf_grad_center",
+                          look["cloud_hf_grad_center"],
+                          float(mm.group(2)) if mm
+                          else None, tol=1e-6)
+                    check(source,
+                          "cloud_hf_grad_lt_floor",
+                          look["cloud_hf_grad_lt_floor"],
+                          float(mm.group(3)) if mm
+                          else None, tol=1e-6)
+                    check(source,
+                          "cloud_hf_grad_lt_complement",
+                          1.0
+                          - look["cloud_hf_grad_lt_floor"],
+                          float(mm.group(4)) if mm
+                          else None, tol=1e-6)
+                    check_all(
+                        source,
+                        ("sea_near_patch_freq_x",
+                         "sea_near_patch_freq_z"),
+                        rf"near_patch = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), 59\.0, p\.z \* "
+                        r"([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("sea_near_patch_tap_m",
+                         "sea_near_patch_freq_x",
+                         "sea_near_patch_freq_z"),
+                        rf"near_patch_x = fbm\({vec}\("
+                        r"\(p\.x \+ ([\d.]+)\) \* "
+                        r"([\d.]+), 59\.0, p\.z \* "
+                        r"([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("sea_near_patch_freq_x",
+                         "sea_near_patch_tap_m",
+                         "sea_near_patch_freq_z"),
+                        rf"near_patch_z = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), 59\.0, \(p\.z "
+                        r"\+ ([\d.]+)\) \* ([\d.]+)\)",
+                        text)
+                    check_all(
+                        source,
+                        ("sea_near_patch_normal_amp",
+                         "sea_near_patch_normal_amp"),
+                        rf"n = normalize\(n \+ {vec}\("
+                        r"\(near_patch - near_patch_x\) "
+                        r"\* ([\d.]+), 0\.0, "
+                        r"\(near_patch - near_patch_z\) "
+                        r"\* ([\d.]+)\) \* "
+                        r"sea_near_w\);", text)
+                    check_all(
+                        source,
+                        ("sea_near_patch_desat_amp",),
+                        r"refl_desat = refl_desat \+ "
+                        r"([\d.]+) \* sea_near_w \* "
+                        r"near_patch;", text)
+                    check_all(
+                        source,
+                        ("sea_near_patch_face_lo",
+                         "sea_near_patch_face_hi"),
+                        r"face_lift = face_lift \* "
+                        r"mix\(1\.0, mix\(([\d.]+), "
+                        r"([\d.]+), near_patch\), "
+                        r"sea_near_w\);", text)
+                    check_all(
+                        source,
+                        ("sea_near_patch_rough_amp",
+                         "sea_near_patch_rough_amp"),
+                        r"rough = rough \* mix\(1\.0, "
+                        r"mix\(1\.0 - ([\d.]+), 1\.0 "
+                        r"\+ ([\d.]+), near_patch\), "
+                        r"sea_near_w\);", text)
+                    check_all(
+                        source,
+                        ("sand_dir_warp_freq",
+                         "sand_dir_warp_freq"),
+                        rf"sand_q = p\.xz \+ "
+                        rf"(?:vec2|float2)\(fbm\({vec}\("
+                        r"p\.x \* ([\d.]+), 63\.0, "
+                        r"p\.z \* ([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("sand_dir_warp_freq",
+                         "sand_dir_warp_freq",
+                         "sand_dir_warp_amp_m"),
+                        rf"fbm\({vec}\(p\.x \* "
+                        r"([\d.]+), 67\.0, p\.z \* "
+                        r"([\d.]+)\), 2(?:, U)?\) - "
+                        r"0\.5\) \* ([\d.]+);", text)
 
     if drift:
         print("\n".join(drift))
