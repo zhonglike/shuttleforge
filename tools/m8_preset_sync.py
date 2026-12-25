@@ -37,6 +37,18 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v6, checks the v6 look (tenth cut:
+high-frequency density-band-gated edge erosion, new
+fields cloud_edge_erosion_freq/_freq_y/_coeff/_center
+and cloud_edge_band_rise_lo/_hi/_fall_lo/_hi, plus
+aces_shoulder_coeff 2.43->2.58 with aces_exposure
+pinned at 1.02) in BOTH sources against
+docs/reports/m8-m11-advance10-20261225/
+m8_sunset_preset_v6.json. When checking v3/v4/v5 the
+edge fields default to 0.0 (no such layer) and the
+ACES fields to 2.43/1.02, so drift of the superseded
+presets against current sources is named by value
+(exit 1, no crash).
 Composition fields are unchanged from v1 in both
 presets, so the v1 checks still apply. MSL is checked
 as text only here; it is not compiled on this VM.
@@ -159,13 +171,14 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 5 if "--preset-v5" in sys.argv else \
+    look_ver = 6 if "--preset-v6" in sys.argv else \
+        5 if "--preset-v5" in sys.argv else \
         4 if "--preset-v4" in sys.argv else \
         3 if "--preset-v3" in sys.argv else \
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = 8 if look_ver == 4 else 9
+            adv = {4: 8, 5: 9, 6: 10}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
@@ -187,7 +200,18 @@ def main():
                        ("cloud_billow_freq_y", 0.0042),
                        ("cloud_billow2_freq_mult", 2.7),
                        ("cloud_erosion_freq", 0.016),
-                       ("cloud_erosion_freq_y", 0.024)):
+                       ("cloud_erosion_freq_y", 0.024),
+                       # pre-v6: no edge layer, stock ACES
+                       ("cloud_edge_erosion_freq", 0.0),
+                       ("cloud_edge_erosion_freq_y", 0.0),
+                       ("cloud_edge_erosion_coeff", 0.0),
+                       ("cloud_edge_erosion_center", 0.0),
+                       ("cloud_edge_band_rise_lo", 0.0),
+                       ("cloud_edge_band_rise_hi", 0.0),
+                       ("cloud_edge_band_fall_lo", 0.0),
+                       ("cloud_edge_band_fall_hi", 0.0),
+                       ("aces_shoulder_coeff", 2.43),
+                       ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
         for field in ("cloud_base_m", "cloud_top_m", "coverage",
                       "sun_elevation_deg", "sun_azimuth_deg",
@@ -373,6 +397,53 @@ def main():
                      "cloud_base_dark_height"),
                     r"ambient = ambient \* mix\(([\d.]+), 1\.0, "
                     r"smoothstep\(0\.0, ([\d.]+), hf\)\);", text)
+                # v6 edge erosion + ACES (defaults above make
+                # v3/v4/v5 checks name this drift by value)
+                check_all(
+                    source,
+                    ("cloud_edge_band_rise_lo",
+                     "cloud_edge_band_rise_hi",
+                     "cloud_edge_band_fall_lo",
+                     "cloud_edge_band_fall_hi"),
+                    r"edge_band = smoothstep\((-?[\d.]+), "
+                    r"([\d.]+), dens\) \* \(1\.0 - "
+                    r"smoothstep\(([\d.]+), ([\d.]+), dens\)\);",
+                    text)
+                check_all(
+                    source,
+                    ("cloud_edge_erosion_freq",
+                     "cloud_edge_erosion_freq_y",
+                     "cloud_edge_erosion_freq"),
+                    rf"edge_n = fbm\({vec}\(p\.x \* ([\d.]+), "
+                    r"p\.y \* ([\d.]+), p\.z \* ([\d.]+)\)",
+                    text)
+                check_all(
+                    source,
+                    ("cloud_edge_erosion_center",
+                     "cloud_edge_erosion_coeff"),
+                    r"dens = dens - \(edge_n - ([\d.]+)\) \* "
+                    r"([\d.]+) \* edge_band;", text)
+                if source == "tri_gen_v2":
+                    # ACES body lives in v1; gen pins it via
+                    # PATCHES replacement strings
+                    check_lit(
+                        source, "aces_shoulder_coeff",
+                        r'0\.14\)", "\(x \* \(2\.51 \* x \+ '
+                        r'0\.03\)\) / \(x \* \(([\d.]+) \* x',
+                        text)
+                    check_lit(
+                        source, "aces_exposure",
+                        r'"aces\(col \* [\d.]+\)", '
+                        r'"aces\(col \* ([\d.]+)\)"', text)
+                else:
+                    check_lit(
+                        source, "aces_shoulder_coeff",
+                        r"\(x \* \(2\.51 \* x \+ 0\.03\)\) / "
+                        r"\(x \* \(([\d.]+) \* x", text)
+                    check_lit(
+                        source, "aces_exposure",
+                        r"exposure = ([\d.]+) \* \(1\.0 \+",
+                        text)
                 if look_ver >= 4:
                     check_vec3(
                         source, "sky_horizon",
