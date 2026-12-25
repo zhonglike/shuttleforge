@@ -37,6 +37,27 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v15, checks the v15 look (nineteenth cut:
+central dark wave-face band -- slope-detail octaves
+sea_slope_detail_freq/amp/decay 1.90/2.0/0.016 +
+sea_slope_low_freq/amp/decay 0.45/1.1/0.010, x-aniso
+sea_slope_aniso_x 1.35, glitter sea_glitter_rough_
+near/far 0.055/0.24 sea_glitter_strength 12.0,
+face-lift sea_face_refl_floor 0.50 sea_face_patch_freq
+0.30, SSS patch gate sea_sss_patch_floor 0.40 +
+sea_sss_strength 0.66; rock grounding -- xz-extruded
+base disp rock_base_disp_freq/amp 1.35/0.62, disp gate
+rock_disp_gate_lo -1.10, hit floor rock_hit_floor_y
+-0.55, base AO wobble rock_base_ao_wobble 0.55 +
+rock_base_ao_floor 0.74, ground shadow
+rock_ground_shadow_strength 0.22, foam break
+foam_break_floor/lo/hi/freq 0.10/0.42/0.78/0.62,
+foam_bubble_freq 6.0; sand grain HF decay
+sand_hf_start_m 7.0 sand_hf_decay 0.055
+sand_palette_floor 0.35 sand_ripple_floor 0.12;
+pre-v15 defaults below name older drift by value) in
+BOTH sources against docs/reports/
+m8-m11-advance19-20261225/m8_sunset_preset_v15.json.
 With --preset-v14, checks the v14 look (eighteenth cut:
 dark teal trough strip -- deep mixed toward neutral
 slate sea_trough_color (0.028,0.042,0.050) by
@@ -271,7 +292,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 14 if "--preset-v14" in sys.argv else \
+    look_ver = 15 if "--preset-v15" in sys.argv else \
+        14 if "--preset-v14" in sys.argv else \
         13 if "--preset-v13" in sys.argv else \
         12 if "--preset-v12" in sys.argv else \
         11 if "--preset-v11" in sys.argv else \
@@ -286,7 +308,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
@@ -382,6 +404,37 @@ def main():
                        ("rock_base_ao_floor", 1.0),
                        ("rock_base_ao_lo", 0.0),
                        ("rock_base_ao_hi", 0.0),
+                       # pre-v15: no slope detail / face
+                       # lift / foam break / sand HF decay,
+                       # stock glitter, flat rock base
+                       ("sea_slope_detail_freq", 0.0),
+                       ("sea_slope_detail_amp", 0.0),
+                       ("sea_slope_detail_decay", 0.0),
+                       ("sea_slope_low_freq", 0.0),
+                       ("sea_slope_low_amp", 0.0),
+                       ("sea_slope_low_decay", 0.0),
+                       ("sea_slope_aniso_x", 1.0),
+                       ("sea_face_patch_freq", 0.0),
+                       ("sea_face_refl_floor", 0.0),
+                       ("sea_sss_patch_floor", 1.0),
+                       ("sea_glitter_rough_near", 0.028),
+                       ("sea_glitter_rough_far", 0.20),
+                       ("sea_glitter_strength", 10.0),
+                       ("rock_base_disp_freq", 0.0),
+                       ("rock_base_disp_amp", 0.0),
+                       ("rock_disp_gate_lo", -0.6),
+                       ("rock_base_ao_wobble", 0.0),
+                       ("rock_ground_shadow_strength", 0.12),
+                       ("rock_hit_floor_y", -0.08),
+                       ("foam_break_floor", 1.0),
+                       ("foam_break_lo", 0.0),
+                       ("foam_break_hi", 0.0),
+                       ("foam_break_freq", 0.0),
+                       ("foam_bubble_freq", 11.0),
+                       ("sand_hf_start_m", 0.0),
+                       ("sand_hf_decay", 0.0),
+                       ("sand_palette_floor", 1.0),
+                       ("sand_ripple_floor", 1.0),
                        ("sea_deep_color", (0.006, 0.045, 0.075)),
                        ("sea_sss_color", (0.01, 0.11, 0.10)),
                        ("aces_shoulder_coeff", 2.43),
@@ -685,7 +738,120 @@ def main():
                  "rock_base_ao_hi"),
                 r"mix\(([\d.]+), 1\.0, "
                 r"smoothstep\((-?[\d.]+), ([\d.]+), "
-                r"p\.y\)\);", text)
+                r"p\.y \+ base_wob\)\);", text)
+            # v15 wave-face / rock base / foam break /
+            # sand HF decay (defaults above name pre-v15
+            # drift by value)
+            check_all(
+                source,
+                ("sea_slope_detail_freq", "sea_slope_detail_freq"),
+                rf"slope_n0 = fbm\({vec}\(p\.x \* ([\d.]+), "
+                r"13\.0, p\.z \* ([\d.]+)\)", text)
+            check_all(
+                source,
+                ("sea_slope_detail_amp", "sea_slope_detail_decay"),
+                r"slope_amp = ([\d.]+) \* exp\(-t \* "
+                r"([\d.]+)\);", text)
+            check_all(
+                source,
+                ("sea_slope_low_freq", "sea_slope_low_freq"),
+                rf"slope_l0 = fbm\({vec}\(p\.x \* ([\d.]+), "
+                r"23\.0, p\.z \* ([\d.]+)\)", text)
+            check_all(
+                source,
+                ("sea_slope_low_amp", "sea_slope_low_decay"),
+                r"slope_lamp = ([\d.]+) \* exp\(-t \* "
+                r"([\d.]+)\);", text)
+            check_all(
+                source, ("sea_slope_aniso_x",),
+                r"\(slope_[nl]0 - slope_[nl]x\) \* "
+                r"slope_l?amp \* ([\d.]+),", text,
+                min_count=2)
+            check_all(
+                source,
+                ("sea_face_patch_freq", "sea_face_patch_freq"),
+                rf"face_patch = fbm\({vec}\(p\.x \* "
+                r"([\d.]+), 17\.0, p\.z \* ([\d.]+)\)",
+                text)
+            check_lit(
+                source, "sea_sss_patch_floor",
+                r"sss_gate = sss_gate \* mix\(([\d.]+), "
+                r"1\.0, smoothstep\(0\.35, 0\.70, "
+                r"face_patch\)\);", text)
+            check_lit(source, "sea_face_refl_floor",
+                      r"face_lift = ([\d.]+) \* trough", text)
+            check_all(
+                source,
+                ("sea_glitter_rough_near",
+                 "sea_glitter_rough_far"),
+                r"float rough = mix\(([\d.]+), ([\d.]+), "
+                r"clamp\(t / 900\.0", text)
+            check_lit(
+                source, "sea_glitter_strength",
+                r"clamp\(t / 900\.0, 0\.0, 1\.0\)\)"
+                r"(?: \*\s*\(0\.75 \+ 0\.50 \* gust\(U\)\))?;"
+                r"\s*col = col \+ SUN_COL \* ([\d.]+) "
+                r"\* ggx\(n, v, SUN_DIR, rough", text)
+            check_all(
+                source,
+                ("rock_base_disp_freq", "rock_base_disp_freq",
+                 "rock_base_disp_amp"),
+                rf"base_disp = \(fbm\({vec}\(p\.x \* "
+                r"([\d.]+), c\.y \* 7\.0 \+ 3\.0, "
+                r"p\.z \* ([\d.]+)\)(?:, 2, U|, 2)\) "
+                r"- 0\.5\) \* ([\d.]+) \*", text)
+            check_lit(
+                source, "rock_disp_gate_lo",
+                r"return d \+ disp \* "
+                r"smoothstep\((-?[\d.]+), 0\.35, p\.y\) "
+                r"\+ base_disp;", text)
+            check_lit(
+                source, "rock_base_ao_wobble",
+                rf"base_wob = \(fbm\({vec}\(p\.x \* "
+                r"[\d.]+, 3\.0, p\.z \* [\d.]+\)"
+                r"(?:, 2, U|, 2)\) - 0\.5\) \* "
+                r"([\d.]+);", text)
+            check_lit(
+                source, "rock_ground_shadow_strength",
+                r"shade = min\(shade, 1\.0 - ([\d.]+) "
+                r"\* s\);", text)
+            check_lit(source, "rock_hit_floor_y",
+                      r"dist < 0\.012 && p\.y > "
+                      r"(-?[\d.]+)", text)
+            check_all(
+                source,
+                ("foam_break_floor", "foam_break_lo",
+                 "foam_break_hi", "foam_break_freq",
+                 "foam_break_freq"),
+                rf"foam_break = mix\(([\d.]+), 1\.0, "
+                rf"smoothstep\(([\d.]+), ([\d.]+), "
+                rf"fbm\({vec}\(p\.x \* ([\d.]+), 9\.0, "
+                r"p\.z \* ([\d.]+)\)", text, min_count=3)
+            if vec == "vec3":
+                check_all(
+                    source,
+                    ("foam_bubble_freq", "foam_bubble_freq"),
+                    r"bubble = fbm\(vec3\(p\.x \* "
+                    r"([\d.]+), 5\.0, p\.z \* ([\d.]+)\), "
+                    r"2\);", text, min_count=2)
+            else:
+                check_all(
+                    source, ("foam_bubble_freq",),
+                    r"bubble = foam_bubbles\(p\.xz, "
+                    r"([\d.]+), U\);", text, min_count=2)
+            check_all(
+                source, ("sand_hf_start_m", "sand_hf_decay"),
+                r"grain_fade = fade \* exp\(-max\(t - "
+                r"([\d.]+), 0\.0\) \* ([\d.]+)\);", text)
+            check_lit(
+                source, "sand_palette_floor",
+                rf"albedo = mix\({vec}\(0\.62, 0\.50, "
+                r"0\.36\), albedo, mix\(([\d.]+), 1\.0, "
+                r"grain_fade\)\);", text)
+            check_lit(
+                source, "sand_ripple_floor",
+                r"\(1\.0 - wet\) \* mix\(([\d.]+), "
+                r"1\.0, grain_fade\);", text)
             if look_ver >= 3:
                 check_all(
                     source,
