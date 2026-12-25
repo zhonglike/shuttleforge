@@ -37,6 +37,15 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v11, checks the v11 look (fifteenth cut:
+cloud colour-temperature separation / de-brown -- new
+field cloud_ambient_shadow_floor 0.50 (pre-v11 implicit
+0.25, defaulted when checking older presets so their
+drift is named by value), ambient base/top blue-grey,
+haze/cirrus-shadow cooled, sun tint + cirrus lit
+desaturated toward warm white) in BOTH sources against
+docs/reports/m8-m11-advance15-20261225/
+m8_sunset_preset_v11.json.
 With --preset-v10, checks the v10 look (fourteenth cut:
 darkness rolled back about half from v9 toward v8,
 uneven by design -- exact-half measured cream 38.25%
@@ -199,7 +208,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 10 if "--preset-v10" in sys.argv else \
+    look_ver = 11 if "--preset-v11" in sys.argv else \
+        10 if "--preset-v10" in sys.argv else \
         9 if "--preset-v9" in sys.argv else \
         8 if "--preset-v8" in sys.argv else \
         7 if "--preset-v7" in sys.argv else \
@@ -210,7 +220,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
@@ -248,6 +258,8 @@ def main():
                        ("cloud_inner_band_lo", 0.0),
                        ("cloud_inner_band_hi", 0.0),
                        ("cloud_inner_rot", 0.0),
+                       # pre-v11: implicit shadow floor
+                       ("cloud_ambient_shadow_floor", 0.25),
                        ("aces_shoulder_coeff", 2.43),
                        ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
@@ -351,6 +363,16 @@ def main():
                   float(mm.group(2)) if mm else None, tol=1e-6)
             check_lit(source, "cloud_direct_strength",
                       r"direct = sun_tint \* ([\d.]+) \* lt", text)
+            # v11 ambient shadow floor (default above makes
+            # pre-v11 checks name this drift by value)
+            mm = re.search(
+                r"ambient \* \(([\d.]+) \+ ([\d.]+) \* lt\)", text)
+            check(source, "cloud_ambient_shadow_floor",
+                  look["cloud_ambient_shadow_floor"],
+                  float(mm.group(1)) if mm else None, tol=1e-6)
+            check(source, "cloud_ambient_shadow_complement",
+                  1.0 - look["cloud_ambient_shadow_floor"],
+                  float(mm.group(2)) if mm else None, tol=1e-6)
             check_lit(source, "cloud_alpha_coeff",
                       r"alpha = 1\.0 - exp\(-dens \* dt \* "
                       r"([\d.]+)\)", text)
