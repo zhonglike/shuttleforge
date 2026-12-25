@@ -243,8 +243,8 @@ float4 march_clouds(float3 ro, float3 dir, float jitter, constant Uniforms &U) {
   if (t1 <= t0) { return float4(0.0); }
   float dt = (t1 - t0) / float(U.marchSteps);
   float mu = dot(dir, SUN_DIR);
-  float phase = (0.72 * hg_phase(mu, 0.72, U) + 0.28 * hg_phase(mu, -0.32, U));
-  phase = phase / (4.0 * 3.14159265) * 3.4;
+  float phase = (0.66 * hg_phase(mu, 0.64, U) + 0.34 * hg_phase(mu, -0.28, U));
+  phase = phase / (4.0 * 3.14159265) * 2.9;
   float3 acc = float3(0.0);
   float trans = 1.0;
   float t = t0 + dt * jitter;
@@ -509,9 +509,14 @@ float rock_ground_shadow(float2 p, constant Uniforms &U) {
 float3 shade_rock(float3 p, float3 dir, float t, constant Uniforms &U) {
   float eps = clamp(t * 0.0012, 0.012, 0.05);
   float3 n = rock_normal(p, eps, U);
-  float3 bump = float3(fbm(p * 3.5, 2, U), fbm(p * 3.5 + float3(9.0), 2, U),
-                   fbm(p * 3.5 + float3(18.0), 2, U)) - 0.5;
-  n = normalize(n + bump * 0.5);
+  float3 bump_lo = float3(fbm(p * 0.90 + float3(3.0), 2, U), fbm(p * 0.90 + float3(12.0), 2, U),
+                      fbm(p * 0.90 + float3(21.0), 2, U)) - 0.5;
+  float3 bump_mid = float3(fbm(p * 3.5, 2, U), fbm(p * 3.5 + float3(9.0), 2, U),
+                       fbm(p * 3.5 + float3(18.0), 2, U)) - 0.5;
+  float3 bump_hi = float3(fbm(p * 11.0 + float3(6.0), 2, U), fbm(p * 11.0 + float3(15.0), 2, U),
+                      fbm(p * 11.0 + float3(24.0), 2, U)) - 0.5;
+  float3 bump = bump_lo * 1.10 + bump_mid * 0.65 + bump_hi * 0.40;
+  n = normalize(n + bump);
   float3 v = -dir;
   float strata = 0.93 + 0.14 * sin(p.y * 3.1 + fbm(p * 0.7, 2, U) * 5.0);
   float tone = fbm(p * 0.85 + float3(3.0), 3, U);
@@ -639,15 +644,15 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     float cloud_tint = fbm(float3(p.x * 0.004 - 3.6, 1.0, p.z * 0.004 + 2.0), 2, U);
     sky_refl = mix(sky_refl, float3(0.80, 0.48, 0.36),
                    clamp((cloud_tint - 0.42) * 1.6, 0.0, 0.50) * fres);
-    float3 deep = float3(0.006, 0.045, 0.075);
+    float3 deep = float3(0.008, 0.04, 0.06);
     float crest = clamp(wave_height(p.xz, U) * 1.6 + 0.25, 0.0, 1.0);
-    float3 sss = float3(0.01, 0.13, 0.11) * crest *
+    float3 sss = float3(0.012, 0.085, 0.075) * crest *
                pow(max(dot(dir, SUN_DIR), 0.0), 4.0) * 1.1 * shadow;
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0)) + sss;
     float depth = sw_edge - d;
     float lace = fbm(float3(p.x * 1.7, 5.0, p.z * 1.7), 3, U);
-    float3 shallow = float3(0.04, 0.09, 0.095) + SUN_COL * 0.06 * shadow;
-    float shallow_mix = smoothstep(-17.0, -1.0, d) * (0.22 + 0.18 * lace);
+    float3 shallow = float3(0.065, 0.085, 0.068) + SUN_COL * 0.06 * shadow;
+    float shallow_mix = pow(smoothstep(-17.0, -1.0, d), 2.0) * (0.18 + 0.22 * lace);
     col = mix(col, shallow, shallow_mix);
     float rough = mix(0.028, 0.20, clamp(t / 900.0, 0.0, 1.0)) *
                      (0.75 + 0.50 * gust(U));
@@ -665,7 +670,7 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
                                  fbm(float3(p.x * 2.4, 6.0, p.z * 0.38 + phase * 2.4), 2, U) +
                                  0.35 * bubble);
     float crest_foam = smoothstep(0.72, 0.95, crest) *
-                          smoothstep(0.55, 0.85, lace + bubble * 0.35);
+                          smoothstep(0.48, 0.95, lace + bubble * 0.35);
     float rd = rock_xz_dist(p.xz, U);
     float ring = smoothstep(1.5, 0.15, rd) * smoothstep(-0.4, 0.25, rd);
     float pulse = 0.55 + 0.85 * swash_profile(phase, U) * swash_profile(phase, U);
