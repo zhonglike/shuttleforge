@@ -37,6 +37,40 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v25, checks the v25 look (twenty-ninth
+cut, preview v27: flat rose-grey sky vertical gradient
+-- zenith blend smoothstep(0.07,0.38)->NEW
+sky_zenith_blend_lo/hi 0.065/0.34, NEW luminance
+gradient col*=1-sky_grad_dark_amp 0.12*smoothstep(
+sky_grad_dark_lo 0.03,sky_grad_dark_hi 0.30,h) after
+the saturation mix, sky_mid darkened (0.488,0.346,
+0.312), band colour (0.537,0.368,0.320), sky_zenith
+warmed (0.215,0.205,0.280) lavender guard, sat floor
+0.84->0.85; cloud shadow colour temperature -- NEW
+lit*=mix(cloud_shadow_tint (0.995,1.0,1.008),
+cloud_lit_tint (1.010,1.0,0.990),lt) in march_clouds
+(shadow cool / lit warm, subtle: strong tint and
+zenith blend hi<=0.30 both blew lavender via
+semi-transparent cloud over darker blue sky), cirrus
+shadow/lit temp spread widened; small flat gold-coin
+sun -- disc enlarged sun_disc_edge_lo 0.99991->
+0.99983 / edge_hi 0.99998->0.99995 (sun_mu ref
+follows edge_hi, wider atmospheric soft edge), rim
+feather strength 0.26->0.38 exp 0.35->0.60, limb
+lift/floor 0.22/0.58->0.14/0.48, edge/disc colours
+deepened, disc strength 3.45->3.60, disc glow
+0.55/exp3.40, vgrad extinction 0.18->0.26, glow
+mid/inner/core strengths 0.15/0.24/0.34->
+0.13/0.20/0.28; mauve smooth sea -- NEW
+detail_patch=fbm(p.xz*sea_detail_patch_freq 0.16,
+27.0), detail_freq=2.30*mix(1-sea_detail_freq_var
+0.45,1+0.45,detail_patch) drives slope detail fbm
+frequency, slope_amp*=mix(1-sea_detail_amp_var 0.28,
+1+0.28,detail_patch), face normal soften 0.50->0.46,
+face lum floor/gain 0.22/1.20->0.24/1.26; pre-v25
+defaults below name older drift by value) in BOTH
+sources against docs/reports/
+m8-m11-advance29-20261226/m8_sunset_preset_v25.json.
 With --preset-v24, checks the v24 look (twenty-eighth
 cut, preview v26: horizon pale rose-cream band narrowed
 + saturation gradient -- sky_horizon_band_hi 0.016->
@@ -569,7 +603,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 24 if "--preset-v24" in sys.argv else \
+    look_ver = 25 if "--preset-v25" in sys.argv else \
+        24 if "--preset-v24" in sys.argv else \
         23 if "--preset-v23" in sys.argv else \
         22 if "--preset-v22" in sys.argv else \
         21 if "--preset-v21" in sys.argv else \
@@ -594,7 +629,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -870,6 +905,22 @@ def main():
                        ("sea_rough_patch_amp", 0.0),
                        ("sea_rough_desat_var", 0.0),
                        ("sea_face_rough_grad_shift", 0.0),
+                       # pre-v25: stock zenith blend
+                       # 0.07/0.38, no sky luminance
+                       # gradient (amp/lo/hi 0 held), no
+                       # cloud temp tint (1,1,1 held),
+                       # fixed slope detail frequency
+                       # (patch freq/var/amp var 0 held)
+                       ("sky_zenith_blend_lo", 0.07),
+                       ("sky_zenith_blend_hi", 0.38),
+                       ("sky_grad_dark_amp", 0.0),
+                       ("sky_grad_dark_lo", 0.0),
+                       ("sky_grad_dark_hi", 0.0),
+                       ("cloud_shadow_tint", (1.0, 1.0, 1.0)),
+                       ("cloud_lit_tint", (1.0, 1.0, 1.0)),
+                       ("sea_detail_patch_freq", 0.0),
+                       ("sea_detail_freq_var", 0.0),
+                       ("sea_detail_amp_var", 0.0),
                        ("aces_shoulder_coeff", 2.43),
                        ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
@@ -1177,11 +1228,31 @@ def main():
             # v15 wave-face / rock base / foam break /
             # sand HF decay (defaults above name pre-v15
             # drift by value)
+            # v25 slope detail frequency spatial
+            # modulation (defaults above name pre-v25
+            # drift by value; detail_freq base literal
+            # carries sea_slope_detail_freq)
             check_all(
                 source,
-                ("sea_slope_detail_freq", "sea_slope_detail_freq"),
-                rf"slope_n0 = fbm\({vec}\(p\.x \* ([\d.]+), "
-                r"13\.0, p\.z \* ([\d.]+)\)", text)
+                ("sea_detail_patch_freq",
+                 "sea_detail_patch_freq"),
+                rf"detail_patch = fbm\({vec}\(p\.x \* "
+                r"([\d.]+), 27\.0, p\.z \* ([\d.]+)\)",
+                text)
+            check_all(
+                source,
+                ("sea_slope_detail_freq",
+                 "sea_detail_freq_var",
+                 "sea_detail_freq_var"),
+                r"detail_freq = ([\d.]+) \* mix\(1\.0 - "
+                r"([\d.]+), 1\.0 \+ ([\d.]+), "
+                r"detail_patch\);", text)
+            check_all(
+                source,
+                ("sea_detail_amp_var", "sea_detail_amp_var"),
+                r"slope_amp = slope_amp \* mix\(1\.0 - "
+                r"([\d.]+), 1\.0 \+ ([\d.]+), "
+                r"detail_patch\);", text)
             check_all(
                 source,
                 ("sea_slope_detail_amp", "sea_slope_detail_decay"),
@@ -1505,6 +1576,12 @@ def main():
                 ("sun_disc_edge_lo", "sun_disc_edge_hi"),
                 r"sun_disc = smoothstep\(([\d.]+), "
                 r"([\d.]+), sd\);", text)
+            # v25 sun_mu normalisation ref = edge_hi
+            check_all(
+                source, ("sun_disc_edge_hi",),
+                r"sun_mu = sqrt\(clamp\(1\.0 - "
+                r"\(1\.0 - sd\) / \(1\.0 - ([\d.]+)\),",
+                text)
             check_vec3(
                 source, "sun_disc_edge_color",
                 rf"sun_disc_col = mix\({vec}\(([\d.]+), "
@@ -1877,18 +1954,45 @@ def main():
                     check_all(
                         source,
                         ("sky_horizon_band_lo",
-                         "sky_horizon_band_mid_hi"),
-                        rf"smoothstep\(([\d.]+), ([\d.]+), "
-                        rf"h\)\);\s*col = mix\(col, {vec}\("
-                        r"[\d.]+, [\d.]+, [\d.]+\), "
-                        r"smoothstep\(0\.07, 0\.38, h\)\);",
+                         "sky_horizon_band_mid_hi",
+                         "sky_zenith_blend_lo",
+                         "sky_zenith_blend_hi"),
+                        rf"col = mix\(col, {vec}\([\d.]+, "
+                        rf"[\d.]+, [\d.]+\), smoothstep\("
+                        rf"([\d.]+), ([\d.]+), h\)\);\s*"
+                        rf"col = mix\(col, {vec}\([\d.]+, "
+                        r"[\d.]+, [\d.]+\), smoothstep\("
+                        r"([\d.]+), ([\d.]+), h\)\);",
                         text)
                     check_vec3(
                         source, "sky_zenith",
                         rf"col = mix\(col, {vec}\(([\d.]+), "
                         rf"([\d.]+), ([\d.]+)\), "
-                        r"smoothstep\(0\.07, 0\.38, h\)\);\s*"
+                        r"smoothstep\([\d.]+, [\d.]+, h\)\);\s*"
                         r"float haze_var", text)
+                    # v25 zenith blend + sky luminance
+                    # gradient + cloud temp tint
+                    # (defaults above name pre-v25
+                    # drift by value)
+                    check_all(
+                        source,
+                        ("sky_grad_dark_amp",
+                         "sky_grad_dark_lo",
+                         "sky_grad_dark_hi"),
+                        r"col = col \* \(1\.0 - ([\d.]+) "
+                        r"\* smoothstep\(([\d.]+), "
+                        r"([\d.]+), h\)\);", text)
+                    check_vec3(
+                        source, "cloud_shadow_tint",
+                        rf"cloud_temp_tint = mix\({vec}\("
+                        rf"([\d.]+), ([\d.]+), ([\d.]+)\), "
+                        rf"{vec}\(", text)
+                    check_vec3(
+                        source, "cloud_lit_tint",
+                        rf"cloud_temp_tint = mix\({vec}\("
+                        rf"[\d.]+, [\d.]+, [\d.]+\), {vec}\("
+                        r"([\d.]+), ([\d.]+), ([\d.]+)\), "
+                        r"lt\);", text)
                     check_lit(
                         source, "sky_haze_add_strength",
                         r"pow\(1\.0 - h, 10\.0\) \* "
