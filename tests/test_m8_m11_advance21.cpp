@@ -354,7 +354,7 @@ void test_m9_peak_anchor_reencode_verdict() {
       verify_peak_anchor_reencode(
           rec_input(6.167, 29.718),
           obs(2'669'072, 30.0, 1'956'312), kFrameLabel);
-  CHECK(low_psnr.ok() && !low_psnr.recommendation_held);
+  CHECK((low_psnr.ok() && !low_psnr.recommendation_held));
   CHECK(low_psnr.verification.psnr_verdict ==
         "BELOW_EXPECTED_INTERVAL");
 }
@@ -514,15 +514,15 @@ void test_m10_fullfilm_peak_annotated() {
   // +300ppm drift: offset magnitude grows to the last
   // bucket (advance19 source peak -41.67ms).
   CHECK(r.annotated.peak_bucket_index == 259);
-  CHECK(r.annotated.peak_ms < -41.0 &&
-        r.annotated.peak_ms > -42.5);
+  CHECK((r.annotated.peak_ms < -41.0 &&
+        r.annotated.peak_ms > -42.5));
   CHECK(std::abs(r.annotated.peak_t_s - 64.875) < 0.13);
   CHECK(contains(r.annotated.label, "peak -41."));
   CHECK(contains(r.annotated.label, "ms @ 64."));
   const std::string& svg = r.annotated.svg;
   CHECK(svg.rfind("<?xml version=\"1.0\"", 0) == 0);
-  CHECK(svg.size() > 9 &&
-        svg.compare(svg.size() - 7, 7, "</svg>\n") == 0);
+  CHECK((svg.size() > 9 &&
+        svg.compare(svg.size() - 7, 7, "</svg>\n") == 0));
   CHECK(count_occurrences(svg, "class=\"dissolve-span\"") ==
         2);
   CHECK(count_occurrences(svg, "class=\"cut-marker\"") == 3);
@@ -713,7 +713,7 @@ void test_aicl_panel_cursor_exact() {
   const AiclPanelCursorText none =
       render_aicl_panel_cursor_text(rows, "", "");
   CHECK(none.ok());
-  CHECK(none.focus_index == -1 && none.selected_index == -1);
+  CHECK((none.focus_index == -1 && none.selected_index == -1));
   CHECK(contains(none.text, "selected=none focus=none "
                             "focus_index=-1"));
   for (std::size_t i = 3; i < 6; ++i)
@@ -750,7 +750,7 @@ void test_aicl_panel_cursor_nav_and_refusals() {
   // Unseeded nav refuses by name.
   const AiclPanelCursorText unseeded =
       render_aicl_panel_cursor_text(nav, rows);
-  CHECK(!unseeded.ok() && unseeded.text.empty());
+  CHECK((!unseeded.ok() && unseeded.text.empty()));
   CHECK(contains(unseeded.error,
                  "AICL_PANEL_CURSOR_NOT_SEEDED"));
 
@@ -758,14 +758,14 @@ void test_aicl_panel_cursor_nav_and_refusals() {
   AiclPanelCursorText snap =
       render_aicl_panel_cursor_text(nav, rows);
   CHECK(snap.ok());
-  CHECK(snap.focus_index == 0 && snap.selected_index == 0);
+  CHECK((snap.focus_index == 0 && snap.selected_index == 0));
   CHECK(split_lines(snap.text)[3].rfind(">* ", 0) == 0);
 
   // Keys move the cursor line; selection marker stays.
   CHECK(nav.handle_key(AiclNavKey::ArrowDown).ok());
   CHECK(nav.handle_key(AiclNavKey::ArrowDown).ok());
   snap = render_aicl_panel_cursor_text(nav, rows);
-  CHECK(snap.ok() && snap.focus_index == 2);
+  CHECK((snap.ok() && snap.focus_index == 2));
   CHECK(snap.focused_id == "script:c");
   CHECK(split_lines(snap.text)[3].rfind(" * ", 0) == 0);
   CHECK(split_lines(snap.text)[5].rfind(">  ", 0) == 0);
@@ -795,7 +795,7 @@ void test_aicl_panel_cursor_nav_and_refusals() {
   std::swap(shuffled[0], shuffled[1]);
   const AiclPanelCursorText mismatch =
       render_aicl_panel_cursor_text(nav, shuffled);
-  CHECK(!mismatch.ok() && mismatch.text.empty());
+  CHECK((!mismatch.ok() && mismatch.text.empty()));
   CHECK(contains(mismatch.error,
                  "AICL_PANEL_CURSOR_ROWS_ORDER_MISMATCH:"));
 
@@ -804,7 +804,7 @@ void test_aicl_panel_cursor_nav_and_refusals() {
   CHECK(empty_nav.reset({}, "", "", 5).ok());
   const AiclPanelCursorText empty_snap =
       render_aicl_panel_cursor_text(empty_nav, {});
-  CHECK(!empty_snap.ok() && empty_snap.text.empty());
+  CHECK((!empty_snap.ok() && empty_snap.text.empty()));
   CHECK(contains(empty_snap.error,
                  "AICL_PANEL_CURSOR_EMPTY_PANEL"));
   CHECK(contains(
@@ -841,7 +841,7 @@ void test_aicl_panel_cursor_nav_and_refusals() {
   ctrl[1].title = "b\nx";
   const AiclPanelCursorText ctrl_r =
       render_aicl_panel_cursor_text(ctrl, "", "");
-  CHECK(!ctrl_r.ok() && ctrl_r.text.empty());
+  CHECK((!ctrl_r.ok() && ctrl_r.text.empty()));
   CHECK(contains(ctrl_r.error,
                  "AICL_PANEL_CURSOR_CONTROL_CHAR:script:b:"
                  "title:1"));
@@ -930,8 +930,8 @@ void test_m11_worker_determinism() {
     const ImportBatchCanonicalSummary summary =
         summarize_import_batch_canonical(report);
     CHECK(summary.ok());
-    CHECK(summary.done == 6 && summary.failed == 2);
-    CHECK(summary.cancelled == 0 && summary.timeout == 0);
+    CHECK((summary.done == 6 && summary.failed == 2));
+    CHECK((summary.cancelled == 0 && summary.timeout == 0));
     CHECK(summary.formal_assets_present == 0);
     CHECK(any_contains(summary.lines, "M11_BATCH_CANONICAL "
                                       "items=8 done=6 "
