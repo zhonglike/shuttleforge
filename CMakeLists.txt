@@ -893,6 +893,51 @@ if(WF_BUILD_TESTS)
       weftforge_aicl Threads::Threads)
     wf_apply_warnings(aicl_panel_error_detail_demo)
   endif()
+  # advance25 test likewise carries its own main (also
+  # runs under ThreadSanitizer for the console render).
+  add_executable(weftforge_advance25_tests
+    tests/test_m8_m11_advance25.cpp)
+  target_include_directories(weftforge_advance25_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance25_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance25_tests)
+  add_test(NAME weftforge_advance25_tests
+    COMMAND weftforge_advance25_tests)
+  # advance25 demo tools (header-only data layer; the
+  # AICL demo links the vendored runtime when enabled).
+  add_executable(m9_camera_spotcheck_demo
+    tools/m9_camera_spotcheck_demo.cpp)
+  target_include_directories(m9_camera_spotcheck_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m9_camera_spotcheck_demo PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(m9_camera_spotcheck_demo)
+  add_executable(m10_svg_batch_index_recovery_demo
+    tools/m10_svg_batch_index_recovery_demo.cpp)
+  target_include_directories(
+    m10_svg_batch_index_recovery_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m10_svg_batch_index_recovery_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(m10_svg_batch_index_recovery_demo)
+  add_executable(m11_verdict_progress_console_demo
+    tools/m11_verdict_progress_console_demo.cpp)
+  target_include_directories(
+    m11_verdict_progress_console_demo
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m11_verdict_progress_console_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(m11_verdict_progress_console_demo)
+  if(WF_ENABLE_AICL)
+    add_executable(aicl_panel_enter_toggle_demo
+      tools/aicl_panel_enter_toggle_demo.cpp)
+    target_include_directories(aicl_panel_enter_toggle_demo
+      PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(aicl_panel_enter_toggle_demo PRIVATE
+      weftforge_aicl Threads::Threads)
+    wf_apply_warnings(aicl_panel_enter_toggle_demo)
+  endif()
   # WF-M5-003 design-phase benchmark candidates (benchmarks/) are
   # compiled into tests and bench only, never into runtime libraries.
   target_include_directories(weftforge_tests PRIVATE ${CMAKE_SOURCE_DIR})
