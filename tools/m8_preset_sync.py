@@ -37,6 +37,35 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v30, checks the v30 look (thirty-fourth
+cut M8 part, preview v32: nearshore flat-bright
+mirror-block callback -- patch roughness asymmetric
+NEW sea_near_patch_rough_lo_amp 0.22 low side /
+sea_near_patch_rough_amp 0.55 high side,
+sea_near_patch_normal_amp 0.85->0.40, face
+0.95/1.02, sea_near_slope_boost 0.70->0.42;
+flat-bright blocks 0.89->0.56%, nearshore grad_dx
+9.282->8.707, teal 0.10/0.06, dark 14.56,
+bright>=230 5.623->6.364% worse disclosed; sand
+ripple spatial envelope -- NEW sand_ripple_env_n=
+fbm(p.x*sand_ripple_env_freq_x 0.35,71,p.z*
+sand_ripple_env_freq_z 0.05), sand_ripple_env=mix(
+sand_ripple_env_lo 0.55,sand_ripple_env_hi 1.82,
+env_n) on both ripple normals, wind streak albedo
+*mix(sand_wind_env_floor 0.35,1,env_n); col-mean
+variance ratio 0.1902->0.1870, row-mean ratio
+0.0173->0.0182 slightly worse disclosed; cloud
+base-dark/top-light continuity -- NEW cloud_vert_w=
+smoothstep(cloud_vert_lo 0.04,cloud_base_dark_height
+0.80,hf) drives ambient mix(cloud_base_dark_factor
+0.62,1,cloud_vert_w) and hf gradient 0.34*
+(cloud_vert_w-0.32), cloud_top gate 0.38/0.88,
+cloud_mottle_amp 1.38; rows0-179 dark<90
+35.86->35.42, gradient 2.587, lavender 0.00;
+pre-v30 defaults below name older drift by value,
+rough_lo inherits the symmetric rough_amp) in BOTH
+sources against docs/reports/
+m8-m11-advance34-20261226/m8_sunset_preset_v30.json.
 With --preset-v29, checks the v29 look (thirty-third
 cut M8 part, preview v31: top cloud soft-slab
 flat-dark interior -- NEW cloud_lt_sharp=pow(lt,
@@ -746,7 +775,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 29 if "--preset-v29" in sys.argv else \
+    look_ver = 30 if "--preset-v30" in sys.argv else \
+        29 if "--preset-v29" in sys.argv else \
         28 if "--preset-v28" in sys.argv else \
         27 if "--preset-v27" in sys.argv else \
         26 if "--preset-v26" in sys.argv else \
@@ -776,7 +806,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -1148,6 +1178,19 @@ def main():
                        ("sea_near_patch_rough_amp", 0.0),
                        ("sand_dir_warp_freq", 0.0),
                        ("sand_dir_warp_amp_m", 0.0),
+                       # pre-v30: no cloud vertical
+                       # coordinate (lo 0 held, base-dark
+                       # height was the old ramp end), no
+                       # sand ripple envelope (freq 0,
+                       # lo/hi/floor 1.0 neutral held);
+                       # rough_lo inherits symmetric
+                       # rough_amp below
+                       ("cloud_vert_lo", 0.0),
+                       ("sand_ripple_env_freq_x", 0.0),
+                       ("sand_ripple_env_freq_z", 0.0),
+                       ("sand_ripple_env_lo", 1.0),
+                       ("sand_ripple_env_hi", 1.0),
+                       ("sand_wind_env_floor", 1.0),
                        ("aces_shoulder_coeff", 2.43),
                        ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
@@ -1161,6 +1204,12 @@ def main():
                         look.get("sea_face_patch_freq", 0.0))
         look.setdefault("sea_face_patch_freq_z",
                         look.get("sea_face_patch_freq", 0.0))
+        # v30 asymmetric patch roughness: pre-v30
+        # presets carry the symmetric rough_amp for
+        # both sides
+        look.setdefault("sea_near_patch_rough_lo_amp",
+                        look.get("sea_near_patch_rough_amp",
+                                 0.0))
         for field in ("cloud_base_m", "cloud_top_m", "coverage",
                       "sun_elevation_deg", "sun_azimuth_deg",
                       "march_steps", "light_steps"):
@@ -1745,7 +1794,8 @@ def main():
             check_all(
                 source, ("sand_wind_albedo_amp",),
                 r"albedo = albedo \* \(1\.0 \+ "
-                r"wind_streak \* ([\d.]+) \* "
+                r"wind_streak \* (?:mix\([\d.]+, 1\.0, "
+                r"sand_ripple_env_n\) \* )?([\d.]+) \* "
                 r"wind_fade\);", text)
             check_all(
                 source, ("sand_wind_normal_amp",),
@@ -1946,10 +1996,12 @@ def main():
                 ("sand_ripple_coarse_near_scale",),
                 r"mix\(0\.40, 1\.0, grain_fade\) "
                 r"\* mix\(1\.0, ([\d.]+), "
-                r"wind_near_gate\);", text)
+                r"wind_near_gate\)"
+                r"(?: \* sand_ripple_env)?;", text)
             check_all(
                 source, ("sand_ripple_near_amp",),
-                r"\* wind_near_gate \* ([\d.]+);",
+                r"\* wind_near_gate \* ([\d.]+)"
+                r"(?: \* sand_ripple_env)?;",
                 text)
             check_all(
                 source,
@@ -2139,10 +2191,9 @@ def main():
                     min_count=2)
                 check_all(
                     source,
-                    ("cloud_base_dark_factor",
-                     "cloud_base_dark_height"),
+                    ("cloud_base_dark_factor",),
                     r"ambient = ambient \* mix\(([\d.]+), 1\.0, "
-                    r"smoothstep\(0\.0, ([\d.]+), hf\)\);", text)
+                    r"cloud_vert_w\);", text)
                 # v6 edge erosion + ACES (defaults above make
                 # v3/v4/v5 checks name this drift by value)
                 check_all(
@@ -2492,7 +2543,7 @@ def main():
                         r"cloud_inner_w\);", text)
                     mm = re.search(
                         r"lit = lit \* \(1\.0 \+ "
-                        r"([\d.]+) \* \(hf - ([\d.]+)\) "
+                        r"([\d.]+) \* \(cloud_vert_w - ([\d.]+)\) "
                         r"\* cloud_inner_w \* "
                         r"\(([\d.]+) \+ ([\d.]+) \* "
                         r"cloud_lt_sharp\)\);", text)
@@ -2567,7 +2618,7 @@ def main():
                         r"sea_near_w\);", text)
                     check_all(
                         source,
-                        ("sea_near_patch_rough_amp",
+                        ("sea_near_patch_rough_lo_amp",
                          "sea_near_patch_rough_amp"),
                         r"rough = rough \* mix\(1\.0, "
                         r"mix\(1\.0 - ([\d.]+), 1\.0 "
@@ -2590,6 +2641,41 @@ def main():
                         r"([\d.]+), 67\.0, p\.z \* "
                         r"([\d.]+)\), 2(?:, U)?\) - "
                         r"0\.5\) \* ([\d.]+);", text)
+                    # v30 cloud vert coordinate / sand
+                    # ripple envelope (defaults above
+                    # name pre-v30 drift by value)
+                    check_all(
+                        source,
+                        ("cloud_vert_lo",
+                         "cloud_base_dark_height"),
+                        r"cloud_vert_w = smoothstep\("
+                        r"([\d.]+), ([\d.]+), hf\);",
+                        text)
+                    check_all(
+                        source,
+                        ("sand_ripple_env_freq_x",
+                         "sand_ripple_env_freq_z"),
+                        rf"sand_ripple_env_n = fbm\({vec}\("
+                        r"p\.x \* ([\d.]+), 71\.0, "
+                        r"p\.z \* ([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("sand_ripple_env_lo",
+                         "sand_ripple_env_hi"),
+                        r"sand_ripple_env = mix\(([\d.]+), "
+                        r"([\d.]+), sand_ripple_env_n\);",
+                        text)
+                    check_all(
+                        source, ("sand_wind_env_floor",),
+                        r"wind_streak \* mix\(([\d.]+), "
+                        r"1\.0, sand_ripple_env_n\)",
+                        text)
+                    if text.count("* sand_ripple_env;") < 2:
+                        drift.append(
+                            f"PRESET_DRIFT:{source}:"
+                            "sand_ripple_env_usage "
+                            "preset=2 actual="
+                            f"{text.count('* sand_ripple_env;')}")
 
     if drift:
         print("\n".join(drift))
