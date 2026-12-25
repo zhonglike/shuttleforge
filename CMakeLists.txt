@@ -719,6 +719,7 @@ if(WF_BUILD_TESTS)
     tests/test_m8_m11_advance6.cpp
     tests/test_m8_m11_advance7.cpp
     tests/test_m8_m11_advance8.cpp
+    tests/test_m8_m11_advance9.cpp
     tests/test_terrain_vulkan.cpp
     tests/test_aicl_host.cpp
   )
