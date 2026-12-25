@@ -153,13 +153,13 @@ void test_m9_regression_dry_run() {
   CHECK(static_case.vbv_validation_error.empty());
   CHECK(static_case.frames == 240);
   CHECK(static_case.series_peak == 1.0422f);
-  CHECK(static_case.series_mean > 0.9169 &&
-        static_case.series_mean < 1.0422);
+  CHECK((static_case.series_mean > 0.9169 &&
+        static_case.series_mean < 1.0422));
   CHECK(static_case.plan_total_bits == 20'000'000);
   CHECK(static_case.applied_total_bits == 20'000'000);
   CHECK(static_case.gop_count == 5);
-  CHECK(static_case.planned_worst_window_bps > 0 &&
-        static_case.planned_worst_window_bps <= 3'000'000);
+  CHECK((static_case.planned_worst_window_bps > 0 &&
+        static_case.planned_worst_window_bps <= 3'000'000));
   CHECK(static_case.passed());
 
   const VbvRegressionDryCaseResult& camera_case = r.cases[1];
@@ -171,8 +171,8 @@ void test_m9_regression_dry_run() {
                  "VBV_WINDOW_BOUND_EXCEEDS_CAP:bound=3360000"
                  ":cap=3000000"));
   CHECK(camera_case.series_peak == 6.9179f);
-  CHECK(camera_case.series_mean > 3.4511 &&
-        camera_case.series_mean < 6.9179);
+  CHECK((camera_case.series_mean > 3.4511 &&
+        camera_case.series_mean < 6.9179));
   CHECK(camera_case.plan_total_bits == 25'000'000);
   CHECK(camera_case.applied_total_bits == 25'000'000);
   CHECK(camera_case.passed());
@@ -196,7 +196,7 @@ void test_m9_regression_dry_run() {
   // Deterministic: same table, same hash and lines.
   const VbvRegressionDryRun r2 =
       run_vbv_regression_capture_chain_dry();
-  CHECK(r2.ok() && r2.hash == r.hash && r2.lines == r.lines);
+  CHECK((r2.ok() && r2.hash == r.hash && r2.lines == r.lines));
 }
 
 void test_m9_regression_dry_refusals() {
@@ -372,7 +372,7 @@ void test_m10_svg_batch_verify() {
   CHECK(tmp.file_count() == 4);
   const AvOffsetSvgBatchVerification v2 =
       verify_av_offset_svg_batch(tmp.dir);
-  CHECK(v2.ok() && v2.hash == v.hash && v2.lines == v.lines);
+  CHECK((v2.ok() && v2.hash == v.hash && v2.lines == v.lines));
   // Missing directory / index refuse by name.
   TempDir absent("wf_adv23_svg_batch_absent");
   CHECK(contains(verify_av_offset_svg_batch(absent.dir).error,
@@ -399,7 +399,7 @@ void test_m10_svg_batch_verify_tampering() {
     CHECK(write_file(doc, svg));
     const AvOffsetSvgBatchVerification v =
         verify_av_offset_svg_batch(tmp.dir);
-    CHECK(!v.ok() && v.lines.empty() && v.documents.empty());
+    CHECK((!v.ok() && v.lines.empty() && v.documents.empty()));
     CHECK(contains(v.error,
                    "M10_SVG_BATCH_VERIFY_HASH_MISMATCH:"
                    "drift_zero"));
@@ -448,8 +448,8 @@ void test_m10_svg_batch_verify_tampering() {
     const AvOffsetSvgBatchVerification v =
         verify_av_offset_svg_batch(tmp.dir);
     CHECK(!v.ok());
-    CHECK(contains(v.error, "M10_SVG_BATCH_VERIFY_PEAK_") ||
-          contains(v.error, "INDEX_JSON_INVALID"));
+    CHECK((contains(v.error, "M10_SVG_BATCH_VERIFY_PEAK_") ||
+          contains(v.error, "INDEX_JSON_INVALID")));
     std::printf("peak tamper refusal: %s\n", v.error.c_str());
   }
   {  // Index hash tampered.
@@ -576,7 +576,7 @@ void test_aicl_batch_cursor_sequence() {
   CHECK(steps.back().snapshot.focused_id == "pkg:core-lib");
   const AiclKeyboardNavResult next =
       nav.handle_key(AiclNavKey::NextError);
-  CHECK(next.ok() && next.focused_after == "pkg:game");
+  CHECK((next.ok() && next.focused_after == "pkg:game"));
   steps.push_back(
       batch_step("4-next-error-game", nav, partial, 4, 1));
   // Fixed: poll diff applied, all ALL_LOADED, focus
@@ -609,7 +609,7 @@ void test_aicl_batch_cursor_sequence() {
   CHECK(any_contains(seq.lines, "ai_policy_widened=false"));
   const AiclPanelBatchCursorSequence seq2 =
       build_aicl_panel_batch_cursor_sequence(steps);
-  CHECK(seq2.ok() && seq2.hash == seq.hash);
+  CHECK((seq2.ok() && seq2.hash == seq.hash));
 }
 
 void test_aicl_batch_cursor_sequence_refusals() {
@@ -627,7 +627,7 @@ void test_aicl_batch_cursor_sequence_refusals() {
     step.package_statuses[1].second = "SOMEWHAT_LOADED";
     const AiclPanelBatchCursorSequence seq =
         build_aicl_panel_batch_cursor_sequence({step});
-    CHECK(!seq.ok() && seq.steps.empty() && seq.lines.empty());
+    CHECK((!seq.ok() && seq.steps.empty() && seq.lines.empty()));
     CHECK(contains(seq.error, "STATUS_UNKNOWN"));
     CHECK(contains(seq.error, "game:SOMEWHAT_LOADED"));
   }
@@ -739,8 +739,8 @@ void test_m11_verdict_render() {
   const ImportBatchDeterminismVerdictRender r2 =
       verify_and_render_import_batch_determinism(
           {serial, serial}, {1, 4});
-  CHECK(r2.ok() && r2.hash == r.hash &&
-        r2.console.text == r.console.text);
+  CHECK((r2.ok() && r2.hash == r.hash &&
+        r2.console.text == r.console.text));
 
   // Differing run: verdict renders deterministic=false
   // with the first differing worker count named; still
@@ -764,8 +764,8 @@ void test_m11_verdict_render_refusals() {
   // No runs: verdict refusal propagates by name.
   const ImportBatchDeterminismVerdictRender empty =
       verify_and_render_import_batch_determinism({}, {});
-  CHECK(!empty.ok() && empty.lines.empty() &&
-        empty.console.text.empty());
+  CHECK((!empty.ok() && empty.lines.empty() &&
+        empty.console.text.empty()));
   CHECK(contains(empty.error, "VERDICT_REFUSED"));
   CHECK(contains(empty.error,
                  "IMPORT_BATCH_DETERMINISM_NO_RUNS"));
@@ -776,7 +776,7 @@ void test_m11_verdict_render_refusals() {
   const ImportBatchDeterminismVerdictRender formal_r =
       verify_and_render_import_batch_determinism(
           {serial, formal}, {1, 4});
-  CHECK(!formal_r.ok() && formal_r.console.text.empty());
+  CHECK((!formal_r.ok() && formal_r.console.text.empty()));
   CHECK(contains(formal_r.error, "FORMAL_ASSETS_PRESENT"));
   // Bad console width: console refusal propagates.
   ImportBatchDeterminismConsoleConfig bad_width;
@@ -784,7 +784,7 @@ void test_m11_verdict_render_refusals() {
   const ImportBatchDeterminismVerdictRender width_r =
       verify_and_render_import_batch_determinism(
           {serial, serial}, {1, 4}, bad_width);
-  CHECK(!width_r.ok() && width_r.lines.empty());
+  CHECK((!width_r.ok() && width_r.lines.empty()));
   CHECK(contains(width_r.error, "CONSOLE_REFUSED"));
   CHECK(contains(width_r.error, "WIDTH_INVALID:63"));
   // Duplicate worker counts refuse in the verifier.
