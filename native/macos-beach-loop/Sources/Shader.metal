@@ -522,8 +522,10 @@ float3 shade_rock(float3 p, float3 dir, float t, constant Uniforms &U) {
   float tone = fbm(p * 0.85 + float3(3.0), 3, U);
   float3 albedo = mix(float3(0.14, 0.125, 0.11), float3(0.36, 0.30, 0.24), tone);
   albedo = albedo * strata;
-  float crack = smoothstep(0.014, 0.0, abs(fbm(p * 1.35 + float3(9.0), 3, U) - 0.5));
-  albedo = albedo * (1.0 - 0.38 * crack);
+  float crack_lo = 1.0 - smoothstep(0.0, 0.016, abs(fbm(p * 1.15 + float3(9.0), 3, U) - 0.5));
+  float crack_hi = 1.0 - smoothstep(0.0, 0.011, abs(fbm(p * 3.4 + float3(19.0), 3, U) - 0.5));
+  float crack = clamp(crack_lo + 0.55 * crack_hi, 0.0, 1.0);
+  albedo = albedo * (1.0 - 0.32 * crack);
   float speck = hash21(floor(p.xz * 26.0) + floor(p.y * 26.0), 41.0, U);
   albedo = albedo * (0.9 + 0.25 * speck);
   auto wlevel = 0.42 + 0.28 * sin(loop_w(U) * 4.0 + p.x * 0.12);
@@ -540,7 +542,7 @@ float3 shade_rock(float3 p, float3 dir, float t, constant Uniforms &U) {
         max(dot(n, SUN_DIR), 0.0) * shadow;
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col = col + float3(1.0, 0.55, 0.30) * fres * 0.35 * shadow;
-  float ao = 0.55 + 0.45 * clamp(p.y * 0.8 + 0.5, 0.0, 1.0);
+  float ao = (0.55 + 0.45 * clamp(p.y * 0.8 + 0.5, 0.0, 1.0)) * (1.0 - 0.30 * crack);
   return col * ao;
 }
 float3 sand_shade(float3 p, float d, float t, float3 v, float shadow, constant Uniforms &U) {
@@ -643,11 +645,16 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     float3 sky_refl = sky_color(refl, U);
     float cloud_tint = fbm(float3(p.x * 0.004 - 3.6, 1.0, p.z * 0.004 + 2.0), 2, U);
     sky_refl = mix(sky_refl, float3(0.80, 0.48, 0.36),
-                   clamp((cloud_tint - 0.42) * 1.6, 0.0, 0.50) * fres);
+                   clamp((cloud_tint - 0.42) * 1.6, 0.0, 0.36) * fres);
+    float refl_excess = sky_refl.x - sky_refl.z - 0.44;
+    float refl_warm = max(refl_excess, 0.0) * smoothstep(-0.10, 0.15, refl_excess);
+    sky_refl = sky_refl - float3(refl_warm, refl_warm * 0.35, 0.0);
     float3 deep = float3(0.008, 0.04, 0.06);
-    float crest = clamp(wave_height(p.xz, U) * 1.6 + 0.25, 0.0, 1.0);
-    float3 sss = float3(0.012, 0.085, 0.075) * crest *
-               pow(max(dot(dir, SUN_DIR), 0.0), 4.0) * 1.1 * shadow;
+    float wave_h = wave_height(p.xz, U);
+    float crest = clamp(wave_h * 1.6 + 0.25, 0.0, 1.0);
+    float sss_gate = 0.10 + 0.90 * smoothstep(0.06, 0.32, wave_h);
+    float3 sss = float3(0.012, 0.085, 0.075) * sss_gate * 0.90 *
+               pow(max(dot(dir, SUN_DIR), 0.0), 4.0) * shadow;
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0)) + sss;
     float depth = sw_edge - d;
     float lace = fbm(float3(p.x * 1.7, 5.0, p.z * 1.7), 3, U);
