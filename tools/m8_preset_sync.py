@@ -37,6 +37,14 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v10, checks the v10 look (fourteenth cut:
+darkness rolled back about half from v9 toward v8,
+uneven by design -- exact-half measured cream 38.25%
+over cap; sky_horizon 1.10/0.415/0.205, sky_mid
+0.50/0.35/0.31 cooler, thr 1.05, ambient_top full
+rollback, direct 2.02, sun-tint/cirrus half) in BOTH
+sources against docs/reports/m8-m11-advance14-20261225/
+m8_sunset_preset_v10.json.
 With --preset-v9, checks the v9 look (thirteenth cut:
 cream-sky governance sky_horizon/sky_mid darkened,
 cloud_shape_thr_offset 1.03, ambient/sun-tint top and
@@ -191,7 +199,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 9 if "--preset-v9" in sys.argv else \
+    look_ver = 10 if "--preset-v10" in sys.argv else \
+        9 if "--preset-v9" in sys.argv else \
         8 if "--preset-v8" in sys.argv else \
         7 if "--preset-v7" in sys.argv else \
         6 if "--preset-v6" in sys.argv else \
@@ -201,7 +210,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
