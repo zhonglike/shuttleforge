@@ -69,7 +69,24 @@ fi
 mkdir -p "$WORK/frames"
 echo "capture size ${M9_WIDTH}x${M9_HEIGHT} frames=240 fps=24"
 
-if [ -n "${M9_BEACH_PNG:-}" ]; then
+if [ -n "${M9_RERENDER_SHADER_DIR:-}" ]; then
+  # Twelfth cut: per-frame true re-render (U_TIME push
+  # constant, wave phase + cloud drift), static camera.
+  # Shader dir must hold SPIR-V generated at M9_WIDTH x
+  # M9_HEIGHT (TRI_W/TRI_H). Frames may be pre-rendered in
+  # segments into $WORK/frames; set M9_RERENDER_SKIP=1 to
+  # only finalize plan/meta from existing PPMs.
+  if [ -n "${M9_RERENDER_SKIP:-}" ]; then
+    M9_RERENDER_RANGE=0:0 M9_RERENDER_FINALIZE=1 \
+      python3 tools/m9_rerender_frames.py "$WORK/frames" \
+        "$M9_RERENDER_SHADER_DIR" "$M9_WIDTH" "$M9_HEIGHT" \
+      | tee "$WORK/demo.log"
+  else
+    python3 tools/m9_rerender_frames.py "$WORK/frames" \
+      "$M9_RERENDER_SHADER_DIR" "$M9_WIDTH" "$M9_HEIGHT" \
+      | tee "$WORK/demo.log"
+  fi
+elif [ -n "${M9_BEACH_PNG:-}" ]; then
   # Eleventh cut: real beach-content frames (pan-crop over
   # one engine render, disclosed in capture_meta.txt)
   # instead of the synthetic-scene demo.
