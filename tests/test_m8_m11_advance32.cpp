@@ -534,8 +534,8 @@ void test_m9_rotate_fresh() {
   const VbvRotateFreshEncode again =
       run_vbv_rotate_fresh_encode(dry_inputs(),
                                   fresh_replay_input());
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.lines == r.lines);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.lines == r.lines));
 
   // Derived mode: honest not_fresh disclosure judges
   // the same profile, fresh flag false in the line.
@@ -569,19 +569,19 @@ void test_m9_rotate_fresh() {
   over.obs.measured_window_bps = 3'100'000;
   const VbvRotateFreshEncode over_r =
       run_vbv_rotate_fresh_encode(dry_inputs(), over);
-  CHECK(over_r.ok() && !over_r.window_within_cap &&
-        !over_r.held && !over_r.guarantees_window_cap);
+  CHECK((over_r.ok() && !over_r.window_within_cap &&
+        !over_r.held && !over_r.guarantees_window_cap));
   VbvRotateFreshEncodeInput at_cap = fresh_replay_input();
   at_cap.obs.measured_window_bps = 3'000'000;
   const VbvRotateFreshEncode at_cap_r =
       run_vbv_rotate_fresh_encode(dry_inputs(), at_cap);
-  CHECK(at_cap_r.ok() && at_cap_r.held);
+  CHECK((at_cap_r.ok() && at_cap_r.held));
   VbvRotateFreshEncodeInput blurry = fresh_replay_input();
   blurry.obs.measured_psnr_db = 28.5;
   const VbvRotateFreshEncode blurry_r =
       run_vbv_rotate_fresh_encode(dry_inputs(), blurry);
-  CHECK(blurry_r.ok() && !blurry_r.psnr_above_floor &&
-        !blurry_r.held && blurry_r.window_within_cap);
+  CHECK((blurry_r.ok() && !blurry_r.psnr_above_floor &&
+        !blurry_r.held && blurry_r.window_within_cap));
 }
 
 void test_m9_rotate_fresh_refusals() {
@@ -788,8 +788,8 @@ void test_m10_multi_localized_cross_check() {
   const AvOffsetSvgBatchMultiLocalizedCrossCheck cross2 =
       cross_check_av_offset_svg_batch_multi_localized_audit_index(
           audit, chain.exported);
-  CHECK(cross2.ok() && cross2.hash == cross.hash &&
-        cross2.lines == cross.lines);
+  CHECK((cross2.ok() && cross2.hash == cross.hash &&
+        cross2.lines == cross.lines));
 }
 
 void test_m10_multi_localized_cross_check_forgeries() {
@@ -1078,8 +1078,8 @@ void test_aicl_merged_prune() {
                      "a3_online_authorized=false"));
   const AiclNavDetailMergedPruneSequence again =
       build_aicl_nav_detail_merged_prune_sequence(steps);
-  CHECK(again.ok() && again.hash == seq.hash &&
-        again.text == seq.text && again.lines == seq.lines);
+  CHECK((again.ok() && again.hash == seq.hash &&
+        again.text == seq.text && again.lines == seq.lines));
 }
 
 void test_aicl_merged_prune_refusals() {
@@ -1245,8 +1245,8 @@ void test_m11_hash_chain_console() {
   const ImportBatchHashChainConsole again =
       render_import_batch_hash_chain_console(
           chain.segments, chain.chain_hash);
-  CHECK(again.ok() && again.text == console.text &&
-        again.hash == console.hash);
+  CHECK((again.ok() && again.text == console.text &&
+        again.hash == console.hash));
   ImportBatchHashChainConsoleConfig wide;
   wide.width = 140;
   const ImportBatchHashChainConsole wide_r =
@@ -1263,8 +1263,8 @@ void test_m11_hash_chain_console() {
   CHECK(live_free.ok());
   const ImportBatchHashChainConsole live_console =
       render_import_batch_hash_chain_console(live_free);
-  CHECK(live_console.ok() &&
-        live_console.text == console.text);
+  CHECK((live_console.ok() &&
+        live_console.text == console.text));
 }
 
 void test_m11_hash_chain_console_refusals() {
@@ -1332,7 +1332,7 @@ void test_m11_hash_chain_console_refusals() {
     const ImportBatchHashChainConsole c =
         render_import_batch_hash_chain_console(
             chain, forged_formal);
-    CHECK(!c.ok() && c.text.empty() && c.rows.empty());
+    CHECK((!c.ok() && c.text.empty() && c.rows.empty()));
     CHECK(contains(c.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
@@ -1341,7 +1341,7 @@ void test_m11_hash_chain_console_refusals() {
     const ImportBatchHashChainConsole c =
         render_import_batch_hash_chain_console(chain,
                                                narrow);
-    CHECK(!c.ok() && c.text.empty() && c.rows.empty());
+    CHECK((!c.ok() && c.text.empty() && c.rows.empty()));
     CHECK(contains(c.error, "WIDTH_INVALID:80"));
   }
   {
@@ -1351,13 +1351,13 @@ void test_m11_hash_chain_console_refusals() {
     const ImportBatchHashChainConsole c =
         render_import_batch_hash_chain_console(
             refused_chain);
-    CHECK(!c.ok() && c.text.empty());
+    CHECK((!c.ok() && c.text.empty()));
     CHECK(contains(c.error, "CHAIN_REFUSED"));
     ImportBatchProgressStreamHashChain forged = chain;
     forged.formal_assets_present = 2;
     const ImportBatchHashChainConsole c2 =
         render_import_batch_hash_chain_console(forged);
-    CHECK(!c2.ok() && c2.text.empty());
+    CHECK((!c2.ok() && c2.text.empty()));
     CHECK(contains(c2.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
@@ -1368,7 +1368,7 @@ void test_m11_hash_chain_console_refusals() {
     CHECK(!bad.ok());
     const ImportBatchHashChainConsole c =
         render_import_batch_hash_chain_console(bad);
-    CHECK(!c.ok() && c.text.empty());
+    CHECK((!c.ok() && c.text.empty()));
     CHECK(contains(c.error, "CHAIN_REFUSED"));
   }
 }
