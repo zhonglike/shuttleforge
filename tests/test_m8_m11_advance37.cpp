@@ -628,8 +628,8 @@ void test_m9_rotate3_synthetic() {
   CHECK(r.hash != 0);
   const VbvRotate3SyntheticEncode again =
       run_vbv_rotate3_synthetic_encode(dry_inputs(), obs);
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.lines == r.lines);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.lines == r.lines));
   {
     // Measured window over cap: held=false verdict,
     // not a refusal; legacy red still retained.
@@ -637,10 +637,10 @@ void test_m9_rotate3_synthetic() {
     over.measured_window_bps = 3'031'632;
     const VbvRotate3SyntheticEncode v =
         run_vbv_rotate3_synthetic_encode(dry_inputs(), over);
-    CHECK(v.ok() && !v.window_within_cap && !v.held);
+    CHECK((v.ok() && !v.window_within_cap && !v.held));
     CHECK(v.guarantees_window_cap);
     CHECK(v.legacy_failure_window_bps == 3'031'632);
-    CHECK(v.legacy_retained && !v.legacy_held);
+    CHECK((v.legacy_retained && !v.legacy_held));
   }
   {
     auto at_cap = obs;
@@ -648,7 +648,7 @@ void test_m9_rotate3_synthetic() {
     const VbvRotate3SyntheticEncode v =
         run_vbv_rotate3_synthetic_encode(dry_inputs(),
                                          at_cap);
-    CHECK(v.ok() && v.held && v.window_within_cap);
+    CHECK((v.ok() && v.held && v.window_within_cap));
   }
   {
     auto blurry = obs;
@@ -656,7 +656,7 @@ void test_m9_rotate3_synthetic() {
     const VbvRotate3SyntheticEncode v =
         run_vbv_rotate3_synthetic_encode(dry_inputs(),
                                          blurry);
-    CHECK(v.ok() && !v.psnr_above_floor && !v.held);
+    CHECK((v.ok() && !v.psnr_above_floor && !v.held));
     CHECK(v.window_within_cap);
   }
 }
@@ -874,15 +874,15 @@ void test_m10_multi3_fullchain_audit_json() {
   // Directory left restored/clean after the chain.
   const AvOffsetSvgBatchVerification after =
       verify_av_offset_svg_batch(tmp.dir);
-  CHECK(after.ok() && after.hash == r.verify_hash);
+  CHECK((after.ok() && after.hash == r.verify_hash));
   // Cross-check overload over the same handed JSON
   // agrees exactly (hash + lines + stages + json).
   const AvOffsetSvgBatchMulti3FullChainAuditJson again =
       cross_check_av_offset_svg_batch_multi3_fullchain_audit_json(
           r.chain, r.json);
-  CHECK(again.ok() && again.hash == r.hash &&
+  CHECK((again.ok() && again.hash == r.hash &&
         again.lines == r.lines && again.stages == r.stages &&
-        again.json == r.json);
+        again.json == r.json));
 }
 
 void test_m10_multi3_fullchain_audit_json_refusals() {
@@ -915,7 +915,7 @@ void test_m10_multi3_fullchain_audit_json_refusals() {
         r.error, "M10_SVG_BATCH_MULTI3_FULLCHAIN_AUDIT_JSON_"));
     const AvOffsetSvgBatchVerification after =
         verify_av_offset_svg_batch(tmp.dir);
-    CHECK(after.ok() && after.hash == chain.verify_hash);
+    CHECK((after.ok() && after.hash == chain.verify_hash));
   };
   {
     std::string json = good_json;  // forged schema
@@ -1086,8 +1086,8 @@ void test_aicl_merged_text_nav_sequence() {
   const AiclMergedTextNavSequence again =
       cross_check_aicl_merged_text_nav_sequence(
           r.merged, r.nav, steps);
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.text == r.text && again.lines == r.lines);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.text == r.text && again.lines == r.lines));
 }
 
 void test_aicl_merged_text_nav_sequence_refusals() {
@@ -1175,7 +1175,7 @@ void test_aicl_merged_text_nav_sequence_refusals() {
             "AI_POLICY_WIDENED");
     const AiclMergedTextNavSequence r =
         build_aicl_merged_text_nav_sequence(steps, widened);
-    CHECK(!r.ok() && r.text.empty());
+    CHECK((!r.ok() && r.text.empty()));
     CHECK(contains(r.error, "AI_POLICY_WIDENED"));
   }
   {
@@ -1281,21 +1281,21 @@ void test_m11_merged_report_hash_chain_tail() {
   const ImportBatchMergedReportHashChainTail explicit_r =
       render_import_batch_merged_report_hash_chain_tail(
           r.merged, chain.segments);
-  CHECK(explicit_r.ok() && explicit_r.hash == r.hash &&
+  CHECK((explicit_r.ok() && explicit_r.hash == r.hash &&
         explicit_r.text == r.text &&
-        explicit_r.tail_line == r.tail_line);
+        explicit_r.tail_line == r.tail_line));
   const ImportBatchMergedReportHashChainTail verified =
       verify_import_batch_merged_report_hash_chain_tail_text(
           r.merged, chain.segments, r.text);
-  CHECK(verified.ok() && verified.hash == r.hash &&
-        verified.text == r.text);
+  CHECK((verified.ok() && verified.hash == r.hash &&
+        verified.text == r.text));
   // Reversed report order still tails identically.
   const ImportBatchMergedReportHashChainTail swapped =
       render_import_batch_merged_report_hash_chain_tail(
           {reversed, serial}, {1, 4});
-  CHECK(swapped.ok() && swapped.hash == r.hash &&
+  CHECK((swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
-        swapped.chain_hash == r.chain_hash);
+        swapped.chain_hash == r.chain_hash));
 }
 
 void test_m11_merged_report_hash_chain_tail_refusals() {
@@ -1374,7 +1374,7 @@ void test_m11_merged_report_hash_chain_tail_refusals() {
     const ImportBatchMergedReportHashChainTail bad =
         verify_import_batch_merged_report_hash_chain_tail_text(
             merged, chain.segments, forged_tail, cfg);
-    CHECK(!bad.ok() && bad.text.empty() && bad.hash == 0);
+    CHECK((!bad.ok() && bad.text.empty() && bad.hash == 0));
     CHECK(contains(bad.error, "TAIL_LINE_MISMATCH"));
     std::string forged_body = good.text;
     const std::size_t body_at =
@@ -1384,12 +1384,12 @@ void test_m11_merged_report_hash_chain_tail_refusals() {
     const ImportBatchMergedReportHashChainTail bad2 =
         verify_import_batch_merged_report_hash_chain_tail_text(
             merged, chain.segments, forged_body, cfg);
-    CHECK(!bad2.ok() && bad2.text.empty());
+    CHECK((!bad2.ok() && bad2.text.empty()));
     CHECK(contains(bad2.error, "TEXT_BYTES_DISAGREE"));
     const ImportBatchMergedReportHashChainTail bad3 =
         verify_import_batch_merged_report_hash_chain_tail_text(
             merged, chain.segments, "", cfg);
-    CHECK(!bad3.ok() && contains(bad3.error, "TEXT_EMPTY"));
+    CHECK((!bad3.ok() && contains(bad3.error, "TEXT_EMPTY")));
   }
   {
     ImportBatchMergedReportHashChainTailConfig formal;
@@ -1408,7 +1408,7 @@ void test_m11_merged_report_hash_chain_tail_refusals() {
     const ImportBatchMergedReportHashChainTail r =
         render_import_batch_merged_report_hash_chain_tail(
             {serial, reversed}, {2, 4});
-    CHECK(!r.ok() && r.text.empty());
+    CHECK((!r.ok() && r.text.empty()));
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
     // Formal report claim refuses through the tail.
     auto forged = merged;
@@ -1416,7 +1416,7 @@ void test_m11_merged_report_hash_chain_tail_refusals() {
     const ImportBatchMergedReportHashChainTail bad =
         render_import_batch_merged_report_hash_chain_tail(
             forged, chain.segments, cfg);
-    CHECK(!bad.ok() && bad.text.empty());
+    CHECK((!bad.ok() && bad.text.empty()));
     CHECK(contains(bad.error, "MERGED_SHAPE"));
   }
 }
