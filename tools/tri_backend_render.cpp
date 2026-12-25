@@ -14,7 +14,13 @@
 // Build: g++ -std=c++20 -O1 -Wall -Wextra -Wno-missing-field-initializers
 //          tools/tri_backend_render.cpp
 //          -lvulkan -lEGL -lGL -o /tmp/tri_backend_render
-// Run:   /tmp/tri_backend_render <shader_dir>   (writes *.rgba there)
+// Run:   /tmp/tri_backend_render <shader_dir> [vulkan|opengl|both]
+//          [width height [u_time_seconds]]
+// u_time (twelfth cut) feeds the shader time uniform:
+// Vulkan push constant / OpenGL uniform float u_time
+// (wave phase + cloud drift). Default 0 = the still.
+// Shaders without the uniform ignore it (push-constant
+// range is always declared; GL location may be -1).
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -34,6 +40,7 @@
 namespace {
 int W = 1920;
 int H = 1080;
+float U_TIME = 0.0f;
 
 std::vector<char> read_file(const std::string& path) {
   FILE* f = std::fopen(path.c_str(), "rb");
@@ -211,7 +218,13 @@ int render_vulkan(const std::string& dir) {
   VkPipelineColorBlendStateCreateInfo cb{
       VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
   cb.attachmentCount = 1; cb.pAttachments = &cba;
+  VkPushConstantRange pcr{};
+  pcr.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+  pcr.offset = 0;
+  pcr.size = sizeof(float);
   VkPipelineLayoutCreateInfo plci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+  plci.pushConstantRangeCount = 1;
+  plci.pPushConstantRanges = &pcr;
   VkPipelineLayout layout;
   VK_CHECK(vkCreatePipelineLayout(dev, &plci, nullptr, &layout));
   VkGraphicsPipelineCreateInfo gp{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
@@ -243,6 +256,8 @@ int render_vulkan(const std::string& dir) {
   rpbi.clearValueCount = 1; rpbi.pClearValues = &clear;
   vkCmdBeginRenderPass(cmd, &rpbi, VK_SUBPASS_CONTENTS_INLINE);
   vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+  vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_FRAGMENT_BIT,
+                     0, sizeof(float), &U_TIME);
   vkCmdDraw(cmd, 3, 1, 0, 0);
   vkCmdEndRenderPass(cmd);
   VkBufferImageCopy region{};
@@ -352,6 +367,8 @@ int render_opengl(const std::string& dir) {
   glBindVertexArray(vao);
   glViewport(0, 0, W, H);
   glUseProgram(prog);
+  GLint u_time_loc = glGetUniformLocation(prog, "u_time");
+  if (u_time_loc >= 0) glUniform1f(u_time_loc, U_TIME);
   t0 = now_ms();
   glDrawArrays(GL_TRIANGLES, 0, 3);
   std::vector<uint8_t> pixels((size_t)W * H * 4);
@@ -377,6 +394,7 @@ int main(int argc, char** argv) {
   std::string dir = argc > 1 ? argv[1] : ".";
   std::string which = argc > 2 ? argv[2] : "both";
   if (argc > 4) { W = std::atoi(argv[3]); H = std::atoi(argv[4]); }
+  if (argc > 5) U_TIME = static_cast<float>(std::atof(argv[5]));
   int rc = 0;
   if (which == "both" || which == "vulkan") rc |= render_vulkan(dir);
   if (which == "both" || which == "opengl") rc |= render_opengl(dir);
