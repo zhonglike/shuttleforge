@@ -850,6 +850,49 @@ if(WF_BUILD_TESTS)
       weftforge_aicl Threads::Threads)
     wf_apply_warnings(aicl_panel_batch_cursor_demo)
   endif()
+  # advance24 test likewise carries its own main (also
+  # runs under ThreadSanitizer for the merged snapshot).
+  add_executable(weftforge_advance24_tests
+    tests/test_m8_m11_advance24.cpp)
+  target_include_directories(weftforge_advance24_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance24_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance24_tests)
+  add_test(NAME weftforge_advance24_tests
+    COMMAND weftforge_advance24_tests)
+  # advance24 demo tools (header-only data layer; the
+  # AICL demo links the vendored runtime when enabled).
+  add_executable(m9_regression_spotcheck_demo
+    tools/m9_regression_spotcheck_demo.cpp)
+  target_include_directories(m9_regression_spotcheck_demo
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m9_regression_spotcheck_demo PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(m9_regression_spotcheck_demo)
+  add_executable(m10_svg_batch_chain_demo
+    tools/m10_svg_batch_chain_demo.cpp)
+  target_include_directories(m10_svg_batch_chain_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m10_svg_batch_chain_demo PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(m10_svg_batch_chain_demo)
+  add_executable(m11_verdict_progress_merged_demo
+    tools/m11_verdict_progress_merged_demo.cpp)
+  target_include_directories(m11_verdict_progress_merged_demo
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m11_verdict_progress_merged_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(m11_verdict_progress_merged_demo)
+  if(WF_ENABLE_AICL)
+    add_executable(aicl_panel_error_detail_demo
+      tools/aicl_panel_error_detail_demo.cpp)
+    target_include_directories(aicl_panel_error_detail_demo
+      PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(aicl_panel_error_detail_demo PRIVATE
+      weftforge_aicl Threads::Threads)
+    wf_apply_warnings(aicl_panel_error_detail_demo)
+  endif()
   # WF-M5-003 design-phase benchmark candidates (benchmarks/) are
   # compiled into tests and bench only, never into runtime libraries.
   target_include_directories(weftforge_tests PRIVATE ${CMAKE_SOURCE_DIR})
