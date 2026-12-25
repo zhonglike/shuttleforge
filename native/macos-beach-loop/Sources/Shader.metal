@@ -187,6 +187,11 @@ float cloud_density(float3 p, constant Uniforms &U) {
   dens = dens + (billow2 - 0.45) * 0.70 * hf;
   float tower = fbm(float3(p.x * 0.0019, 43.0, p.z * 0.0019), 2, U);
   dens = dens + (tower - 0.50) * 0.90 * smoothstep(0.08, 0.55, hf);
+  float tower_core = smoothstep(0.58, 0.76, tower);
+  dens = dens + tower_core * 0.65 * smoothstep(0.08, 0.55, hf);
+  dens = dens * mix(0.88, 0.74, hf);
+  float top_ero = fbm(float3(p.x * 0.009, p.y * 0.009, p.z * 0.009) + float3(41.0), 2, U);
+  dens = dens - max(top_ero - 0.40, 0.0) * 1.40 * smoothstep(0.45, 0.85, hf) * (1.0 - 0.65 * tower_core);
   float ero = fbm(float3(p.x * 0.021, p.y * 0.021, p.z * 0.021) + float3(7.0), 2, U);
   dens = dens - (ero - 0.5) * (0.30 + 1.0 * hf);
   float edge_band = smoothstep(-0.22, 0.12, dens) * (1.0 - smoothstep(0.50, 1.05, dens));
@@ -222,16 +227,16 @@ float light_transmittance(float3 p, constant Uniforms &U) {
 }
 float3 sky_color(float3 dir, constant Uniforms &U) {
   float h = clamp(dir.y, 0.0, 1.0);
-  float3 col = mix(float3(1.10, 0.415, 0.205), float3(0.537, 0.368, 0.320),
-                 smoothstep(0.0, 0.011, h));
+  float3 col = mix(float3(0.88, 0.42, 0.27), float3(0.537, 0.368, 0.320),
+                 smoothstep(0.0, 0.014, h));
   col = mix(col, float3(0.488, 0.346, 0.312), smoothstep(0.034, 0.070, h));
   col = mix(col, float3(0.215, 0.205, 0.280), smoothstep(0.065, 0.34, h));
   float haze_var = fbm(float3(dir.x * 6.0, dir.y * 22.0, dir.z * 6.0), 2, U);
   col = col * (0.92 + 0.16 * haze_var * (1.0 - smoothstep(0.0, 0.25, h)));
-  col = col + float3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.24;
+  col = col + float3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.14;
   float sky_lum = dot(col, float3(0.299, 0.587, 0.114));
   col = mix(float3(sky_lum), col, mix(1.0, 0.87, smoothstep(0.010, 0.080, h)));
-  float sky_band_w = smoothstep(0.0, 0.008, h) * (1.0 - smoothstep(0.055, 0.11, h));
+  float sky_band_w = smoothstep(0.0, 0.004, h) * (1.0 - smoothstep(0.055, 0.11, h));
   float sky_band_lum = dot(col, float3(0.299, 0.587, 0.114));
   col = mix(float3(sky_band_lum), col, 1.0 - 0.085 * sky_band_w);
   col = col * (1.0 - 0.085 * sky_band_w);
@@ -726,12 +731,17 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     float near_patch_z = fbm(float3(p.x * 0.38, 59.0, (p.z + 0.35) * 0.60), 2, U);
     float detail_patch = fbm(float3(p.x * 0.07, 27.0, p.z * 0.26), 2, U);
     float detail_freq = 2.30 * mix(1.0 - 0.62, 1.0 + 0.62, detail_patch);
-    float slope_n0 = fbm(float3(p.x * detail_freq * 1.55, 13.0, p.z * detail_freq * 0.58), 2, U);
-    float slope_nx = fbm(float3((p.x + 0.14) * detail_freq * 1.55, 13.0, p.z * detail_freq * 0.58), 2, U);
-    float slope_nz = fbm(float3(p.x * detail_freq * 1.55, 13.0, (p.z + 0.14) * detail_freq * 0.58), 2, U);
+    float ridge_warp_x = fbm(float3(p.x * 0.13, 83.0, p.z * 0.13), 2, U);
+    float ridge_warp_z = fbm(float3(p.x * 0.13, 89.0, p.z * 0.13), 2, U);
+    float2 ridge_p = p.xz + float2(ridge_warp_x - 0.5, ridge_warp_z - 0.5) * 2.0 * sea_near_w;
+    detail_freq = detail_freq * mix(1.0, 1.18, sea_near_w);
+    float slope_n0 = fbm(float3(ridge_p.x * detail_freq * 1.55, 13.0, ridge_p.y * detail_freq * 0.58), 2, U);
+    float slope_nx = fbm(float3((ridge_p.x + 0.14) * detail_freq * 1.55, 13.0, ridge_p.y * detail_freq * 0.58), 2, U);
+    float slope_nz = fbm(float3(ridge_p.x * detail_freq * 1.55, 13.0, (ridge_p.y + 0.14) * detail_freq * 0.58), 2, U);
     float slope_amp = 2.3 * exp(-t * 0.016);
     slope_amp = slope_amp * mix(1.0 - 0.34, 1.0 + 0.34, detail_patch);
     slope_amp = slope_amp * (1.0 + 0.42 * sea_near_w);
+    slope_amp = slope_amp * mix(1.0, 0.82, sea_near_w);
     n = normalize(n + float3((slope_n0 - slope_nx) * slope_amp * 1.65, 0.0, (slope_n0 - slope_nz) * slope_amp));
     float slope_l0 = fbm(float3(p.x * 0.45, 23.0, p.z * 0.45), 2, U);
     float slope_lx = fbm(float3((p.x + 0.55) * 0.45, 23.0, p.z * 0.45), 2, U);
