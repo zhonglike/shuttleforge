@@ -37,6 +37,38 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v28, checks the v28 look (thirty-second
+cut M8 part, preview v30: sun coin sticker -- disc
+feather edge_lo 0.99993->0.99991, rim feather
+strength/exp 0.30/0.60->0.55/0.45 (limb dissolves
+toward sky/aureole colour), NEW atmospheric edge
+scatter sun_edge_scatter_w=exp(-max(0.99995-sd_disc,
+0)/sun_edge_scatter_width_sd 0.000032)*(1-sun_disc),
+col += sun_edge_scatter_color (1.0,0.42,0.18)*
+sun_edge_scatter_amp 0.09*w, disc strength
+5.15->5.70, disc glow (1.0,0.45,0.17)/1.55, moat
+fill amp 0.82->0.76, aureole wide/mid/inner/core
+0.055/0.044/0.040/0.055; annuli r8-15 plateau ~220,
+moat +0.11->+0.31 near 0, ring-core -7.19->-5.04,
+core sat 0.459->0.526; cloud soft-slab structure --
+density vertical anisotropy inverted: billow freq_y
+0.0054->0.0030, erosion freq_y 0.031->0.021, edge
+freq_y 0.084->0.058, inner freq_y 0.048->0.034, NEW
+tower column tower=fbm(xz*cloud_tower_freq 0.0019,
+seed 43) dens += (tower-cloud_tower_center 0.50)*
+cloud_tower_amp 0.90*smoothstep(cloud_tower_hf_lo
+0.08,cloud_tower_hf_hi 0.55,hf) full density only;
+base-shape aniso y 0.0038 kept (lowering it
+reshuffled cheap-density cloud shadow, t1/t2 FAIL);
+rows0-179 dark<90 40.70->36.40%, gradient
+2.572->2.511, lavender 0.00; nearshore glitter
+harsh -- sea_near_rough_boost 0.72->1.35, narrow
+glitter strength 13.5->8.5, wide lobe rough mult
+3.0->4.4 strength 2.8->2.6; nearshore bright>=230
+7.175->6.237%, grad_dx 8.769->8.770 held, sea cream
+1.42->1.70; pre-v28 defaults below name older drift
+by value) in BOTH sources against docs/reports/
+m8-m11-advance32-20261226/m8_sunset_preset_v28.json.
 With --preset-v27, checks the v27 look (thirty-first
 cut M8 part, preview v29: nearshore glass mauve --
 NEW sea_near_w=1-smoothstep(sea_near_gate_lo_m 35,
@@ -675,7 +707,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 27 if "--preset-v27" in sys.argv else \
+    look_ver = 28 if "--preset-v28" in sys.argv else \
+        27 if "--preset-v27" in sys.argv else \
         26 if "--preset-v26" in sys.argv else \
         25 if "--preset-v25" in sys.argv else \
         24 if "--preset-v24" in sys.argv else \
@@ -703,7 +736,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -1036,6 +1069,18 @@ def main():
                        ("cloud_top_lit_lt_floor", 0.0),
                        ("cloud_bounce_color", (0.0, 0.0, 0.0)),
                        ("cloud_bounce_amp", 0.0),
+                       # pre-v28: no sun edge scatter
+                       # (amp/width 0, colour black), no
+                       # cloud tower column (freq/center/
+                       # amp/hf 0 held)
+                       ("sun_edge_scatter_color", (0.0, 0.0, 0.0)),
+                       ("sun_edge_scatter_amp", 0.0),
+                       ("sun_edge_scatter_width_sd", 0.0),
+                       ("cloud_tower_freq", 0.0),
+                       ("cloud_tower_center", 0.0),
+                       ("cloud_tower_amp", 0.0),
+                       ("cloud_tower_hf_lo", 0.0),
+                       ("cloud_tower_hf_hi", 0.0),
                        ("aces_shoulder_coeff", 2.43),
                        ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
@@ -2295,6 +2340,43 @@ def main():
                         r"([\d.]+) \* \(1\.0 - lt\) "
                         r"\* \(1\.0 - cloud_top_w\);",
                         text)
+                    # v28 sun edge scatter / cloud
+                    # tower column (defaults above
+                    # name pre-v28 drift by value)
+                    check_all(
+                        source,
+                        ("cloud_tower_freq",
+                         "cloud_tower_freq"),
+                        rf"tower = fbm\({vec}\(p\.x \* "
+                        r"([\d.]+), 43\.0, p\.z \* "
+                        r"([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("cloud_tower_center",
+                         "cloud_tower_amp",
+                         "cloud_tower_hf_lo",
+                         "cloud_tower_hf_hi"),
+                        r"dens = dens \+ \(tower - "
+                        r"([\d.]+)\) \* ([\d.]+) \* "
+                        r"smoothstep\(([\d.]+), "
+                        r"([\d.]+), hf\);", text)
+                    check_all(
+                        source,
+                        ("sun_edge_scatter_width_sd",),
+                        r"sun_edge_scatter_w = exp\("
+                        r"-max\(0\.99995 - sd_disc, "
+                        r"0\.0\) / ([\d.]+)\)", text)
+                    check_vec3(
+                        source, "sun_edge_scatter_color",
+                        rf"col = col \+ {vec}\("
+                        rf"([\d.]+), ([\d.]+), "
+                        r"([\d.]+)\) \* [\d.]+ \* "
+                        r"sun_edge_scatter_w;", text)
+                    check_all(
+                        source, ("sun_edge_scatter_amp",),
+                        rf"{vec}\([\d.]+, [\d.]+, "
+                        r"[\d.]+\) \* ([\d.]+) \* "
+                        r"sun_edge_scatter_w;", text)
 
     if drift:
         print("\n".join(drift))
