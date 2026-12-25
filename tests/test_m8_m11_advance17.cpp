@@ -539,16 +539,16 @@ void test_aicl_widget_diff_and_empty() {
   CHECK(tree.ok());
   const AiclWidgetNode* added =
       find_aicl_widget(tree.root, "row:script:new");
-  CHECK(added != nullptr && added->change_marker == "+");
+  CHECK((added != nullptr && added->change_marker == "+"));
   const AiclWidgetNode* changed =
       find_aicl_widget(tree.root, "row:script:main");
-  CHECK(changed != nullptr && changed->change_marker == "*");
+  CHECK((changed != nullptr && changed->change_marker == "*"));
   const AiclWidgetNode* removed =
       find_aicl_widget(tree.root, "row:script:lost");
-  CHECK(removed != nullptr && removed->change_marker == "-");
-  CHECK(removed != nullptr && !removed->enabled);
-  CHECK(removed != nullptr &&
-        contains(removed->text, "(removed)"));
+  CHECK((removed != nullptr && removed->change_marker == "-"));
+  CHECK((removed != nullptr && !removed->enabled));
+  CHECK((removed != nullptr &&
+        contains(removed->text, "(removed)")));
 
   const AiclWidgetTree empty = bind_aicl_panel_widgets({});
   CHECK(empty.ok());
@@ -557,7 +557,7 @@ void test_aicl_widget_diff_and_empty() {
   const AiclWidgetNode* empty_node =
       find_aicl_widget(empty.root, "aicl_panel:empty");
   CHECK(empty_node != nullptr);
-  CHECK(empty_node != nullptr && !empty_node->enabled);
+  CHECK((empty_node != nullptr && !empty_node->enabled));
 }
 
 void test_aicl_widget_refusals() {
@@ -639,8 +639,8 @@ void test_pool_normal_and_deterministic() {
           items, cfg, toy_requirements(toy_req_ids(6)));
   CHECK(r.ok());
   CHECK(r.all_succeeded());
-  CHECK(r.total == 6 && r.succeeded == 6);
-  CHECK(r.failed == 0 && r.cancelled == 0);
+  CHECK((r.total == 6 && r.succeeded == 6));
+  CHECK((r.failed == 0 && r.cancelled == 0));
   CHECK(r.timed_out == 0);
   CHECK(r.outcome_counts.at("COMPLETED") == 6);
   CHECK(r.formal_assets_present == 0);
@@ -652,7 +652,7 @@ void test_pool_normal_and_deterministic() {
   for (const ImportBatchCancellableItemResult& item :
        r.items) {
     CHECK(item.outcome == ImportBatchJobOutcome::Completed);
-    CHECK(item.started && item.import_ran);
+    CHECK((item.started && item.import_ran));
     CHECK(item.outcome_error.empty());
   }
   // Items sorted by item_id; hash worker-count invariant.
@@ -686,7 +686,7 @@ void test_pool_pre_cancelled_never_runs() {
   CHECK(r.ok());
   CHECK(!r.all_succeeded());
   CHECK(r.cancelled == 5);
-  CHECK(r.succeeded == 0 && r.failed == 0);
+  CHECK((r.succeeded == 0 && r.failed == 0));
   CHECK(r.outcome_counts.at("CANCELLED") == 5);
   CHECK(r.cancel_requested);
   CHECK(observer_calls.load() == 0);  // never started
@@ -696,7 +696,7 @@ void test_pool_pre_cancelled_never_runs() {
   for (const ImportBatchCancellableItemResult& item :
        r.items) {
     CHECK(item.outcome == ImportBatchJobOutcome::Cancelled);
-    CHECK(!item.started && !item.import_ran);
+    CHECK((!item.started && !item.import_ran));
     CHECK(contains(item.outcome_error,
                    "IMPORT_BATCH_JOB_CANCELLED:"));
     CHECK(contains(item.outcome_error, ":NOT_STARTED"));
@@ -742,7 +742,7 @@ void test_pool_cancel_mid_batch() {
       find_item(r, "item1");
   CHECK(second != nullptr);
   CHECK(second->outcome == ImportBatchJobOutcome::Cancelled);
-  CHECK(!second->started && !second->import_ran);
+  CHECK((!second->started && !second->import_ran));
   CHECK(r.formal_assets_present == 0);
   CHECK(r.pipeline_present_count == 1);
 
@@ -772,7 +772,7 @@ void test_pool_cancel_mid_batch() {
   CHECK(stopped != nullptr);
   CHECK(stopped->outcome ==
         ImportBatchJobOutcome::Cancelled);
-  CHECK(stopped->started && !stopped->import_ran);
+  CHECK((stopped->started && !stopped->import_ran));
   CHECK(contains(stopped->outcome_error,
                  ":CHECKPOINT_PRE_IMPORT"));
   CHECK(starts.load() == 2);  // item2/item3 never started
@@ -798,7 +798,7 @@ void test_pool_timeout() {
           items, cfg, toy_requirements(toy_req_ids(4)));
   CHECK(r.ok());
   CHECK(r.timed_out == 4);
-  CHECK(r.succeeded == 0 && r.cancelled == 0);
+  CHECK((r.succeeded == 0 && r.cancelled == 0));
   CHECK(r.outcome_counts.at("TIMEOUT") == 4);
   CHECK(r.per_job_timeout_ms == 5);
   CHECK(r.formal_assets_present == 0);
@@ -806,7 +806,7 @@ void test_pool_timeout() {
   for (const ImportBatchCancellableItemResult& item :
        r.items) {
     CHECK(item.outcome == ImportBatchJobOutcome::TimedOut);
-    CHECK(item.started && !item.import_ran);
+    CHECK((item.started && !item.import_ran));
     CHECK(contains(item.outcome_error,
                    "IMPORT_BATCH_JOB_TIMEOUT:"));
     CHECK(contains(item.outcome_error, ":limit_ms=5"));
@@ -903,7 +903,7 @@ void test_pool_refusals_and_isolation() {
   CHECK(r.ok());
   CHECK(r.succeeded == 2);
   CHECK(r.failed == 1);
-  CHECK(r.cancelled == 0 && r.timed_out == 0);
+  CHECK((r.cancelled == 0 && r.timed_out == 0));
   const ImportBatchCancellableItemResult* thrown =
       find_item(r, "item1");
   CHECK(thrown != nullptr);
