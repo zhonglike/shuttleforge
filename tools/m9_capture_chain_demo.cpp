@@ -6,15 +6,18 @@
 // feeds it to plan_encode + strict-VBV budget reallocation,
 // and writes PPM frames + a plan table for the manifest /
 // ffmpeg / framemd5 shell chain (tools/m9_capture_chain.sh).
-// This is a capture-pipeline proof at 160x90, NOT a promo
+// Size is parameterised (argv[2]=width argv[3]=height,
+// default 160x90; ninth cut adds 640x360 re-verification
+// that the 2M target is actually spent). NOT a promo
 // render and NOT real-GPU evidence (llvmpipe not involved;
 // pure CPU renderer). formal_assets=0: scene is procedural
 // boxes/ground, no formal art.
 //
 // Build: g++ -std=c++20 -O1 -I include
 //   tools/m9_capture_chain_demo.cpp -o /tmp/m9_capture_chain
-// Run:   /tmp/m9_capture_chain <out_dir>
+// Run:   /tmp/m9_capture_chain <out_dir> [width height]
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -69,8 +72,14 @@ int main(int argc, char** argv) {
       argc > 1 ? argv[1] : "/tmp/m9_capture_chain";
   fs::create_directories(out_dir);
   constexpr int kFrames = 240;
-  constexpr int kW = 160;
-  constexpr int kH = 90;
+  const int kW = argc > 2 ? std::atoi(argv[2]) : 160;
+  const int kH = argc > 3 ? std::atoi(argv[3]) : 90;
+  if (kW < 16 || kH < 16 || kW > 7680 || kH > 4320 ||
+      (kW & 1) || (kH & 1)) {
+    std::printf("M9_CAPTURE_CHAIN FAIL bad size %dx%d "
+                "(need even, 16..7680x4320)\n", kW, kH);
+    return 2;
+  }
   constexpr double kFps = 24.0;
 
   // Scene: ground slab + a grid of boxes with varied
