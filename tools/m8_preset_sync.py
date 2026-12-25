@@ -37,6 +37,33 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v16, checks the v16 look (twentieth cut,
+preview v18: foam chunky-slab refinement -- fine foam
+layer foam_fine_freq 13.0 weight foam_fine_weight 0.30
+added to every foam threshold with widened feather
+edges, internal foam shading foam_shade_floor 0.55 +
+foam_shade_amp 0.45*foam_tex, foam/wash alpha cap
+foam_alpha_max 0.74, crest edge 0.60/1.10; near-sand
+pebble fix -- sand_grain_scale_m 0.052->0.027 (footprint
+fade numerator tied to it), sand_grain_normal_amp
+1.15->0.72, sand_grain_tilt 0.8->0.38, crevice/dome
+sand_edge_floor/amp 0.70/0.30 sand_dome_base/amp
+0.90/0.18, sand_fine_amp 0.24->0.17, normal distance
+curve grain_norm=grain_fade*exp(-max(t-sand_normal_
+start_m 5.0,0)*sand_normal_decay 0.05), sand_hf_start_m
+7.0->5.5 sand_hf_decay 0.055->0.070 sand_palette_floor
+0.35->0.38 sand_ripple_floor 0.12->0.25; central dark spot -- glitter path widened
+again: sea_slope_detail_freq 1.90->2.30 amp 2.0->2.3,
+sea_slope_low_amp 1.1->1.25, sea_slope_aniso_x
+1.35->1.65, sea_glitter_rough_near/far 0.075/0.30,
+sea_glitter_strength 13.5 plus wide GGX lobe
+sea_glitter_wide_strength 2.8 at rough*
+sea_glitter_wide_rough_mult 3.0, sea_face_refl_floor
+0.62 over sea_face_patch_lo/hi 0.32/0.68,
+sea_sss_patch_floor 0.32 sea_sss_strength 0.60;
+pre-v16 defaults below name older drift by value) in
+BOTH sources against docs/reports/
+m8-m11-advance20-20261225/m8_sunset_preset_v16.json.
 With --preset-v15, checks the v15 look (nineteenth cut:
 central dark wave-face band -- slope-detail octaves
 sea_slope_detail_freq/amp/decay 1.90/2.0/0.016 +
@@ -292,7 +319,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 15 if "--preset-v15" in sys.argv else \
+    look_ver = 16 if "--preset-v16" in sys.argv else \
+        15 if "--preset-v15" in sys.argv else \
         14 if "--preset-v14" in sys.argv else \
         13 if "--preset-v13" in sys.argv else \
         12 if "--preset-v12" in sys.argv else \
@@ -308,7 +336,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
@@ -435,6 +463,29 @@ def main():
                        ("sand_hf_decay", 0.0),
                        ("sand_palette_floor", 1.0),
                        ("sand_ripple_floor", 1.0),
+                       # pre-v16: no fine foam layer / foam
+                       # internal shade / alpha cap, pebble
+                       # sand grain, no normal distance
+                       # curve, single-lobe glitter
+                       ("foam_fine_freq", 0.0),
+                       ("foam_fine_weight", 0.0),
+                       ("foam_shade_floor", 1.0),
+                       ("foam_shade_amp", 0.0),
+                       ("foam_alpha_max", 0.82),
+                       ("sand_grain_scale_m", 0.052),
+                       ("sand_grain_normal_amp", 1.15),
+                       ("sand_grain_tilt", 0.8),
+                       ("sand_edge_floor", 0.58),
+                       ("sand_edge_amp", 0.42),
+                       ("sand_dome_base", 0.82),
+                       ("sand_dome_amp", 0.30),
+                       ("sand_fine_amp", 0.24),
+                       ("sand_normal_start_m", 0.0),
+                       ("sand_normal_decay", 0.0),
+                       ("sea_glitter_wide_strength", 0.0),
+                       ("sea_glitter_wide_rough_mult", 0.0),
+                       ("sea_face_patch_lo", 0.38),
+                       ("sea_face_patch_hi", 0.72),
                        ("sea_deep_color", (0.006, 0.045, 0.075)),
                        ("sea_sss_color", (0.01, 0.11, 0.10)),
                        ("aces_shoulder_coeff", 2.43),
@@ -592,7 +643,8 @@ def main():
                 ("foam_crest_edge_lo", "foam_crest_edge_hi"),
                 r"crest_foam = smoothstep\(0\.72, 0\.95, "
                 r"crest\) \*\s*smoothstep\(([\d.]+), "
-                r"([\d.]+), lace \+ bubble \* [\d.]+\)",
+                r"([\d.]+), lace \+ bubble \* [\d.]+"
+                r"(?: \+ foam_fine \* [\d.]+)?\)",
                 text)
             # v12 layered rock bump (freq per layer x3 axes,
             # weights on the combine line)
@@ -852,6 +904,79 @@ def main():
                 source, "sand_ripple_floor",
                 r"\(1\.0 - wet\) \* mix\(([\d.]+), "
                 r"1\.0, grain_fade\);", text)
+            # v16 foam fine layer / internal shade / alpha
+            # cap, sand grain scale+normal curve, glitter
+            # wide lobe (defaults above name pre-v16 drift)
+            check_all(
+                source,
+                ("foam_fine_freq", "foam_fine_freq"),
+                rf"foam_fine = fbm\({vec}\(p\.x \* "
+                r"([\d.]+), 7\.0, p\.z \* ([\d.]+)\)",
+                text, min_count=3)
+            check_all(
+                source, ("foam_fine_weight",),
+                r"\+ foam_fine \* ([\d.]+)"
+                r"(?: \+ 0\.18 \* sin|\))",
+                text, min_count=5)
+            check_all(
+                source,
+                ("foam_shade_floor", "foam_shade_amp"),
+                r"foam_shade = ([\d.]+) \+ ([\d.]+) "
+                r"\* foam_tex;", text, min_count=3)
+            check_all(
+                source, ("foam_alpha_max",),
+                r"(?:foam|wash) = (?:foam|wash) \* "
+                r"([\d.]+);", text, min_count=2)
+            check_all(
+                source, ("sand_grain_scale_m",),
+                r"float scale = ([\d.]+) \* \(0\.72",
+                text)
+            check_all(
+                source, ("sand_grain_scale_m",),
+                r"fade = clamp\(([\d.]+) / \(fp \* "
+                r"2\.4\)", text)
+            check_all(
+                source,
+                ("sand_grain_normal_amp",
+                 "sand_grain_normal_amp"),
+                rf"gn = normalize\({vec}\(off\.x \* "
+                r"([\d.]+) \+ tilt\.x, 1\.05, off\.y "
+                r"\* ([\d.]+) \+ tilt\.y\)\)", text)
+            check_all(
+                source, ("sand_grain_tilt",),
+                r"hash21\(idcell, 39\.0(?:, U)?\) - "
+                r"0\.5\) \* ([\d.]+);", text)
+            check_all(
+                source,
+                ("sand_edge_floor", "sand_edge_amp",
+                 "sand_dome_base", "sand_dome_amp"),
+                r"mix\(1\.0, \(([\d.]+) \+ ([\d.]+) "
+                r"\* edge\) \* \(([\d.]+) \+ "
+                r"([\d.]+) \* dome\), grain_fade\)",
+                text)
+            check_all(
+                source, ("sand_fine_amp",),
+                r"albedo = albedo \* \(0\.9[\d]* \+ "
+                r"([\d.]+) \* fine \* grain_fade", text)
+            check_all(
+                source,
+                ("sand_normal_start_m", "sand_normal_decay"),
+                r"grain_norm = grain_fade \* "
+                r"exp\(-max\(t - ([\d.]+), 0\.0\) \* "
+                r"([\d.]+)\);", text)
+            check_all(
+                source,
+                ("sea_glitter_wide_strength",
+                 "sea_glitter_wide_rough_mult"),
+                r"col = col \+ SUN_COL \* ([\d.]+) \* "
+                r"ggx\(n, v, SUN_DIR, rough \* "
+                r"([\d.]+)", text)
+            check_all(
+                source,
+                ("sea_face_patch_lo", "sea_face_patch_hi"),
+                r"face_lift = [\d.]+ \* trough \* "
+                r"smoothstep\(([\d.]+), ([\d.]+), "
+                r"face_patch\)", text)
             if look_ver >= 3:
                 check_all(
                     source,
