@@ -1,0 +1,1145 @@
+// Shuttleforge M11 chain-tail console merge
+// demo (advance38, 2026-12-26): eight toy
+// import items (DONE6/FAILED2: item2 corrupt,
+// item5 checkpoint) through the real std::thread
+// batch at workers={1,4}, two full rounds; each
+// round renders the advance34 three-section merged
+// report, runs the advance35 full-segment verify,
+// and then render_import_batch_full_verify_
+// console_merged_report() joins verify + report
+// into one fixed-width document: header, [1/2]
+// full-verify text verbatim (five segment rows),
+// [2/2] console merged report verbatim,
+// merged_hash line (scope = lines before it),
+// formal_assets_present=0 footer last (toy
+// fixture, never formal -- written out). The
+// merged text and hash must agree across both
+// real-thread rounds (live order excluded),
+// formal=0 throughout. Then render_import_batch_
+// merged_report_hash_chain_tail() joins that
+// merged text to the deterministic five-segment
+// hash-chain tail line (every segment re-verified
+// name/order/prev/payload/recomputed hash/final
+// chain_hash, crossed against the verify rows,
+// tail line last carrying segments=5, chain_hash
+// and formal_assets_present=0; both rounds tail
+// identically). Then render_import_batch_chain_
+// tail_console_merge() joins that chain-tail report
+// to the advance32 console verify rows in one
+// merged report (tailed text verbatim, console
+// text verbatim, five console rows aligned
+// row-for-row against the segments and the verify
+// rows, formal_assets_present=0 footer last, toy
+// fixture not formal written out; both real-thread
+// rounds merge identically). Probes: tampering any
+// segment payload, a forged report footer, a
+// forged tail line, tampering any console row, a
+// forged console footer, a formal-assets claim and
+// workers!=1,4 refuse by name through the merge /
+// tail / console merge with no text; lower-layer
+// console/merged forgery probes retained. Pure
+// text over caller reports; real GPU
+// NOT_VERIFIED, carrier 0/4, template 0/7, READY
+// NONE, formal_assets=0.
+//
+// Build: g++ -std=c++20 -Iinclude -O1 -Wall -Wextra
+//   tools/m11_chain_tail_console_merge_demo.cpp
+//   -pthread
+//   -o /tmp/m11_chain_tail_console_merge_demo
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include "weftforge/render/m8_m11_advance38.h"
+
+using namespace wf::milestone;
+namespace fs = std::filesystem;
+
+namespace {
+
+// ---- toy import fixtures (same shape as advance18) ----
+std::vector<std::uint8_t> make_wmfproj(
+    const std::string& manifest, const std::string& project) {
+  std::vector<std::uint8_t> out;
+  auto put16 = [&out](std::uint16_t v) {
+    out.push_back(static_cast<std::uint8_t>(v));
+    out.push_back(static_cast<std::uint8_t>(v >> 8));
+  };
+  auto put32 = [&out](std::uint32_t v) {
+    for (int i = 0; i < 4; ++i)
+      out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+  };
+  auto entry = [&](const std::string& name,
+                   const std::string& body) {
+    put32(0x04034b50u);
+    put16(20); put16(0); put16(0);
+    put16(0); put16(0x21);
+    put32(0);
+    put32(static_cast<std::uint32_t>(body.size()));
+    put32(static_cast<std::uint32_t>(body.size()));
+    put16(static_cast<std::uint16_t>(name.size()));
+    put16(0);
+    out.insert(out.end(), name.begin(), name.end());
+    out.insert(out.end(), body.begin(), body.end());
+  };
+  entry("manifest.json", manifest);
+  entry("project.json", project);
+  return out;
+}
+
+std::vector<std::uint8_t> toy_wmfproj() {
+  const std::string project =
+      "{\"schema_version\":\"wmf.project.v1\","
+      "\"name\":\"toy_rock\","
+      "\"license\":{\"spdx\":\"CC0-1.0\","
+      "\"commercial_use\":\"allowed\"},\"meshes\":[],"
+      "\"materials\":[]}";
+  const std::string manifest =
+      "{\"format\":\"wmfproj\",\"schema_version\":"
+      "\"wmf.project.v1\",\"project_name\":\"toy_rock\","
+      "\"content_sha256\":\"" +
+      formal_asset_sha256_hex(project) +
+      "\",\"producer\":{\"name\":\"WEFT MODEL FORGE\","
+      "\"version\":\"0.1.0\"},\"versions\":{"
+      "\"knowledge_version\":\"kb-2026-12-10.1\","
+      "\"skill_version\":\"1\","
+      "\"validation_rules_version\":\"1\"}}";
+  return make_wmfproj(manifest, project);
+}
+
+LodMesh make_sphere(int rings, int segs, double radius) {
+  LodMesh m;
+  for (int r = 0; r <= rings; ++r) {
+    const double phi = 3.141592653589793 * r / rings;
+    for (int s = 0; s < segs; ++s) {
+      const double th = 2 * 3.141592653589793 * s / segs;
+      m.positions.push_back(
+          {radius * std::sin(phi) * std::cos(th),
+           radius * std::cos(phi),
+           radius * std::sin(phi) * std::sin(th)});
+    }
+  }
+  auto idx = [&](int r, int s) {
+    return static_cast<std::uint32_t>(
+        r * segs + ((s % segs + segs) % segs));
+  };
+  for (int r = 0; r < rings; ++r)
+    for (int s = 0; s < segs; ++s) {
+      m.faces.push_back({idx(r, s), idx(r + 1, s), idx(r, s + 1)});
+      m.faces.push_back(
+          {idx(r, s + 1), idx(r + 1, s), idx(r + 1, s + 1)});
+    }
+  return m;
+}
+
+struct ToyFiles {
+  fs::path dir;
+  std::string asset_bytes = "toy-glb-bytes-not-formal";
+  explicit ToyFiles(const std::string& name) {
+    dir = fs::temp_directory_path() / name;
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir);
+    std::ofstream(dir / "toy.glb", std::ios::binary)
+        << asset_bytes;
+    std::ofstream(dir / "toy.LICENCE.txt")
+        << "CC0 toy fixture licence (not a formal asset)\n";
+  }
+  ~ToyFiles() {
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+  }
+  FormalAssetCandidate candidate(
+      const std::string& requirement_id) const {
+    FormalAssetCandidate c;
+    c.requirement_id = requirement_id;
+    c.asset_path = (dir / "toy.glb").string();
+    c.licence_path = (dir / "toy.LICENCE.txt").string();
+    c.declared_sha256_hex =
+        formal_asset_sha256_hex(asset_bytes);
+    c.format = "glb";
+    c.triangles = 256;
+    c.texture_px = 256;
+    c.lod_levels = 3;
+    c.route = AssetLicenceRoute::DownloadCc0;
+    c.synthetic = false;  // toy requirement, not formal
+    return c;
+  }
+};
+
+std::vector<FormalAssetRequirement> toy_requirements(
+    const std::vector<std::string>& ids) {
+  std::vector<FormalAssetRequirement> out;
+  for (const std::string& id : ids)
+    out.push_back({id, "pipeline fixture (not formal)",
+                   "glb", 1000, 512, 3,
+                   AssetLicenceRoute::DownloadCc0, true,
+                   "REQUIRED_NOT_PRESENT",
+                   "test fixture only"});
+  return out;
+}
+
+ImportBatchItem make_item(const ToyFiles& files,
+                          const std::string& item_id,
+                          const std::string& requirement_id,
+                          int priority,
+                          std::vector<LodLevelStats>* sink,
+                          bool toy = true) {
+  ImportBatchItem item;
+  item.item_id = item_id;
+  item.input.wmfproj_bytes = toy_wmfproj();
+  item.input.task.task_id = item_id;
+  item.input.task.candidate = files.candidate(requirement_id);
+  item.input.qem_source_mesh = make_sphere(8, 16, 1.0);
+  if (sink != nullptr)
+    item.input.qem_stats_sink =
+        [sink](const LodGenerationJob&,
+               const std::vector<LodLevelStats>& levels) {
+          *sink = levels;
+        };
+  item.input.toy_fixture_not_formal = toy;
+  item.input.priority = priority;
+  return item;
+}
+
+constexpr int kBatchItems = 8;
+
+std::vector<ImportBatchItem> make_batch(
+    const ToyFiles& files) {
+  std::vector<ImportBatchItem> items;
+  for (int i = 0; i < kBatchItems; ++i) {
+    const std::string id = "item" + std::to_string(i);
+    ImportBatchItem item =
+        make_item(files, id, "req_" + id, 100 - i, nullptr);
+    item.input.qem_stats_sink =
+        [](const LodGenerationJob&,
+           const std::vector<LodLevelStats>&) {};
+    items.push_back(std::move(item));
+  }
+  items[2].input.wmfproj_bytes = {0x00, 0x01, 0x02};
+  return items;
+}
+
+ImportBatchProgressReport run_batch(const ToyFiles& files,
+                                    int workers) {
+  std::vector<ImportBatchItem> items = make_batch(files);
+  std::vector<std::string> req_ids;
+  for (int i = 0; i < kBatchItems; ++i)
+    req_ids.push_back("req_item" + std::to_string(i));
+  ImportBatchProgressConfig cfg;
+  cfg.batch.workers = workers;
+  cfg.batch.job_start_observer =
+      [](const std::string& item_id) {
+        const int i = item_id.back() - '0';
+        std::this_thread::sleep_for(
+            std::chrono::milliseconds((kBatchItems - i) *
+                                      3));
+      };
+  cfg.batch.checkpoint_observer =
+      [](const std::string& item_id, const char* phase) {
+        if (item_id == "item5" &&
+            std::string(phase) == "PRE_IMPORT")
+          throw std::runtime_error(
+              "toy checkpoint boom item5");
+      };
+  return run_import_batch_with_progress(
+      items, cfg, toy_requirements(req_ids));
+}
+
+
+int refuse(const std::string& error) {
+  std::fprintf(
+      stderr,
+      "M11_CHAIN_TAIL_CONSOLE_MERGE_DEMO_FAILED:%s\n",
+      error.c_str());
+  return 2;
+}
+int check_failed(const char* what) {
+  std::fprintf(stderr,
+               "M11_CHAIN_TAIL_CONSOLE_MERGE_DEMO_CHECK_"
+               "FAILED:%s\n",
+               what);
+  return 3;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc != 1)
+    return refuse(std::string("M11_DEMO_UNEXPECTED_ARG:") +
+                  argv[1]);
+
+  ToyFiles files("wf_adv38_chain_tail_console_merge_demo");
+  // Two full rounds of workers=1/4 real thread
+  // batches; the consolidated report text must
+  // agree across rounds (live order may differ).
+  std::vector<ImportBatchMergedChainConsoleReport> rounds;
+  std::vector<ImportBatchMergedReportChainFullVerify>
+      verify_rounds;
+  std::vector<ImportBatchFullVerifyConsoleMergedReport>
+      merged_rounds;
+  std::vector<std::vector<ImportBatchProgressReport>>
+      round_reports;
+  for (int round = 0; round < 2; ++round) {
+    std::vector<ImportBatchProgressReport> reports;
+    for (const int workers : {1, 4}) {
+      reports.push_back(run_batch(files, workers));
+      const ImportBatchProgressReport& report =
+          reports.back();
+      if (!report.ok()) return refuse(report.error);
+      if (!report.stream_validation_error.empty())
+        return refuse("STREAM_INVALID:" +
+                      report.stream_validation_error);
+      if (report.formal_assets_present != 0)
+        return check_failed("formal_assets_present != 0");
+      if (report.terminal_by_item.size() != kBatchItems)
+        return check_failed("terminal table size != 8");
+      for (int i = 0; i < kBatchItems; ++i) {
+        const auto& [id, kind] =
+            report.terminal_by_item[static_cast<std::size_t>(i)];
+        if (id != "item" + std::to_string(i))
+          return check_failed("terminal table not schedule "
+                              "order");
+        if (kind != ((i == 2 || i == 5) ? "FAILED" : "DONE"))
+          return check_failed(
+              "failure isolation broken: expected DONE=6 "
+              "FAILED=2 (item2 corrupt, item5 checkpoint)");
+      }
+      std::printf(
+          "round=%d run workers=%d formal_assets_present=0 "
+          "done=6 failed=2 events=%zu\n",
+          round, workers, report.events.size());
+    }
+    ImportBatchMergedChainConsoleReport merged =
+        render_import_batch_merged_chain_console_report(
+            reports, {1, 4});
+    if (!merged.ok()) return refuse(merged.error);
+    ImportBatchMergedReportChainFullVerify verify =
+        verify_import_batch_merged_report_chain_full(
+            reports, {1, 4});
+    if (!verify.ok()) return refuse(verify.error);
+    if (verify.chain_hash != merged.chain_hash ||
+        verify.report_hash != merged.report_hash ||
+        verify.segment_count != 5 ||
+        verify.section_count != 3 ||
+        verify.formal_assets_present != 0 ||
+        !verify.toy_fixture_not_formal)
+      return check_failed("full verify round drift");
+    ImportBatchFullVerifyConsoleMergedReport merged36 =
+        render_import_batch_full_verify_console_merged_report(
+            reports, {1, 4});
+    if (!merged36.ok()) return refuse(merged36.error);
+    if (merged36.chain_hash != merged.chain_hash ||
+        merged36.report_hash != merged.report_hash ||
+        merged36.segment_count != 5 ||
+        merged36.section_count != 3 ||
+        merged36.formal_assets_present != 0 ||
+        !merged36.toy_fixture_not_formal ||
+        merged36.verify.hash != verify.hash ||
+        merged36.report.hash != merged.hash)
+      return check_failed("full verify merged round drift");
+    merged_rounds.push_back(std::move(merged36));
+    verify_rounds.push_back(std::move(verify));
+    rounds.push_back(std::move(merged));
+    round_reports.push_back(std::move(reports));
+  }
+  const ImportBatchMergedChainConsoleReport& merged =
+      rounds[0];
+  std::fputs(merged.text.c_str(), stdout);
+  for (const std::string& line : merged.lines)
+    std::printf("%s\n", line.c_str());
+  std::printf(
+      "round_hashes chain_round0=%016llx "
+      "chain_round1=%016llx deterministic_round0=%016llx "
+      "deterministic_round1=%016llx merged_round0=%016llx "
+      "merged_round1=%016llx report_round0=%016llx "
+      "report_round1=%016llx text_round0=%016llx "
+      "text_round1=%016llx\n",
+      static_cast<unsigned long long>(rounds[0].chain_hash),
+      static_cast<unsigned long long>(rounds[1].chain_hash),
+      static_cast<unsigned long long>(
+          rounds[0].deterministic_hash),
+      static_cast<unsigned long long>(
+          rounds[1].deterministic_hash),
+      static_cast<unsigned long long>(rounds[0].merged_hash),
+      static_cast<unsigned long long>(rounds[1].merged_hash),
+      static_cast<unsigned long long>(rounds[0].report_hash),
+      static_cast<unsigned long long>(rounds[1].report_hash),
+      static_cast<unsigned long long>(rounds[0].hash),
+      static_cast<unsigned long long>(rounds[1].hash));
+  if (rounds[1].text != merged.text ||
+      rounds[1].hash != merged.hash ||
+      rounds[1].report_hash != merged.report_hash ||
+      rounds[1].merged_hash != merged.merged_hash ||
+      rounds[1].chain_hash != merged.chain_hash ||
+      rounds[1].deterministic_hash !=
+          merged.deterministic_hash)
+    return check_failed(
+        "consolidated report differs across real-thread "
+        "rounds");
+  const ImportBatchMergedReportChainFullVerify& verify =
+      verify_rounds[0];
+  std::fputs(verify.text.c_str(), stdout);
+  for (const std::string& line : verify.lines)
+    std::printf("%s\n", line.c_str());
+  std::printf(
+      "verify_round_hashes verify_round0=%016llx "
+      "verify_round1=%016llx chain_hash=%016llx "
+      "report_hash=%016llx segments=5 sections=3 "
+      "formal_assets_present=0\n",
+      static_cast<unsigned long long>(verify_rounds[0].hash),
+      static_cast<unsigned long long>(verify_rounds[1].hash),
+      static_cast<unsigned long long>(verify.chain_hash),
+      static_cast<unsigned long long>(verify.report_hash));
+  if (verify_rounds[1].text != verify.text ||
+      verify_rounds[1].hash != verify.hash ||
+      verify_rounds[1].chain_hash != verify.chain_hash ||
+      verify.segments.size() != 5 ||
+      verify.segments.back().hash != verify.chain_hash)
+    return check_failed(
+        "full verify differs across real-thread rounds");
+  for (std::size_t i = 0; i < verify.segments.size(); ++i)
+    if (!verify.segments[i].link_ok ||
+        !verify.segments[i].console_row_ok ||
+        (i > 0 && verify.segments[i].prev_hash !=
+                      verify.segments[i - 1].hash))
+      return check_failed("full verify segment link drift");
+  // Advance36 merged document: [1/2] verify +
+  // [2/2] console merged report, one fixed-width
+  // text, identical across real-thread rounds.
+  const ImportBatchFullVerifyConsoleMergedReport&
+      merged36 = merged_rounds[0];
+  std::fputs(merged36.text.c_str(), stdout);
+  for (const std::string& line : merged36.lines)
+    std::printf("%s\n", line.c_str());
+  std::printf(
+      "merged_round_hashes merged_round0=%016llx "
+      "merged_round1=%016llx merged_hash=%016llx "
+      "merged_lines=%lld verify_lines=%lld "
+      "report_lines=%lld formal_assets_present=0\n",
+      static_cast<unsigned long long>(merged_rounds[0].hash),
+      static_cast<unsigned long long>(merged_rounds[1].hash),
+      static_cast<unsigned long long>(merged36.merged_hash),
+      static_cast<long long>(merged36.line_count),
+      static_cast<long long>(merged36.verify_line_count),
+      static_cast<long long>(merged36.report_line_count));
+  if (merged_rounds[1].text != merged36.text ||
+      merged_rounds[1].hash != merged36.hash ||
+      merged_rounds[1].merged_hash != merged36.merged_hash ||
+      merged36.line_count !=
+          1 + 1 + merged36.verify_line_count + 1 +
+              merged36.report_line_count + 1 + 1 + 1 ||
+      merged36.verify_line_count != verify.line_count ||
+      merged36.report_line_count != merged.line_count ||
+      !merged36.deterministic_verdict ||
+      !merged36.per_run_hashes_equal)
+    return check_failed(
+        "full verify merged report differs across "
+        "real-thread rounds");
+  {
+    std::vector<std::string> lines;
+    std::size_t pos = 0;
+    while (pos < merged36.text.size()) {
+      const std::size_t nl = merged36.text.find('\n', pos);
+      if (nl == std::string::npos || nl - pos != 100)
+        return check_failed("merged36 line width != 100");
+      lines.push_back(
+          merged36.text.substr(pos, nl - pos));
+      pos = nl + 1;
+    }
+    auto has = [](const std::string& line,
+                  const char* needle) {
+      return line.find(needle) != std::string::npos;
+    };
+    if (static_cast<std::int64_t>(lines.size()) !=
+            merged36.line_count ||
+        !has(lines.front(),
+             "[FULL VERIFY X MERGED REPORT] segments=5") ||
+        !has(lines.front(), "formal_assets_present=0") ||
+        !has(lines[1], "[1/2] FULL SEGMENT VERIFY") ||
+        !has(lines[static_cast<std::size_t>(
+                 2 + merged36.verify_line_count)],
+             "[2/2] CONSOLE MERGED REPORT") ||
+        !has(lines[lines.size() - 3], "merged_hash=") ||
+        !has(lines[lines.size() - 3],
+             "scope=lines_before_merged_hash_line") ||
+        !has(lines.back(), "formal_assets_present=0") ||
+        !has(lines.back(), "toy_fixture_not_formal=true") ||
+        !has(lines.back(), "real_gpu=NOT_VERIFIED"))
+      return check_failed("merged36 section shape drift");
+    std::string scope;
+    for (std::size_t i = 0; i + 3 < lines.size(); ++i) {
+      scope += lines[i];
+      scope += '\n';
+    }
+    if (advance20_detail::fnv1a(scope) !=
+            merged36.merged_hash ||
+        advance20_detail::fnv1a(merged36.text) !=
+            merged36.hash)
+      return check_failed("merged36 hash drift");
+  }
+  if (!merged.deterministic_verdict ||
+      !merged.per_run_hashes_equal ||
+      merged.formal_assets_present != 0 ||
+      merged.console.rows.size() != 5 ||
+      merged.console_line_count != 8 ||
+      merged.merged_line_count != merged.merged.line_count ||
+      !merged.toy_fixture_not_formal ||
+      merged.chain_hash == 0 ||
+      merged.deterministic_hash == 0 ||
+      merged.merged_hash == 0 || merged.report_hash == 0)
+    return check_failed("consolidated report shape drift");
+  // Section order + fixed width + footer last.
+  {
+    std::vector<std::string> lines;
+    std::size_t pos = 0;
+    while (pos < merged.text.size()) {
+      const std::size_t nl = merged.text.find('\n', pos);
+      if (nl == std::string::npos || nl - pos != 100)
+        return check_failed("merged line width != 100");
+      lines.push_back(merged.text.substr(pos, nl - pos));
+      pos = nl + 1;
+    }
+    if (static_cast<std::int64_t>(lines.size()) !=
+        merged.line_count)
+      return check_failed("merged line count drift");
+    auto find_line = [&lines](const char* needle) {
+      for (std::size_t i = 0; i < lines.size(); ++i)
+        if (lines[i].find(needle) != std::string::npos)
+          return static_cast<std::int64_t>(i);
+      return std::int64_t{-1};
+    };
+    const std::int64_t header =
+        find_line("[MERGED+CONSOLE REPORT]");
+    const std::int64_t merged_at =
+        find_line("[1/3 ADVANCE33 MERGED TEXT]");
+    const std::int64_t console_at =
+        find_line("[2/3 ADVANCE32 CHAIN CONSOLE VERIFY "
+                  "ROWS]");
+    const std::int64_t verdict_at =
+        find_line("[3/3 CONSOLIDATED VERDICT]");
+    const std::int64_t report_hash_at =
+        find_line("report_hash=");
+    if (header != 0 || merged_at != 1 ||
+        console_at != 2 + merged.merged_line_count ||
+        verdict_at != console_at + 1 + 8 ||
+        report_hash_at != verdict_at + 1 ||
+        report_hash_at + 2 !=
+            static_cast<std::int64_t>(lines.size()) ||
+        lines[2].find("[CHAIN+DETERMINISTIC MERGED]") ==
+            std::string::npos ||
+        lines[static_cast<std::size_t>(console_at) + 1]
+                .find("[HASH CHAIN CONSOLE VERIFY]") ==
+            std::string::npos)
+      return check_failed("report section order drift");
+    const char* want_names[5] = {"genesis_canonical",
+                                 "deterministic_report",
+                                 "stream_counts",
+                                 "terminal_table",
+                                 "verdict_footer"};
+    for (std::size_t i = 0; i < 5; ++i)
+      if (lines[static_cast<std::size_t>(console_at) + 3 +
+                i] != merged.console.rows[i] ||
+          lines[static_cast<std::size_t>(console_at) + 3 +
+                i] != lines[6 + i] ||
+          lines[static_cast<std::size_t>(console_at) + 3 + i]
+                  .find(want_names[i]) ==
+              std::string::npos ||
+          lines[static_cast<std::size_t>(console_at) + 3 + i]
+                  .find(" OK ") == std::string::npos)
+        return check_failed("console row section drift");
+    if (lines.back().rfind("formal_assets_present=0 ", 0) !=
+            0 ||
+        lines.back().find("toy_fixture_not_formal=true") ==
+            std::string::npos ||
+        lines.back().find("real_gpu=NOT_VERIFIED") ==
+            std::string::npos)
+      return check_failed("report footer drift");
+    // report_hash verifiable from the text alone.
+    std::string preimage;
+    for (std::int64_t i = 0; i < report_hash_at; ++i) {
+      preimage += lines[static_cast<std::size_t>(i)];
+      preimage += '\n';
+    }
+    if (advance20_detail::fnv1a(preimage) !=
+        merged.report_hash)
+      return check_failed("report_hash preimage drift");
+    if (advance20_detail::fnv1a(merged.text) != merged.hash)
+      return check_failed("report text hash drift");
+  }
+  // Explicit merged+console overload agrees.
+  {
+    const ImportBatchMergedChainConsoleReport explicit_r =
+        render_import_batch_merged_chain_console_report(
+            merged.merged, merged.console);
+    if (!explicit_r.ok() || explicit_r.text != merged.text ||
+        explicit_r.report_hash != merged.report_hash)
+      return check_failed("explicit overload drift");
+  }
+
+  // Forgery probes: no text on any refusal.
+  auto refused_pair =
+      [](const ImportBatchChainDeterministicMerged& merged_in,
+         const ImportBatchHashChainConsole& console,
+         const ImportBatchMergedChainConsoleReportConfig& cfg,
+         const char* needle, const char* what) {
+        const ImportBatchMergedChainConsoleReport m =
+            render_import_batch_merged_chain_console_report(
+                merged_in, console, cfg);
+        if (m.ok() || !m.text.empty() || !m.lines.empty() ||
+            m.error.find(needle) == std::string::npos)
+          return check_failed(what);
+        std::printf("forged_refused: %s\n", m.error.c_str());
+        return 0;
+      };
+  const ImportBatchMergedChainConsoleReportConfig cfg;
+  {
+    auto console = merged.console;
+    console.rows[2][60] =
+        console.rows[2][60] == 'x' ? 'y' : 'x';
+    if (int rc = refused_pair(merged.merged, console, cfg,
+                              "CONSOLE_ROW_DISAGREE",
+                              "tampered console row"))
+      return rc;
+  }
+  {
+    auto merged_in = merged.merged;
+    const std::size_t at = merged_in.text.find("canonical");
+    if (at == std::string::npos)
+      return check_failed("probe setup: canonical");
+    merged_in.text[at] = 'C';
+    if (int rc = refused_pair(merged_in, merged.console, cfg,
+                              "MERGED_HASH_DRIFT",
+                              "tampered merged text"))
+      return rc;
+    auto forged_hash = merged.merged;
+    forged_hash.merged_hash ^= 1u;
+    if (int rc = refused_pair(forged_hash, merged.console,
+                              cfg, "MERGED_VERDICT_DRIFT",
+                              "forged merged_hash"))
+      return rc;
+  }
+  {
+    auto merged_in = merged.merged;
+    merged_in.formal_assets_present = 1;
+    if (int rc = refused_pair(merged_in, merged.console, cfg,
+                              "FORMAL_ASSETS_PRESENT",
+                              "forged formal count"))
+      return rc;
+    ImportBatchMergedChainConsoleReportConfig narrow;
+    narrow.width = 80;
+    if (int rc = refused_pair(merged.merged, merged.console,
+                              narrow, "WIDTH_INVALID:80",
+                              "narrow width"))
+      return rc;
+    ImportBatchMergedChainConsoleReportConfig mismatch;
+    mismatch.width = 140;
+    if (int rc = refused_pair(merged.merged, merged.console,
+                              mismatch, "MERGED_LINE_SHAPE",
+                              "width mismatch"))
+      return rc;
+    ImportBatchMergedChainConsoleReportConfig unasserted;
+    unasserted.toy_fixture_not_formal = false;
+    if (int rc = refused_pair(merged.merged, merged.console,
+                              unasserted,
+                              "TOY_FIXTURE_NOT_ASSERTED",
+                              "unasserted toy fixture"))
+      return rc;
+  }
+  // Workers other than {1,4} refuse with no text
+  // (reports from the real thread rounds above).
+  {
+    const ImportBatchMergedChainConsoleReport bad =
+        render_import_batch_merged_chain_console_report(
+            round_reports[0], {1, 2});
+    if (bad.ok() || !bad.text.empty() ||
+        bad.error.find("WORKERS_1_4_REQUIRED") ==
+            std::string::npos)
+      return check_failed("workers!=1,4 not refused");
+    std::printf("workers_not_1_4_refused: %s\n",
+                bad.error.c_str());
+    std::vector<ImportBatchProgressReport> forged =
+        round_reports[0];
+    forged[1].formal_assets_present = 1;
+    const ImportBatchMergedChainConsoleReport forged_r =
+        render_import_batch_merged_chain_console_report(
+            forged, {1, 4});
+    if (forged_r.ok() || !forged_r.text.empty() ||
+        forged_r.error.find("FORMAL") == std::string::npos)
+      return check_failed("forged formal report not refused");
+    std::printf("forged_formal_refused: %s\n",
+                forged_r.error.c_str());
+  }
+
+  // Advance35 segment/section tamper probes: any
+  // segment payload or report section tamper
+  // refuses by name with no text.
+  {
+    const ImportBatchProgressStreamHashChain chain =
+        render_import_batch_progress_stream_hash_chain(
+            round_reports[0], {1, 4});
+    if (!chain.ok()) return refuse(chain.error);
+    const ImportBatchMergedReportChainFullVerify explicit_v =
+        verify_import_batch_merged_report_chain_full(
+            merged, chain.segments);
+    if (!explicit_v.ok() || explicit_v.hash != verify.hash ||
+        explicit_v.text != verify.text)
+      return check_failed("full verify explicit drift");
+    for (std::size_t i = 0; i < chain.segments.size();
+         ++i) {
+      auto segments = chain.segments;
+      segments[i].payload += "x";
+      const ImportBatchMergedReportChainFullVerify v =
+          verify_import_batch_merged_report_chain_full(
+              merged, segments);
+      if (v.ok() || !v.text.empty() || !v.segments.empty() ||
+          v.error.find("SEGMENT_HASH_MISMATCH") ==
+              std::string::npos)
+        return check_failed("segment tamper not refused");
+      std::printf("segment_tamper_refused: %s\n",
+                  v.error.c_str());
+    }
+    auto forged_report = merged;
+    const std::size_t at =
+        forged_report.text.rfind("formal_assets_present=0");
+    if (at == std::string::npos)
+      return check_failed("probe setup: footer");
+    forged_report.text[at + 22] = '1';
+    const ImportBatchMergedReportChainFullVerify v2 =
+        verify_import_batch_merged_report_chain_full(
+            forged_report, chain.segments);
+    if (v2.ok() || !v2.text.empty() ||
+        v2.error.find("SECTION_DRIFT") == std::string::npos)
+      return check_failed("footer tamper not refused");
+    std::printf("footer_tamper_refused: %s\n",
+                v2.error.c_str());
+    const ImportBatchMergedReportChainFullVerify v3 =
+        verify_import_batch_merged_report_chain_full(
+            round_reports[0], {1, 2});
+    if (v3.ok() || !v3.text.empty() ||
+        v3.error.find("WORKERS_1_4_REQUIRED") ==
+            std::string::npos)
+      return check_failed("verify workers!=1,4 not refused");
+    std::printf("verify_workers_refused: %s\n",
+                v3.error.c_str());
+    // Advance36 merge probes: segment tamper /
+    // footer tamper / formal claim / workers refuse
+    // through the merge with no text.
+    for (std::size_t i = 0; i < chain.segments.size();
+         ++i) {
+      auto segments = chain.segments;
+      segments[i].payload += "x";
+      const ImportBatchFullVerifyConsoleMergedReport m =
+          render_import_batch_full_verify_console_merged_report(
+              merged, segments);
+      if (m.ok() || !m.text.empty() || !m.lines.empty() ||
+          m.error.find("FULL_VERIFY_REFUSED") ==
+              std::string::npos ||
+          m.error.find("SEGMENT_HASH_MISMATCH") ==
+              std::string::npos ||
+          m.formal_assets_present != 0)
+        return check_failed(
+            "merged segment tamper not refused");
+      std::printf("merged_segment_tamper_refused: %s\n",
+                  m.error.c_str());
+    }
+    const ImportBatchFullVerifyConsoleMergedReport m2 =
+        render_import_batch_full_verify_console_merged_report(
+            forged_report, chain.segments);
+    if (m2.ok() || !m2.text.empty() ||
+        m2.error.find("FULL_VERIFY_REFUSED") ==
+            std::string::npos)
+      return check_failed("merged footer tamper not refused");
+    std::printf("merged_footer_tamper_refused: %s\n",
+                m2.error.c_str());
+    ImportBatchFullVerifyConsoleMergedReportConfig formal;
+    formal.formal_assets_present = 1;
+    const ImportBatchFullVerifyConsoleMergedReport m3 =
+        render_import_batch_full_verify_console_merged_report(
+            merged, chain.segments, formal);
+    if (m3.ok() || !m3.text.empty() ||
+        m3.error.find("FORMAL_ASSETS_PRESENT") ==
+            std::string::npos)
+      return check_failed("merged formal claim not refused");
+    std::printf("merged_formal_refused: %s\n",
+                m3.error.c_str());
+    const ImportBatchFullVerifyConsoleMergedReport m4 =
+        render_import_batch_full_verify_console_merged_report(
+            round_reports[0], {1, 2});
+    if (m4.ok() || !m4.text.empty() ||
+        m4.error.find("WORKERS_1_4_REQUIRED") ==
+            std::string::npos)
+      return check_failed("merged workers!=1,4 not refused");
+    std::printf("merged_workers_refused: %s\n",
+                m4.error.c_str());
+    // Explicit report+segments overload agrees.
+    const ImportBatchFullVerifyConsoleMergedReport expl =
+        render_import_batch_full_verify_console_merged_report(
+            merged, chain.segments);
+    if (!expl.ok() || expl.hash != merged36.hash ||
+        expl.text != merged36.text)
+      return check_failed("merged explicit overload drift");
+  }
+
+  // Advance37: advance36 merged report text joined
+  // to the deterministic five-segment hash-chain
+  // tail line. Both real-thread rounds (workers=
+  // {1,4}) must tail to identical text/hash; every
+  // segment is re-verified (name/order/prev/
+  // payload/recomputed hash/final chain_hash) and
+  // crossed against the verify rows, tail line last
+  // with formal_assets_present=0 (toy fixture, not
+  // formal).
+  const ImportBatchMergedReportHashChainTail tail_round0 =
+      render_import_batch_merged_report_hash_chain_tail(
+          round_reports[0], {1, 4});
+  if (!tail_round0.ok()) return refuse(tail_round0.error);
+  const ImportBatchMergedReportHashChainTail tail_round1 =
+      render_import_batch_merged_report_hash_chain_tail(
+          round_reports[1], {1, 4});
+  if (!tail_round1.ok()) return refuse(tail_round1.error);
+  std::fputs(tail_round0.text.c_str(), stdout);
+  for (const std::string& line : tail_round0.lines)
+    std::printf("%s\n", line.c_str());
+  std::printf(
+      "tail_round_hashes tail_round0=%016llx "
+      "tail_round1=%016llx chain_hash=%016llx "
+      "tail_lines=%lld merged_lines=%lld segments=5 "
+      "formal_assets_present=0 "
+      "toy_fixture_not_formal=true\n",
+      static_cast<unsigned long long>(tail_round0.hash),
+      static_cast<unsigned long long>(tail_round1.hash),
+      static_cast<unsigned long long>(tail_round0.chain_hash),
+      static_cast<long long>(tail_round0.line_count),
+      static_cast<long long>(tail_round0.merged_line_count));
+  if (tail_round1.text != tail_round0.text ||
+      tail_round1.hash != tail_round0.hash ||
+      tail_round1.chain_hash != tail_round0.chain_hash ||
+      tail_round0.chain_hash != merged36.chain_hash ||
+      tail_round0.segment_count != 5 ||
+      tail_round0.segments.size() != 5 ||
+      tail_round0.segments.back().hash !=
+          tail_round0.chain_hash ||
+      tail_round0.segments.back().name != "verdict_footer" ||
+      tail_round0.merged_line_count != merged36.line_count ||
+      tail_round0.line_count != merged36.line_count + 1 ||
+      tail_round0.formal_assets_present != 0 ||
+      !tail_round0.toy_fixture_not_formal ||
+      !tail_round0.deterministic_verdict ||
+      !tail_round0.per_run_hashes_equal ||
+      tail_round0.text.rfind(merged36.text, 0) != 0 ||
+      tail_round0.tail_line.rfind(
+          "chain_tail segments=5 chain_hash=", 0) != 0 ||
+      tail_round0.tail_line.find(
+          "formal_assets_present=0") == std::string::npos)
+    return check_failed(
+        "hash chain tail differs across real-thread rounds");
+  {
+    std::size_t pos = 0;
+    std::int64_t text_lines = 0;
+    std::string last_line;
+    while (pos < tail_round0.text.size()) {
+      const std::size_t nl =
+          tail_round0.text.find('\n', pos);
+      if (nl == std::string::npos || nl - pos != 100)
+        return check_failed("tail line width != 100");
+      last_line = tail_round0.text.substr(pos, nl - pos);
+      ++text_lines;
+      pos = nl + 1;
+    }
+    while (!last_line.empty() && last_line.back() == ' ')
+      last_line.pop_back();
+    if (text_lines != tail_round0.line_count ||
+        last_line != tail_round0.tail_line)
+      return check_failed("tail last line drift");
+  }
+  // Explicit merged+segments and handed-text verify
+  // agree with the reports overload exactly.
+  {
+    const ImportBatchProgressStreamHashChain tail_chain =
+        render_import_batch_progress_stream_hash_chain(
+            round_reports[0], {1, 4});
+    if (!tail_chain.ok()) return refuse(tail_chain.error);
+    const ImportBatchMergedReportHashChainTail expl =
+        render_import_batch_merged_report_hash_chain_tail(
+            merged36, tail_chain.segments);
+    if (!expl.ok() || expl.hash != tail_round0.hash ||
+        expl.text != tail_round0.text)
+      return check_failed("tail explicit overload drift");
+    const ImportBatchMergedReportHashChainTail verified =
+        verify_import_batch_merged_report_hash_chain_tail_text(
+            merged36, tail_chain.segments, tail_round0.text);
+    if (!verified.ok() || verified.hash != tail_round0.hash)
+      return check_failed("tail handed-text verify drift");
+    // Probes: tampering any segment, a forged tail
+    // line, a formal claim and workers!=1,4 refuse
+    // by name with no text.
+    for (std::size_t i = 0; i < tail_chain.segments.size();
+         ++i) {
+      auto segments = tail_chain.segments;
+      segments[i].payload += "x";
+      const ImportBatchMergedReportHashChainTail bad =
+          render_import_batch_merged_report_hash_chain_tail(
+              merged36, segments);
+      if (bad.ok() || !bad.text.empty() ||
+          !bad.lines.empty() ||
+          bad.error.find("SEGMENT_HASH_MISMATCH") ==
+              std::string::npos ||
+          bad.formal_assets_present != 0)
+        return check_failed(
+            "tail segment tamper not refused");
+      std::printf("tail_segment_tamper_refused: %s\n",
+                  bad.error.c_str());
+    }
+    std::string forged_tail = tail_round0.text;
+    const std::size_t at = forged_tail.rfind("chain_hash=");
+    if (at == std::string::npos)
+      return check_failed("probe setup: tail chain_hash");
+    forged_tail[at + 11] =
+        forged_tail[at + 11] == '0' ? '1' : '0';
+    const ImportBatchMergedReportHashChainTail bad_tail =
+        verify_import_batch_merged_report_hash_chain_tail_text(
+            merged36, tail_chain.segments, forged_tail);
+    if (bad_tail.ok() || !bad_tail.text.empty() ||
+        bad_tail.error.find("TAIL_LINE_MISMATCH") ==
+            std::string::npos)
+      return check_failed("forged tail line not refused");
+    std::printf("tail_forged_line_refused: %s\n",
+                bad_tail.error.c_str());
+    ImportBatchMergedReportHashChainTailConfig formal_cfg;
+    formal_cfg.formal_assets_present = 1;
+    const ImportBatchMergedReportHashChainTail bad_formal =
+        render_import_batch_merged_report_hash_chain_tail(
+            merged36, tail_chain.segments, formal_cfg);
+    if (bad_formal.ok() || !bad_formal.text.empty() ||
+        bad_formal.error.find("FORMAL_ASSETS_PRESENT") ==
+            std::string::npos)
+      return check_failed("tail formal claim not refused");
+    std::printf("tail_formal_refused: %s\n",
+                bad_formal.error.c_str());
+    const ImportBatchMergedReportHashChainTail bad_workers =
+        render_import_batch_merged_report_hash_chain_tail(
+            round_reports[0], {1, 2});
+    if (bad_workers.ok() || !bad_workers.text.empty() ||
+        bad_workers.error.find("WORKERS_1_4_REQUIRED") ==
+            std::string::npos)
+      return check_failed("tail workers!=1,4 not refused");
+    std::printf("tail_workers_refused: %s\n",
+                bad_workers.error.c_str());
+  }
+
+
+  // Advance38: advance37 chain-tail report joined
+  // to the advance32 console verify rows in one
+  // merged report. Both real-thread rounds
+  // (workers={1,4}) must merge to identical
+  // text/hash; console rows align row-for-row
+  // against the segments and verify rows, footer
+  // formal_assets_present=0 last (toy fixture, not
+  // formal, written out).
+  const ImportBatchChainTailConsoleMerge console_round0 =
+      render_import_batch_chain_tail_console_merge(
+          round_reports[0], {1, 4});
+  if (!console_round0.ok()) return refuse(console_round0.error);
+  const ImportBatchChainTailConsoleMerge console_round1 =
+      render_import_batch_chain_tail_console_merge(
+          round_reports[1], {1, 4});
+  if (!console_round1.ok()) return refuse(console_round1.error);
+  std::fputs(console_round0.text.c_str(), stdout);
+  for (const std::string& line : console_round0.lines)
+    std::printf("%s\n", line.c_str());
+  std::printf(
+      "console_round_hashes console_round0=%016llx "
+      "console_round1=%016llx chain_hash=%016llx "
+      "console_lines=%lld tailed_lines=%lld segments=5 "
+      "console_rows=5 formal_assets_present=0 "
+      "toy_fixture_not_formal=true\n",
+      static_cast<unsigned long long>(console_round0.hash),
+      static_cast<unsigned long long>(console_round1.hash),
+      static_cast<unsigned long long>(console_round0.chain_hash),
+      static_cast<long long>(console_round0.line_count),
+      static_cast<long long>(console_round0.tailed_line_count));
+  if (console_round1.text != console_round0.text ||
+      console_round1.hash != console_round0.hash ||
+      console_round1.chain_hash != console_round0.chain_hash ||
+      console_round0.chain_hash != tail_round0.chain_hash ||
+      console_round0.segment_count != 5 ||
+      console_round0.console.rows.size() != 5 ||
+      console_round0.tailed_line_count !=
+          tail_round0.line_count ||
+      console_round0.console_line_count != 8 ||
+      console_round0.line_count !=
+          tail_round0.line_count + 8 + 1 ||
+      console_round0.formal_assets_present != 0 ||
+      !console_round0.toy_fixture_not_formal ||
+      !console_round0.deterministic_verdict ||
+      !console_round0.per_run_hashes_equal ||
+      console_round0.text.rfind(tail_round0.text, 0) != 0 ||
+      console_round0.text.compare(
+          tail_round0.text.size(),
+          console_round0.console.text.size(),
+          console_round0.console.text) != 0 ||
+      console_round0.footer_line !=
+          "console_merge rows=5 toy_fixture_not_formal=true "
+          "formal_assets_present=0")
+    return check_failed(
+        "chain tail console merge differs across rounds");
+  {
+    std::size_t pos = 0;
+    std::int64_t text_lines = 0;
+    std::string last_line;
+    while (pos < console_round0.text.size()) {
+      const std::size_t nl =
+          console_round0.text.find('\n', pos);
+      if (nl == std::string::npos || nl - pos != 100)
+        return check_failed("console merge line width != 100");
+      last_line = console_round0.text.substr(pos, nl - pos);
+      ++text_lines;
+      pos = nl + 1;
+    }
+    while (!last_line.empty() && last_line.back() == ' ')
+      last_line.pop_back();
+    if (text_lines != console_round0.line_count ||
+        last_line != console_round0.footer_line)
+      return check_failed("console merge footer drift");
+    for (std::size_t i = 0; i < 5; ++i)
+      if (console_round0.console.rows[i].find(
+              console_round0.tailed.segments[i].name) ==
+              std::string::npos ||
+          console_round0.tailed.merged.verify.segments[i]
+                  .name !=
+              console_round0.tailed.segments[i].name)
+        return check_failed("console row alignment drift");
+  }
+  {
+    const ImportBatchChainTailConsoleMerge expl =
+        render_import_batch_chain_tail_console_merge(
+            console_round0.tailed, console_round0.console);
+    if (!expl.ok() || expl.hash != console_round0.hash ||
+        expl.text != console_round0.text)
+      return check_failed("console explicit overload drift");
+    const ImportBatchChainTailConsoleMerge verified =
+        verify_import_batch_chain_tail_console_merge_text(
+            console_round0.tailed, console_round0.console,
+            console_round0.text);
+    if (!verified.ok() || verified.hash != console_round0.hash)
+      return check_failed("console handed-text verify drift");
+    // Probes: tampering any console row, a forged
+    // footer, a formal claim and workers!=1,4 refuse
+    // by name with no text.
+    for (std::size_t i = 0;
+         i < console_round0.console.rows.size(); ++i) {
+      ImportBatchHashChainConsole console =
+          console_round0.console;
+      console.rows[i][10] =
+          console.rows[i][10] == 'x' ? 'y' : 'x';
+      const ImportBatchChainTailConsoleMerge bad =
+          render_import_batch_chain_tail_console_merge(
+              console_round0.tailed, console);
+      if (bad.ok() || !bad.text.empty() ||
+          !bad.lines.empty() ||
+          bad.error.find("CONSOLE_ROW_TEXT_DISAGREE") ==
+              std::string::npos ||
+          bad.formal_assets_present != 0)
+        return check_failed(
+            "console row tamper not refused");
+      std::printf("console_row_tamper_refused: %s\n",
+                  bad.error.c_str());
+    }
+    std::string forged_footer = console_round0.text;
+    const std::size_t at =
+        forged_footer.rfind("formal_assets_present=0");
+    if (at == std::string::npos)
+      return check_failed("probe setup: console footer");
+    forged_footer[at + 22] = '1';
+    const ImportBatchChainTailConsoleMerge bad_footer =
+        verify_import_batch_chain_tail_console_merge_text(
+            console_round0.tailed, console_round0.console,
+            forged_footer);
+    if (bad_footer.ok() || !bad_footer.text.empty() ||
+        bad_footer.error.find("FOOTER_LINE_MISMATCH") ==
+            std::string::npos)
+      return check_failed("forged console footer not refused");
+    std::printf("console_forged_footer_refused: %s\n",
+                bad_footer.error.c_str());
+    ImportBatchChainTailConsoleMergeConfig formal_cfg;
+    formal_cfg.formal_assets_present = 1;
+    const ImportBatchChainTailConsoleMerge bad_formal =
+        render_import_batch_chain_tail_console_merge(
+            console_round0.tailed, console_round0.console,
+            formal_cfg);
+    if (bad_formal.ok() || !bad_formal.text.empty() ||
+        bad_formal.error.find("FORMAL_ASSETS_PRESENT") ==
+            std::string::npos)
+      return check_failed("console formal claim not refused");
+    std::printf("console_formal_refused: %s\n",
+                bad_formal.error.c_str());
+    const ImportBatchChainTailConsoleMerge bad_workers =
+        render_import_batch_chain_tail_console_merge(
+            round_reports[0], {1, 2});
+    if (bad_workers.ok() || !bad_workers.text.empty() ||
+        bad_workers.error.find("WORKERS_1_4_REQUIRED") ==
+            std::string::npos)
+      return check_failed("console workers!=1,4 not refused");
+    std::printf("console_workers_refused: %s\n",
+                bad_workers.error.c_str());
+  }
+
+  std::printf(
+      "M11_CHAIN_TAIL_CONSOLE_MERGE_DEMO_OK items=8 "
+      "done=6 failed=2 workers=1,4 rounds=2 "
+      "deterministic=true per_run_hashes_equal=true "
+      "sections=3 lines=%lld merged_lines=%lld "
+      "console_lines=8 segment_rows=5 "
+      "link_ok=5 chain_hash=%016llx "
+      "deterministic_hash=%016llx merged_hash=%016llx "
+      "report_hash=%016llx text_hash=%016llx "
+      "report_text_equal_rounds=true verify_segments=5 "
+      "verify_sections=3 verify_hash=%016llx "
+      "verify_text_equal_rounds=true segment_tamper_probes=5 "
+      "merged_text_lines=%lld merged_text_hash=%016llx "
+      "merged_scope_hash=%016llx "
+      "merged_hash_scope=lines_before_merged_hash_line "
+      "merged_text_equal_rounds=true "
+      "rows_agree_merged_console=true "
+      "tail_segments=5 tail_lines=%lld "
+      "tail_chain_hash=%016llx tail_text_hash=%016llx "
+      "tail_text_equal_rounds=true "
+      "tail_line_last=true chain_hash_reverified=true "
+      "console_segments=5 console_rows=5 "
+      "console_rows_aligned=true console_lines=%lld "
+      "console_chain_hash=%016llx "
+      "console_text_hash=%016llx "
+      "console_text_equal_rounds=true footer_last=true "
+      "formal_assets_present=0 toy_fixture=true "
+      "toy_fixture_not_formal=true "
+      "real_thread_batch=true real_gpu=NOT_VERIFIED\n",
+      static_cast<long long>(merged.line_count),
+      static_cast<long long>(merged.merged_line_count),
+      static_cast<unsigned long long>(merged.chain_hash),
+      static_cast<unsigned long long>(
+          merged.deterministic_hash),
+      static_cast<unsigned long long>(merged.merged_hash),
+      static_cast<unsigned long long>(merged.report_hash),
+      static_cast<unsigned long long>(merged.hash),
+      static_cast<unsigned long long>(verify.hash),
+      static_cast<long long>(merged36.line_count),
+      static_cast<unsigned long long>(merged36.hash),
+      static_cast<unsigned long long>(merged36.merged_hash),
+      static_cast<long long>(tail_round0.line_count),
+      static_cast<unsigned long long>(
+          tail_round0.chain_hash),
+      static_cast<unsigned long long>(tail_round0.hash),
+      static_cast<long long>(console_round0.line_count),
+      static_cast<unsigned long long>(
+          console_round0.chain_hash),
+      static_cast<unsigned long long>(console_round0.hash));
+  return 0;
+}
