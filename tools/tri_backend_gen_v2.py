@@ -373,8 +373,8 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     col = mix(col, face_col, clamp(face_lift, 0.0, 1.0)) + sss;
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w);
     rough = rough * mix(1.0, mix(1.0 - 0.22, 1.0 + 0.55, near_patch), sea_near_w);
-    rough = max(rough, 0.09);
-    float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.80;
+    rough = max(rough, 0.13);
+    float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.72;
     float sea_spec_wide_norm = pow(0.16 / max(rough, 0.16), 1.0);
     col = col + SUN_COL * 8.5 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
@@ -630,6 +630,94 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v36 look pass (2026-12-26 thirty-eighth cut M8 part,
+# preset v34): (1) pale lens almond -- cheap/full
+# consistency inside the thin-sheet band + density
+# floor + base contour perturbation. Cheap density
+# NEW cheap_tower=fbm(p.xz*cloud_tower_freq 0.0019,
+# seed 43) (same column slice as full density),
+# cheap_tower_core=smoothstep(0.60,0.74,cheap_tower),
+# dens += cheap_hole*((cheap_tower-0.50)*
+# cloud_cheap_tower_amp 0.52+cheap_tower_core*
+# cloud_cheap_tower_core_amp 0.35)*smoothstep(0.08,
+# 0.55,hf) so the sheet the full density lifts by
+# tower self-shadows in lt, gated to the cheap_hole
+# band only (t2 global cheap tower 0.55/0.38: lens
+# frac lum>190 9.6->4.3% but cloud-top dark<90
+# 34.51, central dark 15.38 FAIL; t3 0.22/0.15
+# dark<90 27.47 gradient 2.764 -- global cheap tower
+# darkens plate+sea shadow, band gate is the fix).
+# NEW density floor dens=max(dens-cloud_dens_floor
+# 0.05,0)*cloud_dens_floor_scale 1.06 before clamp
+# (t7 floor 0.10: gradient 3.085 dark<90 15.75 but
+# lavender 0.57 FAIL zenith exposed; t8 0.06
+# lavender 0.32). NEW base contour noise base_n=
+# fbm(p.xz*cloud_base_n_freq 0.006,seed 127),
+# base_flat threshold += (base_n-0.50)*
+# cloud_base_n_amp 0.07. NEW thin-sheet lit texture
+# thin_w=smoothstep(cloud_thin_rise_lo 0.02,rise_hi
+# 0.10,dens)*(1-smoothstep(fall_lo 0.30,fall_hi
+# 0.65,dens)), lit *= 1+(thin_n-cloud_thin_center
+# 0.52)*cloud_thin_amp 1.15*thin_w, thin_n=fbm(p*
+# cloud_thin_freq 0.02,seed 103) (path-averaged,
+# subtle). Rejected: hole noise low-freq 0.009/amp
+# 2.10 (t9 lavender 0.88 FAIL), mid-freq edge
+# erosion 0.004/1.50 (t14 lavender 0.84 FAIL),
+# billow2 coeff 1.15 (t12 no effect, lens sits at
+# low hf). Lens bbox frac lum>190 9.6->8.3%, p90
+# 189.8->188.1, UL pale 16.60->16.58%, bright
+# lum>185 14.65->12.98% -- but the smooth almond
+# shape is STILL plainly visible, dimmer not gone.
+# (2) tower alpha saturation -- NEW soft density cap
+# dens_out=dens*base_flat*top_fade*mix(1.15,1,hf
+# ramp)*1.5, return cloud_dens_cap 2.20*tanh(
+# dens_out/2.20), cloud_alpha_coeff 0.011->0.0116
+# compensation, cloud_vert_grad_hi 0.71->0.67, NEW
+# column lit modulation cloud_col=fbm(p.xz*
+# cloud_col_freq 0.005,seed 97) constant-y slice,
+# lit *= 1+(cloud_col-0.50)*cloud_col_amp 0.80*
+# cloud_inner_w. Cap 1.05/alpha 0.0125 (t1) washed
+# contrast out (gradient 2.745, detrended colmean
+# std 2.64, dark<90 12.48); no cap (t17) gradient
+# 3.051 detrend 3.26 but dark<90 24.80 lavender
+# 0.38; cap 2.20 is the compromise. Cloud-top
+# dark<90 22.73->22.71%, mean lum 124.30->122.04
+# (darker, disclosed), gradient 2.990->2.963,
+# detrended (241px) column-mean std rows0-359
+# 3.50->3.03 WORSE disclosed -- tower columns still
+# NOT readable from below, right frame-top still a
+# dark warm-grey plate. Honest residual.
+# (3) nearshore mirror slabs -- sea_rough_floor
+# 0.09->0.13 (smooth patches bind the floor, mirror
+# peak spreads), sea_spec_norm_gain 0.80->0.72.
+# Nearshore bright lum>=230 5.657->5.534%,
+# bright>=210 9.51->9.34%, flat-bright blocks
+# 0.33% held, nearshore grad_dx 9.013->8.982,
+# central dark held; mirror slabs + teal-grey crest
+# band between rocks still plainly visible.
+# Gates (1080 Vulkan llvmpipe vs v35): cream
+# 7.02->6.97 (<=12), lavender 0.08->0.33 (<0.5,
+# density floor exposes zenith, worse disclosed),
+# gradient 2.963 (>=2.4), teal nearshore 0.03
+# central 0.02 (<1), dark<110 central 14.79->14.68
+# (<=15, margin 0.32), horizon band cream 15.10
+# held, moat -0.52 held. Trials t1-t22 (t22 FINAL;
+# failures above + t4-t6 column/thin lit build,
+# t10 cheap band tower 0.85/0.55 UL pale 15.04 but
+# dark<90 25.79, t11 lit brighten re-brightened
+# lens frac 10.4, t15 mid erosion centre 0.44
+# lavender 0.46 lens frac 11.7, t19/t20 nearshore
+# steps, t21 cheap tower 0.60/0.40 dark<90 23.59).
+# 16 new preset fields, sync --preset-v34 zero
+# drift tri+Metal, older presets name drift by
+# value, no NOT_FOUND/None. glslangValidator
+# vert+frag + spirv-val pass, OpenGL vert+frag
+# glslangValidator pass not rendered. Still NOT
+# photo-real; owner judges v36, 4K not rendered.
+# MSL/WGSL generated text only NOT_VERIFIED, native
+# Shader.metal synced as text not compiled, real
+# GPU NOT_VERIFIED. Metrics advance38
+# m8_v36_metrics.json.
 # v35 look pass (2026-12-26 thirty-seventh cut M8 part,
 # preset v33): (1) cloud-plate pale hole -- thin-sheet
 # density band fill/breakup + cheap-density shadow
@@ -2100,7 +2188,7 @@ float cloud_density(vec3 p) {
   dens = dens + (tower - 0.50) * 1.05 * smoothstep(0.08, 0.55, hf);
   float tower_core = smoothstep(0.60, 0.74, tower);
   dens = dens + tower_core * 0.76 * smoothstep(0.08, 0.55, hf);
-  dens = dens * mix(0.88, 0.71, hf);
+  dens = dens * mix(0.88, 0.67, hf);
   float top_ero = fbm(vec3(p.x * 0.009, p.y * 0.009, p.z * 0.009) + vec3(41.0), 2);
   dens = dens - max(top_ero - 0.40, 0.0) * 1.40 * smoothstep(0.45, 0.85, hf) * (1.0 - 0.65 * tower_core);
   float hole_band = smoothstep(-0.30, 0.05, dens) * (1.0 - smoothstep(0.30, 0.75, dens));
@@ -2118,11 +2206,14 @@ float cloud_density(vec3 p) {
   float inner_band = smoothstep(0.35, 0.90, dens);
   float inner_n = fbm(vec3(p.x * 0.034 + p.z * 0.013, p.y * 0.034, p.z * 0.034 - p.x * 0.013) + vec3(29.0), 2);
   dens = dens + (inner_n - 0.50) * 1.55 * inner_band;
+  dens = max(dens - 0.05, 0.0) * 1.06;
   dens = clamp(dens, 0.0, 1.3);
-  float base_flat = smoothstep(-0.01, 0.025, hf + (shape - 0.55) * 0.14);
+  float base_n = fbm(vec3(p.x * 0.006, 127.0, p.z * 0.006), 2);
+  float base_flat = smoothstep(-0.01, 0.025, hf + (shape - 0.55) * 0.14 + (base_n - 0.50) * 0.07);
   float top_fade = 1.0 - smoothstep(0.82, 1.05, hf);
   dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
-  return dens * base_flat * top_fade * mix(1.15, 1.0, smoothstep(0.0, 0.35, hf)) * 1.5;
+  float dens_out = dens * base_flat * top_fade * mix(1.15, 1.0, smoothstep(0.0, 0.35, hf)) * 1.5;
+  return 2.20 * tanh(dens_out / 2.20);
 }
 float cloud_density_cheap(vec3 p) {
   float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
@@ -2133,6 +2224,9 @@ float cloud_density_cheap(vec3 p) {
   float dens_raw = (shape - thr) * 8.0;
   float cheap_hole = smoothstep(-0.30, -0.05, dens_raw) * (1.0 - smoothstep(0.05, 0.30, dens_raw));
   dens = dens + cheap_hole * 0.17 * (0.15 + 0.85 * hf);
+  float cheap_tower = fbm(vec3(p.x * 0.0019, 43.0, p.z * 0.0019), 2);
+  float cheap_tower_core = smoothstep(0.60, 0.74, cheap_tower);
+  dens = dens + cheap_hole * ((cheap_tower - 0.50) * 0.52 + cheap_tower_core * 0.35) * smoothstep(0.08, 0.55, hf);
   dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
   float base_flat = smoothstep(-0.01, 0.03, hf);
   return dens * base_flat * (1.0 - smoothstep(0.82, 1.05, hf)) * mix(1.15, 1.0, smoothstep(0.0, 0.35, hf)) * 1.5;
@@ -2220,12 +2314,17 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       float cloud_mottle = fbm(vec3(p.x * 0.018, p.y * 0.008, p.z * 0.018) + vec3(53.0), 2);
       float cloud_inner_w = clamp(dens * 0.85, 0.0, 1.0) * (0.45 + 0.55 * cloud_top_w);
       lit = lit * (1.0 + (cloud_mottle - 0.39) * 1.38 * cloud_inner_w);
+      float cloud_col = fbm(vec3(p.x * 0.005, 97.0, p.z * 0.005), 2);
+      lit = lit * (1.0 + (cloud_col - 0.50) * 0.80 * cloud_inner_w);
+      float thin_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.30, 0.65, dens));
+      float thin_n = fbm(vec3(p.x * 0.02, p.y * 0.02, p.z * 0.02) + vec3(103.0), 2);
+      lit = lit * (1.0 + (thin_n - 0.52) * 1.15 * thin_w);
       lit = lit * (1.0 + 0.34 * (cloud_vert_w - 0.32) * cloud_inner_w * (0.35 + 0.65 * cloud_lt_sharp));
       vec3 cloud_temp_tint = mix(vec3(0.995, 1.00, 1.008), vec3(1.010, 1.00, 0.990), lt);
       lit = lit * cloud_temp_tint;
       float haze = 1.0 - exp(-t * 0.00032);
       lit = mix(lit, vec3(0.39, 0.405, 0.43), haze * 0.22);
-      float alpha = 1.0 - exp(-dens * dt * 0.011);
+      float alpha = 1.0 - exp(-dens * dt * 0.0116);
       acc = acc + trans * alpha * lit;
       trans = trans * (1.0 - alpha);
       if (trans < 0.02) break;
