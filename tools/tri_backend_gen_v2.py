@@ -231,12 +231,14 @@ vec3 sand_shade(vec3 p, float d, float t, vec3 v, float shadow) {
   vec2 tilt = vec2(hash21(idcell, 37.0) - 0.5, hash21(idcell, 39.0) - 0.5) * 0.38;
   vec3 gn = normalize(vec3(off.x * 0.72 + tilt.x, 1.05, off.y * 0.72 + tilt.y));
   float wind_warp = fbm(vec3(p.x * 0.14, 29.0, p.z * 0.14), 2);
-  float wind = fbm(vec3(p.x * 0.22 + p.z * 0.10, 31.0, p.z * 2.40 - p.x * 0.55 + wind_warp * 1.6), 2);
-  float wind_fine = fbm(vec3(p.x * 0.85 + p.z * 0.35, 37.0, p.z * 6.50 - p.x * 1.45 + wind_warp * 3.0), 2);
+  float wind_bend = fbm(vec3(p.x * 0.22, 41.0, p.z * 0.22), 2) - 0.5;
+  float wind_fjit = 1.0 + (fbm(vec3(p.x * 0.16, 43.0, p.z * 0.16), 2) - 0.5) * 0.70;
+  float wind = fbm(vec3(p.x * 0.22 + p.z * 0.10 + wind_bend * 0.80 * 0.42, 31.0, (p.z * 2.40 - p.x * 0.55) * wind_fjit + wind_warp * 1.6 + wind_bend * 0.80), 2);
+  float wind_fine = fbm(vec3(p.x * 0.85 + p.z * 0.35 + wind_bend * 0.80 * 0.54, 37.0, (p.z * 6.50 - p.x * 1.45) * wind_fjit + wind_warp * 3.0 + wind_bend * 0.80 * 1.62), 2);
   float wind_streak = (wind - 0.5) * 0.72 + (wind_fine - 0.5) * 0.28;
   float wind_fade = (1.0 - wet * 0.35) * clamp(1.15 - fp * 22.0, 0.35, 1.0);
   albedo = albedo * (1.0 + wind_streak * 0.30 * wind_fade);
-  float ripple_ph = dot(p.xz, vec2(0.30, 2.4)) + fbm(vec3(p.x * 0.5, 2.0, p.z * 0.5), 2) * 4.0;
+  float ripple_ph = dot(p.xz, vec2(0.30, 2.4)) + fbm(vec3(p.x * 0.5, 2.0, p.z * 0.5), 2) * 4.0 + wind_bend * 0.80 * 1.80;
   vec3 rn = vec3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.40, 1.0, grain_fade);
   rn = rn + vec3(wind_streak * 0.10, 0.0, wind_streak * 0.50) * wind_fade;
   vec3 n = normalize(mix(vec3(0.0, 1.0, 0.0), gn, grain_norm * (1.0 - wet * 0.72)) + rn);
@@ -262,11 +264,15 @@ vec3 sand_shade(vec3 p, float d, float t, vec3 v, float shadow) {
   float foam_chip = fbm(vec3(p.x * 24.0, 11.0, p.z * 24.0), 2);
   float foam_tex = clamp(lace + bubble * 0.60 + foam_fine * 0.60 + foam_chip * 0.65 - 0.88, 0.0, 1.0);
   float foam_shade = 0.55 + 0.45 * foam_tex;
+  float foam_thick = fbm(vec3(p.x * 3.20, 15.0, p.z * 3.20), 2);
+  float foam_thick_gate = smoothstep(0.32, 0.72, foam_thick * 0.55 + foam_tex * (1.0 - 0.55));
+  vec3 foam_col = mix(vec3(0.52, 0.40, 0.30), vec3(0.93, 0.90, 0.87), mix(0.52, 1.0, foam_thick_gate));
   float foam_break = mix(0.10, 1.0, smoothstep(0.42, 0.78, fbm(vec3(p.x * 0.62, 9.0, p.z * 0.62), 2)));
   float wash = (1.0 - smoothstep(0.0, 1.7, d)) *
                smoothstep(0.44, 0.96, lace + 0.30 * bubble + foam_fine * 0.30 + 0.18 * sin(d * 3.2) + (foam_chip - 0.5) * 0.80) * foam_break;
   wash = wash * 0.68;
-  col = mix(col, vec3(0.93, 0.90, 0.87) * foam_shade * (0.35 + 0.65 * shadow), wash);
+  wash = wash * mix(0.58, 1.0, foam_thick_gate);
+  col = mix(col, foam_col * foam_shade * (0.35 + 0.65 * shadow), wash);
   return col;
 }
 vec3 shade_ground_v2(vec3 ro, vec3 dir) {
@@ -335,6 +341,9 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
   float foam_chip = fbm(vec3(p.x * 24.0, 11.0, p.z * 24.0), 2);
     float foam_tex = clamp(lace + bubble * 0.60 + foam_fine * 0.60 + foam_chip * 0.65 - 0.88, 0.0, 1.0);
     float foam_shade = 0.55 + 0.45 * foam_tex;
+  float foam_thick = fbm(vec3(p.x * 3.20, 15.0, p.z * 3.20), 2);
+  float foam_thick_gate = smoothstep(0.32, 0.72, foam_thick * 0.55 + foam_tex * (1.0 - 0.55));
+  vec3 foam_col = mix(vec3(0.52, 0.40, 0.30), vec3(0.93, 0.90, 0.87), mix(0.52, 1.0, foam_thick_gate));
     float band = sin(d * 2.4 + lace * 5.0);
     float shore_foam = smoothstep(-4.5, -0.4, d) *
                        smoothstep(0.66, 1.24, band * 0.5 + lace * 0.55 + bubble * 0.38 + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80);
@@ -349,7 +358,8 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     col = mix(col, shallow, shallow_mix);
     float foam = clamp(shore_foam * mix(0.45, 1.0, foam_break) + crest_foam * 0.7 + ring_foam, 0.0, 1.0);
     foam = foam * 0.68;
-    col = mix(col, vec3(0.93, 0.90, 0.87) * foam_shade * (0.35 + 0.65 * shadow), foam);
+    foam = foam * mix(0.58, 1.0, foam_thick_gate);
+    col = mix(col, foam_col * foam_shade * (0.35 + 0.65 * shadow), foam);
   } else {
     col = sand_shade(p, d, t, v, shadow);
     float rd = rock_xz_dist(p.xz);
@@ -359,9 +369,12 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
   float foam_chip = fbm(vec3(p.x * 24.0, 11.0, p.z * 24.0), 2);
     float foam_tex = clamp(lace + foam_fine * 0.60 + foam_chip * 0.65 - 0.58, 0.0, 1.0);
     float foam_shade = 0.55 + 0.45 * foam_tex;
+  float foam_thick = fbm(vec3(p.x * 3.20, 15.0, p.z * 3.20), 2);
+  float foam_thick_gate = smoothstep(0.32, 0.72, foam_thick * 0.55 + foam_tex * (1.0 - 0.55));
+  vec3 foam_col = mix(vec3(0.52, 0.40, 0.30), vec3(0.93, 0.90, 0.87), mix(0.52, 1.0, foam_thick_gate));
     float foam_break = mix(0.10, 1.0, smoothstep(0.42, 0.78, fbm(vec3(p.x * 0.62, 9.0, p.z * 0.62), 2)));
-    col = mix(col, vec3(0.93, 0.90, 0.87) * foam_shade * (0.35 + 0.65 * shadow),
-              ring * smoothstep(0.62, 1.05, lace + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80) * 0.35 * foam_break);
+    col = mix(col, foam_col * foam_shade * (0.35 + 0.65 * shadow),
+              ring * smoothstep(0.62, 1.05, lace + foam_fine * 0.30 + (foam_chip - 0.5) * 0.80) * 0.35 * foam_break * mix(0.58, 1.0, foam_thick_gate));
   }
   float rd2 = rock_xz_dist(p.xz);
   float contact_core = mix(0.45, 1.0, smoothstep(-0.25, 0.50, rd2));
@@ -572,6 +585,40 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v20 look pass (2026-12-26 twenty-second cut, preset v18):
+# (1) left-reef flat white foam block / paste feel: foam
+# thickness noise foam_thick fbm foam_thick_freq 3.20,
+# gate smoothstep(foam_thick_lo 0.32, foam_thick_hi 0.72,
+# foam_thick*foam_thick_noise_weight 0.55 + foam_tex*
+# (1-0.55)) scales every foam alpha by
+# mix(foam_thin_alpha_floor 0.58,1,gate) (wash/water/
+# ring; Metal wash/lead-breaker/ring equivalents) and
+# tints thin foam toward wet-sand foam_wet_tint
+# (0.52,0.40,0.30) via foam_col=mix(tint,white,
+# mix(foam_wet_tint_floor 0.52,1,gate)) so thin foam
+# transmits wet sand instead of opaque paste.
+# (2) wind-streak corduroy regularity: direction field
+# bent by wind_bend fbm sand_wind_bend_freq 0.22
+# (z offset wind_bend*sand_wind_bend_amp 0.80, x/fine/
+# ripple offsets are fixed multiples 0.42/0.54/1.62/
+# 1.80 of the same amp) and streak frequency jittered
+# by wind_fjit=1+(fbm sand_wind_fjit_freq 0.16-0.5)*
+# sand_wind_freq_jitter 0.70 multiplying both streak
+# coords. (3) washed sun: glow lobes layered
+# sun_glow_wide/mid/inner/core_strength 0.14/0.30/1.5/
+# 2.8 -> 0.12/0.28/0.55/1.10 (wide wash slightly down,
+# inner/core wash cut hard so the disc edge survives),
+# disc edge sun_disc_edge_lo/hi 0.99988/0.99997 ->
+# 0.99992/0.99998 (smaller, sharper), sun_disc_color
+# (1.0,0.70,0.42)->(1.0,0.42,0.16), sun_disc_strength
+# 16.0->5.5 (no longer ACES-clipped
+# to white), limb factor mix(sun_limb_floor 0.72,1,
+# sun_disc). Cloud/composition/ACES/rocks untouched;
+# sky changes only near the sun. Trials + metrics in
+# preset v18 note / advance22 m8_v20_metrics.json.
+# Still NOT photo-real (see metrics visual_inspection);
+# owner judges v20, 4K not rendered. MSL/WGSL generated
+# text only NOT_VERIFIED.
 # v19 look pass (2026-12-26 twenty-first cut, preset v17):
 # (1) waterline flat-white foam patches: foam_chip fbm
 # freq foam_chip_freq 24.0 jitters every foam threshold
@@ -981,8 +1028,9 @@ vec3 sky_color(vec3 dir) {
   col = col * (0.92 + 0.16 * haze_var * (1.0 - smoothstep(0.0, 0.25, h)));
   col = col + vec3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.30;
   float sd = max(dot(dir, SUN_DIR), 0.0);
-  col = col + SUN_COL * (pow(sd, 6.0) * 0.14 + pow(sd, 24.0) * 0.30 + pow(sd, 110.0) * 1.5 + pow(sd, 420.0) * 2.8);
-  col = col + vec3(1.0, 0.70, 0.42) * 16.0 * smoothstep(0.99988, 0.99997, sd);
+  col = col + SUN_COL * (pow(sd, 6.0) * 0.12 + pow(sd, 24.0) * 0.28 + pow(sd, 110.0) * 0.55 + pow(sd, 420.0) * 1.10);
+  float sun_disc = smoothstep(0.99992, 0.99998, sd);
+  col = col + vec3(1.0, 0.42, 0.16) * 5.5 * sun_disc * mix(0.72, 1.0, sun_disc);
   return col;
 }
 float hg_phase(float mu, float g) {

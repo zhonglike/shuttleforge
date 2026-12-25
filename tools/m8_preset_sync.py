@@ -37,6 +37,28 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v18, checks the v18 look (twenty-second
+cut, preview v20: left-reef flat-white foam / paste --
+foam thickness noise foam_thick_freq 3.20, gate
+foam_thick_lo/hi 0.32/0.72 over foam_thick*
+foam_thick_noise_weight 0.55 + foam_tex*(1-0.55),
+alpha scaled by mix(foam_thin_alpha_floor 0.58,1,gate),
+thin foam tinted toward wet-sand foam_wet_tint
+(0.52,0.40,0.30) via mix(foam_wet_tint_floor 0.52,1,
+gate); wind-streak corduroy -- direction bend
+sand_wind_bend_freq 0.22 / sand_wind_bend_amp 0.80
+(x/fine/ripple offsets fixed multiples 0.42/0.54/1.62/
+1.80 of the amp), frequency jitter sand_wind_fjit_freq
+0.16 / sand_wind_freq_jitter 0.70; washed sun -- glow
+lobes sun_glow_wide/mid/inner/core_strength 0.12/0.28/
+0.55/1.10 (was 0.14/0.30/1.5/2.8), disc edge
+sun_disc_edge_lo/hi 0.99992/0.99998 (was 0.99988/
+0.99997), sun_disc_color (1.0,0.42,0.16) (was
+(1.0,0.70,0.42)), sun_disc_strength 5.5 (was 16.0),
+limb mix(sun_limb_floor 0.72,1,sun_disc); pre-v18
+defaults below name older drift by value) in BOTH
+sources against docs/reports/
+m8-m11-advance22-20261225/m8_sunset_preset_v18.json.
 With --preset-v17, checks the v17 look (twenty-first
 cut, preview v19: waterline flat-white foam breakup --
 foam_chip fbm foam_chip_freq 24.0 jittering every foam
@@ -338,7 +360,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 17 if "--preset-v17" in sys.argv else \
+    look_ver = 18 if "--preset-v18" in sys.argv else \
+        17 if "--preset-v17" in sys.argv else \
         16 if "--preset-v16" in sys.argv else \
         15 if "--preset-v15" in sys.argv else \
         14 if "--preset-v14" in sys.argv else \
@@ -356,7 +379,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
@@ -516,6 +539,30 @@ def main():
                        ("sand_wind_albedo_amp", 0.0),
                        ("sand_wind_normal_amp", 0.0),
                        ("sea_face_normal_soften", 0.0),
+                       # pre-v18: opaque paste foam (no
+                       # thickness gate / wet tint), straight
+                       # corduroy wind streaks, washed sun
+                       # (stock glow lobes + clipped disc)
+                       ("foam_thick_freq", 0.0),
+                       ("foam_thick_lo", 0.0),
+                       ("foam_thick_hi", 0.0),
+                       ("foam_thick_noise_weight", 0.0),
+                       ("foam_thin_alpha_floor", 1.0),
+                       ("foam_wet_tint", (0.93, 0.90, 0.87)),
+                       ("foam_wet_tint_floor", 1.0),
+                       ("sand_wind_bend_freq", 0.0),
+                       ("sand_wind_bend_amp", 0.0),
+                       ("sand_wind_fjit_freq", 0.0),
+                       ("sand_wind_freq_jitter", 0.0),
+                       ("sun_glow_wide_strength", 0.14),
+                       ("sun_glow_mid_strength", 0.30),
+                       ("sun_glow_inner_strength", 1.5),
+                       ("sun_glow_core_strength", 2.8),
+                       ("sun_disc_edge_lo", 0.99988),
+                       ("sun_disc_edge_hi", 0.99997),
+                       ("sun_disc_color", (1.0, 0.70, 0.42)),
+                       ("sun_disc_strength", 16.0),
+                       ("sun_limb_floor", 1.0),
                        ("sea_deep_color", (0.006, 0.045, 0.075)),
                        ("sea_sss_color", (0.01, 0.11, 0.10)),
                        ("aces_shoulder_coeff", 2.43),
@@ -1024,13 +1071,16 @@ def main():
             check_all(
                 source, ("sand_wind_freq",),
                 rf"wind = fbm\({vec}\(p\.x \* 0\.22 "
-                r"\+ p\.z \* 0\.10, 31\.0, p\.z \* "
-                r"([\d.]+) - p\.x \* 0\.55", text)
+                r"\+ p\.z \* 0\.10 \+ wind_bend \* "
+                r"[\d.]+ \* [\d.]+, 31\.0, \(p\.z \* "
+                r"([\d.]+) - p\.x \* 0\.55\) \* wind_fjit",
+                text)
             check_all(
                 source, ("sand_wind_fine_freq",),
                 rf"wind_fine = fbm\({vec}\(p\.x \* "
-                r"0\.85 \+ p\.z \* 0\.35, 37\.0, "
-                r"p\.z \* ([\d.]+) - p\.x \* 1\.45",
+                r"0\.85 \+ p\.z \* 0\.35 \+ wind_bend \* "
+                r"[\d.]+ \* [\d.]+, 37\.0, \(p\.z \* "
+                r"([\d.]+) - p\.x \* 1\.45\) \* wind_fjit",
                 text)
             check_all(
                 source, ("sand_wind_albedo_amp",),
@@ -1047,6 +1097,86 @@ def main():
                 r"n = normalize\(mix\(n, n_base, "
                 r"([\d.]+) \* smoothstep\(0\.25, "
                 r"0\.75, face_patch\)\)\);", text)
+            # v18 foam thickness / wind bend+jitter / sun
+            # disc+glow layering (defaults above name
+            # pre-v18 drift by value)
+            check_all(
+                source,
+                ("foam_thick_freq", "foam_thick_freq"),
+                rf"foam_thick = fbm\({vec}\(p\.x \* "
+                r"([\d.]+), 15\.0, p\.z \* ([\d.]+)\)",
+                text, min_count=3)
+            check_all(
+                source,
+                ("foam_thick_lo", "foam_thick_hi",
+                 "foam_thick_noise_weight",
+                 "foam_thick_noise_weight"),
+                r"foam_thick_gate = smoothstep\(([\d.]+), "
+                r"([\d.]+), foam_thick \* ([\d.]+) \+ "
+                r"foam_tex \* \(1\.0 - ([\d.]+)\)\);",
+                text, min_count=3)
+            check_vec3(
+                source, "foam_wet_tint",
+                rf"foam_col = mix\({vec}\(([\d.]+), "
+                rf"([\d.]+), ([\d.]+)\), {vec}\(0\.93, "
+                r"0\.90, 0\.87\), mix\([\d.]+, 1\.0, "
+                r"foam_thick_gate\)\);", text)
+            check_all(
+                source, ("foam_wet_tint_floor",),
+                r"0\.87\), mix\(([\d.]+), 1\.0, "
+                r"foam_thick_gate\)", text, min_count=3)
+            check_all(
+                source, ("foam_thin_alpha_floor",),
+                r"\* mix\(([\d.]+), 1\.0, "
+                r"foam_thick_gate\)", text, min_count=3)
+            check_all(
+                source,
+                ("sand_wind_bend_freq",
+                 "sand_wind_bend_freq"),
+                rf"wind_bend = fbm\({vec}\(p\.x \* "
+                r"([\d.]+), 41\.0, p\.z \* ([\d.]+)\)",
+                text)
+            check_all(
+                source,
+                ("sand_wind_fjit_freq",
+                 "sand_wind_fjit_freq",
+                 "sand_wind_freq_jitter"),
+                rf"wind_fjit = 1\.0 \+ \(fbm\({vec}"
+                r"\(p\.x \* ([\d.]+), 43\.0, p\.z \* "
+                r"([\d.]+)\)(?:, 2, U|, 2)\) - 0\.5\) "
+                r"\* ([\d.]+);", text)
+            check_all(
+                source, ("sand_wind_bend_amp",),
+                r"wind_bend \* ([\d.]+)", text,
+                min_count=5)
+            check_all(
+                source,
+                ("sun_glow_wide_strength",
+                 "sun_glow_mid_strength",
+                 "sun_glow_inner_strength",
+                 "sun_glow_core_strength"),
+                r"pow\(sd, 6\.0\) \* ([\d.]+) \+ "
+                r"pow\(sd, 24\.0\) \* ([\d.]+) \+ "
+                r"pow\(sd, 110\.0\) \* ([\d.]+) \+ "
+                r"pow\(sd, 420\.0\) \* ([\d.]+)\)",
+                text)
+            check_all(
+                source,
+                ("sun_disc_edge_lo", "sun_disc_edge_hi"),
+                r"sun_disc = smoothstep\(([\d.]+), "
+                r"([\d.]+), sd\);", text)
+            check_vec3(
+                source, "sun_disc_color",
+                rf"col = col \+ {vec}\(([\d.]+), "
+                r"([\d.]+), ([\d.]+)\) \* [\d.]+ \* "
+                r"sun_disc \* mix\([\d.]+, 1\.0, "
+                r"sun_disc\);", text)
+            check_all(
+                source,
+                ("sun_disc_strength", "sun_limb_floor"),
+                r"\) \* ([\d.]+) \* sun_disc \* "
+                r"mix\(([\d.]+), 1\.0, sun_disc\);",
+                text)
             if look_ver >= 3:
                 check_all(
                     source,
