@@ -260,7 +260,7 @@ void test_m9_default_and_explicit_unchanged() {
   in.mode = "default_2m";
   const CaptureProfileModeResult expl =
       resolve_capture_profile_mode(in);
-  CHECK(expl.ok() && expl.profile_name == "default_2m");
+  CHECK((expl.ok() && expl.profile_name == "default_2m"));
   CHECK(expl.hash != def.hash);  // mode in hash
   const CaptureProfileModeResult expl2 =
       resolve_capture_profile_mode(in);
@@ -424,9 +424,9 @@ void test_m10_multitrack_svg() {
   CHECK(contains(r.svg, "id=\"mean-line\""));  // base kept
   CHECK(contains(r.svg, "&lt;multi&gt; &amp;"));
   CHECK(!contains(r.svg, "<multi>"));
-  CHECK(r.svg.size() > 9 &&
+  CHECK((r.svg.size() > 9 &&
         r.svg.compare(r.svg.size() - 7, 7, "</svg>\n") ==
-            0);
+            0));
   const AvOffsetSvgMultiTrack r2 =
       av_offset_series_svg_multitrack(viz, cfg);
   CHECK(r2.hash == r.hash);  // deterministic
@@ -517,7 +517,7 @@ void test_m10_multitrack_refusals() {
   ok_cfg.cut_points = {{1.0, "cut"}};
   const AvOffsetSvgMultiTrack fr =
       av_offset_series_svg_multitrack(failed, ok_cfg);
-  CHECK(!fr.ok() && fr.svg.empty());
+  CHECK((!fr.ok() && fr.svg.empty()));
   CHECK(contains(fr.error, "AV_OFFSET_SVG_SOURCE_ERROR"));
   const AvDissolveSpansResult bad_spans =
       dissolve_spans_from_viz(failed);
@@ -566,7 +566,7 @@ void test_aicl_incremental_apply() {
   };
   AiclPanelPollDiffer differ;
   const AiclPanelPollDiff first = differ.poll(initial);
-  CHECK(first.ok() && first.added.size() == 3);
+  CHECK((first.ok() && first.added.size() == 3));
 
   AiclWidgetTreeIncremental inc;
   const AiclWidgetIncrementalResult seeded =
@@ -589,14 +589,14 @@ void test_aicl_incremental_apply() {
   };
   const AiclPanelPollDiff diff = differ.poll(next);
   CHECK(diff.ok());
-  CHECK(diff.added.size() == 1 && diff.removed.size() == 1);
-  CHECK(diff.changed.size() == 1 && diff.unchanged == 1);
+  CHECK((diff.added.size() == 1 && diff.removed.size() == 1));
+  CHECK((diff.changed.size() == 1 && diff.unchanged == 1));
   const AiclWidgetIncrementalResult applied =
       inc.apply(diff, next, "script:net");
   CHECK(applied.ok());
   CHECK(applied.matches_full_rebuild);
-  CHECK(applied.added == 1 && applied.removed == 1);
-  CHECK(applied.changed == 1 && applied.unchanged == 1);
+  CHECK((applied.added == 1 && applied.removed == 1));
+  CHECK((applied.changed == 1 && applied.unchanged == 1));
   CHECK(any_contains(applied.ops, "ADD row:script:net"));
   CHECK(any_contains(applied.ops, "REMOVE row:script:ai"));
   CHECK(any_contains(applied.ops,
@@ -609,21 +609,21 @@ void test_aicl_incremental_apply() {
   CHECK(applied.full_rebuild_hash == full.hash);
   const AiclWidgetNode* hud =
       find_aicl_widget(applied.tree.root, "row:script:hud");
-  CHECK(hud != nullptr && hud->change_marker == "*");
-  CHECK(hud != nullptr &&
-        hud->color == AiclWidgetColorLevel::Error);
+  CHECK((hud != nullptr && hud->change_marker == "*"));
+  CHECK((hud != nullptr &&
+        hud->color == AiclWidgetColorLevel::Error));
   const AiclWidgetNode* jump = find_aicl_widget(
       applied.tree.root, "row:script:hud:jump");
-  CHECK(jump != nullptr && jump->jump_line == 12);
-  CHECK(jump != nullptr && jump->jump_column == 3);
+  CHECK((jump != nullptr && jump->jump_line == 12));
+  CHECK((jump != nullptr && jump->jump_column == 3));
   const AiclWidgetNode* net =
       find_aicl_widget(applied.tree.root, "row:script:net");
-  CHECK(net != nullptr && net->change_marker == "+");
-  CHECK(net != nullptr && net->selected);
+  CHECK((net != nullptr && net->change_marker == "+"));
+  CHECK((net != nullptr && net->selected));
   const AiclWidgetNode* ghost =
       find_aicl_widget(applied.tree.root, "row:script:ai");
-  CHECK(ghost != nullptr && ghost->change_marker == "-");
-  CHECK(ghost != nullptr && !ghost->enabled);
+  CHECK((ghost != nullptr && ghost->change_marker == "-"));
+  CHECK((ghost != nullptr && !ghost->enabled));
   CHECK(inc.last_sequence() == diff.sequence);
   CHECK(inc.tracked_rows() == 3);
 
@@ -634,15 +634,15 @@ void test_aicl_incremental_apply() {
   const AiclPanelPollDiff diff2 = differ.poll(fixed);
   const AiclWidgetIncrementalResult applied2 =
       inc.apply(diff2, fixed, "script:net");
-  CHECK(applied2.ok() && applied2.matches_full_rebuild);
-  CHECK(applied2.changed == 1 && applied2.added == 0);
+  CHECK((applied2.ok() && applied2.matches_full_rebuild));
+  CHECK((applied2.changed == 1 && applied2.added == 0));
   CHECK(applied2.tree.hash ==
         bind_aicl_panel_widgets(fixed, "script:net", &diff2)
             .hash);
   const AiclWidgetNode* hud2 =
       find_aicl_widget(applied2.tree.root, "row:script:hud");
-  CHECK(hud2 != nullptr &&
-        hud2->color == AiclWidgetColorLevel::Ok);
+  CHECK((hud2 != nullptr &&
+        hud2->color == AiclWidgetColorLevel::Ok));
 
   // Reorder-only poll: empty diff, new order, still
   // hash-identical to full rebuild.
@@ -653,7 +653,7 @@ void test_aicl_incremental_apply() {
   CHECK(diff3.empty());
   const AiclWidgetIncrementalResult applied3 =
       inc.apply(diff3, reordered, "");
-  CHECK(applied3.ok() && applied3.matches_full_rebuild);
+  CHECK((applied3.ok() && applied3.matches_full_rebuild));
   CHECK(any_contains(applied3.ops, "SELECT none"));
 
   // Empty panel seed, then first row arrives.
@@ -665,7 +665,7 @@ void test_aicl_incremental_apply() {
   const std::vector<AiclPanelRow> one = {initial[0]};
   const AiclPanelPollDiff d = differ2.poll(one);
   const AiclWidgetIncrementalResult a = inc2.apply(d, one);
-  CHECK(a.ok() && a.matches_full_rebuild && a.added == 1);
+  CHECK((a.ok() && a.matches_full_rebuild && a.added == 1));
   CHECK(!a.tree.empty);
 }
 
@@ -806,7 +806,7 @@ void test_m11_progress_stream_normal() {
   CHECK(r.stream_validation_error.empty());
   CHECK(r.formal_assets_present == 0);
   CHECK(r.batch.formal_assets_present == 0);
-  CHECK(r.batch.succeeded == 5 && r.batch.failed == 1);
+  CHECK((r.batch.succeeded == 5 && r.batch.failed == 1));
   CHECK(kind_count(r, "QUEUED") == 6);
   CHECK(kind_count(r, "STARTED") == 6);
   CHECK(kind_count(r, "PROGRESS") >= 6);
@@ -836,13 +836,13 @@ void test_m11_progress_stream_normal() {
   for (const ImportBatchProgressEvent& e : r.events) {
     if (import_batch_progress_is_terminal(e.kind)) {
       CHECK(e.total == 6);
-      CHECK(e.completed >= 1 && e.completed <= 6);
-      CHECK(e.fraction > 0.0 && e.fraction <= 1.0);
+      CHECK((e.completed >= 1 && e.completed <= 6));
+      CHECK((e.fraction > 0.0 && e.fraction <= 1.0));
       if (e.item_id == "item2") CHECK(!e.detail.empty());
       if (e.kind == ImportBatchProgressKind::Done)
         CHECK(e.detail == "ok");
     } else {
-      CHECK(e.completed == -1 && e.fraction == -1.0);
+      CHECK((e.completed == -1 && e.fraction == -1.0));
     }
   }
   // Deterministic summary: workers=1 same hash/terminals.
@@ -851,7 +851,7 @@ void test_m11_progress_stream_normal() {
   const ImportBatchProgressReport r1 =
       run_import_batch_with_progress(
           items, one, toy_requirements(toy_req_ids(6)));
-  CHECK(r1.ok() && r1.stream_validation_error.empty());
+  CHECK((r1.ok() && r1.stream_validation_error.empty()));
   CHECK(r1.summary_hash == r.summary_hash);
   CHECK(r1.terminal_by_item == r.terminal_by_item);
   CHECK(r1.event_kind_counts == r.event_kind_counts);
@@ -875,7 +875,7 @@ void test_m11_progress_cancel_and_timeout() {
   CHECK(kind_count(r, "STARTED") == 0);
   CHECK(kind_count(r, "PROGRESS") == 0);
   CHECK(kind_count(r, "CANCELLED") == 5);
-  CHECK(r.batch.cancelled == 5 && r.batch.succeeded == 0);
+  CHECK((r.batch.cancelled == 5 && r.batch.succeeded == 0));
   CHECK(r.formal_assets_present == 0);
   for (const auto& [id, kind] : r.terminal_by_item) {
     (void)id;
@@ -898,7 +898,7 @@ void test_m11_progress_cancel_and_timeout() {
   const ImportBatchProgressReport r2 =
       run_import_batch_with_progress(
           items, cfg2, toy_requirements(toy_req_ids(5)));
-  CHECK(r2.ok() && r2.stream_validation_error.empty());
+  CHECK((r2.ok() && r2.stream_validation_error.empty()));
   CHECK(r2.terminal_by_item[0].second == "DONE");
   CHECK(r2.terminal_by_item[1].second == "CANCELLED");
   CHECK(r2.terminal_by_item[4].second == "CANCELLED");
@@ -922,7 +922,7 @@ void test_m11_progress_cancel_and_timeout() {
   const ImportBatchProgressReport r3 =
       run_import_batch_with_progress(
           items, cfg3, toy_requirements(toy_req_ids(5)));
-  CHECK(r3.ok() && r3.stream_validation_error.empty());
+  CHECK((r3.ok() && r3.stream_validation_error.empty()));
   CHECK(r3.terminal_by_item[0].second == "TIMEOUT");
   CHECK(kind_count(r3, "TIMEOUT") == 1);
   CHECK(r3.batch.timed_out == 1);
@@ -980,7 +980,7 @@ void test_m11_progress_callback_and_refusals() {
   const ImportBatchProgressReport bw =
       run_import_batch_with_progress(
           items, bad_workers, toy_requirements(toy_req_ids(4)));
-  CHECK(!bw.ok() && bw.events.empty());
+  CHECK((!bw.ok() && bw.events.empty()));
   CHECK(contains(bw.error,
                  "IMPORT_BATCH_THREADED_WORKERS_INVALID:99"));
 }
