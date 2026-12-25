@@ -123,7 +123,7 @@ void test_m9_dry_batch() {
   CHECK(r.batch_labels ==
         (std::vector<std::string>{"dry-a", "dry-b", "dry-c"}));
   for (const VbvFourCategoryRegression& run : r.runs) {
-    CHECK(run.ok() && run.passed);
+    CHECK((run.ok() && run.passed));
     CHECK(run.category_count == 4);
     CHECK(run.fresh_category_present);
   }
@@ -169,18 +169,18 @@ void test_m9_dry_batch() {
   // Deterministic; batch order/labels are part of it.
   const VbvFourCategoryDryBatch again =
       run_vbv_four_category_dry_batch(inputs);
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.lines == r.lines);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.lines == r.lines));
   const VbvFourCategoryDryBatch relabelled =
       run_vbv_four_category_dry_batch(
           {dry_input("dry-x"), dry_input("dry-b"),
            dry_input("dry-c")});
-  CHECK(relabelled.ok() && relabelled.hash != r.hash);
+  CHECK((relabelled.ok() && relabelled.hash != r.hash));
   // Single batch is a valid dry batch.
   const VbvFourCategoryDryBatch one =
       run_vbv_four_category_dry_batch({dry_input("only")});
-  CHECK(one.ok() && one.batch_count == 1 &&
-        one.case_runs == 4);
+  CHECK((one.ok() && one.batch_count == 1 &&
+        one.case_runs == 4));
 }
 
 void test_m9_dry_batch_refusals() {
@@ -387,12 +387,12 @@ void test_m10_cross_check() {
   // Sequence overload agrees byte for byte.
   const AvOffsetSvgBatchAuditIndexCrossCheck via_seq =
       cross_check_av_offset_svg_batch_audit_index(seq);
-  CHECK(via_seq.ok() && via_seq.hash == cross.hash &&
-        via_seq.lines == cross.lines);
+  CHECK((via_seq.ok() && via_seq.hash == cross.hash &&
+        via_seq.lines == cross.lines));
   const AvOffsetSvgBatchAuditIndexCrossCheck again =
       cross_check_av_offset_svg_batch_audit_index(
           audit, seq.exported);
-  CHECK(again.ok() && again.hash == cross.hash);
+  CHECK((again.ok() && again.hash == cross.hash));
 }
 
 void test_m10_cross_check_refusals() {
@@ -598,12 +598,12 @@ void test_aicl_expanded_markers() {
   CHECK(text.expanded_ids ==
         (std::vector<std::string>{"pkg:game", "script:hud"}));
   CHECK(text.markers.size() == 3);
-  CHECK(text.markers[0].marker == "[v]" &&
-        text.markers[0].expanded);
-  CHECK(text.markers[1].marker == "[v]" &&
-        text.markers[1].expanded);
-  CHECK(text.markers[2].marker == "[>]" &&
-        !text.markers[2].expanded);
+  CHECK((text.markers[0].marker == "[v]" &&
+        text.markers[0].expanded));
+  CHECK((text.markers[1].marker == "[v]" &&
+        text.markers[1].expanded));
+  CHECK((text.markers[2].marker == "[>]" &&
+        !text.markers[2].expanded));
   CHECK(text.diff_expansion_changes == 2);
   CHECK(!text.ai_policy_widened);
   CHECK(!text.a3_online_authorized);
@@ -642,8 +642,8 @@ void test_aicl_expanded_markers() {
       render_aicl_panel_expanded_marker_text(
           rows, "pkg:game", "script:hud",
           {"pkg:game", "script:hud"}, diff);
-  CHECK(again.ok() && again.text == text.text &&
-        again.hash == text.hash);
+  CHECK((again.ok() && again.text == text.text &&
+        again.hash == text.hash));
 
   // Collapse: hud back to [>], diff line names it.
   AiclPanelExpansionDiffInput collapse_in;
@@ -812,7 +812,7 @@ void test_aicl_expanded_marker_refusals() {
     const AiclPanelExpandedMarkerText text =
         render_aicl_panel_expanded_marker_text(
             rows, "", "script:nope", {});
-    CHECK(!text.ok() && text.text.empty());
+    CHECK((!text.ok() && text.text.empty()));
     CHECK(contains(text.error, "CURSOR_REFUSED"));
     CHECK(contains(text.error, "FOCUS_UNKNOWN"));
   }
@@ -928,9 +928,9 @@ void test_m11_dual_text() {
         0);
   CHECK(contains(paired_footer,
                  " | formal_assets_present=0 "));
-  CHECK(paired_footer.size() >= 2 &&
+  CHECK((paired_footer.size() >= 2 &&
         paired_footer.compare(paired_footer.size() - 2, 2,
-                              " =") == 0);
+                              " =") == 0));
   // Exclusion marker stands alone: blank full column,
   // marked !.
   bool marker_seen = false;
@@ -965,8 +965,8 @@ void test_m11_dual_text() {
   const ImportBatchDeterministicDualText via_reports =
       render_import_batch_deterministic_dual_text(
           {serial, reversed}, {1, 4});
-  CHECK(via_reports.ok() && via_reports.text == dual.text &&
-        via_reports.hash == dual.hash);
+  CHECK((via_reports.ok() && via_reports.text == dual.text &&
+        via_reports.hash == dual.hash));
   // Live order flipped: full column moves, alignment
   // accounting and deterministic column do not.
   const ImportBatchDeterministicDualText flipped =
