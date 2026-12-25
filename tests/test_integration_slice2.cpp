@@ -579,7 +579,7 @@ class Sim {
       REQUIRE(v != nullptr);
       const world::SaveArray* a =
           std::get_if<world::SaveArray>(&v->v);
-      REQUIRE(a != nullptr && a->size() == 3);
+      REQUIRE((a != nullptr && a->size() == 3));
       Vec3 out;
       out.x = static_cast<float>(
           std::get<double>((*a)[0].v));
@@ -602,7 +602,7 @@ class Sim {
       REQUIRE(v != nullptr);
       const world::SaveArray* a =
           std::get_if<world::SaveArray>(&v->v);
-      REQUIRE(a != nullptr && a->size() == 8);
+      REQUIRE((a != nullptr && a->size() == 8));
       auto f = [&a](std::size_t i) {
         return static_cast<float>(std::get<double>((*a)[i].v));
       };
@@ -645,7 +645,7 @@ class Sim {
       for (const auto& entry : *a) {
         const world::SaveArray* pair =
             std::get_if<world::SaveArray>(&entry.v);
-        REQUIRE(pair != nullptr && pair->size() == 2);
+        REQUIRE((pair != nullptr && pair->size() == 2));
         const auto idx = static_cast<std::int32_t>(
             std::get<std::int64_t>((*pair)[0].v));
         const float depth = static_cast<float>(
@@ -677,7 +677,7 @@ class Sim {
       for (const auto& pt : *a) {
         const world::SaveArray* c =
             std::get_if<world::SaveArray>(&pt.v);
-        REQUIRE(c != nullptr && c->size() == 3);
+        REQUIRE((c != nullptr && c->size() == 3));
         path_points_.push_back(Vec3{
             static_cast<float>(std::get<double>((*c)[0].v)),
             static_cast<float>(std::get<double>((*c)[1].v)),
