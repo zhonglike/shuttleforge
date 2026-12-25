@@ -316,11 +316,11 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     float cloud_tint = fbm(vec3(p.x * 0.004 - 3.6, 1.0, p.z * 0.004 + 2.0), 2);
     sky_refl = mix(sky_refl, vec3(0.80, 0.48, 0.36),
                    clamp((cloud_tint - 0.42) * 1.6, 0.0, 0.36) * fres);
-    float refl_excess = sky_refl.x - sky_refl.z - 0.44;
+    float refl_excess = sky_refl.x - sky_refl.z - 0.40;
     float refl_warm = max(refl_excess, 0.0) * smoothstep(-0.10, 0.15, refl_excess);
     sky_refl = sky_refl - vec3(refl_warm, refl_warm * 0.35, 0.0);
     float refl_lum = dot(sky_refl, vec3(0.299, 0.587, 0.114));
-    float refl_desat = mix(0.16, 0.42, clamp(t / 900.0, 0.0, 1.0));
+    float refl_desat = mix(0.16, 0.40, clamp(t / 900.0, 0.0, 1.0));
     sky_refl = mix(sky_refl, vec3(refl_lum) * vec3(0.99, 1.00, 1.01), refl_desat);
     float refl_mauve = max(min(sky_refl.x, sky_refl.z) - sky_refl.y, 0.0);
     sky_refl.y = sky_refl.y + refl_mauve * 0.28;
@@ -338,9 +338,10 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     float face_grad = smoothstep(0.02, 0.42, refl.y);
     face_grad = clamp(face_grad * (1.0 - 0.38) + (1.0 - face_fcurve) * 0.38, 0.0, 1.0);
     float face_disp = 0.18 * (0.5 + 0.5 * face_patch);
-    vec3 face_sky = mix(vec3(0.47, 0.385, 0.335), vec3(0.325, 0.335, 0.37), face_grad);
+    vec3 face_sky = mix(vec3(0.54, 0.36, 0.335), vec3(0.305, 0.335, 0.39), face_grad);
     face_sky = face_sky + vec3(0.145, 0.0, 0.035) * face_disp;
     float face_lum = dot(face_sky, vec3(0.299, 0.587, 0.114));
+    face_sky = mix(vec3(face_lum), face_sky, 1.12);
     vec3 face_col = face_sky * (max(refl_lum, 0.19) / max(face_lum, 0.001)) * 1.10;
     face_lift = face_lift * mix(0.78, 1.0, face_fcurve) * (1.0 + (slope_n0 - 0.5) * 0.48);
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0));
@@ -600,6 +601,70 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v24 look pass (2026-12-26 twenty-sixth cut, preset v22):
+# (1) sun sticker-outline governance: rim feather hue
+# bridge sun_disc_col=mix(col*sun_rim_feather_gain 0.88,
+# sun_disc_col, 1-sun_rim_feather_strength 0.45*(1-pow(
+# sun_mu,sun_rim_feather_exp 0.35))) -- rim colour
+# converges to the aureole colour so hue/lum are
+# continuous across the disc edge; disc feather widened
+# sun_disc_edge_lo 0.99992->0.99988, limb sun_limb_lift
+# 0.24->0.28 / sun_limb_floor 0.62->0.66, edge colour
+# sun_disc_edge_color (0.93,0.115,0.024)->(0.95,0.135,
+# 0.030), disc glow 0.42/exp2.2->0.38/1.9, aureole glow
+# sun_glow_inner/core_strength 0.44/0.85->0.38/0.66,
+# sun_fwd_strength 0.0065->0.0060. r4-8 annulus lum
+# 187.2->204.4 sat 0.646->0.453, r8-11 sat 0.454->0.212,
+# core hue gap 4.65->3.59deg, sun-box cream 41.20->
+# 32.18% of box, px lum>=230 16521->13609; dark sticker
+# ring gone but disc is a pale flat yellow coin in a
+# still-dominant cream aureole wash.
+# (2) horizon cream sky band: gradient segmented --
+# sky_horizon (1.10,0.415,0.205) -> rose-grey stratum
+# sky_horizon_band_color (0.53,0.36,0.32) by
+# smoothstep(0,sky_horizon_band_hi 0.016,h), plateau,
+# -> sky_mid (0.50,0.35,0.31) by smoothstep(
+# sky_horizon_band_lo 0.055,sky_horizon_band_mid_hi
+# 0.10,h) completing below the top third (lavender
+# untouched), zenith blend ss(0.07,0.38) unchanged,
+# sky_zenith warmed (0.16,0.18,0.30)->(0.165,0.18,
+# 0.298) lavender guard, haze add sky_haze_add_strength
+# 0.30->0.26. Off-sun horizon band rows380-484 mean RGB
+# (225.8,202.2,178.1)->(221.4,200.4,185.1) R-B 47.7->
+# 36.4, cream sky 15.53->15.10% of frame; broad pale
+# rose-cream band still visible above a thin bright
+# horizon line (segmentation subtle, not a cure).
+# (3) slate wave-face reflection de-grey, B-preserving:
+# face_sky=mix(vec3(face_lum),face_sky,sea_face_chroma
+# 1.12), sea_face_sky_horizon (0.47,0.385,0.335)->
+# (0.54,0.36,0.335) (R up G down B held -- t1-t4 showed
+# de-greying that drops B pushes R-B over the cream
+# threshold: gained-cream sea px B -4.8 R unchanged),
+# sea_face_sky_zenith (0.325,0.335,0.37)->(0.305,0.335,
+# 0.39), sea_refl_desat_far 0.42->0.40, sea_refl_rb_cap
+# 0.44->0.40. Face sat 0.097->0.096, R-B std 11.56->
+# 12.01, teal near 1.13->1.07 central 0.36->0.34;
+# slate/teal nearshore band still visible on crop.
+# Gates: cream 19.05<=20, lavender 0.38<0.5, gradient
+# 2.411>=2.3, teal 1.07/0.34<2, dark 14.47<=15.
+# Trials: t1 strong (band (0.66,0.33,0.21), mid
+# (0.46,0.33,0.30), zenith ss(0.055,0.34), haze 0.20,
+# rim 0.85/0.50, chroma 1.22, desat 0.12/0.36) cream
+# 21.02 FAIL sea cream 6.52, lavender 2.35 FAIL, rim
+# bright ring; t2 cream 20.66 lavender 0.63 FAIL; t3
+# lavender 0.38 cream 21.10 FAIL; t4 dark band plateau
+# cream 21.99 FAIL (B-drop diagnosis above); t5
+# B-preserving band (0.50,0.36,0.33)/chroma 1.08 cream
+# 13.12 all pass but pale; t6 FINAL above.
+# 9 new preset fields, sync --preset-v22 zero drift
+# tri+Metal, older presets name drift by value, no
+# NOT_FOUND/None. glslangValidator vert+frag +
+# spirv-val pass, OpenGL vert+frag glslangValidator
+# pass not rendered. Still NOT photo-real; owner
+# judges v24, 4K not rendered. MSL/WGSL generated
+# text only NOT_VERIFIED, native Shader.metal synced
+# as text not compiled, real GPU NOT_VERIFIED.
+# Metrics advance26 m8_v24_metrics.json.
 # v23 look pass (2026-12-26 twenty-fifth cut, preset v21):
 # (1) flat orange coin sun governance: disc-internal
 # glow gradient sun_disc_col += sun_disc_glow_color
@@ -1207,23 +1272,25 @@ float cloud_density_cheap(vec3 p) {
 SKY_MARCH_GLSL = r"""
 vec3 sky_color(vec3 dir) {
   float h = clamp(dir.y, 0.0, 1.0);
-  vec3 col = mix(vec3(1.10, 0.415, 0.205), vec3(0.50, 0.35, 0.31),
-                 smoothstep(0.0, 0.060, h));
-  col = mix(col, vec3(0.16, 0.18, 0.30), smoothstep(0.07, 0.38, h));
+  vec3 col = mix(vec3(1.10, 0.415, 0.205), vec3(0.53, 0.36, 0.32),
+                 smoothstep(0.0, 0.016, h));
+  col = mix(col, vec3(0.50, 0.35, 0.31), smoothstep(0.055, 0.10, h));
+  col = mix(col, vec3(0.165, 0.18, 0.298), smoothstep(0.07, 0.38, h));
   float haze_var = fbm(vec3(dir.x * 6.0, dir.y * 22.0, dir.z * 6.0), 2);
   col = col * (0.92 + 0.16 * haze_var * (1.0 - smoothstep(0.0, 0.25, h)));
-  col = col + vec3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.30;
+  col = col + vec3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.26;
   float sd = max(dot(dir, SUN_DIR), 0.0);
-  col = col + SUN_COL * (pow(sd, 6.0) * 0.09 + pow(sd, 24.0) * 0.20 + pow(sd, 110.0) * 0.44 + pow(sd, 420.0) * 0.85);
-  float sun_fwd = 0.0065 * (1.0 - 0.84 * 0.84) / pow(1.0 + 0.84 * 0.84 - 2.0 * 0.84 * sd, 1.5);
+  col = col + SUN_COL * (pow(sd, 6.0) * 0.09 + pow(sd, 24.0) * 0.20 + pow(sd, 110.0) * 0.38 + pow(sd, 420.0) * 0.66);
+  float sun_fwd = 0.006 * (1.0 - 0.84 * 0.84) / pow(1.0 + 0.84 * 0.84 - 2.0 * 0.84 * sd, 1.5);
   col = col + SUN_COL * sun_fwd;
-  float sun_disc = smoothstep(0.99992, 0.99998, sd);
+  float sun_disc = smoothstep(0.99988, 0.99998, sd);
   float sun_mu = sqrt(clamp(1.0 - (1.0 - sd) / (1.0 - 0.99998), 0.0, 1.0));
-  float sun_limb = 0.24 + 0.76 * pow(sun_mu, 0.85);
-  vec3 sun_disc_col = mix(vec3(0.93, 0.115, 0.024), vec3(1.0, 0.150, 0.030), sun_limb) * 2.22 * mix(0.62, 1.0, sun_limb);
-  sun_disc_col = sun_disc_col + vec3(1.0, 0.58, 0.26) * 0.42 * pow(sun_mu, 2.2);
+  float sun_limb = 0.28 + 0.72 * pow(sun_mu, 0.85);
+  vec3 sun_disc_col = mix(vec3(0.95, 0.135, 0.03), vec3(1.0, 0.150, 0.030), sun_limb) * 2.22 * mix(0.66, 1.0, sun_limb);
+  sun_disc_col = sun_disc_col + vec3(1.0, 0.58, 0.26) * 0.38 * pow(sun_mu, 1.90);
   float sun_vgrad = clamp(0.5 + (dir.y - SUN_DIR.y) * 79.0, 0.0, 1.0);
   sun_disc_col = sun_disc_col * (1.0 - 0.18 * (1.0 - sun_vgrad)) * mix(vec3(1.0, 0.68, 0.48), vec3(1.0, 1.0, 1.0), sun_vgrad);
+  sun_disc_col = mix(col * 0.88, sun_disc_col, 1.0 - 0.45 * (1.0 - pow(sun_mu, 0.35)));
   col = mix(col, sun_disc_col, sun_disc * 0.96);
   return col;
 }
