@@ -220,23 +220,25 @@ float light_transmittance(float3 p, constant Uniforms &U) {
 }
 float3 sky_color(float3 dir, constant Uniforms &U) {
   float h = clamp(dir.y, 0.0, 1.0);
-  float3 col = mix(float3(1.10, 0.415, 0.205), float3(0.50, 0.35, 0.31),
-                 smoothstep(0.0, 0.060, h));
-  col = mix(col, float3(0.16, 0.18, 0.30), smoothstep(0.07, 0.38, h));
+  float3 col = mix(float3(1.10, 0.415, 0.205), float3(0.53, 0.36, 0.32),
+                 smoothstep(0.0, 0.016, h));
+  col = mix(col, float3(0.50, 0.35, 0.31), smoothstep(0.055, 0.10, h));
+  col = mix(col, float3(0.165, 0.18, 0.298), smoothstep(0.07, 0.38, h));
   float haze_var = fbm(float3(dir.x * 6.0, dir.y * 22.0, dir.z * 6.0), 2, U);
   col = col * (0.92 + 0.16 * haze_var * (1.0 - smoothstep(0.0, 0.25, h)));
-  col = col + float3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.30;
+  col = col + float3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.26;
   float sd = max(dot(dir, SUN_DIR), 0.0);
-  col = col + SUN_COL * (pow(sd, 6.0) * 0.09 + pow(sd, 24.0) * 0.20 + pow(sd, 110.0) * 0.44 + pow(sd, 420.0) * 0.85);
-  float sun_fwd = 0.0065 * (1.0 - 0.84 * 0.84) / pow(1.0 + 0.84 * 0.84 - 2.0 * 0.84 * sd, 1.5);
+  col = col + SUN_COL * (pow(sd, 6.0) * 0.09 + pow(sd, 24.0) * 0.20 + pow(sd, 110.0) * 0.38 + pow(sd, 420.0) * 0.66);
+  float sun_fwd = 0.006 * (1.0 - 0.84 * 0.84) / pow(1.0 + 0.84 * 0.84 - 2.0 * 0.84 * sd, 1.5);
   col = col + SUN_COL * sun_fwd;
-  float sun_disc = smoothstep(0.99992, 0.99998, sd);
+  float sun_disc = smoothstep(0.99988, 0.99998, sd);
   float sun_mu = sqrt(clamp(1.0 - (1.0 - sd) / (1.0 - 0.99998), 0.0, 1.0));
-  float sun_limb = 0.24 + 0.76 * pow(sun_mu, 0.85);
-  float3 sun_disc_col = mix(float3(0.93, 0.115, 0.024), float3(1.0, 0.150, 0.030), sun_limb) * 2.22 * mix(0.62, 1.0, sun_limb);
-  sun_disc_col = sun_disc_col + float3(1.0, 0.58, 0.26) * 0.42 * pow(sun_mu, 2.2);
+  float sun_limb = 0.28 + 0.72 * pow(sun_mu, 0.85);
+  float3 sun_disc_col = mix(float3(0.95, 0.135, 0.03), float3(1.0, 0.150, 0.030), sun_limb) * 2.22 * mix(0.66, 1.0, sun_limb);
+  sun_disc_col = sun_disc_col + float3(1.0, 0.58, 0.26) * 0.38 * pow(sun_mu, 1.90);
   float sun_vgrad = clamp(0.5 + (dir.y - SUN_DIR.y) * 79.0, 0.0, 1.0);
   sun_disc_col = sun_disc_col * (1.0 - 0.18 * (1.0 - sun_vgrad)) * mix(float3(1.0, 0.68, 0.48), float3(1.0, 1.0, 1.0), sun_vgrad);
+  sun_disc_col = mix(col * 0.88, sun_disc_col, 1.0 - 0.45 * (1.0 - pow(sun_mu, 0.35)));
   col = mix(col, sun_disc_col, sun_disc * 0.96);
   return col;
 }
@@ -700,11 +702,11 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     float cloud_tint = fbm(float3(p.x * 0.004 - 3.6, 1.0, p.z * 0.004 + 2.0), 2, U);
     sky_refl = mix(sky_refl, float3(0.80, 0.48, 0.36),
                    clamp((cloud_tint - 0.42) * 1.6, 0.0, 0.36) * fres);
-    float refl_excess = sky_refl.x - sky_refl.z - 0.44;
+    float refl_excess = sky_refl.x - sky_refl.z - 0.40;
     float refl_warm = max(refl_excess, 0.0) * smoothstep(-0.10, 0.15, refl_excess);
     sky_refl = sky_refl - float3(refl_warm, refl_warm * 0.35, 0.0);
     float refl_lum = dot(sky_refl, float3(0.299, 0.587, 0.114));
-    float refl_desat = mix(0.16, 0.42, clamp(t / 900.0, 0.0, 1.0));
+    float refl_desat = mix(0.16, 0.40, clamp(t / 900.0, 0.0, 1.0));
     sky_refl = mix(sky_refl, float3(refl_lum) * float3(0.99, 1.00, 1.01), refl_desat);
     float refl_mauve = max(min(sky_refl.x, sky_refl.z) - sky_refl.y, 0.0);
     sky_refl.y = sky_refl.y + refl_mauve * 0.28;
@@ -722,9 +724,10 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     float face_grad = smoothstep(0.02, 0.42, refl.y);
     face_grad = clamp(face_grad * (1.0 - 0.38) + (1.0 - face_fcurve) * 0.38, 0.0, 1.0);
     float face_disp = 0.18 * (0.5 + 0.5 * face_patch);
-    float3 face_sky = mix(float3(0.47, 0.385, 0.335), float3(0.325, 0.335, 0.37), face_grad);
+    float3 face_sky = mix(float3(0.54, 0.36, 0.335), float3(0.305, 0.335, 0.39), face_grad);
     face_sky = face_sky + float3(0.145, 0.0, 0.035) * face_disp;
     float face_lum = dot(face_sky, float3(0.299, 0.587, 0.114));
+    face_sky = mix(float3(face_lum), face_sky, 1.12);
     float3 face_col = face_sky * (max(refl_lum, 0.19) / max(face_lum, 0.001)) * 1.10;
     face_lift = face_lift * mix(0.78, 1.0, face_fcurve) * (1.0 + (slope_n0 - 0.5) * 0.48);
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0));
