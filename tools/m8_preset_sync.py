@@ -37,6 +37,51 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v35, checks the v35 look (thirty-ninth
+cut M8 part, preview v37: lens almond edge
+fragmentation -- NEW shape contour frag shape +=
+(shape_frag_n-cloud_shape_frag_center 0.50)*
+cloud_shape_frag_amp 0.10, shape_frag_n=fbm(p.x*
+cloud_shape_frag_freq_x 0.024,151,p.z*0.004) x-fast/
+z-slow coherent; NEW lens edge band lens_band=
+smoothstep(cloud_lens_band_rise_lo -0.35,rise_hi
+-0.05,dens)*(1-smoothstep(fall_lo 0.05,fall_hi
+0.35,dens)), dens += lens_band*(lens_n-cloud_lens_
+center 0.52)*cloud_lens_amp 0.90*(1-smoothstep(
+cloud_lens_hf_lo 0.40,hf_hi 0.75,hf)), lens_n=
+fbm(p.x*0.028,141,p.z*0.004); NEW base contour frag
+base_frag_n=fbm(p.x*cloud_base_frag_freq_x 0.030,
+139,p.z*0.004), base_flat += (base_frag_n-0.50)*
+cloud_base_frag_amp 0.05; NEW cheap lens shadow
+dens += cheap_hole*(cheap_lens_n-cloud_cheap_lens_
+center 0.30)*cloud_cheap_lens_amp 0.65*smoothstep(
+0.08,0.55,hf); NEW lens lit frag lens_lit_w=
+smoothstep(cloud_lens_lit_rise_lo 0.02,rise_hi
+0.10,dens)*(1-smoothstep(fall_lo 0.55,fall_hi
+1.05,dens)), lit *= 1+(lens_lit_n-cloud_lens_lit_
+center 0.62)*cloud_lens_lit_amp 1.90*lens_lit_w,
+lens_lit_n=fbm(p.x*cloud_lens_lit_freq_x 0.035,
+p.y*0.007,137) (t1 isotropic dens frag frac>190
+13.3 brightened, t2 centre 0.64 lavender 2.05
+FAIL); lens frac>190 8.3->6.8%, UL pale
+16.58->11.80%, almond notched still visible;
+lavender 0.33->0.17% (edge fill covers zenith
+gaps, no zenith change), cream 6.97->7.35% and
+cloud-top dark<90 22.71->30.08% worse disclosed,
+gradient 3.035; nearshore teal-grey -- NEW sss *=
+mix(1,sea_sss_near_scale 0.55,sea_near_w), NEW
+shallow=mix(shallow,sea_shallow_near_color
+(0.142,0.126,0.100),sea_near_w*sea_shallow_near_
+mix 0.85), sea_face_sky_zenith (0.29,0.335,0.385)
+->(0.315,0.34,0.368), sea_near_face_chroma_cut
+0.30->0.42 (t10 dark shallow central dark 17.26
+FAIL); teal-grey 22.61->15.46%, teal px 0.0/0.0,
+central dark 14.33%; pre-v35 defaults below name
+older drift by value, frag/lens amps and band
+edges 0 held, sss near scale 1.0 neutral, shallow
+near mix 0 held) in BOTH sources against docs/
+reports/m8-m11-advance39-20261226/
+m8_sunset_preset_v35.json.
 With --preset-v34, checks the v34 look (thirty-eighth
 cut M8 part, preview v36: pale lens cheap/full
 consistency -- cheap_tower=fbm(p.xz*cloud_tower_freq
@@ -927,7 +972,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 34 if "--preset-v34" in sys.argv else \
+    look_ver = 35 if "--preset-v35" in sys.argv else \
+        34 if "--preset-v34" in sys.argv else \
         33 if "--preset-v33" in sys.argv else \
         32 if "--preset-v32" in sys.argv else \
         31 if "--preset-v31" in sys.argv else \
@@ -962,7 +1008,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -1422,6 +1468,47 @@ def main():
                        ("cloud_thin_freq", 0.0),
                        ("cloud_thin_center", 0.0),
                        ("cloud_thin_amp", 0.0),
+                       # pre-v35: no shape/lens/base
+                       # fragmentation, no cheap lens
+                       # shadow, no lens lit frag, no
+                       # nearshore sss/shallow warm
+                       # (amps/band edges/freqs 0 held,
+                       # sss near scale 1.0 neutral,
+                       # shallow near mix 0 held)
+                       ("cloud_shape_frag_freq_x", 0.0),
+                       ("cloud_shape_frag_freq_z", 0.0),
+                       ("cloud_shape_frag_center", 0.0),
+                       ("cloud_shape_frag_amp", 0.0),
+                       ("cloud_lens_band_rise_lo", 0.0),
+                       ("cloud_lens_band_rise_hi", 0.0),
+                       ("cloud_lens_band_fall_lo", 0.0),
+                       ("cloud_lens_band_fall_hi", 0.0),
+                       ("cloud_lens_freq_x", 0.0),
+                       ("cloud_lens_freq_z", 0.0),
+                       ("cloud_lens_center", 0.0),
+                       ("cloud_lens_amp", 0.0),
+                       ("cloud_lens_hf_lo", 0.0),
+                       ("cloud_lens_hf_hi", 0.0),
+                       ("cloud_base_frag_freq_x", 0.0),
+                       ("cloud_base_frag_freq_z", 0.0),
+                       ("cloud_base_frag_center", 0.0),
+                       ("cloud_base_frag_amp", 0.0),
+                       ("cloud_cheap_lens_freq_x", 0.0),
+                       ("cloud_cheap_lens_freq_z", 0.0),
+                       ("cloud_cheap_lens_center", 0.0),
+                       ("cloud_cheap_lens_amp", 0.0),
+                       ("cloud_lens_lit_rise_lo", 0.0),
+                       ("cloud_lens_lit_rise_hi", 0.0),
+                       ("cloud_lens_lit_fall_lo", 0.0),
+                       ("cloud_lens_lit_fall_hi", 0.0),
+                       ("cloud_lens_lit_freq_x", 0.0),
+                       ("cloud_lens_lit_freq_y", 0.0),
+                       ("cloud_lens_lit_center", 0.0),
+                       ("cloud_lens_lit_amp", 0.0),
+                       ("sea_sss_near_scale", 1.0),
+                       ("sea_shallow_near_color",
+                        (0.0, 0.0, 0.0)),
+                       ("sea_shallow_near_mix", 0.0),
                        ("cloud_vert_lo", 0.0),
                        ("sand_ripple_env_freq_x", 0.0),
                        ("sand_ripple_env_freq_z", 0.0),
@@ -3137,7 +3224,7 @@ def main():
                         source,
                         ("cloud_base_n_amp",),
                         r"\(base_n - 0\.50\) \* "
-                        r"([\d.]+)\);", text)
+                        r"([\d.]+)(?:\);| \+ \()", text)
                     check_all(
                         source,
                         ("cloud_dens_cap",
@@ -3192,6 +3279,124 @@ def main():
                          "cloud_thin_amp"),
                         r"\(thin_n - ([\d.]+)\) \* "
                         r"([\d.]+) \* thin_w\);", text)
+                    # v35 lens fragmentation (shape/
+                    # lens band/base frag/cheap lens/
+                    # lens lit), nearshore teal-grey
+                    # (defaults above name pre-v35
+                    # drift by value)
+                    check_all(
+                        source,
+                        ("cloud_shape_frag_freq_x",
+                         "cloud_shape_frag_freq_z"),
+                        rf"shape_frag_n = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), 151\.0, p\.z "
+                        r"\* ([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("cloud_shape_frag_center",
+                         "cloud_shape_frag_amp"),
+                        r"shape = shape \+ \(shape_frag_n "
+                        r"- ([\d.]+)\) \* ([\d.]+);",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_lens_band_rise_lo",
+                         "cloud_lens_band_rise_hi",
+                         "cloud_lens_band_fall_lo",
+                         "cloud_lens_band_fall_hi"),
+                        r"lens_band = smoothstep\("
+                        r"(-?[\d.]+), (-?[\d.]+), dens\) "
+                        r"\* \(1\.0 - smoothstep\("
+                        r"([\d.]+), ([\d.]+), dens\)\);",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_lens_freq_x",
+                         "cloud_lens_freq_z"),
+                        rf"lens_n = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), 141\.0, p\.z "
+                        r"\* ([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("cloud_lens_center",
+                         "cloud_lens_amp",
+                         "cloud_lens_hf_lo",
+                         "cloud_lens_hf_hi"),
+                        r"dens = dens \+ lens_band \* "
+                        r"\(lens_n - ([\d.]+)\) \* "
+                        r"([\d.]+) \* \(1\.0 - "
+                        r"smoothstep\(([\d.]+), "
+                        r"([\d.]+), hf\)\);", text)
+                    check_all(
+                        source,
+                        ("cloud_base_frag_freq_x",
+                         "cloud_base_frag_freq_z"),
+                        rf"base_frag_n = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), 139\.0, p\.z "
+                        r"\* ([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("cloud_base_frag_center",
+                         "cloud_base_frag_amp"),
+                        r"\(base_frag_n - ([\d.]+)\) "
+                        r"\* ([\d.]+)\);", text)
+                    check_all(
+                        source,
+                        ("cloud_cheap_lens_freq_x",
+                         "cloud_cheap_lens_freq_z"),
+                        rf"cheap_lens_n = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), 143\.0, p\.z "
+                        r"\* ([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("cloud_cheap_lens_center",
+                         "cloud_cheap_lens_amp"),
+                        r"dens = dens \+ cheap_hole \* "
+                        r"\(cheap_lens_n - ([\d.]+)\) "
+                        r"\* ([\d.]+) \* smoothstep\("
+                        r"0\.08, 0\.55, hf\);", text)
+                    check_all(
+                        source,
+                        ("cloud_lens_lit_rise_lo",
+                         "cloud_lens_lit_rise_hi",
+                         "cloud_lens_lit_fall_lo",
+                         "cloud_lens_lit_fall_hi"),
+                        r"lens_lit_w = smoothstep\("
+                        r"([\d.]+), ([\d.]+), dens\) "
+                        r"\* \(1\.0 - smoothstep\("
+                        r"([\d.]+), ([\d.]+), dens\)\);",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_lens_lit_freq_x",
+                         "cloud_lens_lit_freq_y"),
+                        rf"lens_lit_n = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), p\.y \* "
+                        r"([\d.]+), 137\.0\)", text)
+                    check_all(
+                        source,
+                        ("cloud_lens_lit_center",
+                         "cloud_lens_lit_amp"),
+                        r"\(lens_lit_n - ([\d.]+)\) "
+                        r"\* ([\d.]+) \* lens_lit_w\);",
+                        text)
+                    check_lit(
+                        source, "sea_sss_near_scale",
+                        r"sss = sss \* mix\(1\.0, "
+                        r"([\d.]+), sea_near_w\);", text)
+                    check_vec3(
+                        source, "sea_shallow_near_color",
+                        rf"shallow = mix\(shallow, {vec}\("
+                        r"([\d.]+), ([\d.]+), "
+                        r"([\d.]+)\), sea_near_w \* "
+                        r"[\d.]+\);", text)
+                    check_lit(
+                        source, "sea_shallow_near_mix",
+                        r"shallow = mix\(shallow, "
+                        r"\w+\([\d.]+, [\d.]+, "
+                        r"[\d.]+\)"
+                        r", sea_near_w \* ([\d.]+)\);",
+                        text)
 
     if drift:
         print("\n".join(drift))
