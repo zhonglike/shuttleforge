@@ -189,7 +189,7 @@ float cloud_density(float3 p, constant Uniforms &U) {
   dens = dens + (tower - 0.50) * 1.05 * smoothstep(0.08, 0.55, hf);
   float tower_core = smoothstep(0.60, 0.74, tower);
   dens = dens + tower_core * 0.76 * smoothstep(0.08, 0.55, hf);
-  dens = dens * mix(0.88, 0.71, hf);
+  dens = dens * mix(0.88, 0.67, hf);
   float top_ero = fbm(float3(p.x * 0.009, p.y * 0.009, p.z * 0.009) + float3(41.0), 2, U);
   dens = dens - max(top_ero - 0.40, 0.0) * 1.40 * smoothstep(0.45, 0.85, hf) * (1.0 - 0.65 * tower_core);
   float hole_band = smoothstep(-0.30, 0.05, dens) * (1.0 - smoothstep(0.30, 0.75, dens));
@@ -207,11 +207,14 @@ float cloud_density(float3 p, constant Uniforms &U) {
   float inner_band = smoothstep(0.35, 0.90, dens);
   float inner_n = fbm(float3(p.x * 0.034 + p.z * 0.013, p.y * 0.034, p.z * 0.034 - p.x * 0.013) + float3(29.0), 2, U);
   dens = dens + (inner_n - 0.50) * 1.55 * inner_band;
+  dens = max(dens - 0.05, 0.0) * 1.06;
   dens = clamp(dens, 0.0, 1.3);
-  float base_flat = smoothstep(-0.01, 0.025, hf + (shape - 0.55) * 0.14);
+  float base_n = fbm(float3(p.x * 0.006, 127.0, p.z * 0.006), 2, U);
+  float base_flat = smoothstep(-0.01, 0.025, hf + (shape - 0.55) * 0.14 + (base_n - 0.50) * 0.07);
   float top_fade = 1.0 - smoothstep(0.82, 1.05, hf);
   dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
-  return dens * base_flat * top_fade * mix(1.15, 1.0, smoothstep(0.0, 0.35, hf)) * 1.5;
+  float dens_out = dens * base_flat * top_fade * mix(1.15, 1.0, smoothstep(0.0, 0.35, hf)) * 1.5;
+  return 2.20 * tanh(dens_out / 2.20);
 }
 float cloud_density_cheap(float3 p, constant Uniforms &U) {
   float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
@@ -222,6 +225,9 @@ float cloud_density_cheap(float3 p, constant Uniforms &U) {
   float dens_raw = (shape - thr) * 8.0;
   float cheap_hole = smoothstep(-0.30, -0.05, dens_raw) * (1.0 - smoothstep(0.05, 0.30, dens_raw));
   dens = dens + cheap_hole * 0.17 * (0.15 + 0.85 * hf);
+  float cheap_tower = fbm(float3(p.x * 0.0019, 43.0, p.z * 0.0019), 2, U);
+  float cheap_tower_core = smoothstep(0.60, 0.74, cheap_tower);
+  dens = dens + cheap_hole * ((cheap_tower - 0.50) * 0.52 + cheap_tower_core * 0.35) * smoothstep(0.08, 0.55, hf);
   dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
   float base_flat = smoothstep(-0.01, 0.03, hf);
   return dens * base_flat * (1.0 - smoothstep(0.82, 1.05, hf)) * mix(1.15, 1.0, smoothstep(0.0, 0.35, hf)) * 1.5;
@@ -316,12 +322,17 @@ float4 march_clouds(float3 ro, float3 dir, float jitter, constant Uniforms &U) {
       float cloud_mottle = fbm(float3(p.x * 0.018, p.y * 0.008, p.z * 0.018) + float3(53.0), 2, U);
       float cloud_inner_w = clamp(dens * 0.85, 0.0, 1.0) * (0.45 + 0.55 * cloud_top_w);
       lit = lit * (1.0 + (cloud_mottle - 0.39) * 1.38 * cloud_inner_w);
+      float cloud_col = fbm(float3(p.x * 0.005, 97.0, p.z * 0.005), 2, U);
+      lit = lit * (1.0 + (cloud_col - 0.50) * 0.80 * cloud_inner_w);
+      float thin_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.30, 0.65, dens));
+      float thin_n = fbm(float3(p.x * 0.02, p.y * 0.02, p.z * 0.02) + float3(103.0), 2, U);
+      lit = lit * (1.0 + (thin_n - 0.52) * 1.15 * thin_w);
       lit = lit * (1.0 + 0.34 * (cloud_vert_w - 0.32) * cloud_inner_w * (0.35 + 0.65 * cloud_lt_sharp));
       float3 cloud_temp_tint = mix(float3(0.995, 1.00, 1.008), float3(1.010, 1.00, 0.990), lt);
       lit = lit * cloud_temp_tint;
       float haze = 1.0 - exp(-t * 0.00032);
       lit = mix(lit, float3(0.39, 0.405, 0.43), haze * 0.22);
-      float alpha = 1.0 - exp(-dens * dt * 0.011);
+      float alpha = 1.0 - exp(-dens * dt * 0.0116);
       acc = acc + trans * alpha * lit;
       trans = trans * (1.0 - alpha);
       if (trans < 0.02) { break; }
@@ -810,8 +821,8 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     col = mix(col, shallow, shallow_mix);
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w) * (0.75 + 0.50 * gust(U));
     rough = rough * mix(1.0, mix(1.0 - 0.22, 1.0 + 0.55, near_patch), sea_near_w);
-    rough = max(rough, 0.09);
-    float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.80;
+    rough = max(rough, 0.13);
+    float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.72;
     float sea_spec_wide_norm = pow(0.16 / max(rough, 0.16), 1.0);
     col = col + SUN_COL * 8.5 * sea_spec_norm * ggx(n, v, SUN_DIR, rough, U) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
