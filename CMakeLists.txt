@@ -728,6 +728,19 @@ if(WF_BUILD_TESTS)
     target_sources(weftforge_tests PRIVATE tests/test_aicl_runtime.cpp tests/test_aicl_hot_reload.cpp tests/test_aicl_console.cpp tests/test_m8_m11_advance10.cpp tests/test_m8_m11_advance11.cpp tests/test_m8_m11_advance12.cpp tests/test_m8_m11_advance13.cpp tests/test_m8_m11_advance14.cpp tests/test_m8_m11_advance15.cpp)
     target_link_libraries(weftforge_tests PRIVATE weftforge_aicl)
   endif()
+  # advance16 test carries its own main (also runs under
+  # ThreadSanitizer), so it is a separate executable, never
+  # linked into the Catch2 weftforge_tests binary.
+  add_executable(weftforge_advance16_tests
+    tests/test_m8_m11_advance16.cpp)
+  target_include_directories(weftforge_advance16_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  find_package(Threads REQUIRED)
+  target_link_libraries(weftforge_advance16_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance16_tests)
+  add_test(NAME weftforge_advance16_tests
+    COMMAND weftforge_advance16_tests)
   # WF-M5-003 design-phase benchmark candidates (benchmarks/) are
   # compiled into tests and bench only, never into runtime libraries.
   target_include_directories(weftforge_tests PRIVATE ${CMAKE_SOURCE_DIR})
