@@ -5,16 +5,24 @@
 # (in the demo) -> ffmpeg strict-VBV encode -> ffprobe frame
 # / keyframe grid -> framemd5 decode count -> deterministic
 # re-encode byte-identity -> sliding 1s window bitrate check.
-# CPU only, 160x90 proof size; real GPU / hardware encode
-# NOT_VERIFIED. Usage: tools/m9_capture_chain.sh [workdir]
+# CPU only; real GPU / hardware encode NOT_VERIFIED.
+# Size via M9_WIDTH/M9_HEIGHT env (default 160x90 proof
+# size; M9_WIDTH=640 M9_HEIGHT=360 for the ninth-cut
+# bitrate-spend re-verification). Frames stay in workdir
+# (put it in /tmp for 640x360: ~165MB of PPM).
+# Usage: tools/m9_capture_chain.sh [workdir]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 WORK="${1:-/tmp/m9_capture_chain_work}"
+M9_WIDTH="${M9_WIDTH:-160}"
+M9_HEIGHT="${M9_HEIGHT:-90}"
 mkdir -p "$WORK/frames"
+echo "capture size ${M9_WIDTH}x${M9_HEIGHT} frames=240 fps=24"
 
 g++ -std=c++20 -O1 -Wall -Wextra -I include \
   tools/m9_capture_chain_demo.cpp -o "$WORK/m9_capture_chain"
-"$WORK/m9_capture_chain" "$WORK/frames" | tee "$WORK/demo.log"
+"$WORK/m9_capture_chain" "$WORK/frames" "$M9_WIDTH" "$M9_HEIGHT" \
+  | tee "$WORK/demo.log"
 
 python3 - "$WORK" <<'PYEOF'
 import glob, hashlib, json, os, sys
@@ -23,16 +31,26 @@ import m9_capture_manifest as mm
 work = sys.argv[1]
 paths = sorted(glob.glob(os.path.join(work, "frames", "frame_*.ppm")))
 assert len(paths) == 240, len(paths)
-frames = [(i, i / 24.0, open(p, "rb").read())
-          for i, p in enumerate(paths)]
-manifest = mm.build_manifest(frames, 24.0)
-n = mm.verify_manifest(manifest, {i: d for i, _, d in frames})
+# Stream frames one at a time (640x360x240 PPM is ~165MB;
+# never hold the whole capture in RAM).
+manifest = mm.build_manifest(
+    ((i, i / 24.0, open(p, "rb").read())
+     for i, p in enumerate(paths)), 24.0)
+class FrameFiles:
+    def __iter__(self):
+        return iter(range(len(paths)))
+    def __getitem__(self, i):
+        return open(paths[i], "rb").read()
+n = mm.verify_manifest(manifest, FrameFiles())
 assert n == 240
 with open(os.path.join(work, "manifest.json"), "w") as f:
     json.dump(manifest, f)
 # Tamper one frame: verify must named-reject, never skip.
-bad = {i: d for i, _, d in frames}
-bad[100] = bad[100][:-1] + bytes([bad[100][-1] ^ 0xFF])
+class Tampered(FrameFiles):
+    def __getitem__(self, i):
+        d = super().__getitem__(i)
+        return d[:-1] + bytes([d[-1] ^ 0xFF]) if i == 100 else d
+bad = Tampered()
 try:
     mm.verify_manifest(manifest, bad)
     raise SystemExit("tamper NOT caught")
@@ -62,6 +80,8 @@ ffprobe -v error -select_streams v:0 -count_frames \
   -of default=noprint_wrappers=1 "$WORK/capture_chain.mp4" \
   | tee "$WORK/probe.txt"
 grep -q "nb_read_frames=240" "$WORK/probe.txt"
+grep -q "width=$M9_WIDTH" "$WORK/probe.txt"
+grep -q "height=$M9_HEIGHT" "$WORK/probe.txt"
 
 ffmpeg -v error -i "$WORK/capture_chain.mp4" -f framemd5 \
   "$WORK/framemd5.txt"
