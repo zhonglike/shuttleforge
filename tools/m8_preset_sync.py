@@ -37,6 +37,33 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v23, checks the v23 look (twenty-seventh
+cut, preview v25: pale flat yellow-coin sun governance --
+disc brightness/saturation hierarchy sun_disc_strength
+2.22->3.10, sun_disc_color (1.0,0.135,0.024), edge colour
+sun_disc_edge_color (0.98,0.105,0.020), limb
+sun_limb_lift 0.28->0.22 / sun_limb_floor 0.66->0.58,
+disc warm core sun_disc_glow_color (1.0,0.40,0.13)
+strength 0.40 exp 2.60, rim feather strength 0.45->0.26
+gain 0.88->0.92, disc edge sun_disc_edge_lo
+0.99988->0.99991; cream aureole feather tightened --
+glow lobes sun_glow_wide/mid/inner/core_strength
+0.085/0.17/0.26/0.34, HG forward-scattering warm core
+sun_fwd_g 0.84->0.88 sun_fwd_strength 0.0060->0.0038;
+slate grey-violet wave face -- reflection sky sampling
+segmented three-stop face_sky=mix(sea_face_sky_horizon
+(0.54,0.37,0.36), sea_face_sky_mid (0.44,0.37,0.355),
+smoothstep(0,sea_face_grad_mid 0.45,face_grad)) then
+->sea_face_sky_zenith (0.29,0.335,0.385) by
+smoothstep(0.45,1,face_grad), mid G lifted against the
+mauve dip, B held up, sea_face_chroma 1.12->1.10,
+sea_refl_mauve_g_lift 0.28->0.40, sea_refl_desat_near/
+far 0.14/0.39, sea_refl_rb_cap 0.40->0.37, sea_sss_color
+(0.024,0.068,0.056), sea_face_lum_floor 0.20 /
+sea_face_refl_gain 1.12; pre-v23 defaults below name
+older drift by value) in BOTH sources against
+docs/reports/m8-m11-advance27-20261226/
+m8_sunset_preset_v23.json.
 With --preset-v22, checks the v22 look (twenty-sixth
 cut, preview v24: sun sticker-outline governance --
 rim feather hue bridge sun_disc_col=mix(col*
@@ -506,7 +533,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 22 if "--preset-v22" in sys.argv else \
+    look_ver = 23 if "--preset-v23" in sys.argv else \
+        22 if "--preset-v22" in sys.argv else \
         21 if "--preset-v21" in sys.argv else \
         20 if "--preset-v20" in sys.argv else \
         19 if "--preset-v19" in sys.argv else \
@@ -529,7 +557,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -782,6 +810,12 @@ def main():
                        ("sun_rim_feather_strength", 0.0),
                        ("sun_rim_feather_exp", 1.0),
                        ("sea_face_chroma", 1.0),
+                       # pre-v23: two-point face-sky mix
+                       # (mid = old horizon/zenith midpoint,
+                       # grad split implicit 0.5)
+                       ("sea_face_sky_mid",
+                        (0.4225, 0.3475, 0.3625)),
+                       ("sea_face_grad_mid", 0.5),
                        ("sea_deep_color", (0.006, 0.045, 0.075)),
                        ("sea_sss_color", (0.01, 0.11, 0.10)),
                        ("aces_shoulder_coeff", 2.43),
@@ -1481,16 +1515,35 @@ def main():
                 source, ("sea_face_dispersion",),
                 r"face_disp = ([\d.]+) \* \(0\.5 "
                 r"\+ 0\.5 \* face_patch\);", text)
+            # v23 segmented three-stop face-sky sampling
+            # (defaults above name pre-v23 drift by value)
             check_vec3(
                 source, "sea_face_sky_horizon",
                 rf"face_sky = mix\({vec}\(([\d.]+), "
-                rf"([\d.]+), ([\d.]+)\), {vec}\(",
+                rf"([\d.]+), ([\d.]+)\), {vec}\([\d.]+, "
+                r"[\d.]+, [\d.]+\), smoothstep\(0\.0, "
+                r"[\d.]+, face_grad\)\);",
+                text)
+            check_vec3(
+                source, "sea_face_sky_mid",
+                rf"face_sky = mix\({vec}\([\d.]+, "
+                rf"[\d.]+, [\d.]+\), {vec}\(([\d.]+), "
+                r"([\d.]+), ([\d.]+)\), smoothstep\(0\.0, "
+                r"[\d.]+, face_grad\)\);",
                 text)
             check_vec3(
                 source, "sea_face_sky_zenith",
-                rf"face_sky = mix\({vec}\([\d.]+, "
-                rf"[\d.]+, [\d.]+\), {vec}\(([\d.]+), "
-                r"([\d.]+), ([\d.]+)\), face_grad\);",
+                rf"face_sky = mix\(face_sky, {vec}\("
+                r"([\d.]+), ([\d.]+), ([\d.]+)\), "
+                r"smoothstep\([\d.]+, 1\.0, face_grad\)\);",
+                text)
+            check_all(
+                source,
+                ("sea_face_grad_mid", "sea_face_grad_mid"),
+                r"smoothstep\(0\.0, ([\d.]+), face_grad\)\);"
+                r"\s*face_sky = mix\(face_sky, \w+\([\d.]+, "
+                r"[\d.]+, [\d.]+\), smoothstep\(([\d.]+), "
+                r"1\.0, face_grad\)\);",
                 text)
             check_all(
                 source,
