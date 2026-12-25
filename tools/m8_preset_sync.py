@@ -37,6 +37,26 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v13, checks the v13 look (seventeenth cut:
+central teal crest-band governance -- SSS intensity
+gated by wave height, new fields sea_sss_gate_lo/_hi
+0.06/0.32, sea_sss_gate_floor 0.10, sea_sss_strength
+0.90 (pre-v13 linear crest factor at strength 1.0 tri /
+1.1 Metal, defaulted gate -0.16/0.47 floor 0.0 strength
+1.0 so older drift is named by value); cream callback
+-- sea reflection warm suppression, new fields
+sea_refl_cloud_tint_mix 0.36 (was 0.50),
+sea_refl_rb_cap 0.44, sea_refl_warm_soft_lo/_hi
+-0.10/0.15, sea_refl_warm_g_cut 0.35 (pre-v13 no cap,
+defaulted cap 9.0 soft 0.0/0.0 g_cut 0.0); rock albedo
+crack network -- new fields rock_crack_freq_lo/_hi
+1.15/3.4, rock_crack_width_lo/_hi 0.016/0.011,
+rock_crack_hi_weight 0.55, rock_crack_albedo_strength
+0.32, rock_crack_ao_strength 0.30 (pre-v13 single
+fbm(p*1.35) contour width 0.014 strength 0.38 no crack
+AO, defaulted freq_hi/width_hi/hi_weight/ao 0.0)) in
+BOTH sources against docs/reports/
+m8-m11-advance17-20261225/m8_sunset_preset_v13.json.
 With --preset-v12, checks the v12 look (sixteenth cut:
 silver-lining softening -- HG dual-lobe forward weight
 0.72->0.66, forward g 0.72->0.64, back g -0.32->-0.28,
@@ -230,7 +250,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 12 if "--preset-v12" in sys.argv else \
+    look_ver = 13 if "--preset-v13" in sys.argv else \
+        12 if "--preset-v12" in sys.argv else \
         11 if "--preset-v11" in sys.argv else \
         10 if "--preset-v10" in sys.argv else \
         9 if "--preset-v9" in sys.argv else \
@@ -243,7 +264,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
@@ -300,6 +321,25 @@ def main():
                        ("rock_bump_weight_lo", 0.0),
                        ("rock_bump_weight_mid", 0.5),
                        ("rock_bump_weight_hi", 0.0),
+                       # pre-v13: linear crest SSS, uncapped
+                       # warm reflection, single-contour
+                       # rock crack without crack AO
+                       ("sea_sss_gate_lo", -0.16),
+                       ("sea_sss_gate_hi", 0.47),
+                       ("sea_sss_gate_floor", 0.0),
+                       ("sea_sss_strength", 1.0),
+                       ("sea_refl_cloud_tint_mix", 0.50),
+                       ("sea_refl_rb_cap", 9.0),
+                       ("sea_refl_warm_soft_lo", 0.0),
+                       ("sea_refl_warm_soft_hi", 0.0),
+                       ("sea_refl_warm_g_cut", 0.0),
+                       ("rock_crack_freq_lo", 1.35),
+                       ("rock_crack_freq_hi", 0.0),
+                       ("rock_crack_width_lo", 0.014),
+                       ("rock_crack_width_hi", 0.0),
+                       ("rock_crack_hi_weight", 0.0),
+                       ("rock_crack_albedo_strength", 0.38),
+                       ("rock_crack_ao_strength", 0.0),
                        ("sea_deep_color", (0.006, 0.045, 0.075)),
                        ("sea_sss_color", (0.01, 0.11, 0.10)),
                        ("aces_shoulder_coeff", 2.43),
@@ -450,7 +490,7 @@ def main():
                        r"([\d.]+)\);", text)
             check_vec3(source, "sea_sss_color",
                        rf"{vec} sss = {vec}\(([\d.]+), ([\d.]+), "
-                       r"([\d.]+)\) \* crest", text)
+                       r"([\d.]+)\) \* sss_gate", text)
             # v12 crest-foam edge thresholds
             check_all(
                 source,
@@ -488,6 +528,70 @@ def main():
                 r"bump = bump_lo \* ([\d.]+) \+ bump_mid "
                 r"\* ([\d.]+) \+ bump_hi \* ([\d.]+);",
                 text)
+            # v13 SSS wave-height gate + strength (defaults
+            # above make pre-v13 checks name drift by value)
+            mm = re.search(
+                r"sss_gate = ([\d.]+) \+ ([\d.]+) \* "
+                r"smoothstep\((-?[\d.]+), ([\d.]+), wave_h\);",
+                text)
+            check(source, "sea_sss_gate_floor",
+                  look["sea_sss_gate_floor"],
+                  float(mm.group(1)) if mm else None, tol=1e-6)
+            check(source, "sea_sss_gate_complement",
+                  1.0 - look["sea_sss_gate_floor"],
+                  float(mm.group(2)) if mm else None, tol=1e-6)
+            check(source, "sea_sss_gate_lo",
+                  look["sea_sss_gate_lo"],
+                  float(mm.group(3)) if mm else None, tol=1e-6)
+            check(source, "sea_sss_gate_hi",
+                  look["sea_sss_gate_hi"],
+                  float(mm.group(4)) if mm else None, tol=1e-6)
+            check_lit(source, "sea_sss_strength",
+                      r"sss_gate \* ([\d.]+) \*", text)
+            # v13 sea-reflection warm suppression (cream
+            # callback): cloud-tint mix cap, soft R-B cap
+            check_lit(
+                source, "sea_refl_cloud_tint_mix",
+                rf"sky_refl = mix\(sky_refl, {vec}\(0\.80, "
+                r"0\.48, 0\.36\),\s*clamp\(\(cloud_tint "
+                r"- 0\.42\) \* 1\.6, 0\.0, ([\d.]+)\) "
+                r"\* fres\)", text)
+            check_lit(source, "sea_refl_rb_cap",
+                      r"refl_excess = sky_refl\.x - "
+                      r"sky_refl\.z - ([\d.]+);", text)
+            check_all(
+                source,
+                ("sea_refl_warm_soft_lo",
+                 "sea_refl_warm_soft_hi"),
+                r"smoothstep\((-?[\d.]+), ([\d.]+), "
+                r"refl_excess\)", text)
+            check_lit(
+                source, "sea_refl_warm_g_cut",
+                rf"sky_refl = sky_refl - {vec}\(refl_warm, "
+                r"refl_warm \* ([\d.]+), 0\.0\);", text)
+            # v13 rock albedo crack network + crack AO
+            check_all(
+                source,
+                ("rock_crack_width_lo", "rock_crack_freq_lo"),
+                rf"crack_lo = 1\.0 - smoothstep\(0\.0, "
+                rf"([\d.]+), abs\(fbm\(p \* ([\d.]+) \+ "
+                rf"{vec}\(9\.0\), 3", text)
+            check_all(
+                source,
+                ("rock_crack_width_hi", "rock_crack_freq_hi"),
+                rf"crack_hi = 1\.0 - smoothstep\(0\.0, "
+                rf"([\d.]+), abs\(fbm\(p \* ([\d.]+) \+ "
+                rf"{vec}\(19\.0\), 3", text)
+            check_lit(source, "rock_crack_hi_weight",
+                      r"crack = clamp\(crack_lo \+ "
+                      r"([\d.]+) \* crack_hi", text)
+            check_lit(source, "rock_crack_albedo_strength",
+                      r"albedo = albedo \* \(1\.0 - "
+                      r"([\d.]+) \* crack\);", text)
+            check_lit(source, "rock_crack_ao_strength",
+                      r"clamp\(p\.y \* 0\.8 \+ 0\.5, 0\.0, "
+                      r"1\.0\)\) \* \(1\.0 - ([\d.]+) \* "
+                      r"crack\);", text)
             if look_ver >= 3:
                 check_all(
                     source,
