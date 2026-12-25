@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <cstdio>
 #include <map>
 #include <optional>
@@ -912,7 +913,7 @@ class Building {
       for (char ch : p.def_id) mix(static_cast<unsigned char>(ch));
       auto mixf = [&](float f) {
         std::uint32_t bits;
-        __builtin_memcpy(&bits, &f, 4);
+        std::memcpy(&bits, &f, 4);
         mix(bits);
       };
       mixf(p.position.x);
