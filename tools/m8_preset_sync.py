@@ -37,6 +37,12 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v8, checks the v8 look (twelfth cut:
+cloud gradient recovery inner coeff 1.35, edge erosion
+0.056/0.078 coeff 1.50, inner fbm xz rotation new field
+cloud_inner_rot) in BOTH sources against docs/reports/
+m8-m11-advance12-20261225/m8_sunset_preset_v8.json. When
+checking v3-v7 cloud_inner_rot defaults to 0.0.
 With --preset-v7, checks the v7 look (eleventh cut:
 lavender rebound fix sky/cirrus/ambient-top/haze warmed,
 cloud interior billow detail new fields cloud_inner_freq/
@@ -179,7 +185,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 7 if "--preset-v7" in sys.argv else \
+    look_ver = 8 if "--preset-v8" in sys.argv else \
+        7 if "--preset-v7" in sys.argv else \
         6 if "--preset-v6" in sys.argv else \
         5 if "--preset-v5" in sys.argv else \
         4 if "--preset-v4" in sys.argv else \
@@ -187,7 +194,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
@@ -224,6 +231,7 @@ def main():
                        ("cloud_inner_coeff", 0.0),
                        ("cloud_inner_band_lo", 0.0),
                        ("cloud_inner_band_hi", 0.0),
+                       ("cloud_inner_rot", 0.0),
                        ("aces_shoulder_coeff", 2.43),
                        ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
@@ -446,10 +454,12 @@ def main():
                     r"([\d.]+), dens\);", text)
                 check_all(
                     source,
-                    ("cloud_inner_freq", "cloud_inner_freq_y",
-                     "cloud_inner_freq"),
-                    rf"inner_n = fbm\({vec}\(p\.x \* ([\d.]+), "
-                    r"p\.y \* ([\d.]+), p\.z \* ([\d.]+)\)",
+                    ("cloud_inner_freq", "cloud_inner_rot",
+                     "cloud_inner_freq_y", "cloud_inner_freq",
+                     "cloud_inner_rot"),
+                    rf"inner_n = fbm\({vec}\(p\.x \* ([\d.]+) "
+                    r"\+ p\.z \* ([\d.]+), p\.y \* ([\d.]+), "
+                    r"p\.z \* ([\d.]+) - p\.x \* ([\d.]+)\)",
                     text)
                 check_all(
                     source, ("cloud_inner_coeff",),
