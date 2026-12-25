@@ -474,6 +474,10 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v7 look pass (2026-12-25 ninth cut, preset v5): lower-edge
+# cream pressed (base dark 0.52->0.40/height 0.45->0.52, ambient
+# base + sun tint base deepened), billow freq 0.0026->0.0034,
+# billow2 mult 2.7->3.9 remap 1.7->1.85, erosion freq up.
 # v5 shape-field pass (2026-12-25 seventh cut, preset v3): shape
 # threshold offset 1.14->1.09 (coverage literal stays 0.48), density
 # slope 7->8.0, Worley billow contrast remap, centred erosion,
@@ -520,12 +524,12 @@ float cloud_density(vec3 p) {
   float thr = (1.09 - COVERAGE) + hf * hf * 0.26;
   float dens = (shape - thr) * 8.0;
   if (dens < -0.35) return 0.0;
-  vec3 bq = vec3(p.x * 0.0026, p.y * 0.0042, p.z * 0.0026);
-  float billow = clamp((worley3(bq + FIELD_OFF * 0.0026) - 0.18) * 1.9, 0.0, 1.0);
-  float billow2 = clamp((worley3(bq * 2.7 + vec3(5.0)) - 0.25) * 1.7, 0.0, 1.0);
+  vec3 bq = vec3(p.x * 0.0034, p.y * 0.0054, p.z * 0.0034);
+  float billow = clamp((worley3(bq + FIELD_OFF * 0.0034) - 0.18) * 1.9, 0.0, 1.0);
+  float billow2 = clamp((worley3(bq * 3.9 + vec3(5.0)) - 0.25) * 1.85, 0.0, 1.0);
   dens = dens + (billow - 0.45) * (0.40 + 2.0 * hf);
   dens = dens + (billow2 - 0.45) * 0.70 * hf;
-  float ero = fbm(vec3(p.x * 0.016, p.y * 0.024, p.z * 0.016) + vec3(7.0), 2);
+  float ero = fbm(vec3(p.x * 0.021, p.y * 0.031, p.z * 0.021) + vec3(7.0), 2);
   dens = dens - (ero - 0.5) * (0.30 + 1.0 * hf);
   dens = clamp(dens, 0.0, 1.3);
   float base_flat = smoothstep(-0.01, 0.025, hf + (shape - 0.55) * 0.14);
@@ -581,13 +585,13 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
     if (dens > 0.004) {
       float lt = light_transmittance(p);
       float hf = clamp((p.y - SLAB_LO) / (SLAB_HI - SLAB_LO), 0.0, 1.0);
-      vec3 ambient = mix(vec3(0.075, 0.07, 0.085), vec3(0.30, 0.36, 0.48), hf);
+      vec3 ambient = mix(vec3(0.058, 0.052, 0.062), vec3(0.30, 0.36, 0.48), hf);
       float ao = exp(-dens * 2.0);
       ambient = ambient * (0.18 + 0.82 * ao);
-      ambient = ambient * mix(0.52, 1.0, smoothstep(0.0, 0.45, hf));
-      vec3 sun_tint = mix(vec3(0.82, 0.36, 0.20), vec3(0.96, 0.62, 0.40), hf);
+      ambient = ambient * mix(0.40, 1.0, smoothstep(0.0, 0.52, hf));
+      vec3 sun_tint = mix(vec3(0.65, 0.27, 0.15), vec3(0.96, 0.62, 0.40), hf);
       float powder = 1.0 - exp(-dens * dt * 0.10);
-      vec3 direct = sun_tint * 2.3 * lt * phase * mix(0.35, 1.0, powder);
+      vec3 direct = sun_tint * 2.15 * lt * phase * mix(0.35, 1.0, powder);
       vec3 lit = direct + ambient * (0.25 + 0.75 * lt);
       float haze = 1.0 - exp(-t * 0.00032);
       lit = mix(lit, vec3(0.42, 0.38, 0.40), haze * 0.22);
