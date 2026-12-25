@@ -542,7 +542,8 @@ float3 shade_rock(float3 p, float3 dir, float t, constant Uniforms &U) {
         max(dot(n, SUN_DIR), 0.0) * shadow;
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col = col + float3(1.0, 0.55, 0.30) * fres * 0.35 * shadow;
-  float ao = (0.55 + 0.45 * clamp(p.y * 0.8 + 0.5, 0.0, 1.0)) * (1.0 - 0.30 * crack);
+  float ao = (0.55 + 0.45 * clamp(p.y * 0.8 + 0.5, 0.0, 1.0)) * (1.0 - 0.30 * crack) *
+             mix(0.62, 1.0, smoothstep(-0.10, 0.60, p.y));
   return col * ao;
 }
 float3 sand_shade(float3 p, float d, float t, float3 v, float shadow, constant Uniforms &U) {
@@ -649,11 +650,18 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     float refl_excess = sky_refl.x - sky_refl.z - 0.44;
     float refl_warm = max(refl_excess, 0.0) * smoothstep(-0.10, 0.15, refl_excess);
     sky_refl = sky_refl - float3(refl_warm, refl_warm * 0.35, 0.0);
+    float refl_lum = dot(sky_refl, float3(0.299, 0.587, 0.114));
+    float refl_desat = mix(0.16, 0.42, clamp(t / 900.0, 0.0, 1.0));
+    sky_refl = mix(sky_refl, float3(refl_lum) * float3(0.99, 1.00, 1.01), refl_desat);
+    float refl_mauve = max(min(sky_refl.x, sky_refl.z) - sky_refl.y, 0.0);
+    sky_refl.y = sky_refl.y + refl_mauve * 0.28;
     float3 deep = float3(0.008, 0.04, 0.06);
     float wave_h = wave_height(p.xz, U);
     float crest = clamp(wave_h * 1.6 + 0.25, 0.0, 1.0);
+    float trough = 1.0 - smoothstep(-0.08, 0.16, wave_h);
+    deep = mix(deep, float3(0.028, 0.042, 0.050), trough * 0.80);
     float sss_gate = 0.10 + 0.90 * smoothstep(0.06, 0.32, wave_h);
-    float3 sss = float3(0.012, 0.085, 0.075) * sss_gate * 0.90 *
+    float3 sss = float3(0.020, 0.072, 0.066) * sss_gate * 0.78 *
                pow(max(dot(dir, SUN_DIR), 0.0), 4.0) * shadow;
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0)) + sss;
     float depth = sw_edge - d;
@@ -696,7 +704,9 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
               (0.55 + 0.85 * swash_profile(phase, U) * swash_profile(phase, U)));
   }
   float rd2 = rock_xz_dist(p.xz, U);
-  float contact_ao = mix(0.76, 1.0, smoothstep(-0.2, 0.75, rd2));
+  float contact_core = mix(0.45, 1.0, smoothstep(-0.25, 0.50, rd2));
+  float contact_skirt = mix(0.80, 1.0, smoothstep(0.10, 1.70, rd2));
+  float contact_ao = contact_core * contact_skirt;
   col = col * contact_ao;
   float fog = 1.0 - exp(-t * 0.0014);
   float3 fog_col = mix(float3(0.96, 0.52, 0.30), float3(0.42, 0.38, 0.44),

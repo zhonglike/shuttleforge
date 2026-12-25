@@ -48,6 +48,27 @@
 #               is NOT silently raised for this profile).
 # Unknown M9_PROFILE is named-refused
 # (M9_PROFILE_UNKNOWN) before anything runs.
+# M9_PROFILE=auto (eighteenth cut): the advance17
+# encode-profile recommender picks default_2m /
+# tight_2p5m from frame-diff complexity statistics
+# supplied via M9_COMPLEXITY_MEAN / M9_COMPLEXITY_PEAK
+# / M9_FRAME_PAIRS (capture-chain complexity unit
+# mean|frame diff|+0.01), window cap from
+# M9_WINDOW_CAP_BPS (default 3000000) and optional
+# M9_REQUIRE_WINDOW_GUARANTEE=1. Resolution runs the
+# advance18 resolver through tools/
+# m9_profile_auto_demo.cpp built to
+# $M9_PROFILE_AUTO_BIN (default
+# /tmp/m9_profile_auto_demo; build:
+#   g++ -std=c++20 -Iinclude -O1 -Wall -Wextra \
+#     tools/m9_profile_auto_demo.cpp -pthread \
+#     -o /tmp/m9_profile_auto_demo
+# ). The named selection log (reason band, profile,
+# VBV bound vs cap, guarantees_window_cap) is printed
+# verbatim; missing statistics / missing resolver /
+# recommender refusal are named-refused before
+# anything runs, never a silent default fallback.
+# Explicit/default modes are unchanged.
 # Priority, highest first, per field: explicit
 # M9_BITRATE / M9_MAXRATE / M9_BUFSIZE /
 # M9_WINDOW_CAP_BPS env > M9_PROFILE values > the
@@ -66,14 +87,67 @@ WORK="${1:-/tmp/m9_capture_chain_work}"
 M9_WIDTH="${M9_WIDTH:-160}"
 M9_HEIGHT="${M9_HEIGHT:-90}"
 M9_PROFILE="${M9_PROFILE:-default_2m}"
+M9_PROFILE_RESOLVED="$M9_PROFILE"
 case "$M9_PROFILE" in
   default_2m)
     P_BITRATE=2000000; P_MAXRATE=2400000; P_BUFSIZE=600000 ;;
   tight_2p5m)
     P_BITRATE=2500000; P_MAXRATE=2800000; P_BUFSIZE=560000 ;;
+  auto)
+    M9_PROFILE_AUTO_BIN="${M9_PROFILE_AUTO_BIN:-/tmp/m9_profile_auto_demo}"
+    if [ ! -x "$M9_PROFILE_AUTO_BIN" ]; then
+      echo "M9_PROFILE_AUTO_RESOLVER_MISSING:" \
+           "$M9_PROFILE_AUTO_BIN build:" \
+           "g++ -std=c++20 -Iinclude -O1 -Wall -Wextra" \
+           "tools/m9_profile_auto_demo.cpp -pthread" \
+           "-o $M9_PROFILE_AUTO_BIN" >&2
+      exit 2
+    fi
+    if [ -z "${M9_COMPLEXITY_MEAN:-}" ] || \
+       [ -z "${M9_COMPLEXITY_PEAK:-}" ] || \
+       [ -z "${M9_FRAME_PAIRS:-}" ]; then
+      echo "M9_PROFILE_AUTO_COMPLEXITY_MISSING:" \
+           "set M9_COMPLEXITY_MEAN M9_COMPLEXITY_PEAK" \
+           "M9_FRAME_PAIRS (refusing silent default" \
+           "fallback)" >&2
+      exit 2
+    fi
+    AUTO_ARGS="--mode auto"
+    AUTO_ARGS="$AUTO_ARGS --complexity-mean $M9_COMPLEXITY_MEAN"
+    AUTO_ARGS="$AUTO_ARGS --complexity-peak $M9_COMPLEXITY_PEAK"
+    AUTO_ARGS="$AUTO_ARGS --frame-pairs $M9_FRAME_PAIRS"
+    AUTO_ARGS="$AUTO_ARGS --window-cap-bps ${M9_WINDOW_CAP_BPS:-3000000}"
+    if [ "${M9_REQUIRE_WINDOW_GUARANTEE:-}" = "1" ]; then
+      AUTO_ARGS="$AUTO_ARGS --require-window-guarantee"
+    fi
+    # Named selection log printed verbatim; the last
+    # M9_PROFILE_RESOLVED line carries the mapping.
+    if ! AUTO_OUT="$("$M9_PROFILE_AUTO_BIN" $AUTO_ARGS)"; then
+      echo "M9_PROFILE_AUTO_RESOLVE_FAILED" >&2
+      exit 2
+    fi
+    echo "$AUTO_OUT"
+    RESOLVED_LINE="$(echo "$AUTO_OUT" | \
+      grep '^M9_PROFILE_RESOLVED ' | tail -n 1)"
+    M9_PROFILE_RESOLVED="$(echo "$RESOLVED_LINE" | \
+      sed -n 's/.*profile=\([^ ]*\).*/\1/p')"
+    P_BITRATE="$(echo "$RESOLVED_LINE" | \
+      sed -n 's/.*bitrate=\([0-9]*\).*/\1/p')"
+    P_MAXRATE="$(echo "$RESOLVED_LINE" | \
+      sed -n 's/.*maxrate=\([0-9]*\).*/\1/p')"
+    P_BUFSIZE="$(echo "$RESOLVED_LINE" | \
+      sed -n 's/.*bufsize=\([0-9]*\).*/\1/p')"
+    case "$M9_PROFILE_RESOLVED" in
+      default_2m|tight_2p5m) ;;
+      *)
+        echo "M9_PROFILE_AUTO_RESOLVED_UNKNOWN:" \
+             "$M9_PROFILE_RESOLVED" >&2
+        exit 2 ;;
+    esac
+    ;;
   *)
     echo "M9_PROFILE_UNKNOWN: $M9_PROFILE" \
-         "known=default_2m,tight_2p5m" >&2
+         "known=default_2m,tight_2p5m,auto" >&2
     exit 2 ;;
 esac
 M9_BITRATE="${M9_BITRATE:-$P_BITRATE}"
@@ -106,7 +180,9 @@ if [ "$M9_VBV_BOUND" -le "$M9_WINDOW_CAP_BPS" ]; then
 else
   M9_WINDOW_GUARANTEED=no
 fi
-echo "vbv profile=$M9_PROFILE bitrate=$M9_BITRATE" \
+echo "vbv profile=$M9_PROFILE" \
+     "resolved_profile=$M9_PROFILE_RESOLVED" \
+     "bitrate=$M9_BITRATE" \
      "maxrate=$M9_MAXRATE bufsize=$M9_BUFSIZE" \
      "window_bound=$M9_VBV_BOUND" \
      "window_cap=$M9_WINDOW_CAP_BPS" \
@@ -119,6 +195,7 @@ if [ "$M9_VBV_BOUND" -gt "$M9_WINDOW_CAP_BPS" ]; then
 fi
 if [ -n "${M9_DRY_RUN:-}" ]; then
   echo "M9_DRY_RUN_OK profile=$M9_PROFILE" \
+       "resolved_profile=$M9_PROFILE_RESOLVED" \
        "bitrate=$M9_BITRATE maxrate=$M9_MAXRATE" \
        "bufsize=$M9_BUFSIZE window_bound=$M9_VBV_BOUND" \
        "window_cap=$M9_WINDOW_CAP_BPS" \

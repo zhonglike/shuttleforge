@@ -184,7 +184,8 @@ vec3 shade_rock(vec3 p, vec3 dir, float t) {
         max(dot(n, SUN_DIR), 0.0) * shadow;
   float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
   col = col + vec3(1.0, 0.55, 0.30) * fres * 0.35 * shadow;
-  float ao = (0.55 + 0.45 * clamp(p.y * 0.8 + 0.5, 0.0, 1.0)) * (1.0 - 0.30 * crack);
+  float ao = (0.55 + 0.45 * clamp(p.y * 0.8 + 0.5, 0.0, 1.0)) * (1.0 - 0.30 * crack) *
+             mix(0.62, 1.0, smoothstep(-0.10, 0.60, p.y));
   return col * ao;
 }
 vec3 sand_shade(vec3 p, float d, float t, vec3 v, float shadow) {
@@ -274,11 +275,18 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     float refl_excess = sky_refl.x - sky_refl.z - 0.44;
     float refl_warm = max(refl_excess, 0.0) * smoothstep(-0.10, 0.15, refl_excess);
     sky_refl = sky_refl - vec3(refl_warm, refl_warm * 0.35, 0.0);
+    float refl_lum = dot(sky_refl, vec3(0.299, 0.587, 0.114));
+    float refl_desat = mix(0.16, 0.42, clamp(t / 900.0, 0.0, 1.0));
+    sky_refl = mix(sky_refl, vec3(refl_lum) * vec3(0.99, 1.00, 1.01), refl_desat);
+    float refl_mauve = max(min(sky_refl.x, sky_refl.z) - sky_refl.y, 0.0);
+    sky_refl.y = sky_refl.y + refl_mauve * 0.28;
     vec3 deep = vec3(0.008, 0.04, 0.06);
     float wave_h = wave_height(p.xz);
     float crest = clamp(wave_h * 1.6 + 0.25, 0.0, 1.0);
+    float trough = 1.0 - smoothstep(-0.08, 0.16, wave_h);
+    deep = mix(deep, vec3(0.028, 0.042, 0.050), trough * 0.80);
     float sss_gate = 0.10 + 0.90 * smoothstep(0.06, 0.32, wave_h);
-    vec3 sss = vec3(0.012, 0.085, 0.075) * sss_gate * 0.90 *
+    vec3 sss = vec3(0.020, 0.072, 0.066) * sss_gate * 0.78 *
                pow(max(dot(dir, SUN_DIR), 0.0), 3.0) * shadow;
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0)) + sss;
     float rough = mix(0.028, 0.20, clamp(t / 900.0, 0.0, 1.0));
@@ -308,7 +316,9 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
               ring * smoothstep(0.55, 0.9, lace) * 0.35);
   }
   float rd2 = rock_xz_dist(p.xz);
-  float contact_ao = mix(0.76, 1.0, smoothstep(-0.2, 0.75, rd2));
+  float contact_core = mix(0.45, 1.0, smoothstep(-0.25, 0.50, rd2));
+  float contact_skirt = mix(0.80, 1.0, smoothstep(0.10, 1.70, rd2));
+  float contact_ao = contact_core * contact_skirt;
   col = col * contact_ao;
   float fog = 1.0 - exp(-t * 0.0014);
   vec3 fog_col = mix(vec3(0.96, 0.52, 0.30), vec3(0.42, 0.38, 0.44),
@@ -514,6 +524,36 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v16 look pass (2026-12-26 eighteenth cut, preset v14):
+# (1) dark teal trough strip: deep mixed toward neutral
+# slate sea_trough_color (0.028,0.042,0.050) by
+# sea_trough_mix 0.80*(1-smoothstep(-0.08,0.16,wave_h)),
+# SSS desaturated (0.020,0.072,0.066) strength 0.78.
+# (2) grey-mauve reflection: roughness-layered desat
+# mix(0.16,0.42,clamp(t/900)) toward lum*(0.99,1,1.01)
+# + mauve G-lift 0.28*max(min(R,B)-G,0) after v13 warm
+# suppression. (3) rock grounding: contact AO core
+# 0.45/ss(-0.25,0.50) * skirt 0.80/ss(0.10,1.70) (was
+# single 0.76/ss(-0.2,0.75)) + rock base AO
+# mix(0.62,1,ss(-0.10,0.60,p.y)). Trials: t1 desat
+# 0.12/0.38 tint(0.97,1,1.04) lift0.50 trough0.65
+# contact0.55/0.84 base0.70 (cream 26.50 mauve near
+# 6.70->0 but teal near 8.53->9.60 over <8 gate),
+# t2 lift0.28 tint(0.99,1,1.01) desat0.16/0.42
+# trough0.80 SSS desat (cream 26.33 teal 4.64/2.51),
+# t3 contact0.45/0.80 base0.62 final. Result vs v15
+# (baseline recomputed exact): cream 29.53->26.28
+# (<=32, sea rows 7.80->4.76), lavender 0.411 (<0.5),
+# gradient 2.352 (>=2.3), shadow R-B +3.69, nearshore
+# teal 8.53->4.64 (<8), central 5.32->2.51, mauve px
+# near 6.70->0 central 5.25->0 sea-rows 11.17->3.66,
+# rock grad 4.594->4.595 / 3.762->3.749, contact-below
+# lum 56.4->53.4 / 119.7->114.7, mean lum
+# 152.39->152.19. Still NOT photo-real: dark slate-
+# teal wave-face strip remains centre/right thinner,
+# rocks flat-bottom floaty over bright foam line,
+# vein-loop cracks, cloud slabs, sky wash; owner
+# judges v16, 4K not rendered.
 # v15 look pass (2026-12-26 seventeenth cut, preset v13):
 # (1) central teal crest-band governance: SSS intensity
 # gated by wave height -- gate = sea_sss_gate_floor 0.10

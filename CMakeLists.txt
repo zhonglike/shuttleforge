@@ -752,6 +752,17 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance17_tests)
   add_test(NAME weftforge_advance17_tests
     COMMAND weftforge_advance17_tests)
+  # advance18 test likewise carries its own main (also
+  # runs under ThreadSanitizer for the progress pool).
+  add_executable(weftforge_advance18_tests
+    tests/test_m8_m11_advance18.cpp)
+  target_include_directories(weftforge_advance18_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance18_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance18_tests)
+  add_test(NAME weftforge_advance18_tests
+    COMMAND weftforge_advance18_tests)
   # WF-M5-003 design-phase benchmark candidates (benchmarks/) are
   # compiled into tests and bench only, never into runtime libraries.
   target_include_directories(weftforge_tests PRIVATE ${CMAKE_SOURCE_DIR})

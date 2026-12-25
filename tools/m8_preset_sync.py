@@ -37,6 +37,27 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v14, checks the v14 look (eighteenth cut:
+dark teal trough strip -- deep mixed toward neutral
+slate sea_trough_color (0.028,0.042,0.050) by
+sea_trough_mix 0.80*(1-smoothstep(sea_trough_gate_lo
+-0.08,_hi 0.16,wave_h)), SSS desaturated
+sea_sss_color (0.020,0.072,0.066) strength 0.78;
+grey-mauve reflection -- roughness-layered desat
+mix(sea_refl_desat_near 0.16,sea_refl_desat_far 0.42,
+clamp(t/900)) toward lum*sea_refl_cool_tint
+(0.99,1.00,1.01) + mauve G-lift
+sea_refl_mauve_g_lift 0.28 (pre-v14 none, defaulted
+0.0 so older drift is named by value); rock grounding
+-- two-layer contact AO core rock_contact_core_floor
+0.45 smoothstep(-0.25,0.50,rd) * skirt
+rock_contact_skirt_floor 0.80 smoothstep(0.10,1.70,rd)
+(pre-v14 single mix(0.76,1,smoothstep(-0.2,0.75,rd)),
+defaulted core 0.76/-0.2/0.75 skirt floor 1.0) + rock
+base AO rock_base_ao_floor 0.62 smoothstep(-0.10,0.60,
+p.y) (pre-v14 none, defaulted floor 1.0)) in BOTH
+sources against docs/reports/
+m8-m11-advance18-20261225/m8_sunset_preset_v14.json.
 With --preset-v13, checks the v13 look (seventeenth cut:
 central teal crest-band governance -- SSS intensity
 gated by wave height, new fields sea_sss_gate_lo/_hi
@@ -250,7 +271,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 13 if "--preset-v13" in sys.argv else \
+    look_ver = 14 if "--preset-v14" in sys.argv else \
+        13 if "--preset-v13" in sys.argv else \
         12 if "--preset-v12" in sys.argv else \
         11 if "--preset-v11" in sys.argv else \
         10 if "--preset-v10" in sys.argv else \
@@ -264,7 +286,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
@@ -340,6 +362,26 @@ def main():
                        ("rock_crack_hi_weight", 0.0),
                        ("rock_crack_albedo_strength", 0.38),
                        ("rock_crack_ao_strength", 0.0),
+                       # pre-v14: no trough mix / reflection
+                       # desat+mauve lift, single-layer
+                       # contact AO, no rock base AO
+                       ("sea_trough_color", (0.008, 0.04, 0.06)),
+                       ("sea_trough_mix", 0.0),
+                       ("sea_trough_gate_lo", 0.0),
+                       ("sea_trough_gate_hi", 0.0),
+                       ("sea_refl_desat_near", 0.0),
+                       ("sea_refl_desat_far", 0.0),
+                       ("sea_refl_cool_tint", (1.0, 1.0, 1.0)),
+                       ("sea_refl_mauve_g_lift", 0.0),
+                       ("rock_contact_core_floor", 0.76),
+                       ("rock_contact_core_lo", -0.2),
+                       ("rock_contact_core_hi", 0.75),
+                       ("rock_contact_skirt_floor", 1.0),
+                       ("rock_contact_skirt_lo", 0.0),
+                       ("rock_contact_skirt_hi", 0.0),
+                       ("rock_base_ao_floor", 1.0),
+                       ("rock_base_ao_lo", 0.0),
+                       ("rock_base_ao_hi", 0.0),
                        ("sea_deep_color", (0.006, 0.045, 0.075)),
                        ("sea_sss_color", (0.01, 0.11, 0.10)),
                        ("aces_shoulder_coeff", 2.43),
@@ -591,7 +633,59 @@ def main():
             check_lit(source, "rock_crack_ao_strength",
                       r"clamp\(p\.y \* 0\.8 \+ 0\.5, 0\.0, "
                       r"1\.0\)\) \* \(1\.0 - ([\d.]+) \* "
-                      r"crack\);", text)
+                      r"crack\)", text)
+            # v14 trough / reflection hue+roughness /
+            # rock grounding (defaults above name pre-v14
+            # drift by value)
+            check_all(
+                source,
+                ("sea_refl_desat_near", "sea_refl_desat_far"),
+                r"refl_desat = mix\(([\d.]+), ([\d.]+), "
+                r"clamp\(t / 900\.0", text)
+            check_vec3(
+                source, "sea_refl_cool_tint",
+                rf"vec3?\(refl_lum\) \* {vec}\(([\d.]+), "
+                r"([\d.]+), ([\d.]+)\)"
+                if vec == "vec3" else
+                rf"float3\(refl_lum\) \* {vec}\(([\d.]+), "
+                r"([\d.]+), ([\d.]+)\)", text)
+            check_lit(source, "sea_refl_mauve_g_lift",
+                      r"sky_refl\.y = sky_refl\.y \+ "
+                      r"refl_mauve \* ([\d.]+);", text)
+            check_all(
+                source,
+                ("sea_trough_gate_lo", "sea_trough_gate_hi"),
+                r"trough = 1\.0 - smoothstep\((-?[\d.]+), "
+                r"([\d.]+), wave_h\);", text)
+            check_vec3(
+                source, "sea_trough_color",
+                rf"deep = mix\(deep, {vec}\(([\d.]+), "
+                r"([\d.]+), ([\d.]+)\), trough \*", text)
+            check_lit(source, "sea_trough_mix",
+                      r"trough \* ([\d.]+)\);", text)
+            check_all(
+                source,
+                ("rock_contact_core_floor",
+                 "rock_contact_core_lo",
+                 "rock_contact_core_hi"),
+                r"contact_core = mix\(([\d.]+), 1\.0, "
+                r"smoothstep\((-?[\d.]+), ([\d.]+), "
+                r"rd2\)\);", text)
+            check_all(
+                source,
+                ("rock_contact_skirt_floor",
+                 "rock_contact_skirt_lo",
+                 "rock_contact_skirt_hi"),
+                r"contact_skirt = mix\(([\d.]+), 1\.0, "
+                r"smoothstep\((-?[\d.]+), ([\d.]+), "
+                r"rd2\)\);", text)
+            check_all(
+                source,
+                ("rock_base_ao_floor", "rock_base_ao_lo",
+                 "rock_base_ao_hi"),
+                r"mix\(([\d.]+), 1\.0, "
+                r"smoothstep\((-?[\d.]+), ([\d.]+), "
+                r"p\.y\)\);", text)
             if look_ver >= 3:
                 check_all(
                     source,
