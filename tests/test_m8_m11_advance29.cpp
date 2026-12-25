@@ -146,9 +146,9 @@ void test_m9_rotate_encode() {
                                       replay_obs());
   CHECK(r.ok());
   if (!r.ok()) std::printf("m9 error: %s\n", r.error.c_str());
-  CHECK(r.dry.ok() && r.dry.passed && r.dry.dry_run);
-  CHECK(r.dry.encode_runs == 0 && r.dry.render_runs == 0);
-  CHECK(r.dry.batch_count == 3 && r.dry.case_runs == 12);
+  CHECK((r.dry.ok() && r.dry.passed && r.dry.dry_run));
+  CHECK((r.dry.encode_runs == 0 && r.dry.render_runs == 0));
+  CHECK((r.dry.batch_count == 3 && r.dry.case_runs == 12));
   CHECK(r.rotation_index == 0);
   CHECK(r.selected_category == "synthetic_static");
   // Replay is explicit: no real encode claimed here.
@@ -190,15 +190,15 @@ void test_m9_rotate_encode() {
   const VbvDryBatchRotateEncode again =
       run_vbv_dry_batch_rotate_encode(dry_inputs(), 0,
                                       replay_obs());
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.lines == r.lines);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.lines == r.lines));
   // Rotation wraps: index 4 selects synthetic again.
   const VbvDryBatchRotateEncode wrapped =
       run_vbv_dry_batch_rotate_encode(dry_inputs(), 4,
                                       replay_obs());
-  CHECK(wrapped.ok() &&
+  CHECK((wrapped.ok() &&
         wrapped.selected_category == "synthetic_static" &&
-        wrapped.hash != r.hash);
+        wrapped.hash != r.hash));
 
   // Fresh category rotation: tight profile,
   // guarantees=false written out, held on measured.
@@ -218,7 +218,7 @@ void test_m9_rotate_encode() {
       run_vbv_dry_batch_rotate_encode(dry_inputs(), 3, fresh);
   CHECK(fr.ok());
   CHECK(fr.selected_category == "camera_fresh_rerender");
-  CHECK(fr.held && fr.window_within_cap);
+  CHECK((fr.held && fr.window_within_cap));
   CHECK(!fr.guarantees_window_cap);
   CHECK(fr.vbv_bound_bps == 3'360'000);
   CHECK(any_contains(fr.lines,
@@ -239,8 +239,8 @@ void test_m9_rotate_encode() {
   const VbvDryBatchRotateEncode blurry_r =
       run_vbv_dry_batch_rotate_encode(dry_inputs(), 0,
                                       blurry);
-  CHECK(blurry_r.ok() && !blurry_r.psnr_above_floor &&
-        !blurry_r.held);
+  CHECK((blurry_r.ok() && !blurry_r.psnr_above_floor &&
+        !blurry_r.held));
 }
 
 void test_m9_rotate_refusals() {
@@ -449,7 +449,7 @@ void test_m10_chain() {
   // Restored directory verifies clean afterwards too.
   const AvOffsetSvgBatchVerification after =
       verify_av_offset_svg_batch(tmp.dir);
-  CHECK(after.ok() && after.hash == chain.reverified.hash);
+  CHECK((after.ok() && after.hash == chain.reverified.hash));
 }
 
 void test_m10_chain_refusals() {
@@ -633,8 +633,8 @@ void test_aicl_marker_poll_sequence() {
   // Deterministic.
   const AiclExpandedMarkerPollSequence again =
       build_aicl_expanded_marker_poll_sequence(steps);
-  CHECK(again.ok() && again.hash == seq.hash &&
-        again.lines == seq.lines);
+  CHECK((again.ok() && again.hash == seq.hash &&
+        again.lines == seq.lines));
 }
 
 void test_aicl_marker_poll_refusals() {
@@ -794,8 +794,8 @@ void test_m11_dual_text_thread_batch() {
   const ImportBatchDualTextThreadBatch again =
       render_import_batch_dual_text_thread_batch(
           {serial, reversed}, {1, 4});
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.dual.text == r.dual.text);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.dual.text == r.dual.text));
   // Differing runs: deterministic=false verdict with
   // text, canonical hashes differ, footer intact.
   const ImportBatchProgressReport mutated =
