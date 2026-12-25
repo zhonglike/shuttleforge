@@ -37,6 +37,32 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v31, checks the v31 look (thirty-fifth
+cut M8 part, preview v33: nearshore white mirror
+patches -- specular energy normalization: NEW rough
+floor sea_rough_floor 0.09, narrow-lobe band-pass
+norm sea_spec_norm=pow(rough/sea_spec_norm_ref 0.21,
+sea_spec_norm_exp_lo 1.6)*pow(0.21/max(rough,0.21),
+sea_spec_norm_exp_hi 2.0)*sea_spec_norm_gain 0.80,
+wide-lobe norm sea_spec_wide_norm=pow(
+sea_spec_wide_norm_ref 0.16/max(rough,0.16),
+sea_spec_wide_norm_exp 1.0); bright>=230 6.364->
+5.647%, flat-bright blocks 0.56 held, nearshore
+grad_dx 8.707->8.513, teal 0.10/0.06, dark 14.56;
+cloud cream lower edge -- NEW sun_tint *= mix(1,
+cloud_base_cool_tint (0.88,0.98,1.14),
+cloud_base_cool_amp 0.35*(1-cloud_vert_w)); cream
+rows0-179 9.42->7.74%, top-third 10.39->8.18, sky
+cream 7.14->6.85, gradient 2.584, lavender 0.00,
+cloud-top dark<90 35.42->35.59 slightly worse
+disclosed; pale horizon saturation small step --
+sky_horizon_sat_floor 0.85->0.87, sky_band_desat_amp
+0.092->0.085, horizon band R-B 31.84->32.28, band
+cream 35.93->41.21 threshold cliff disclosed; total
+cream 10.22->9.89; pre-v31 defaults below name older
+drift by value, norm exps/amp 0 and gain/tint 1
+neutral held) in BOTH sources against docs/reports/
+m8-m11-advance35-20261226/m8_sunset_preset_v31.json.
 With --preset-v30, checks the v30 look (thirty-fourth
 cut M8 part, preview v32: nearshore flat-bright
 mirror-block callback -- patch roughness asymmetric
@@ -775,7 +801,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 30 if "--preset-v30" in sys.argv else \
+    look_ver = 31 if "--preset-v31" in sys.argv else \
+        30 if "--preset-v30" in sys.argv else \
         29 if "--preset-v29" in sys.argv else \
         28 if "--preset-v28" in sys.argv else \
         27 if "--preset-v27" in sys.argv else \
@@ -806,7 +833,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -1185,6 +1212,19 @@ def main():
                        # lo/hi/floor 1.0 neutral held);
                        # rough_lo inherits symmetric
                        # rough_amp below
+                       # pre-v31: no specular energy
+                       # norm (floor/ref/exp 0, gain 1
+                       # neutral held), no cloud base
+                       # cool tint (amp 0, tint 1 held)
+                       ("sea_rough_floor", 0.0),
+                       ("sea_spec_norm_ref", 0.0),
+                       ("sea_spec_norm_exp_lo", 0.0),
+                       ("sea_spec_norm_exp_hi", 0.0),
+                       ("sea_spec_norm_gain", 1.0),
+                       ("sea_spec_wide_norm_ref", 0.0),
+                       ("sea_spec_wide_norm_exp", 0.0),
+                       ("cloud_base_cool_amp", 0.0),
+                       ("cloud_base_cool_tint", [1.0, 1.0, 1.0]),
                        ("cloud_vert_lo", 0.0),
                        ("sand_ripple_env_freq_x", 0.0),
                        ("sand_ripple_env_freq_z", 0.0),
@@ -1629,7 +1669,11 @@ def main():
                 r"(?:\s*rough = rough \* mix\(1\.0, "
                 r"mix\(1\.0 - [\d.]+, 1\.0 \+ [\d.]+, "
                 r"near_patch\), sea_near_w\);)?"
+                r"(?:\s*rough = max\(rough, [\d.]+\);)?"
+                r"(?:\s*float sea_spec_norm = [^;]+;)?"
+                r"(?:\s*float sea_spec_wide_norm = [^;]+;)?"
                 r"\s*col = col \+ SUN_COL \* ([\d.]+) "
+                r"(?:\* sea_spec_norm )?"
                 r"\* ggx\(n, v, SUN_DIR, rough", text)
             check_all(
                 source,
@@ -1755,8 +1799,9 @@ def main():
                 source,
                 ("sea_glitter_wide_strength",
                  "sea_glitter_wide_rough_mult"),
-                r"col = col \+ SUN_COL \* ([\d.]+) \* "
-                r"ggx\(n, v, SUN_DIR, rough \* "
+                r"col = col \+ SUN_COL \* ([\d.]+) "
+                r"(?:\* sea_spec_wide_norm )?"
+                r"\* ggx\(n, v, SUN_DIR, rough \* "
                 r"([\d.]+)", text)
             check_all(
                 source,
@@ -2676,6 +2721,42 @@ def main():
                             "sand_ripple_env_usage "
                             "preset=2 actual="
                             f"{text.count('* sand_ripple_env;')}")
+                    # v31 specular energy norm / cloud
+                    # base cool tint (defaults above
+                    # name pre-v31 drift by value)
+                    check_all(
+                        source, ("sea_rough_floor",),
+                        r"rough = max\(rough, ([\d.]+)\);",
+                        text)
+                    check_all(
+                        source,
+                        ("sea_spec_norm_ref",
+                         "sea_spec_norm_exp_lo",
+                         "sea_spec_norm_ref",
+                         "sea_spec_norm_ref",
+                         "sea_spec_norm_exp_hi",
+                         "sea_spec_norm_gain"),
+                        r"sea_spec_norm = pow\(rough / "
+                        r"([\d.]+), ([\d.]+)\) \* pow\("
+                        r"([\d.]+) / max\(rough, ([\d.]+)\), "
+                        r"([\d.]+)\) \* ([\d.]+);", text)
+                    check_all(
+                        source,
+                        ("sea_spec_wide_norm_ref",
+                         "sea_spec_wide_norm_ref",
+                         "sea_spec_wide_norm_exp"),
+                        r"sea_spec_wide_norm = pow\("
+                        r"([\d.]+) / max\(rough, ([\d.]+)\), "
+                        r"([\d.]+)\);", text)
+                    check_vec3(
+                        source, "cloud_base_cool_tint",
+                        rf"sun_tint = sun_tint \* mix\("
+                        rf"{vec}\(1\.0\), {vec}\(([\d.]+), "
+                        rf"([\d.]+), ([\d.]+)\),", text)
+                    check_all(
+                        source, ("cloud_base_cool_amp",),
+                        r"([\d.]+) \* \(1\.0 - "
+                        r"cloud_vert_w\)\);", text)
 
     if drift:
         print("\n".join(drift))
