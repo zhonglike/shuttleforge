@@ -476,8 +476,8 @@ void test_m9_rotate_beach() {
   const VbvRotateBeachEncode again =
       run_vbv_rotate_beach_encode(dry_inputs(),
                                   beach_replay_obs());
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.lines == r.lines);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.lines == r.lines));
 
   // Measured misses are verdicts, not refusals: an
   // over-cap measured window is held=false even
@@ -497,14 +497,14 @@ void test_m9_rotate_beach() {
   at_cap.measured_window_bps = 3'000'000;
   const VbvRotateBeachEncode at_cap_r =
       run_vbv_rotate_beach_encode(dry_inputs(), at_cap);
-  CHECK(at_cap_r.ok() && at_cap_r.window_within_cap &&
-        at_cap_r.held);
+  CHECK((at_cap_r.ok() && at_cap_r.window_within_cap &&
+        at_cap_r.held));
   VbvRotateEncodeObservation blurry = beach_replay_obs();
   blurry.measured_psnr_db = 28.5;
   const VbvRotateBeachEncode blurry_r =
       run_vbv_rotate_beach_encode(dry_inputs(), blurry);
-  CHECK(blurry_r.ok() && !blurry_r.psnr_above_floor &&
-        !blurry_r.held && blurry_r.window_within_cap);
+  CHECK((blurry_r.ok() && !blurry_r.psnr_above_floor &&
+        !blurry_r.held && blurry_r.window_within_cap));
 }
 
 void test_m9_rotate_beach_refusals() {
@@ -631,7 +631,7 @@ void test_m10_two_tamper_audit_json() {
   CHECK(audit.localized[0].tamper_offset > 0);
   CHECK(audit.mismatched == 2);
   CHECK(audit.unaffected == 3);
-  CHECK(!audit.json.empty() && audit.json.back() == '\n');
+  CHECK((!audit.json.empty() && audit.json.back() == '\n'));
   std::printf("%s", audit.json.c_str());
   for (const std::string& line : audit.lines)
     std::printf("%s\n", line.c_str());
@@ -685,8 +685,8 @@ void test_m10_two_tamper_audit_json() {
   // positions / offsets must still agree.)
   const AvOffsetSvgBatchTwoTamperAuditJson again =
       render_av_offset_svg_batch_two_tamper_audit_json(chain);
-  CHECK(again.ok() && again.json == audit.json &&
-        again.hash == audit.hash);
+  CHECK((again.ok() && again.json == audit.json &&
+        again.hash == audit.hash));
   TempDir tmp2("wf_adv31_two_tamper_audit_b");
   const AvOffsetSvgBatchTwoTamperAuditJson other =
       render_av_offset_svg_batch_two_tamper_audit_json(
@@ -920,9 +920,9 @@ void test_aicl_nav_detail_merged() {
   // Deterministic.
   const AiclNavDetailMergedSequence again =
       build_aicl_nav_detail_merged_sequence(steps);
-  CHECK(again.ok() && again.hash == seq.hash &&
+  CHECK((again.ok() && again.hash == seq.hash &&
         again.merged_text == seq.merged_text &&
-        again.lines == seq.lines);
+        again.lines == seq.lines));
 }
 
 void test_aicl_nav_detail_merged_refusals() {
@@ -1081,17 +1081,17 @@ void test_m11_progress_stream_hash_chain() {
   const ImportBatchHashChainVerification verified =
       verify_import_batch_hash_chain_segments(r.segments,
                                              r.chain_hash);
-  CHECK(verified.ok() && verified.verified);
+  CHECK((verified.ok() && verified.verified));
   CHECK(verified.segment_count == 5);
   CHECK(verified.chain_hash == r.chain_hash);
   // Double render: canonical + chain identical.
   const ImportBatchProgressStreamHashChain again =
       render_import_batch_progress_stream_hash_chain(
           {serial, reversed}, {1, 4});
-  CHECK(again.ok() && again.chain_hash == r.chain_hash &&
+  CHECK((again.ok() && again.chain_hash == r.chain_hash &&
         again.canonical_hash == r.canonical_hash &&
         again.lines == r.lines &&
-        again.merged_text == r.merged_text);
+        again.merged_text == r.merged_text));
   // Live order excluded: serial+serial chains the
   // same as serial+reversed (deterministic payloads).
   const ImportBatchProgressStreamHashChain live_free =
@@ -1120,7 +1120,7 @@ void test_m11_progress_stream_hash_chain() {
   const ImportBatchHashChainVerification diff_verified =
       verify_import_batch_hash_chain_segments(
           diff.segments, diff.chain_hash);
-  CHECK(diff_verified.ok() && diff_verified.verified);
+  CHECK((diff_verified.ok() && diff_verified.verified));
 }
 
 void test_m11_hash_chain_tamper_refusals() {
