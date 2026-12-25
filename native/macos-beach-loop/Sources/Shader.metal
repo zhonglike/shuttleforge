@@ -188,11 +188,11 @@ float cloud_density(float3 p, constant Uniforms &U) {
   float ero = fbm(float3(p.x * 0.021, p.y * 0.031, p.z * 0.021) + float3(7.0), 2, U);
   dens = dens - (ero - 0.5) * (0.30 + 1.0 * hf);
   float edge_band = smoothstep(-0.22, 0.12, dens) * (1.0 - smoothstep(0.50, 1.05, dens));
-  float edge_n = fbm(float3(p.x * 0.050, p.y * 0.070, p.z * 0.050) + float3(17.0), 2, U);
-  dens = dens - (edge_n - 0.44) * 1.40 * edge_band;
+  float edge_n = fbm(float3(p.x * 0.060, p.y * 0.084, p.z * 0.060) + float3(17.0), 2, U);
+  dens = dens - (edge_n - 0.44) * 1.55 * edge_band;
   float inner_band = smoothstep(0.35, 0.90, dens);
-  float inner_n = fbm(float3(p.x * 0.034, p.y * 0.048, p.z * 0.034) + float3(29.0), 2, U);
-  dens = dens + (inner_n - 0.50) * 0.90 * inner_band;
+  float inner_n = fbm(float3(p.x * 0.034 + p.z * 0.013, p.y * 0.048, p.z * 0.034 - p.x * 0.013) + float3(29.0), 2, U);
+  dens = dens + (inner_n - 0.50) * 1.55 * inner_band;
   dens = clamp(dens, 0.0, 1.3);
   float base_flat = smoothstep(-0.01, 0.025, hf + (shape - 0.55) * 0.14);
   float top_fade = 1.0 - smoothstep(0.82, 1.05, hf);
