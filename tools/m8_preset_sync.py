@@ -37,6 +37,46 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v34, checks the v34 look (thirty-eighth
+cut M8 part, preview v36: pale lens cheap/full
+consistency -- cheap_tower=fbm(p.xz*cloud_tower_freq
+0.0019,seed 43), cheap_tower_core=smoothstep(0.60,
+0.74,cheap_tower), dens += cheap_hole*((cheap_tower
+-0.50)*cloud_cheap_tower_amp 0.52+cheap_tower_core*
+cloud_cheap_tower_core_amp 0.35)*smoothstep(0.08,
+0.55,hf) band-gated only (t2 global 0.55/0.38 lens
+frac>190 4.3% but central dark 15.38 FAIL), NEW
+density floor dens=max(dens-cloud_dens_floor 0.05,
+0)*cloud_dens_floor_scale 1.06 (t7 floor 0.10
+lavender 0.57 FAIL), NEW base contour noise base_n
+=fbm(p.xz*cloud_base_n_freq 0.006,seed 127),
+base_flat += (base_n-0.50)*cloud_base_n_amp 0.07,
+NEW thin-sheet lit thin_w=smoothstep(cloud_thin_
+rise_lo 0.02,rise_hi 0.10,dens)*(1-smoothstep(
+fall_lo 0.30,fall_hi 0.65,dens)), lit *= 1+(thin_n
+-cloud_thin_center 0.52)*cloud_thin_amp 1.15*
+thin_w, thin_n=fbm(p*cloud_thin_freq 0.02,seed
+103); lens frac>190 9.6->8.3%, UL bright>185
+14.65->12.98%, almond shape still visible; tower
+alpha saturation -- NEW soft cap return cloud_dens_
+cap 2.20*tanh(dens_out/2.20), cloud_alpha_coeff
+0.011->0.0116, cloud_vert_grad_hi 0.71->0.67, NEW
+column lit cloud_col=fbm(p.xz*cloud_col_freq
+0.005,seed 97), lit *= 1+(cloud_col-0.50)*
+cloud_col_amp 0.80*cloud_inner_w (t1 cap 1.05
+gradient 2.745 detrend 2.64 washed, t17 no cap
+dark<90 24.80); dark<90 22.73->22.71%, gradient
+2.990->2.963, detrended column std 3.50->3.03
+worse disclosed, towers still not readable;
+nearshore mirror -- sea_rough_floor 0.09->0.13,
+sea_spec_norm_gain 0.80->0.72, bright>=230
+5.657->5.534% flat 0.33 held, slabs remain; cream
+7.02->6.97, lavender 0.08->0.33 disclosed, central
+dark 14.79->14.68; pre-v34 defaults below name
+older drift by value, floor/base/col/thin/cheap-
+tower amps and band edges 0 held, floor scale 1.0
+neutral) in BOTH sources against docs/reports/
+m8-m11-advance38-20261226/m8_sunset_preset_v34.json.
 With --preset-v33, checks the v33 look (thirty-seventh
 cut M8 part, preview v35: cloud-plate pale hole --
 thin-sheet hole_band=smoothstep(cloud_hole_band_
@@ -887,7 +927,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 33 if "--preset-v33" in sys.argv else \
+    look_ver = 34 if "--preset-v34" in sys.argv else \
+        33 if "--preset-v33" in sys.argv else \
         32 if "--preset-v32" in sys.argv else \
         31 if "--preset-v31" in sys.argv else \
         30 if "--preset-v30" in sys.argv else \
@@ -921,7 +962,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -1359,6 +1400,28 @@ def main():
                        ("cloud_tower_flank_freq", 0.0),
                        ("cloud_tower_flank_center", 0.0),
                        ("cloud_tower_flank_amp", 0.0),
+                       # pre-v34: no density floor, no
+                       # base contour noise, no cheap
+                       # tower band fill, no column/thin
+                       # lit modulation, no density cap
+                       # (amps/band edges 0 held, floor
+                       # scale 1.0 neutral)
+                       ("cloud_dens_floor", 0.0),
+                       ("cloud_dens_floor_scale", 1.0),
+                       ("cloud_base_n_freq", 0.0),
+                       ("cloud_base_n_amp", 0.0),
+                       ("cloud_dens_cap", 0.0),
+                       ("cloud_cheap_tower_amp", 0.0),
+                       ("cloud_cheap_tower_core_amp", 0.0),
+                       ("cloud_col_freq", 0.0),
+                       ("cloud_col_amp", 0.0),
+                       ("cloud_thin_rise_lo", 0.0),
+                       ("cloud_thin_rise_hi", 0.0),
+                       ("cloud_thin_fall_lo", 0.0),
+                       ("cloud_thin_fall_hi", 0.0),
+                       ("cloud_thin_freq", 0.0),
+                       ("cloud_thin_center", 0.0),
+                       ("cloud_thin_amp", 0.0),
                        ("cloud_vert_lo", 0.0),
                        ("sand_ripple_env_freq_x", 0.0),
                        ("sand_ripple_env_freq_z", 0.0),
@@ -3053,6 +3116,82 @@ def main():
                         r"max\(flank_n - ([\d.]+), 0\.0\) "
                         r"\* ([\d.]+) \* smoothstep\("
                         r"0\.08, 0\.55, hf\);", text)
+                    # v34 dens floor/cap, base noise,
+                    # cheap tower band, column/thin
+                    # lit (defaults above name
+                    # pre-v34 drift by value)
+                    check_all(
+                        source,
+                        ("cloud_dens_floor",
+                         "cloud_dens_floor_scale"),
+                        r"dens = max\(dens - ([\d.]+), "
+                        r"0\.0\) \* ([\d.]+);", text)
+                    check_all(
+                        source,
+                        ("cloud_base_n_freq",
+                         "cloud_base_n_freq"),
+                        rf"base_n = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), 127\.0, p\.z "
+                        r"\* ([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("cloud_base_n_amp",),
+                        r"\(base_n - 0\.50\) \* "
+                        r"([\d.]+)\);", text)
+                    check_all(
+                        source,
+                        ("cloud_dens_cap",
+                         "cloud_dens_cap"),
+                        r"return ([\d.]+) \* tanh\("
+                        r"dens_out / ([\d.]+)\);", text)
+                    check_all(
+                        source,
+                        ("cloud_cheap_tower_amp",
+                         "cloud_cheap_tower_core_amp"),
+                        r"dens = dens \+ cheap_hole \* "
+                        r"\(\(cheap_tower - 0\.50\) \* "
+                        r"([\d.]+) \+ cheap_tower_core "
+                        r"\* ([\d.]+)\) \* smoothstep"
+                        r"\(0\.08, 0\.55, hf\);", text)
+                    check_all(
+                        source,
+                        ("cloud_col_freq",
+                         "cloud_col_freq"),
+                        rf"cloud_col = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), 97\.0, p\.z "
+                        r"\* ([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("cloud_col_amp",),
+                        r"\(cloud_col - 0\.50\) \* "
+                        r"([\d.]+) \* cloud_inner_w\);",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_thin_rise_lo",
+                         "cloud_thin_rise_hi",
+                         "cloud_thin_fall_lo",
+                         "cloud_thin_fall_hi"),
+                        r"thin_w = smoothstep\("
+                        r"([\d.]+), ([\d.]+), dens\) "
+                        r"\* \(1\.0 - smoothstep\("
+                        r"([\d.]+), ([\d.]+), "
+                        r"dens\)\);", text)
+                    check_all(
+                        source,
+                        ("cloud_thin_freq",
+                         "cloud_thin_freq",
+                         "cloud_thin_freq"),
+                        rf"thin_n = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), p\.y \* "
+                        r"([\d.]+), p\.z \* ([\d.]+)\)",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_thin_center",
+                         "cloud_thin_amp"),
+                        r"\(thin_n - ([\d.]+)\) \* "
+                        r"([\d.]+) \* thin_w\);", text)
 
     if drift:
         print("\n".join(drift))
