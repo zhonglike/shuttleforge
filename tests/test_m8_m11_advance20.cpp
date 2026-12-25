@@ -267,7 +267,7 @@ void test_m9_peak_anchor_v17_fallback_held() {
   CHECK(r.base_profile_name == "tight_2p5m");
   CHECK(r.recommendation.profile_name == "default_2m");
   CHECK(r.high_peak);
-  CHECK(r.peak_mean_ratio > 4.81 && r.peak_mean_ratio < 4.83);
+  CHECK((r.peak_mean_ratio > 4.81 && r.peak_mean_ratio < 4.83));
   CHECK(r.peak_mean_ratio_threshold == 3.0);
   CHECK(!r.caller_require_window_guarantee);
   CHECK(r.effective_require_window_guarantee);
@@ -345,7 +345,7 @@ void test_m9_peak_anchor_v17_fallback_held() {
   legacy_in.complexity.frame_pairs = 239;
   const CaptureProfileModeResult legacy =
       resolve_capture_profile_mode(legacy_in);
-  CHECK(legacy.ok() && legacy.profile_name == "tight_2p5m");
+  CHECK((legacy.ok() && legacy.profile_name == "tight_2p5m"));
   CHECK(!legacy.guarantees_window_cap);
   const AutoEncodeVerification legacy_v =
       verify_auto_encode_observation(
@@ -369,8 +369,8 @@ void test_m9_peak_anchor_low_peak_and_edges() {
   CHECK(low.base_profile_name == "tight_2p5m");
   CHECK(low.recommendation.profile_name == "tight_2p5m");
   CHECK(!low.high_peak);
-  CHECK(low.peak_mean_ratio > 1.50 &&
-        low.peak_mean_ratio < 1.52);
+  CHECK((low.peak_mean_ratio > 1.50 &&
+        low.peak_mean_ratio < 1.52));
   CHECK(!low.effective_require_window_guarantee);
   CHECK(!low.peak_forced_guarantee);
   CHECK(!low.peak_fallback_applied);
@@ -383,12 +383,12 @@ void test_m9_peak_anchor_low_peak_and_edges() {
   // burst (strictly above), just past it falls back.
   const VbvPeakAnchoredRecommendation at =
       recommend_vbv_profile_peak_anchored(rec_input(2.0, 6.0));
-  CHECK(at.ok() && !at.high_peak);
+  CHECK((at.ok() && !at.high_peak));
   CHECK(at.recommendation.profile_name == "tight_2p5m");
   const VbvPeakAnchoredRecommendation past =
       recommend_vbv_profile_peak_anchored(
           rec_input(2.0, 6.02));
-  CHECK(past.ok() && past.high_peak);
+  CHECK((past.ok() && past.high_peak));
   CHECK(past.recommendation.profile_name == "default_2m");
   CHECK(past.peak_fallback_applied);
 
@@ -425,7 +425,7 @@ void test_m9_peak_anchor_low_peak_and_edges() {
   // requirement still switches on by name.
   const VbvPeakAnchoredRecommendation low_mean =
       recommend_vbv_profile_peak_anchored(rec_input(1.0, 4.0));
-  CHECK(low_mean.ok() && low_mean.high_peak);
+  CHECK((low_mean.ok() && low_mean.high_peak));
   CHECK(low_mean.recommendation.profile_name == "default_2m");
   CHECK(low_mean.effective_require_window_guarantee);
   CHECK(!low_mean.peak_fallback_applied);
@@ -436,7 +436,7 @@ void test_m9_peak_anchor_low_peak_and_edges() {
   // Flat zero content: ratio defined as 1, default.
   const VbvPeakAnchoredRecommendation flat =
       recommend_vbv_profile_peak_anchored(rec_input(0.0, 0.0));
-  CHECK(flat.ok() && !flat.high_peak);
+  CHECK((flat.ok() && !flat.high_peak));
   CHECK(flat.peak_mean_ratio == 1.0);
   CHECK(flat.recommendation.profile_name == "default_2m");
 
@@ -534,8 +534,8 @@ void test_m10_svg_peak_annotation() {
                         "-18.50ms"));
   CHECK(contains(r.svg, "class=\"peak-point\""));
   CHECK(!contains(r.svg, "<script"));
-  CHECK(r.svg.size() > 9 &&
-        r.svg.compare(r.svg.size() - 7, 7, "</svg>\n") == 0);
+  CHECK((r.svg.size() > 9 &&
+        r.svg.compare(r.svg.size() - 7, 7, "</svg>\n") == 0));
   // Annotation layer is injected before the close,
   // after the base document body.
   CHECK(r.svg.find("id=\"peak-annotation\"") <
@@ -589,14 +589,14 @@ void test_m10_svg_peak_annotation() {
   failed.error = "AV_SERIES_EMPTY";
   const AvOffsetSvgPeakAnnotated f =
       av_offset_series_svg_peak_annotated(failed, cfg);
-  CHECK(!f.ok() && f.svg.empty());
+  CHECK((!f.ok() && f.svg.empty()));
   CHECK(contains(f.error,
                  "AV_OFFSET_SVG_SOURCE_ERROR:AV_SERIES_"
                  "EMPTY"));
   AvOffsetSeriesViz empty;
   const AvOffsetSvgPeakAnnotated em =
       av_offset_series_svg_peak_annotated(empty, cfg);
-  CHECK(!em.ok() && em.svg.empty());
+  CHECK((!em.ok() && em.svg.empty()));
   CHECK(contains(em.error, "AV_OFFSET_SVG_EMPTY"));
 
   // Multi-track document keeps its tracks and gains
@@ -624,7 +624,7 @@ void test_m10_svg_peak_annotation() {
         m.svg.find("id=\"multitrack-legend\""));
   const AvOffsetSvgPeakAnnotated m2 =
       av_offset_series_svg_multitrack_peak_annotated(viz, mt);
-  CHECK(m2.hash == m.hash && m2.svg == m.svg);
+  CHECK((m2.hash == m.hash && m2.svg == m.svg));
 
   // Illegal multi-track shape refuses whole, peak
   // layer never partially emitted.
@@ -633,12 +633,12 @@ void test_m10_svg_peak_annotation() {
   const AvOffsetSvgPeakAnnotated o =
       av_offset_series_svg_multitrack_peak_annotated(viz,
                                                      overlap);
-  CHECK(!o.ok() && o.svg.empty());
+  CHECK((!o.ok() && o.svg.empty()));
   CHECK(contains(o.error, "OVERLAPS_PREVIOUS"));
   const AvOffsetSvgPeakAnnotated bad_label =
       av_offset_series_svg_multitrack_peak_annotated(viz, mt,
                                                      "");
-  CHECK(!bad_label.ok() && bad_label.svg.empty());
+  CHECK((!bad_label.ok() && bad_label.svg.empty()));
   CHECK(contains(bad_label.error,
                  "AV_OFFSET_SVG_PEAK_LABEL_EMPTY"));
 }
@@ -716,14 +716,14 @@ void test_aicl_keyboard_nav() {
 
   // Page steps clamp at the ends, then refuse.
   r = nav.handle_key(AiclNavKey::PageDown);
-  CHECK(r.ok() && !r.clamped);
+  CHECK((r.ok() && !r.clamped));
   CHECK(nav.focused_id() == "script:f");  // a + 5
   CHECK(any_contains(r.events, "KEY_NAV_PAGE_DOWN:script:a"
                                "->script:f:clamped=false"));
   CHECK(nav.handle_key(AiclNavKey::PageDown).ok());
   CHECK(nav.focused_id() == "script:k");  // f + 5
   r = nav.handle_key(AiclNavKey::PageDown);
-  CHECK(r.ok() && r.clamped);
+  CHECK((r.ok() && r.clamped));
   CHECK(nav.focused_id() == "script:l");  // clamped to end
   CHECK(any_contains(r.events, "clamped=true"));
   const std::uint64_t hash_l = nav.state_hash();
@@ -741,7 +741,7 @@ void test_aicl_keyboard_nav() {
   CHECK(nav.handle_key(AiclNavKey::PageUp).ok());
   CHECK(nav.focused_id() == "script:b");  // g - 5
   r = nav.handle_key(AiclNavKey::PageUp);
-  CHECK(r.ok() && r.clamped);
+  CHECK((r.ok() && r.clamped));
   CHECK(nav.focused_id() == "script:a");
   r = nav.handle_key(AiclNavKey::PageUp);
   CHECK(!r.ok());
@@ -778,7 +778,7 @@ void test_aicl_keyboard_nav() {
   AiclWidgetKeyboardNav entry;
   CHECK(entry.reset(rows, "", "", 5).ok());
   r = entry.handle_key(AiclNavKey::ArrowDown);
-  CHECK(r.ok() && entry.focused_id() == "script:a");
+  CHECK((r.ok() && entry.focused_id() == "script:a"));
   CHECK(any_contains(r.events, "KEY_NAV_ENTER:ArrowDown->"
                                "script:a"));
   CHECK(entry.reset(rows, "", "", 5).ok());
@@ -965,14 +965,14 @@ void test_m11_snapshot_sequence() {
   // Prefix renderer: partial flags, full delegation.
   const ImportBatchProgressPrefixText prefix =
       render_import_batch_progress_prefix_text(r, 6, cfg);
-  CHECK(prefix.ok() && prefix.partial);
+  CHECK((prefix.ok() && prefix.partial));
   CHECK(prefix.event_count == 6);
   CHECK(prefix.total_event_count == total_events);
   CHECK(prefix.text == first);
   const ImportBatchProgressPrefixText whole =
       render_import_batch_progress_prefix_text(r, total_events,
                                               cfg);
-  CHECK(whole.ok() && !whole.partial);
+  CHECK((whole.ok() && !whole.partial));
   CHECK(whole.text == full.text);
   CHECK(whole.hash == full.hash);
 
@@ -1021,7 +1021,7 @@ void test_m11_snapshot_refusals() {
   bad_width.width = 63;
   const ImportBatchProgressPrefixText width_refused =
       render_import_batch_progress_prefix_text(r, 6, bad_width);
-  CHECK(!width_refused.ok() && width_refused.text.empty());
+  CHECK((!width_refused.ok() && width_refused.text.empty()));
   CHECK(contains(width_refused.error,
                  "IMPORT_BATCH_TEXT_WIDTH_INVALID:63"));
 
@@ -1029,7 +1029,7 @@ void test_m11_snapshot_refusals() {
   formal.formal_assets_present = 2;
   const ImportBatchProgressPrefixText formal_refused =
       render_import_batch_progress_prefix_text(formal, 6, cfg);
-  CHECK(!formal_refused.ok() && formal_refused.text.empty());
+  CHECK((!formal_refused.ok() && formal_refused.text.empty()));
   CHECK(contains(formal_refused.error,
                  "IMPORT_BATCH_TEXT_FORMAL_ASSETS_"
                  "PRESENT:2:expected=0"));
@@ -1055,7 +1055,7 @@ void test_m11_snapshot_refusals() {
   // stream still renders (console mid-run shape).
   const ImportBatchProgressPrefixText partial =
       render_import_batch_progress_prefix_text(invalid, 6, cfg);
-  CHECK(partial.ok() && partial.partial);
+  CHECK((partial.ok() && partial.partial));
   CHECK(contains(partial.text, "PARTIAL events=6/"));
 
   // Hand-built prefix shape violations refuse by name.
@@ -1080,7 +1080,7 @@ void test_m11_snapshot_refusals() {
   hand.formal_assets_present = 0;
   const ImportBatchProgressPrefixText seq_refused =
       render_import_batch_progress_prefix_text(hand, 2, cfg);
-  CHECK(!seq_refused.ok() && seq_refused.text.empty());
+  CHECK((!seq_refused.ok() && seq_refused.text.empty()));
   CHECK(contains(seq_refused.error,
                  "IMPORT_BATCH_PREFIX_EVENT_INVALID:1:"
                  "SEQUENCE_NOT_RISING"));
@@ -1102,7 +1102,7 @@ void test_m11_snapshot_refusals() {
   const ImportBatchProgressSnapshotSequence empty_seq =
       render_import_batch_progress_snapshot_sequence(
           ImportBatchProgressReport{}, cfg);
-  CHECK(!empty_seq.ok() && empty_seq.snapshots.empty());
+  CHECK((!empty_seq.ok() && empty_seq.snapshots.empty()));
   CHECK(contains(empty_seq.error,
                  "IMPORT_BATCH_TEXT_NO_EVENTS"));
   CHECK(contains(
