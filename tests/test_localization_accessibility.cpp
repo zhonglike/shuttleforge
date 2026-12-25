@@ -63,7 +63,7 @@ TEST_CASE("plural rules zh single form, en one/other", "[l10n]") {
 TEST_CASE("format placeholders validated", "[l10n]") {
   auto [ok, e1] = StringTable::format("Wood: {0} / {1}", {"3", "10"});
   REQUIRE(e1 == L10nError::None);
-  REQUIRE(ok.has_value() && *ok == "Wood: 3 / 10");
+  REQUIRE((ok.has_value() && *ok == "Wood: 3 / 10"));
   auto [few, e2] = StringTable::format("{0} {1}", {"only"});
   REQUIRE(e2 == L10nError::PlaceholderMismatch);
   REQUIRE(!few.has_value());
@@ -152,5 +152,5 @@ TEST_CASE("colorblind matrices identity blend rows sum to one", "[a11y]") {
     }
   }
   auto half = colorblind_matrix(ColorblindMode::Deuteranopia, 0.5f);
-  REQUIRE(half[0] > 0.625f && half[0] < 1.0f);
+  REQUIRE((half[0] > 0.625f && half[0] < 1.0f));
 }
