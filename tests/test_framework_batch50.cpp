@@ -20,6 +20,8 @@
 #include <malloc.h>
 #include <sys/resource.h>
 #include <time.h>
+#else
+#include "alloc_probe.h"
 #endif
 
 #include "weftforge/framework/arpg.h"
@@ -1047,16 +1049,30 @@ TEST_CASE("b50 p0 allocation measurement design only",
   for (int i = 0; i < 200; ++i) {
 #if defined(__linux__)
     const long before = static_cast<long>(mallinfo2().uordblks);
+#else
+    // No mallinfo2 off Linux: measure the same snapshot
+    // allocation with the counting-allocator probe instead.
+    // (Previously deltas stayed empty off Linux and the
+    // median/front/back reads below dereferenced an empty
+    // vector -- the Windows-host unit 0xC0000005 crash inside
+    // this case, 2026-12-26.)
+    allocprobe::window_begin();
 #endif
     auto snap = obs->snapshot(memory, cook, regions, {});
     REQUIRE(snap.ok());
 #if defined(__linux__)
     const long after = static_cast<long>(mallinfo2().uordblks);
     deltas.push_back(after - before);
+#else
+    deltas.push_back(static_cast<long>(
+        allocprobe::g_live.load(std::memory_order_relaxed) -
+        allocprobe::g_baseline.load(std::memory_order_relaxed)));
+    allocprobe::window_end();
 #endif
     REQUIRE(snap.value().window_records.size() ==
             kObservatoryRingCapacity);
   }
+  REQUIRE(!deltas.empty());
   std::sort(deltas.begin(), deltas.end());
   const long median_delta = deltas[deltas.size() / 2];
   std::printf(
