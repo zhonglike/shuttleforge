@@ -37,6 +37,50 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v33, checks the v33 look (thirty-seventh
+cut M8 part, preview v35: cloud-plate pale hole --
+thin-sheet hole_band=smoothstep(cloud_hole_band_
+rise_lo -0.30,rise_hi 0.05,dens)*(1-smoothstep(
+fall_lo 0.30,fall_hi 0.75,dens)), dens += hole_band*
+cloud_hole_amp 1.30*(hole_n-cloud_hole_center 0.42)*
+(cloud_hole_hf_floor 0.35+cloud_hole_hf_amp 0.65*hf),
+hole_n=fbm(p*cloud_hole_freq 0.045,seed 61) noise-
+centred fill/breakup (positive-only fill brightened
+the lens, t1 frac lum>190 9.5->16.5%), cheap-density
+shadow fill dens_raw=(shape-thr)*8, cheap_hole=
+smoothstep(cloud_cheap_hole_rise_lo -0.30,rise_hi
+-0.05,dens_raw)*(1-smoothstep(fall_lo 0.05,fall_hi
+0.30,dens_raw)), dens += cheap_hole*cloud_cheap_
+hole_amp 0.17*(cloud_cheap_hole_hf_floor 0.15+
+cloud_cheap_hole_hf_amp 0.85*hf) (t2 amp 0.85 wide:
+dark<90 87.06 central dark 17.67 FAIL, t3 amp 0.30
+dark<90 43.53 -- narrow/weak/hf-gated only); UL pale
+18.01->16.60%, bright>185 15.76->14.65%, cloud-top
+cream 8.29->7.58% dark<90 24.48->22.73%, lens shape
+still visible; cumulus-tower contrast/flank erosion
+-- cloud_tower_amp 0.90->1.05, core 0.58/0.76->
+0.60/0.74, lift 0.65->0.76, NEW gap carve dens -=
+(1-tower_core)*cloud_tower_gap_amp 0.42*smoothstep(
+0.08,0.55,hf)*smoothstep(cloud_tower_gap_dens_lo
+0.10,dens_hi 0.60,dens), NEW flank erosion dens -=
+4*core*(1-core)*max(flank_n-cloud_tower_flank_
+center 0.42,0)*cloud_tower_flank_amp 1.20*
+smoothstep(0.08,0.55,hf), flank_n=fbm(p*cloud_
+tower_flank_freq 0.017,seed 71), cloud_vert_grad_hi
+0.74->0.71 (t8/t9 tower freq 0.0038/0.0028 dark<90
+27.37/29.62 rejected); gradient 2.850->2.990 but
+detrended column-mean std 3.68->3.50, towers still
+not readable from below; horizon peach line --
+sky_horizon (0.88,0.42,0.27)->(0.79,0.43,0.32),
+sky_haze_add_strength 0.14->0.09, sky_band_desat_
+amp 0.085->0.14; row-mean R-B max |dy| 25.87->
+13.17, horizon band cream 28.50->15.10%, cream
+8.94->7.02, lavender 0.00->0.08 disclosed, central
+dark 14.70->14.79 margin 0.21; pre-v33 defaults
+below name older drift by value, hole/cheap/gap/
+flank amps and band edges 0 held) in BOTH sources
+against docs/reports/m8-m11-advance37-20261226/
+m8_sunset_preset_v33.json.
 With --preset-v32, checks the v32 look (thirty-sixth
 cut M8 part, preview v34: nearshore mirror geometry
 -- NEW ridge domain warp ridge_p=p.xz+vec2(fbm(p*
@@ -843,7 +887,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 32 if "--preset-v32" in sys.argv else \
+    look_ver = 33 if "--preset-v33" in sys.argv else \
+        32 if "--preset-v32" in sys.argv else \
         31 if "--preset-v31" in sys.argv else \
         30 if "--preset-v30" in sys.argv else \
         29 if "--preset-v29" in sys.argv else \
@@ -876,7 +921,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -1288,6 +1333,32 @@ def main():
                        ("cloud_top_ero_hf_lo", 0.0),
                        ("cloud_top_ero_hf_hi", 0.0),
                        ("cloud_top_ero_core_keep", 0.0),
+                       # pre-v33: no hole fill/breakup,
+                       # no cheap shadow fill, no tower
+                       # gap carve / flank erosion (amps
+                       # and band edges 0 held)
+                       ("cloud_hole_band_rise_lo", 0.0),
+                       ("cloud_hole_band_rise_hi", 0.0),
+                       ("cloud_hole_band_fall_lo", 0.0),
+                       ("cloud_hole_band_fall_hi", 0.0),
+                       ("cloud_hole_freq", 0.0),
+                       ("cloud_hole_amp", 0.0),
+                       ("cloud_hole_center", 0.0),
+                       ("cloud_hole_hf_floor", 0.0),
+                       ("cloud_hole_hf_amp", 0.0),
+                       ("cloud_cheap_hole_rise_lo", 0.0),
+                       ("cloud_cheap_hole_rise_hi", 0.0),
+                       ("cloud_cheap_hole_fall_lo", 0.0),
+                       ("cloud_cheap_hole_fall_hi", 0.0),
+                       ("cloud_cheap_hole_amp", 0.0),
+                       ("cloud_cheap_hole_hf_floor", 0.0),
+                       ("cloud_cheap_hole_hf_amp", 0.0),
+                       ("cloud_tower_gap_amp", 0.0),
+                       ("cloud_tower_gap_dens_lo", 0.0),
+                       ("cloud_tower_gap_dens_hi", 0.0),
+                       ("cloud_tower_flank_freq", 0.0),
+                       ("cloud_tower_flank_center", 0.0),
+                       ("cloud_tower_flank_amp", 0.0),
                        ("cloud_vert_lo", 0.0),
                        ("sand_ripple_env_freq_x", 0.0),
                        ("sand_ripple_env_freq_z", 0.0),
@@ -2901,6 +2972,87 @@ def main():
                         r"([\d.]+), hf\) \* \(1\.0 - "
                         r"([\d.]+) \* tower_core\);",
                         text)
+                    # v33 hole fill/breakup + cheap
+                    # shadow fill + tower gap/flank
+                    # (defaults above name pre-v33
+                    # drift by value)
+                    check_all(
+                        source,
+                        ("cloud_hole_band_rise_lo",
+                         "cloud_hole_band_rise_hi",
+                         "cloud_hole_band_fall_lo",
+                         "cloud_hole_band_fall_hi"),
+                        r"hole_band = smoothstep\("
+                        r"(-?[\d.]+), (-?[\d.]+), dens\) "
+                        r"\* \(1\.0 - smoothstep\("
+                        r"(-?[\d.]+), (-?[\d.]+), "
+                        r"dens\)\);", text)
+                    check_all(
+                        source,
+                        ("cloud_hole_freq",
+                         "cloud_hole_freq",
+                         "cloud_hole_freq"),
+                        rf"hole_n = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), p\.y \* "
+                        r"([\d.]+), p\.z \* ([\d.]+)\)",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_hole_amp",
+                         "cloud_hole_center",
+                         "cloud_hole_hf_floor",
+                         "cloud_hole_hf_amp"),
+                        r"dens = dens \+ hole_band \* "
+                        r"([\d.]+) \* \(hole_n - "
+                        r"([\d.]+)\) \* \(([\d.]+) \+ "
+                        r"([\d.]+) \* hf\);", text)
+                    check_all(
+                        source,
+                        ("cloud_cheap_hole_rise_lo",
+                         "cloud_cheap_hole_rise_hi",
+                         "cloud_cheap_hole_fall_lo",
+                         "cloud_cheap_hole_fall_hi"),
+                        r"cheap_hole = smoothstep\("
+                        r"(-?[\d.]+), (-?[\d.]+), "
+                        r"dens_raw\) \* \(1\.0 - "
+                        r"smoothstep\((-?[\d.]+), "
+                        r"(-?[\d.]+), dens_raw\)\);",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_cheap_hole_amp",
+                         "cloud_cheap_hole_hf_floor",
+                         "cloud_cheap_hole_hf_amp"),
+                        r"dens = dens \+ cheap_hole \* "
+                        r"([\d.]+) \* \(([\d.]+) \+ "
+                        r"([\d.]+) \* hf\);", text)
+                    check_all(
+                        source,
+                        ("cloud_tower_gap_amp",
+                         "cloud_tower_gap_dens_lo",
+                         "cloud_tower_gap_dens_hi"),
+                        r"dens = dens - \(1\.0 - "
+                        r"tower_core\) \* ([\d.]+) \* "
+                        r"smoothstep\(0\.08, 0\.55, hf\) "
+                        r"\* smoothstep\(([\d.]+), "
+                        r"([\d.]+), dens\);", text)
+                    check_all(
+                        source,
+                        ("cloud_tower_flank_freq",
+                         "cloud_tower_flank_freq",
+                         "cloud_tower_flank_freq"),
+                        rf"flank_n = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), p\.y \* "
+                        r"([\d.]+), p\.z \* ([\d.]+)\)",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_tower_flank_center",
+                         "cloud_tower_flank_amp"),
+                        r"dens = dens - tower_flank \* "
+                        r"max\(flank_n - ([\d.]+), 0\.0\) "
+                        r"\* ([\d.]+) \* smoothstep\("
+                        r"0\.08, 0\.55, hf\);", text)
 
     if drift:
         print("\n".join(drift))
