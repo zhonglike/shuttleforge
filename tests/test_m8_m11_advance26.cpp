@@ -150,7 +150,7 @@ void test_m9_fresh_full_and_reduced() {
   CHECK(v.fresh_per_frame_rerender);
   CHECK(!v.derived_frames);
   CHECK(!v.guarantees_window_cap);
-  CHECK(v.camera.ok() && v.camera.held);
+  CHECK((v.camera.ok() && v.camera.held));
   CHECK(!v.camera.guarantees_window_cap);
   CHECK(v.legacy_failure_window_bps == 3'031'632);
   CHECK(!v.legacy_held);
@@ -181,7 +181,7 @@ void test_m9_fresh_full_and_reduced() {
   const VbvCameraFreshRerenderSpotCheck v2 =
       verify_vbv_regression_camera_fresh_rerender_spotcheck(
           fresh_input());
-  CHECK(v2.ok() && v2.hash == v.hash && v2.lines == v.lines);
+  CHECK((v2.ok() && v2.hash == v.hash && v2.lines == v.lines));
 
   // Over-cap window: held=false verdict with lines,
   // guarantee flag and legacy red untouched.
@@ -224,7 +224,7 @@ void test_m9_fresh_full_and_reduced() {
   const VbvCameraFreshRerenderSpotCheck r_over =
       verify_vbv_regression_camera_fresh_rerender_spotcheck(
           reduced);
-  CHECK(r_over.ok() && !r_over.held);
+  CHECK((r_over.ok() && !r_over.held));
   CHECK(any_contains(r_over.lines, "MEASURED_OVER_CAP"));
 }
 
@@ -433,7 +433,7 @@ void test_m10_localization_sequence() {
   const AvOffsetSvgBatchTamperLocalizationSequence again =
       run_av_offset_svg_batch_tamper_localization_sequence(
           make_batch_items(), tmp.dir, cfg);
-  CHECK(!again.ok() && again.lines.empty());
+  CHECK((!again.ok() && again.lines.empty()));
   CHECK(contains(again.error, "EXPORT_REFUSED"));
   CHECK(contains(again.error, "TARGET_EXISTS"));
   CHECK(verify_av_offset_svg_batch(tmp.dir).ok());
@@ -449,7 +449,7 @@ void test_m10_localization_refusals() {
       run_av_offset_svg_batch_tamper_localization_sequence(
           {make_item("drift_plus300", 300.0, "peak-plus300")},
           single.dir, cfg);
-  CHECK(!one.ok() && one.lines.empty());
+  CHECK((!one.ok() && one.lines.empty()));
   CHECK(contains(one.error,
                  "MULTI_DOCUMENT_REQUIRED:documents=1"));
   CHECK(single.file_count() == 0);
@@ -461,7 +461,7 @@ void test_m10_localization_refusals() {
   const AvOffsetSvgBatchTamperLocalizationSequence seq =
       run_av_offset_svg_batch_tamper_localization_sequence(
           make_batch_items(), tmp.dir, cfg);
-  CHECK(!seq.ok() && seq.lines.empty());
+  CHECK((!seq.ok() && seq.lines.empty()));
   CHECK(contains(seq.error, "TAMPER_ID_UNKNOWN:drift_nope"));
   CHECK(contains(seq.error,
                  "known=drift_plus300,drift_minus200,"
@@ -646,8 +646,8 @@ void test_aicl_enter_poll_sequence() {
   CHECK(any_contains(seq.lines, "a3_online_authorized=false"));
   const AiclPanelEnterPollSnapshotSequence again =
       verify_aicl_panel_enter_poll_snapshot_sequence(steps);
-  CHECK(again.ok() && again.hash == seq.hash &&
-        again.lines == seq.lines);
+  CHECK((again.ok() && again.hash == seq.hash &&
+        again.lines == seq.lines));
 }
 
 void test_aicl_enter_poll_sequence_refusals() {
@@ -864,8 +864,8 @@ void test_m11_three_section_report() {
   const ImportBatchVerdictProgressDeterminismReport again =
       render_import_batch_verdict_progress_determinism_report(
           {serial, serial}, {1, 4});
-  CHECK(again.ok() && again.hash == report.hash &&
-        again.text == report.text);
+  CHECK((again.ok() && again.hash == report.hash &&
+        again.text == report.text));
 
   // Partial progress checkpoint, labelled partial in
   // the progress section; determinism unaffected.
@@ -922,7 +922,7 @@ void test_m11_three_section_report_refusals() {
   const ImportBatchVerdictProgressDeterminismReport formal_r =
       render_import_batch_verdict_progress_determinism_report(
           {serial, formal}, {1, 4});
-  CHECK(!formal_r.ok() && formal_r.text.empty());
+  CHECK((!formal_r.ok() && formal_r.text.empty()));
   CHECK(formal_r.lines.empty());
   CHECK(contains(formal_r.error, "MERGED_REFUSED"));
   CHECK(contains(formal_r.error, "FORMAL_ASSETS_PRESENT"));
@@ -938,7 +938,7 @@ void test_m11_three_section_report_refusals() {
   const ImportBatchVerdictProgressDeterminismReport f1 =
       render_import_batch_verdict_progress_determinism_report(
           forged, {1, 4});
-  CHECK(!f1.ok() && f1.text.empty());
+  CHECK((!f1.ok() && f1.text.empty()));
   CHECK(contains(f1.error, "CONSOLE_REFUSED"));
   CHECK(contains(f1.error,
                  "FORMAL_ASSETS_PRESENT:merged=1:expected=0"));
@@ -955,13 +955,13 @@ void test_m11_three_section_report_refusals() {
   const ImportBatchVerdictProgressDeterminismReport f3 =
       render_import_batch_verdict_progress_determinism_report(
           forged, {1, 4});
-  CHECK(!f3.ok() && f3.text.empty());
+  CHECK((!f3.ok() && f3.text.empty()));
   CHECK(contains(f3.error, "FORMAL_ASSETS_PRESENT"));
   // Worker shape disagreement refuses by name.
   const ImportBatchVerdictProgressDeterminismReport shape_r =
       render_import_batch_verdict_progress_determinism_report(
           merged, {1});
-  CHECK(!shape_r.ok() && shape_r.text.empty());
+  CHECK((!shape_r.ok() && shape_r.text.empty()));
   CHECK(contains(shape_r.error, "WORKER_SHAPE_MISMATCH"));
   const ImportBatchVerdictProgressDeterminismReport shape2 =
       render_import_batch_verdict_progress_determinism_report(
@@ -974,7 +974,7 @@ void test_m11_three_section_report_refusals() {
   const ImportBatchVerdictProgressDeterminismReport width_r =
       render_import_batch_verdict_progress_determinism_report(
           merged, {1, 4}, cfg);
-  CHECK(!width_r.ok() && width_r.text.empty());
+  CHECK((!width_r.ok() && width_r.text.empty()));
   CHECK(contains(width_r.error, "WIDTH_MISMATCH"));
   cfg.width = 63;
   CHECK(contains(
