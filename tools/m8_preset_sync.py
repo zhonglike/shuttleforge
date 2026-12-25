@@ -37,6 +37,38 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v22, checks the v22 look (twenty-sixth
+cut, preview v24: sun sticker-outline governance --
+rim feather hue bridge sun_disc_col=mix(col*
+sun_rim_feather_gain 0.88, sun_disc_col, 1-
+sun_rim_feather_strength 0.45*(1-pow(sun_mu,
+sun_rim_feather_exp 0.35))) so the rim colour
+converges to the aureole colour, disc feather
+widened sun_disc_edge_lo 0.99992->0.99988, limb
+sun_limb_lift 0.24->0.28 / sun_limb_floor
+0.62->0.66, edge colour sun_disc_edge_color
+(0.95,0.135,0.030), disc glow strength/exp
+0.42/2.2->0.38/1.9, aureole glow inner/core
+0.44/0.85->0.38/0.66, sun_fwd_strength
+0.0065->0.0060; horizon cream sky band --
+segmented gradient sky_horizon -> rose-grey
+stratum sky_horizon_band_color (0.53,0.36,0.32)
+by smoothstep(0,sky_horizon_band_hi 0.016,h),
+plateau, -> sky_mid by smoothstep(
+sky_horizon_band_lo 0.055,sky_horizon_band_mid_hi
+0.10,h) completing below the top third, sky_zenith
+warmed (0.165,0.18,0.298) as lavender guard,
+horizon haze add sky_haze_add_strength 0.30->0.26;
+slate reflection de-grey, B-preserving --
+face_sky=mix(vec3(face_lum),face_sky,
+sea_face_chroma 1.12), sea_face_sky_horizon
+(0.54,0.36,0.335) (R up G down B held),
+sea_face_sky_zenith (0.305,0.335,0.39),
+sea_refl_desat_far 0.42->0.40, sea_refl_rb_cap
+0.44->0.40; pre-v22 defaults below name older
+drift by value) in BOTH sources against
+docs/reports/m8-m11-advance26-20261226/
+m8_sunset_preset_v22.json.
 With --preset-v21, checks the v21 look (twenty-fifth
 cut, preview v23: flat orange coin sun governance --
 disc-internal glow gradient sun_disc_col +=
@@ -474,7 +506,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 21 if "--preset-v21" in sys.argv else \
+    look_ver = 22 if "--preset-v22" in sys.argv else \
+        21 if "--preset-v21" in sys.argv else \
         20 if "--preset-v20" in sys.argv else \
         19 if "--preset-v19" in sys.argv else \
         18 if "--preset-v18" in sys.argv else \
@@ -496,7 +529,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -734,6 +767,21 @@ def main():
                        ("sun_disc_vgrad_strength", 0.0),
                        ("sea_face_fres_exp", 1.0),
                        ("sea_face_fres_grad_mix", 0.0),
+                       # pre-v22: no horizon band stratum
+                       # (band=old sky_mid, horizon->mid
+                       # direct ss(0,0.060)), stock haze
+                       # add, no rim feather (strength 0),
+                       # no face chroma expansion (1.0)
+                       ("sky_horizon_band_color",
+                        (0.50, 0.35, 0.31)),
+                       ("sky_horizon_band_hi", 0.060),
+                       ("sky_horizon_band_lo", 0.0),
+                       ("sky_horizon_band_mid_hi", 0.060),
+                       ("sky_haze_add_strength", 0.30),
+                       ("sun_rim_feather_gain", 1.0),
+                       ("sun_rim_feather_strength", 0.0),
+                       ("sun_rim_feather_exp", 1.0),
+                       ("sea_face_chroma", 1.0),
                        ("sea_deep_color", (0.006, 0.045, 0.075)),
                        ("sea_sss_color", (0.01, 0.11, 0.10)),
                        ("aces_shoulder_coeff", 2.43),
@@ -1503,6 +1551,22 @@ def main():
                 r"\(1\.0 - ([\d.]+)\) \+ "
                 r"\(1\.0 - face_fcurve\) \* "
                 r"([\d.]+), 0\.0, 1\.0\);", text)
+            # v22 rim feather hue bridge / face chroma
+            # expansion (defaults above name pre-v22
+            # drift by value)
+            check_all(
+                source,
+                ("sun_rim_feather_gain",
+                 "sun_rim_feather_strength",
+                 "sun_rim_feather_exp"),
+                r"sun_disc_col = mix\(col \* ([\d.]+), "
+                r"sun_disc_col, 1\.0 - ([\d.]+) \* "
+                r"\(1\.0 - pow\(sun_mu, ([\d.]+)\)\)\);",
+                text)
+            check_all(
+                source, ("sea_face_chroma",),
+                rf"face_sky = mix\({vec}\(face_lum\), "
+                r"face_sky, ([\d.]+)\);", text)
             if look_ver >= 3:
                 check_all(
                     source,
@@ -1644,23 +1708,51 @@ def main():
                         r"exposure = ([\d.]+) \* \(1\.0 \+",
                         text)
                 if look_ver >= 4:
+                    # v22 segmented horizon gradient:
+                    # horizon -> band stratum -> mid ->
+                    # zenith (defaults above name
+                    # pre-v22 drift by value)
                     check_vec3(
                         source, "sky_horizon",
                         rf"col = mix\({vec}\(([\d.]+), ([\d.]+), "
                         rf"([\d.]+)\), {vec}\([\d.]+, [\d.]+, "
-                        r"[\d.]+\),\s*smoothstep\(0\.0, 0\.060",
-                        text)
+                        r"[\d.]+\),\s*smoothstep\(0\.0, "
+                        r"[\d.]+, h\)", text)
                     check_vec3(
-                        source, "sky_mid",
+                        source, "sky_horizon_band_color",
                         rf"col = mix\({vec}\([\d.]+, [\d.]+, "
                         rf"[\d.]+\), {vec}\(([\d.]+), ([\d.]+), "
-                        r"([\d.]+)\),\s*smoothstep\(0\.0, 0\.060",
+                        r"([\d.]+)\),\s*smoothstep\(0\.0, "
+                        r"[\d.]+, h\)", text)
+                    check_all(
+                        source, ("sky_horizon_band_hi",),
+                        r"smoothstep\(0\.0, ([\d.]+), h\)\);\s*"
+                        r"col = mix\(col,", text)
+                    check_vec3(
+                        source, "sky_mid",
+                        rf"col = mix\(col, {vec}\(([\d.]+), "
+                        rf"([\d.]+), ([\d.]+)\), "
+                        rf"smoothstep\([\d.]+, [\d.]+, h\)\);\s*"
+                        rf"col = mix\(col, {vec}\(", text)
+                    check_all(
+                        source,
+                        ("sky_horizon_band_lo",
+                         "sky_horizon_band_mid_hi"),
+                        rf"smoothstep\(([\d.]+), ([\d.]+), "
+                        rf"h\)\);\s*col = mix\(col, {vec}\("
+                        r"[\d.]+, [\d.]+, [\d.]+\), "
+                        r"smoothstep\(0\.07, 0\.38, h\)\);",
                         text)
                     check_vec3(
                         source, "sky_zenith",
                         rf"col = mix\(col, {vec}\(([\d.]+), "
                         rf"([\d.]+), ([\d.]+)\), "
-                        r"smoothstep\(0\.07, 0\.38", text)
+                        r"smoothstep\(0\.07, 0\.38, h\)\);\s*"
+                        r"float haze_var", text)
+                    check_lit(
+                        source, "sky_haze_add_strength",
+                        r"pow\(1\.0 - h, 10\.0\) \* "
+                        r"([\d.]+);", text)
                     check_vec3(
                         source, "cirrus_shadow",
                         rf"lit = mix\({vec}\(([\d.]+), ([\d.]+), "
