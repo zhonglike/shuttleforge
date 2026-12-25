@@ -37,6 +37,48 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v32, checks the v32 look (thirty-sixth
+cut M8 part, preview v34: nearshore mirror geometry
+-- NEW ridge domain warp ridge_p=p.xz+vec2(fbm(p*
+sea_ridge_warp_freq 0.13,seed 83)-0.5,fbm(0.13,
+seed 89)-0.5)*sea_ridge_warp_amp_m 2.0*sea_near_w
+feeds slope-detail taps only (low-freq slope layer
+unwarped: t3 both-layer warp dark<110 15.65 FAIL),
+detail_freq *= mix(1,sea_near_detail_freq_mult
+1.18,sea_near_w), slope_amp *= mix(1,
+sea_near_slope_amp_scale 0.82,sea_near_w);
+flat-bright blocks 0.56->0.33%, teal 0.10/0.06->
+0.03/0.01, nearshore grad_dx 8.513->9.042,
+bright>=230 5.647->5.704% slightly worse, dark
+14.56->14.70; cloud cumulus-tower prototype --
+NEW tower_core=smoothstep(cloud_tower_core_lo
+0.58,cloud_tower_core_hi 0.76,tower), dens +=
+tower_core*cloud_tower_lift_amp 0.65*smoothstep(
+cloud_tower_hf_lo 0.08,cloud_tower_hf_hi 0.55,hf),
+density vertical gradient dens *= mix(
+cloud_vert_grad_lo 0.88,cloud_vert_grad_hi 0.74,
+hf), tower-top erosion dens -= max(top_ero-
+cloud_top_ero_center 0.40,0)*cloud_top_ero_amp
+1.40*smoothstep(cloud_top_ero_hf_lo 0.45,
+cloud_top_ero_hf_hi 0.85,hf)*(1-
+cloud_top_ero_core_keep 0.65*tower_core),
+top_ero=fbm(p*cloud_top_ero_freq 0.009,seed 41);
+rows0-179 dark<90 35.59->24.48%, mean lum
+118.27->125.04, gradient 2.584->2.850, cream
+rows0-179 7.74->8.29% worse disclosed, slab
+still a dark plate right / pale lens left, no
+readable cumulus towers; horizon thin bright
+orange line softened -- sky_horizon (1.10,0.415,
+0.205)->(0.88,0.42,0.27), sky_horizon_band_hi
+0.011->0.014, sky_haze_add_strength 0.24->0.14,
+sky_band_desat_rise 0.008->0.004; off-sun row-
+mean R-B max |dy| rows455-514 45.20->25.87,
+horizon band cream 41.21->28.50%, total cream
+9.89->8.94; pre-v32 defaults below name older
+drift by value, warp/lift/erosion 0 and freq
+mult/amp scale/vert grad 1.0 neutral held) in
+BOTH sources against docs/reports/
+m8-m11-advance36-20261226/m8_sunset_preset_v32.json.
 With --preset-v31, checks the v31 look (thirty-fifth
 cut M8 part, preview v33: nearshore white mirror
 patches -- specular energy normalization: NEW rough
@@ -801,7 +843,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 31 if "--preset-v31" in sys.argv else \
+    look_ver = 32 if "--preset-v32" in sys.argv else \
+        31 if "--preset-v31" in sys.argv else \
         30 if "--preset-v30" in sys.argv else \
         29 if "--preset-v29" in sys.argv else \
         28 if "--preset-v28" in sys.argv else \
@@ -833,7 +876,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -1225,6 +1268,26 @@ def main():
                        ("sea_spec_wide_norm_exp", 0.0),
                        ("cloud_base_cool_amp", 0.0),
                        ("cloud_base_cool_tint", [1.0, 1.0, 1.0]),
+                       # pre-v32: no ridge warp (freq/amp
+                       # 0, mult/scale 1.0 neutral), no
+                       # tower core/lift/top erosion
+                       # (0 held), no density vertical
+                       # gradient (1.0/1.0 neutral held)
+                       ("sea_ridge_warp_freq", 0.0),
+                       ("sea_ridge_warp_amp_m", 0.0),
+                       ("sea_near_detail_freq_mult", 1.0),
+                       ("sea_near_slope_amp_scale", 1.0),
+                       ("cloud_tower_core_lo", 0.0),
+                       ("cloud_tower_core_hi", 0.0),
+                       ("cloud_tower_lift_amp", 0.0),
+                       ("cloud_vert_grad_lo", 1.0),
+                       ("cloud_vert_grad_hi", 1.0),
+                       ("cloud_top_ero_freq", 0.0),
+                       ("cloud_top_ero_center", 0.0),
+                       ("cloud_top_ero_amp", 0.0),
+                       ("cloud_top_ero_hf_lo", 0.0),
+                       ("cloud_top_ero_hf_hi", 0.0),
+                       ("cloud_top_ero_core_keep", 0.0),
                        ("cloud_vert_lo", 0.0),
                        ("sand_ripple_env_freq_x", 0.0),
                        ("sand_ripple_env_freq_z", 0.0),
@@ -2205,7 +2268,7 @@ def main():
                     ("cloud_erosion_freq",
                      "cloud_erosion_freq_y",
                      "cloud_erosion_freq"),
-                    rf"ero = fbm\({vec}\(p\.x \* ([\d.]+), "
+                    rf"(?<![A-Za-z_])ero = fbm\({vec}\(p\.x \* ([\d.]+), "
                     r"p\.y \* ([\d.]+), p\.z \* ([\d.]+)\)",
                     text)
                 check_all(
@@ -2757,6 +2820,87 @@ def main():
                         source, ("cloud_base_cool_amp",),
                         r"([\d.]+) \* \(1\.0 - "
                         r"cloud_vert_w\)\);", text)
+                    # v32 ridge warp / tower core /
+                    # vertical gradient / top erosion
+                    # (defaults above name pre-v32
+                    # drift by value)
+                    check_all(
+                        source,
+                        ("sea_ridge_warp_freq",
+                         "sea_ridge_warp_freq"),
+                        rf"ridge_warp_x = fbm\({vec}\("
+                        r"p\.x \* ([\d.]+), 83\.0, "
+                        r"p\.z \* ([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("sea_ridge_warp_freq",
+                         "sea_ridge_warp_freq"),
+                        rf"ridge_warp_z = fbm\({vec}\("
+                        r"p\.x \* ([\d.]+), 89\.0, "
+                        r"p\.z \* ([\d.]+)\)", text)
+                    check_all(
+                        source, ("sea_ridge_warp_amp_m",),
+                        r"ridge_p = p\.xz \+ "
+                        r"(?:vec2|float2)\(ridge_warp_x "
+                        r"- 0\.5, ridge_warp_z - 0\.5\) "
+                        r"\* ([\d.]+) \* sea_near_w;",
+                        text)
+                    check_all(
+                        source,
+                        ("sea_near_detail_freq_mult",),
+                        r"detail_freq = detail_freq \* "
+                        r"mix\(1\.0, ([\d.]+), "
+                        r"sea_near_w\);", text)
+                    check_all(
+                        source,
+                        ("sea_near_slope_amp_scale",),
+                        r"slope_amp = slope_amp \* "
+                        r"mix\(1\.0, ([\d.]+), "
+                        r"sea_near_w\);", text)
+                    check_all(
+                        source,
+                        ("cloud_tower_core_lo",
+                         "cloud_tower_core_hi"),
+                        r"tower_core = smoothstep\("
+                        r"([\d.]+), ([\d.]+), tower\);",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_tower_lift_amp",
+                         "cloud_tower_hf_lo",
+                         "cloud_tower_hf_hi"),
+                        r"dens = dens \+ tower_core \* "
+                        r"([\d.]+) \* smoothstep\("
+                        r"([\d.]+), ([\d.]+), hf\);",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_vert_grad_lo",
+                         "cloud_vert_grad_hi"),
+                        r"dens = dens \* mix\(([\d.]+), "
+                        r"([\d.]+), hf\);", text)
+                    check_all(
+                        source,
+                        ("cloud_top_ero_freq",
+                         "cloud_top_ero_freq",
+                         "cloud_top_ero_freq"),
+                        rf"top_ero = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), p\.y \* "
+                        r"([\d.]+), p\.z \* ([\d.]+)\)",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_top_ero_center",
+                         "cloud_top_ero_amp",
+                         "cloud_top_ero_hf_lo",
+                         "cloud_top_ero_hf_hi",
+                         "cloud_top_ero_core_keep"),
+                        r"dens = dens - max\(top_ero - "
+                        r"([\d.]+), 0\.0\) \* ([\d.]+) "
+                        r"\* smoothstep\(([\d.]+), "
+                        r"([\d.]+), hf\) \* \(1\.0 - "
+                        r"([\d.]+) \* tower_core\);",
+                        text)
 
     if drift:
         print("\n".join(drift))
