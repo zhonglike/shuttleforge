@@ -368,9 +368,12 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     col = mix(col, face_col, clamp(face_lift, 0.0, 1.0)) + sss;
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w);
     rough = rough * mix(1.0, mix(1.0 - 0.22, 1.0 + 0.55, near_patch), sea_near_w);
-    col = col + SUN_COL * 8.5 * ggx(n, v, SUN_DIR, rough) *
+    rough = max(rough, 0.09);
+    float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.80;
+    float sea_spec_wide_norm = pow(0.16 / max(rough, 0.16), 1.0);
+    col = col + SUN_COL * 8.5 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
-    col = col + SUN_COL * 2.6 * ggx(n, v, SUN_DIR, rough * 4.4) *
+    col = col + SUN_COL * 2.6 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
     float lace = fbm(vec3(p.x * 1.7, 5.0, p.z * 1.7), 3);
     float bubble = fbm(vec3(p.x * 6.0, 5.0, p.z * 6.0), 2);
@@ -622,6 +625,65 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v33 look pass (2026-12-26 thirty-fifth cut M8 part,
+# preset v31): (1) nearshore white mirror patches --
+# specular energy normalization: NEW rough floor
+# sea_rough_floor 0.09 (rarely binds; patch fbm range
+# keeps rough above it in the near band), narrow-lobe
+# band-pass norm sea_spec_norm=pow(rough/
+# sea_spec_norm_ref 0.21, sea_spec_norm_exp_lo 1.6)*
+# pow(0.21/max(rough,0.21), sea_spec_norm_exp_hi 2.0)*
+# sea_spec_norm_gain 0.80 (smooth end peak pressed
+# against the GGX rough^-4 peak, mid-roughness sparkle
+# variance kept, rough end falls), wide-lobe norm
+# sea_spec_wide_norm=pow(sea_spec_wide_norm_ref 0.16/
+# max(rough,0.16), sea_spec_wide_norm_exp 1.0) (broad
+# wash peak falls as roughness rises). Monotonic norms
+# traded bright>=230 against flat-bright blocks (t2
+# 5.235/0.78, t8 5.35/0.67, t10 6.248/0.56, wide cuts
+# t3/t13 flat 0.78/0.67); band-pass t15-t18 breaks it:
+# bright>=230 6.364->5.647%, bright>=210 11.05->9.93,
+# flat-bright blocks 0.56 held, nearshore grad_dx
+# 8.707->8.513, teal 0.10/0.06 held, dark 14.56 held.
+# White mirror slabs + teal-grey crest band between
+# rocks still plainly visible.
+# (2) cloud-top slab cream lower edge -- NEW base
+# cool tint sun_tint *= mix(1, cloud_base_cool_tint
+# (0.88,0.98,1.14), cloud_base_cool_amp 0.35*
+# (1-cloud_vert_w)) (multiplicative R cut / B lift at
+# the base, fading up the vert ramp; desaturate-toward-
+# lum form t1-t5 pressed cream harder but ACES pushed
+# horizon R-B up through the cream threshold cliff).
+# Cream rows0-179 9.42->7.74%, top-third 10.39->8.18,
+# sky cream 7.14->6.85 despite (3); cloud-top mean
+# 118.45->118.27, dark<90 35.42->35.59 slightly worse
+# disclosed, gradient 2.587->2.584, lavender 0.00.
+# Slab still a flat dark warm-grey soft plate, cream
+# lower edge reduced not gone, no cumulus relief.
+# (3) pale horizon -- saturation small step:
+# sky_horizon_sat_floor 0.85->0.87, sky_band_desat_amp
+# 0.092->0.085. Off-sun horizon band mean RGB
+# (213.11,193.41,181.27)->(213.25,193.31,180.97),
+# R-B 31.84->32.28; band cream 35.93->41.21% is the
+# R-B>30 threshold cliff, not a luminance jump.
+# Stronger step t20 (0.89/0.080) pushed total cream
+# 10.43 above v32, rejected. Horizon still a pale
+# rose-grey band over a thin bright line.
+# Gates (1080 Vulkan llvmpipe vs v32): cream
+# 10.22->9.89 (<=12), lavender 0.00 (<0.5), gradient
+# 2.584 (>=2.4), teal nearshore 0.10 central 0.06
+# (<1), dark<110 central 14.56 (<=15). Trials t1-t20
+# (t6 edit assertion failed, reran t5 identical --
+# determinism check; t19 gain 0.74 flat 0.67 rejected;
+# t18 FINAL). 9 new preset fields, sync --preset-v31
+# zero drift tri+Metal, older presets name drift by
+# value, no NOT_FOUND/None. glslangValidator vert+frag
+# + spirv-val pass, OpenGL vert+frag glslangValidator
+# pass not rendered. Still NOT photo-real; owner
+# judges v33, 4K not rendered. MSL/WGSL generated text
+# only NOT_VERIFIED, native Shader.metal synced as
+# text not compiled, real GPU NOT_VERIFIED.
+# Metrics advance35 m8_v33_metrics.json.
 # v32 look pass (2026-12-26 thirty-fourth cut M8 part,
 # preset v30): (1) nearshore flat-bright mirror blocks
 # (v31 worsened flat-bright 0.56->0.89%, grad_dx
@@ -1898,10 +1960,10 @@ vec3 sky_color(vec3 dir) {
   col = col * (0.92 + 0.16 * haze_var * (1.0 - smoothstep(0.0, 0.25, h)));
   col = col + vec3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.24;
   float sky_lum = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(sky_lum), col, mix(1.0, 0.85, smoothstep(0.010, 0.080, h)));
+  col = mix(vec3(sky_lum), col, mix(1.0, 0.87, smoothstep(0.010, 0.080, h)));
   float sky_band_w = smoothstep(0.0, 0.008, h) * (1.0 - smoothstep(0.055, 0.11, h));
   float sky_band_lum = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(sky_band_lum), col, 1.0 - 0.092 * sky_band_w);
+  col = mix(vec3(sky_band_lum), col, 1.0 - 0.085 * sky_band_w);
   col = col * (1.0 - 0.085 * sky_band_w);
   col = col * (1.0 - 0.12 * smoothstep(0.03, 0.30, h));
   float sd = max(dot(dir, SUN_DIR), 0.0);
@@ -1959,6 +2021,8 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       ambient = ambient * (1.0 + 0.55 * cloud_top_w * (1.0 - ao));
       ambient = ambient * mix(0.62, 1.0, cloud_vert_w);
       vec3 sun_tint = mix(vec3(0.80, 0.46, 0.30), vec3(0.99, 0.73, 0.54), hf);
+      sun_tint = sun_tint * mix(vec3(1.0), vec3(0.88, 0.98, 1.14),
+                                0.35 * (1.0 - cloud_vert_w));
       float powder = 1.0 - exp(-dens * dt * 0.10);
       vec3 direct = sun_tint * 2.02 * cloud_lt_sharp * phase * mix(0.35, 1.0, powder);
       vec3 cloud_top_lit = sun_tint * 0.34 * cloud_top_w * (0.35 + 0.65 * cloud_lt_sharp) * mix(0.35, 1.0, powder);
