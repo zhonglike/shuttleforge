@@ -15,7 +15,11 @@
 #include <thread>
 #include <vector>
 
+#if defined(_WIN32)
+#include <process.h>
+#else
 #include <unistd.h>
+#endif
 
 #include "weftforge/assets/resource_file_io.h"
 
@@ -24,13 +28,21 @@ namespace fs = std::filesystem;
 
 namespace {
 
+long current_pid() {
+#if defined(_WIN32)
+  return static_cast<long>(::_getpid());
+#else
+  return static_cast<long>(::getpid());
+#endif
+}
+
 struct TempSandbox {
   fs::path base;
   fs::path root;
   explicit TempSandbox(const std::string& tag) {
     static std::atomic<int> counter{0};
     base = fs::temp_directory_path() /
-           ("wf_resio_" + std::to_string(::getpid()) + "_" + tag + "_" +
+           ("wf_resio_" + std::to_string(current_pid()) + "_" + tag + "_" +
             std::to_string(counter.fetch_add(1)));
     root = base / "root";
     fs::create_directories(root);
