@@ -37,6 +37,28 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v12, checks the v12 look (sixteenth cut:
+silver-lining softening -- HG dual-lobe forward weight
+0.72->0.66, forward g 0.72->0.64, back g -0.32->-0.28,
+phase scale 3.4->2.9, new fields cloud_hg_forward_
+weight/_g, cloud_hg_back_weight/_g, cloud_phase_scale;
+nearshore teal-band governance -- shallow colour
+(0.04,0.09,0.095)->(0.065,0.085,0.068), new field
+shallow_curve_exp 2.0 (pow on the band smoothstep,
+pre-v12 implicit 1.0), shallow mix 0.18+0.22 lace,
+crest-foam edge new fields foam_crest_edge_lo/_hi
+0.48/0.95 (pre-v12 0.55/0.85), sea_deep_color
+(0.008,0.04,0.06) + sea_sss_color (0.012,0.085,
+0.075) desaturated from (0.006,0.045,0.075)/
+(0.01,0.11,0.10) (Metal sss was (0.01,0.13,0.11),
+unified); rock normal detail --
+layered bump new fields rock_bump_freq_lo/_mid/_hi
+0.90/3.5/11.0 and rock_bump_weight_lo/_mid/_hi
+1.10/0.65/0.40 (pre-v12 single 3.5 layer at 0.5, so
+older presets default lo/hi freq+weight to 0.0, mid
+freq 3.5, mid weight 0.5 and their drift is named by
+value)) in BOTH sources against docs/reports/
+m8-m11-advance16-20261225/m8_sunset_preset_v12.json.
 With --preset-v11, checks the v11 look (fifteenth cut:
 cloud colour-temperature separation / de-brown -- new
 field cloud_ambient_shadow_floor 0.50 (pre-v11 implicit
@@ -208,7 +230,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 11 if "--preset-v11" in sys.argv else \
+    look_ver = 12 if "--preset-v12" in sys.argv else \
+        11 if "--preset-v11" in sys.argv else \
         10 if "--preset-v10" in sys.argv else \
         9 if "--preset-v9" in sys.argv else \
         8 if "--preset-v8" in sys.argv else \
@@ -220,7 +243,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
@@ -260,6 +283,25 @@ def main():
                        ("cloud_inner_rot", 0.0),
                        # pre-v11: implicit shadow floor
                        ("cloud_ambient_shadow_floor", 0.25),
+                       # pre-v12: stock HG lobes, linear
+                       # shallow band, stock foam edge,
+                       # single-layer rock bump
+                       ("cloud_hg_forward_weight", 0.72),
+                       ("cloud_hg_forward_g", 0.72),
+                       ("cloud_hg_back_weight", 0.28),
+                       ("cloud_hg_back_g", -0.32),
+                       ("cloud_phase_scale", 3.4),
+                       ("shallow_curve_exp", 1.0),
+                       ("foam_crest_edge_lo", 0.55),
+                       ("foam_crest_edge_hi", 0.85),
+                       ("rock_bump_freq_lo", 0.0),
+                       ("rock_bump_freq_mid", 3.5),
+                       ("rock_bump_freq_hi", 0.0),
+                       ("rock_bump_weight_lo", 0.0),
+                       ("rock_bump_weight_mid", 0.5),
+                       ("rock_bump_weight_hi", 0.0),
+                       ("sea_deep_color", (0.006, 0.045, 0.075)),
+                       ("sea_sss_color", (0.01, 0.11, 0.10)),
                        ("aces_shoulder_coeff", 2.43),
                        ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
@@ -346,21 +388,25 @@ def main():
             check_lit(source, "shallow_sun_add",
                       r"SUN_COL \* ([\d.]+) \* shadow;", text)
             check_lit(source, "shallow_mix_base",
-                      r"shallow_mix = smoothstep\(-[\d.]+, "
-                      r"-[\d.]+, d\) \* \(([\d.]+) \+", text)
+                      r"shallow_mix = pow\(smoothstep\(-[\d.]+, "
+                      r"-[\d.]+, d\), [\d.]+\) \* "
+                      r"\(([\d.]+) \+", text)
             check_lit(source, "shallow_mix_lace",
-                      r"shallow_mix = smoothstep\(-[\d.]+, "
-                      r"-[\d.]+, d\) \* \([\d.]+ \+ "
-                      r"([\d.]+) \* lace\)", text)
+                      r"shallow_mix = pow\(smoothstep\(-[\d.]+, "
+                      r"-[\d.]+, d\), [\d.]+\) \* "
+                      r"\([\d.]+ \+ ([\d.]+) \* lace\)", text)
             mm = re.search(
-                r"shallow_mix = smoothstep\((-[\d.]+), "
-                r"(-[\d.]+), d\)", text)
+                r"shallow_mix = pow\(smoothstep\((-[\d.]+), "
+                r"(-[\d.]+), d\), ([\d.]+)\)", text)
             check(source, "shallow_band_lo_m",
                   look["shallow_band_lo_m"],
                   float(mm.group(1)) if mm else None, tol=1e-6)
             check(source, "shallow_band_hi_m",
                   look["shallow_band_hi_m"],
                   float(mm.group(2)) if mm else None, tol=1e-6)
+            check(source, "shallow_curve_exp",
+                  look["shallow_curve_exp"],
+                  float(mm.group(3)) if mm else None, tol=1e-6)
             check_lit(source, "cloud_direct_strength",
                       r"direct = sun_tint \* ([\d.]+) \* lt", text)
             # v11 ambient shadow floor (default above makes
@@ -384,6 +430,64 @@ def main():
                        [float(x) for x in re.findall(
                            rf"return {vec}\([\d.]+, ([\d.]+), "
                            r"[\d.]+\)", text)][:5])
+            # v12 HG dual-lobe phase (defaults above make
+            # pre-v12 checks name this drift by value)
+            check_all(
+                source,
+                ("cloud_hg_forward_weight", "cloud_hg_forward_g",
+                 "cloud_hg_back_weight", "cloud_hg_back_g"),
+                r"phase = \(([\d.]+) \* hg_phase\(mu, "
+                r"([\d.]+)(?:, U)?\) \+ ([\d.]+) \* "
+                r"hg_phase\(mu, (-[\d.]+)(?:, U)?\)\);", text)
+            check_lit(source, "cloud_phase_scale",
+                      r"phase = phase / \(4\.0 \* "
+                      r"3\.14159265\) \* ([\d.]+);", text)
+            # v12 sea deep/sss colours (teal-band governance;
+            # pre-v12 Metal sss was (0.01,0.13,0.11), unified
+            # to the tri value family in v12)
+            check_vec3(source, "sea_deep_color",
+                       rf"{vec} deep = {vec}\(([\d.]+), ([\d.]+), "
+                       r"([\d.]+)\);", text)
+            check_vec3(source, "sea_sss_color",
+                       rf"{vec} sss = {vec}\(([\d.]+), ([\d.]+), "
+                       r"([\d.]+)\) \* crest", text)
+            # v12 crest-foam edge thresholds
+            check_all(
+                source,
+                ("foam_crest_edge_lo", "foam_crest_edge_hi"),
+                r"crest_foam = smoothstep\(0\.72, 0\.95, "
+                r"crest\) \*\s*smoothstep\(([\d.]+), "
+                r"([\d.]+), lace \+ bubble \* [\d.]+\)",
+                text)
+            # v12 layered rock bump (freq per layer x3 axes,
+            # weights on the combine line)
+            check_all(
+                source, ("rock_bump_freq_lo",),
+                rf"bump_lo = {vec}\(fbm\(p \* ([\d.]+) "
+                rf"\+ {vec}\(3\.0\), 2", text)
+            check_all(
+                source, ("rock_bump_freq_lo",),
+                rf"fbm\(p \* ([\d.]+) \+ {vec}\("
+                r"(?:12|21)\.0\), 2", text, min_count=2)
+            check_all(
+                source, ("rock_bump_freq_mid",),
+                rf"bump_mid = {vec}\(fbm\(p \* ([\d.]+), 2",
+                text)
+            check_all(
+                source, ("rock_bump_freq_mid",),
+                rf"fbm\(p \* ([\d.]+) \+ {vec}\("
+                r"(?:9|18)\.0\), 2", text, min_count=2)
+            check_all(
+                source, ("rock_bump_freq_hi",),
+                rf"fbm\(p \* ([\d.]+) \+ {vec}\("
+                r"(?:6|15|24)\.0\), 2", text, min_count=3)
+            check_all(
+                source,
+                ("rock_bump_weight_lo", "rock_bump_weight_mid",
+                 "rock_bump_weight_hi"),
+                r"bump = bump_lo \* ([\d.]+) \+ bump_mid "
+                r"\* ([\d.]+) \+ bump_hi \* ([\d.]+);",
+                text)
             if look_ver >= 3:
                 check_all(
                     source,
