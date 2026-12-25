@@ -235,11 +235,15 @@ vec3 sand_shade(vec3 p, float d, float t, vec3 v, float shadow) {
   float wind_fjit = 1.0 + (fbm(vec3(p.x * 0.16, 43.0, p.z * 0.16), 2) - 0.5) * 0.70;
   float wind = fbm(vec3(p.x * 0.22 + p.z * 0.10 + wind_bend * 0.80 * 0.42, 31.0, (p.z * 2.40 - p.x * 0.55) * wind_fjit + wind_warp * 1.6 + wind_bend * 0.80), 2);
   float wind_fine = fbm(vec3(p.x * 0.85 + p.z * 0.35 + wind_bend * 0.80 * 0.54, 37.0, (p.z * 6.50 - p.x * 1.45) * wind_fjit + wind_warp * 3.0 + wind_bend * 0.80 * 1.62), 2);
-  float wind_streak = (wind - 0.5) * 0.72 + (wind_fine - 0.5) * 0.28;
+  float wind_near_gate = exp(-max(t - 11.0, 0.0) * 0.14);
+  float wind_near = fbm(vec3(p.x * 1.10 + p.z * 0.45 + wind_bend * 0.80 * 0.72, 47.0, (p.z * 9.50 - p.x * 1.90) * wind_fjit + wind_warp * 4.2 + wind_bend * 0.80 * 2.40), 2);
+  float wind_streak = (wind - 0.5) * mix(0.72, 0.30, wind_near_gate) + (wind_fine - 0.5) * 0.28 + (wind_near - 0.5) * 0.48 * wind_near_gate;
   float wind_fade = (1.0 - wet * 0.35) * clamp(1.15 - fp * 22.0, 0.35, 1.0);
   albedo = albedo * (1.0 + wind_streak * 0.30 * wind_fade);
   float ripple_ph = dot(p.xz, vec2(0.30, 2.4)) + fbm(vec3(p.x * 0.5, 2.0, p.z * 0.5), 2) * 4.0 + wind_bend * 0.80 * 1.80;
-  vec3 rn = vec3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.40, 1.0, grain_fade);
+  float ripple_near_ph = dot(p.xz, vec2(0.90, 7.20)) + fbm(vec3(p.x * 0.9, 3.0, p.z * 0.9), 2) * 5.0 + wind_bend * 0.80 * 2.60;
+  vec3 rn = vec3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.40, 1.0, grain_fade) * mix(1.0, 0.35, wind_near_gate);
+  rn = rn + vec3(cos(ripple_near_ph) * 0.018, 0.0, cos(ripple_near_ph) * 0.058) * (1.0 - wet) * mix(0.40, 1.0, grain_fade) * wind_near_gate * 0.55;
   rn = rn + vec3(wind_streak * 0.10, 0.0, wind_streak * 0.50) * wind_fade;
   vec3 n = normalize(mix(vec3(0.0, 1.0, 0.0), gn, grain_norm * (1.0 - wet * 0.72)) + rn);
   albedo = albedo * (1.0 - 0.48 * wet);
@@ -328,8 +332,15 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     vec3 sss = vec3(0.020, 0.072, 0.066) * sss_gate * 0.60 *
                pow(max(dot(dir, SUN_DIR), 0.0), 3.0) * shadow;
     float face_lift = 0.62 * trough * smoothstep(0.22, 0.78, face_patch);
+    float face_grad = smoothstep(0.02, 0.42, refl.y);
+    float face_disp = 0.18 * (0.5 + 0.5 * face_patch);
+    vec3 face_sky = mix(vec3(0.47, 0.385, 0.335), vec3(0.325, 0.335, 0.37), face_grad);
+    face_sky = face_sky + vec3(0.145, 0.0, 0.035) * face_disp;
+    float face_lum = dot(face_sky, vec3(0.299, 0.587, 0.114));
+    vec3 face_col = face_sky * (refl_lum / max(face_lum, 0.001)) * 0.94;
+    face_lift = face_lift * mix(0.85, 1.0, fres) * (1.0 + (slope_n0 - 0.5) * 0.72);
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0));
-    col = mix(col, vec3(refl_lum) * vec3(0.99, 1.00, 1.01), face_lift) + sss;
+    col = mix(col, face_col, clamp(face_lift, 0.0, 1.0)) + sss;
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0));
     col = col + SUN_COL * 13.5 * ggx(n, v, SUN_DIR, rough) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
@@ -585,6 +596,62 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v21 look pass (2026-12-26 twenty-third cut, preset v19):
+# (1) sun disc core orange + limb darkening: disc is no
+# longer additive over the cream sky/glow (ACES-clipped
+# to pale cream, core 5x5 (249,246,236) R-B 13) but
+# blended col=mix(col,sun_disc_col,sun_disc*
+# sun_disc_blend 0.96); sun_disc_col=mix(
+# sun_disc_edge_color (0.78,0.07,0.012) deep orange-red,
+# sun_disc_color (1.0,0.17,0.032) bright orange,
+# sun_limb)*sun_disc_strength 2.25 (was additive
+# (1.0,0.42,0.16)*5.5), sun_limb=pow(sun_mu,
+# sun_limb_exp 0.85), sun_mu=sqrt(1-(1-sd)/(1-
+# sun_disc_edge_hi)) disc-normalised limb cosine,
+# brightness mix(sun_limb_floor 0.50,1,sun_limb).
+# Core 5x5 (242,197,85) hue 42.9 sat 0.648 R-B 157,
+# annulus r4-8 (237,173,76) hue 36.2, r8-11 feather/
+# halo mixes back to cream (234,182,129).
+# (2) foreground sand scale down: near wind-streak layer
+# sand_wind_near_freq 9.50 gated by wind_near_gate=
+# exp(-max(t-sand_wind_near_start_m 11.0,0)*
+# sand_wind_near_decay 0.14); streak coarse weight
+# 0.72->sand_wind_coarse_near_weight 0.30 in the gate
+# plus (wind_near-0.5)*sand_wind_near_weight 0.48*gate;
+# near ripple phase sand_ripple_near_freq 7.20 at
+# sand_ripple_near_amp 0.55*gate, coarse ripple scaled
+# mix(1,sand_ripple_coarse_near_scale 0.35,gate). Near
+# band row-profile std 6.20->4.69, FFT HF (<12px) energy
+# share 0.027->0.055, mean|dy| 16.329->16.566; broad
+# wavy dune bands reduced but still dominant.
+# (3) central slate wave-face: face-lift target no
+# longer neutral refl_lum grey but sky-gradient
+# reflection face_sky=mix(sea_face_sky_horizon
+# (0.47,0.385,0.335), sea_face_sky_zenith
+# (0.325,0.335,0.37), face_grad=smoothstep(
+# sea_face_grad_lo 0.02,sea_face_grad_hi 0.42,refl.y))
+# + dispersion offset (0.145,0,0.035)*face_disp
+# (fixed horizon-zenith channel differences; R sampled
+# lower/warmer, B higher/cooler), face_disp=
+# sea_face_dispersion 0.18*(0.5+0.5*face_patch),
+# face_col=face_sky*(refl_lum/face_lum)*
+# sea_face_refl_gain 0.94, face_lift modulated by
+# mix(sea_face_fres_floor 0.85,1,fres)*(1+(slope_n0-
+# 0.5)*sea_face_slope_var 0.72). Central face R-B std
+# 11.42->12.50, R-B grad |dx| 1.92->2.12 |dy|
+# 6.45->7.36, warm px R-B>40 1.06->1.31%; slate/teal
+# band remains, central dark<110 16.24->18.04% worse.
+# Trials: t1 face horizon (0.66,0.40,0.26) gain 0.96
+# fres floor 0.70 dispersion 0.30 (cream 25.16 over
+# <=22, sea cream 7.95), t2 horizon (0.52,0.40,0.32)
+# gain 0.90 fres 0.80 (cream 22.25 still over), t3
+# FINAL above cream 20.70. 19 new preset fields, sync
+# --preset-v19 zero drift tri+Metal, --preset-v18
+# names 44, --preset-v17 names 132. Still NOT
+# photo-real; owner judges v21, 4K not rendered.
+# MSL/WGSL generated text only NOT_VERIFIED, native
+# Shader.metal synced as text not compiled, real GPU
+# NOT_VERIFIED. Metrics advance23 m8_v21_metrics.json.
 # v20 look pass (2026-12-26 twenty-second cut, preset v18):
 # (1) left-reef flat white foam block / paste feel: foam
 # thickness noise foam_thick fbm foam_thick_freq 3.20,
@@ -1030,7 +1097,10 @@ vec3 sky_color(vec3 dir) {
   float sd = max(dot(dir, SUN_DIR), 0.0);
   col = col + SUN_COL * (pow(sd, 6.0) * 0.12 + pow(sd, 24.0) * 0.28 + pow(sd, 110.0) * 0.55 + pow(sd, 420.0) * 1.10);
   float sun_disc = smoothstep(0.99992, 0.99998, sd);
-  col = col + vec3(1.0, 0.42, 0.16) * 5.5 * sun_disc * mix(0.72, 1.0, sun_disc);
+  float sun_mu = sqrt(clamp(1.0 - (1.0 - sd) / (1.0 - 0.99998), 0.0, 1.0));
+  float sun_limb = pow(sun_mu, 0.85);
+  vec3 sun_disc_col = mix(vec3(0.78, 0.07, 0.012), vec3(1.0, 0.17, 0.032), sun_limb) * 2.25 * mix(0.50, 1.0, sun_limb);
+  col = mix(col, sun_disc_col, sun_disc * 0.96);
   return col;
 }
 float hg_phase(float mu, float g) {

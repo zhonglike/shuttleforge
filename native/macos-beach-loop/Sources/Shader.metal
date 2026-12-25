@@ -229,7 +229,10 @@ float3 sky_color(float3 dir, constant Uniforms &U) {
   float sd = max(dot(dir, SUN_DIR), 0.0);
   col = col + SUN_COL * (pow(sd, 6.0) * 0.12 + pow(sd, 24.0) * 0.28 + pow(sd, 110.0) * 0.55 + pow(sd, 420.0) * 1.10);
   float sun_disc = smoothstep(0.99992, 0.99998, sd);
-  col = col + float3(1.0, 0.42, 0.16) * 5.5 * sun_disc * mix(0.72, 1.0, sun_disc);
+  float sun_mu = sqrt(clamp(1.0 - (1.0 - sd) / (1.0 - 0.99998), 0.0, 1.0));
+  float sun_limb = pow(sun_mu, 0.85);
+  float3 sun_disc_col = mix(float3(0.78, 0.07, 0.012), float3(1.0, 0.17, 0.032), sun_limb) * 2.25 * mix(0.50, 1.0, sun_limb);
+  col = mix(col, sun_disc_col, sun_disc * 0.96);
   return col;
 }
 float hg_phase(float mu, float g, constant Uniforms &U) {
@@ -599,11 +602,15 @@ float3 sand_shade(float3 p, float d, float t, float3 v, float shadow, constant U
   float wind_fjit = 1.0 + (fbm(float3(p.x * 0.16, 43.0, p.z * 0.16), 2, U) - 0.5) * 0.70;
   float wind = fbm(float3(p.x * 0.22 + p.z * 0.10 + wind_bend * 0.80 * 0.42, 31.0, (p.z * 2.40 - p.x * 0.55) * wind_fjit + wind_warp * 1.6 + wind_bend * 0.80), 2, U);
   float wind_fine = fbm(float3(p.x * 0.85 + p.z * 0.35 + wind_bend * 0.80 * 0.54, 37.0, (p.z * 6.50 - p.x * 1.45) * wind_fjit + wind_warp * 3.0 + wind_bend * 0.80 * 1.62), 2, U);
-  float wind_streak = (wind - 0.5) * 0.72 + (wind_fine - 0.5) * 0.28;
+  float wind_near_gate = exp(-max(t - 11.0, 0.0) * 0.14);
+  float wind_near = fbm(float3(p.x * 1.10 + p.z * 0.45 + wind_bend * 0.80 * 0.72, 47.0, (p.z * 9.50 - p.x * 1.90) * wind_fjit + wind_warp * 4.2 + wind_bend * 0.80 * 2.40), 2, U);
+  float wind_streak = (wind - 0.5) * mix(0.72, 0.30, wind_near_gate) + (wind_fine - 0.5) * 0.28 + (wind_near - 0.5) * 0.48 * wind_near_gate;
   float wind_fade = (1.0 - wet * 0.35) * clamp(1.15 - fp * 22.0, 0.35, 1.0);
   albedo = albedo * (1.0 + wind_streak * 0.30 * wind_fade);
   float ripple_ph = dot(p.xz, float2(0.30, 2.4)) + fbm(float3(p.x * 0.5, 2.0, p.z * 0.5), 2, U) * 4.0 + wind_bend * 0.80 * 1.80;
-  float3 rn = float3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.40, 1.0, grain_fade);
+  float ripple_near_ph = dot(p.xz, float2(0.90, 7.20)) + fbm(float3(p.x * 0.9, 3.0, p.z * 0.9), 2, U) * 5.0 + wind_bend * 0.80 * 2.60;
+  float3 rn = float3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet) * mix(0.40, 1.0, grain_fade) * mix(1.0, 0.35, wind_near_gate);
+  rn = rn + float3(cos(ripple_near_ph) * 0.018, 0.0, cos(ripple_near_ph) * 0.058) * (1.0 - wet) * mix(0.40, 1.0, grain_fade) * wind_near_gate * 0.55;
   rn = rn + float3(wind_streak * 0.10, 0.0, wind_streak * 0.50) * wind_fade;
   float3 n = normalize(mix(float3(0.0, 1.0, 0.0), gn, grain_norm * (1.0 - wet * 0.72)) + rn);
   albedo = albedo * (1.0 - 0.48 * wet);
@@ -704,8 +711,15 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     float3 sss = float3(0.020, 0.072, 0.066) * sss_gate * 0.60 *
                pow(max(dot(dir, SUN_DIR), 0.0), 4.0) * shadow;
     float face_lift = 0.62 * trough * smoothstep(0.22, 0.78, face_patch);
+    float face_grad = smoothstep(0.02, 0.42, refl.y);
+    float face_disp = 0.18 * (0.5 + 0.5 * face_patch);
+    float3 face_sky = mix(float3(0.47, 0.385, 0.335), float3(0.325, 0.335, 0.37), face_grad);
+    face_sky = face_sky + float3(0.145, 0.0, 0.035) * face_disp;
+    float face_lum = dot(face_sky, float3(0.299, 0.587, 0.114));
+    float3 face_col = face_sky * (refl_lum / max(face_lum, 0.001)) * 0.94;
+    face_lift = face_lift * mix(0.85, 1.0, fres) * (1.0 + (slope_n0 - 0.5) * 0.72);
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0));
-    col = mix(col, float3(refl_lum) * float3(0.99, 1.00, 1.01), face_lift) + sss;
+    col = mix(col, face_col, clamp(face_lift, 0.0, 1.0)) + sss;
     float depth = sw_edge - d;
     float lace = fbm(float3(p.x * 1.7, 5.0, p.z * 1.7), 3, U);
     float3 shallow = float3(0.065, 0.085, 0.068) + SUN_COL * 0.06 * shadow;

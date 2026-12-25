@@ -37,6 +37,47 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v19, checks the v19 look (twenty-third
+cut, preview v21: sun disc core orange + limb darkening
+-- disc no longer additive over the cream sky/glow
+(which ACES-clipped to pale cream) but blended
+col=mix(col,sun_disc_col,sun_disc*sun_disc_blend 0.96),
+sun_disc_col=mix(sun_disc_edge_color (0.78,0.07,0.012)
+deep orange-red, sun_disc_color (1.0,0.17,0.032) bright
+orange, sun_limb)*sun_disc_strength 2.25 (was additive
+(1.0,0.42,0.16)*5.5), sun_limb=pow(sun_mu,
+sun_limb_exp 0.85) with sun_mu=sqrt(1-(1-sd)/(1-
+sun_disc_edge_hi)) the disc-normalised limb cosine,
+brightness mix(sun_limb_floor 0.50,1,sun_limb) (was
+0.72 over the feather); foreground sand scale down --
+near wind-streak layer sand_wind_near_freq 9.50 (z
+coeff, x coeff fixed -1.90, bend offset fixed multiple
+2.40 of sand_wind_bend_amp) gated by wind_near_gate=
+exp(-max(t-sand_wind_near_start_m 11.0,0)*
+sand_wind_near_decay 0.14), streak mix coarse weight
+0.72->sand_wind_coarse_near_weight 0.30 in the gate
+plus (wind_near-0.5)*sand_wind_near_weight 0.48*gate,
+near ripple phase sand_ripple_near_freq 7.20 (x coeff
+fixed 0.90) at sand_ripple_near_amp 0.55*gate with the
+coarse ripple scaled by mix(1,
+sand_ripple_coarse_near_scale 0.35,gate); central
+slate wave-face -- face-lift target no longer neutral
+refl_lum grey but a sky-gradient reflection
+face_sky=mix(sea_face_sky_horizon (0.47,0.385,0.335),
+sea_face_sky_zenith (0.325,0.335,0.37), face_grad=
+smoothstep(sea_face_grad_lo 0.02,sea_face_grad_hi
+0.42,refl.y)) plus dispersion offset (0.145,0,0.035)*
+face_disp (fixed horizon-zenith channel differences,
+R sampled lower/warmer, B higher/cooler), face_disp=
+sea_face_dispersion 0.18*(0.5+0.5*face_patch),
+face_col=face_sky*(refl_lum/face_lum)*
+sea_face_refl_gain 0.94 (brightness preserved, hue
+from incidence), face_lift modulated by
+mix(sea_face_fres_floor 0.85,1,fres)*(1+(slope_n0-
+0.5)*sea_face_slope_var 0.72); pre-v19 defaults below
+name older drift by value) in BOTH sources against
+docs/reports/m8-m11-advance23-20261225/
+m8_sunset_preset_v19.json.
 With --preset-v18, checks the v18 look (twenty-second
 cut, preview v20: left-reef flat-white foam / paste --
 foam thickness noise foam_thick_freq 3.20, gate
@@ -360,7 +401,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 18 if "--preset-v18" in sys.argv else \
+    look_ver = 19 if "--preset-v19" in sys.argv else \
+        18 if "--preset-v18" in sys.argv else \
         17 if "--preset-v17" in sys.argv else \
         16 if "--preset-v16" in sys.argv else \
         15 if "--preset-v15" in sys.argv else \
@@ -379,7 +421,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
@@ -563,6 +605,34 @@ def main():
                        ("sun_disc_color", (1.0, 0.70, 0.42)),
                        ("sun_disc_strength", 16.0),
                        ("sun_limb_floor", 1.0),
+                       # pre-v19: additive uniform disc (no
+                       # edge colour / mu limb / blend
+                       # replacement), no near sand streak
+                       # or ripple layer (coarse weight
+                       # 0.72 / ripple scale 1.0 held), slate
+                       # face-lift to neutral refl_lum grey
+                       # (horizon=zenith=(0.99,1,1.01), no
+                       # gradient/dispersion/fres/slope
+                       # modulation, gain 1.0)
+                       ("sun_disc_edge_color", (1.0, 0.42, 0.16)),
+                       ("sun_limb_exp", 0.0),
+                       ("sun_disc_blend", 0.0),
+                       ("sand_wind_near_freq", 0.0),
+                       ("sand_wind_near_weight", 0.0),
+                       ("sand_wind_coarse_near_weight", 0.72),
+                       ("sand_wind_near_start_m", 0.0),
+                       ("sand_wind_near_decay", 0.0),
+                       ("sand_ripple_near_freq", 0.0),
+                       ("sand_ripple_near_amp", 0.0),
+                       ("sand_ripple_coarse_near_scale", 1.0),
+                       ("sea_face_sky_horizon", (0.99, 1.0, 1.01)),
+                       ("sea_face_sky_zenith", (0.99, 1.0, 1.01)),
+                       ("sea_face_grad_lo", 0.0),
+                       ("sea_face_grad_hi", 0.0),
+                       ("sea_face_dispersion", 0.0),
+                       ("sea_face_fres_floor", 1.0),
+                       ("sea_face_slope_var", 0.0),
+                       ("sea_face_refl_gain", 1.0),
                        ("sea_deep_color", (0.006, 0.045, 0.075)),
                        ("sea_sss_color", (0.01, 0.11, 0.10)),
                        ("aces_shoulder_coeff", 2.43),
@@ -981,7 +1051,7 @@ def main():
             check_lit(
                 source, "sand_ripple_floor",
                 r"\(1\.0 - wet\) \* mix\(([\d.]+), "
-                r"1\.0, grain_fade\);", text)
+                r"1\.0, grain_fade\)", text)
             # v16 foam fine layer / internal shade / alpha
             # cap, sand grain scale+normal curve, glitter
             # wide lobe (defaults above name pre-v16 drift)
@@ -1166,17 +1236,107 @@ def main():
                 r"sun_disc = smoothstep\(([\d.]+), "
                 r"([\d.]+), sd\);", text)
             check_vec3(
+                source, "sun_disc_edge_color",
+                rf"sun_disc_col = mix\({vec}\(([\d.]+), "
+                rf"([\d.]+), ([\d.]+)\), {vec}\(",
+                text)
+            check_vec3(
                 source, "sun_disc_color",
-                rf"col = col \+ {vec}\(([\d.]+), "
-                r"([\d.]+), ([\d.]+)\) \* [\d.]+ \* "
-                r"sun_disc \* mix\([\d.]+, 1\.0, "
-                r"sun_disc\);", text)
+                rf"sun_disc_col = mix\({vec}\([\d.]+, "
+                rf"[\d.]+, [\d.]+\), {vec}\(([\d.]+), "
+                r"([\d.]+), ([\d.]+)\), sun_limb\)",
+                text)
             check_all(
                 source,
                 ("sun_disc_strength", "sun_limb_floor"),
-                r"\) \* ([\d.]+) \* sun_disc \* "
-                r"mix\(([\d.]+), 1\.0, sun_disc\);",
+                r"sun_limb\) \* ([\d.]+) \* "
+                r"mix\(([\d.]+), 1\.0, sun_limb\);",
                 text)
+            # v19 sun limb/blend, near sand, face sky
+            # gradient+dispersion (defaults above name
+            # pre-v19 drift by value)
+            check_all(
+                source, ("sun_limb_exp",),
+                r"sun_limb = pow\(sun_mu, ([\d.]+)\);",
+                text)
+            check_all(
+                source, ("sun_disc_blend",),
+                r"col = mix\(col, sun_disc_col, "
+                r"sun_disc \* ([\d.]+)\);", text)
+            check_all(
+                source,
+                ("sand_wind_near_start_m",
+                 "sand_wind_near_decay"),
+                r"wind_near_gate = exp\(-max\(t - "
+                r"([\d.]+), 0\.0\) \* ([\d.]+)\);",
+                text)
+            check_all(
+                source, ("sand_wind_near_freq",),
+                rf"wind_near = fbm\({vec}\(p\.x \* "
+                r"1\.10 \+ p\.z \* 0\.45 \+ "
+                r"wind_bend \* [\d.]+ \* [\d.]+, "
+                r"47\.0, \(p\.z \* ([\d.]+) - "
+                r"p\.x \* 1\.90\) \* wind_fjit",
+                text)
+            check_all(
+                source,
+                ("sand_wind_coarse_near_weight",
+                 "sand_wind_near_weight"),
+                r"wind_streak = \(wind - 0\.5\) \* "
+                r"mix\(0\.72, ([\d.]+), "
+                r"wind_near_gate\) \+ \(wind_fine "
+                r"- 0\.5\) \* 0\.28 \+ "
+                r"\(wind_near - 0\.5\) \* "
+                r"([\d.]+) \* wind_near_gate;",
+                text)
+            check_all(
+                source, ("sand_ripple_near_freq",),
+                r"ripple_near_ph = dot\(p\.xz, "
+                rf"{vec.replace('3','2')}\(0\.90, "
+                r"([\d.]+)\)\)", text)
+            check_all(
+                source,
+                ("sand_ripple_coarse_near_scale",),
+                r"mix\(0\.40, 1\.0, grain_fade\) "
+                r"\* mix\(1\.0, ([\d.]+), "
+                r"wind_near_gate\);", text)
+            check_all(
+                source, ("sand_ripple_near_amp",),
+                r"\* wind_near_gate \* ([\d.]+);",
+                text)
+            check_all(
+                source,
+                ("sea_face_grad_lo", "sea_face_grad_hi"),
+                r"face_grad = smoothstep\(([\d.]+), "
+                r"([\d.]+), refl\.y\);", text)
+            check_all(
+                source, ("sea_face_dispersion",),
+                r"face_disp = ([\d.]+) \* \(0\.5 "
+                r"\+ 0\.5 \* face_patch\);", text)
+            check_vec3(
+                source, "sea_face_sky_horizon",
+                rf"face_sky = mix\({vec}\(([\d.]+), "
+                rf"([\d.]+), ([\d.]+)\), {vec}\(",
+                text)
+            check_vec3(
+                source, "sea_face_sky_zenith",
+                rf"face_sky = mix\({vec}\([\d.]+, "
+                rf"[\d.]+, [\d.]+\), {vec}\(([\d.]+), "
+                r"([\d.]+), ([\d.]+)\), face_grad\);",
+                text)
+            check_all(
+                source, ("sea_face_refl_gain",),
+                r"face_col = face_sky \* \(refl_lum "
+                r"/ max\(face_lum, 0\.001\)\) \* "
+                r"([\d.]+);", text)
+            check_all(
+                source,
+                ("sea_face_fres_floor",
+                 "sea_face_slope_var"),
+                r"face_lift = face_lift \* "
+                r"mix\(([\d.]+), 1\.0, fres\) \* "
+                r"\(1\.0 \+ \(slope_n0 - 0\.5\) "
+                r"\* ([\d.]+)\);", text)
             if look_ver >= 3:
                 check_all(
                     source,
