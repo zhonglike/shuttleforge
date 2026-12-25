@@ -250,7 +250,7 @@ AutoEncodeObservation obs(std::int64_t window, double psnr,
 void test_m9_verify_tight_measured_pass_not_guarantee() {
   const CaptureProfileModeResult tight =
       auto_resolved(4.5, 6.79);
-  CHECK(tight.ok() && tight.profile_name == "tight_2p5m");
+  CHECK((tight.ok() && tight.profile_name == "tight_2p5m"));
   CHECK(!tight.guarantees_window_cap);
   const AutoEncodeVerification v =
       verify_auto_encode_observation(
@@ -305,7 +305,7 @@ void test_m9_verify_tight_measured_pass_not_guarantee() {
 void test_m9_verify_default_and_refusals() {
   const CaptureProfileModeResult low =
       auto_resolved(1.0, 1.2);
-  CHECK(low.ok() && low.profile_name == "default_2m");
+  CHECK((low.ok() && low.profile_name == "default_2m"));
   const AutoEncodeVerification v =
       verify_auto_encode_observation(
           low, obs(2'324'000, 43.41, 1'900'000));
@@ -419,7 +419,7 @@ void test_m10_fullfilm_multitrack() {
   CHECK(r.hard_cuts == 3);
   CHECK(r.dissolve_transitions == 2);
   CHECK(r.sample_count > 3000);
-  CHECK(r.point_count > 0 && r.point_count <= 260);
+  CHECK((r.point_count > 0 && r.point_count <= 260));
   // Bands are the authored track windows, exact.
   CHECK(r.dissolve_spans.size() == 2);
   CHECK(r.dissolve_spans[0].t_start_s == 8.0);
@@ -446,8 +446,8 @@ void test_m10_fullfilm_multitrack() {
   CHECK(contains(svg, "dissolve span"));
   CHECK(contains(svg, "hard cut"));
   CHECK(!contains(svg, "<script"));
-  CHECK(svg.size() > 9 &&
-        svg.compare(svg.size() - 7, 7, "</svg>\n") == 0);
+  CHECK((svg.size() > 9 &&
+        svg.compare(svg.size() - 7, 7, "</svg>\n") == 0));
   const FullFilmMultitrackSvg r2 =
       build_full_film_multitrack_svg(doc_65s(), film_cfg(),
                                      260, base);
@@ -553,7 +553,7 @@ void test_aicl_selection_focus_survival() {
   CHECK(seeded.state_hash == sf.state_hash());
   const AiclWidgetNode* hud =
       find_aicl_widget(sf.tree().root, "row:script:hud");
-  CHECK(hud != nullptr && hud->selected);
+  CHECK((hud != nullptr && hud->selected));
 
   // hud changes (selection kept), ai removed (focus
   // moves to next surviving row net), order flips.
@@ -566,7 +566,7 @@ void test_aicl_selection_focus_survival() {
       initial[0],
   };
   const AiclPanelPollDiff diff = differ.poll(next);
-  CHECK(diff.ok() && diff.removed.size() == 1);
+  CHECK((diff.ok() && diff.removed.size() == 1));
   const AiclSelectionFocusResult applied =
       sf.apply(diff, next);
   CHECK(applied.ok());
@@ -681,7 +681,7 @@ void test_aicl_selection_focus_ops_and_refusals() {
   CHECK(sf.selected_id() == "script:b");
   const AiclWidgetNode* b =
       find_aicl_widget(sf.tree().root, "row:script:b");
-  CHECK(b != nullptr && b->selected);
+  CHECK((b != nullptr && b->selected));
   CHECK(contains(sf.select("script:nope").error,
                  "AICL_SELECTION_UNKNOWN_ROW:script:nope"));
   CHECK(sf.selected_id() == "script:b");
