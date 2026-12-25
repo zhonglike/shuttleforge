@@ -454,6 +454,16 @@ PATCHES = [
     ("float acc = 0.0; float dt = 26.0;", "float acc = 0.0; float dt = 17.0;"),
     ("var acc = 0.0; var dt = 26.0;", "var acc = 0.0; var dt = 17.0;"),
     ("return exp(-acc * 0.012);", "return exp(-acc * 0.017);"),
+    # U_TIME wave phase (twelfth cut; see cloud comment)
+    ("h += 0.22 * sin(dot(p, vec2(0.06, 0.34)));", "h += 0.22 * sin(dot(p, vec2(0.06, 0.34)) - U_TIME * 0.9);"),
+    ("h += 0.13 * sin(dot(p, vec2(-0.21, 0.68)) + 1.7);", "h += 0.13 * sin(dot(p, vec2(-0.21, 0.68)) + 1.7 - U_TIME * 1.3);"),
+    ("h += 0.06 * sin(dot(p, vec2(0.55, 1.35)) + 4.1);", "h += 0.06 * sin(dot(p, vec2(0.55, 1.35)) + 4.1 - U_TIME * 1.9);"),
+    ("h += 0.22 * sin(dot(p, vec2<f32>(0.06, 0.34)));", "h += 0.22 * sin(dot(p, vec2<f32>(0.06, 0.34)) - U_TIME * 0.9);"),
+    ("h += 0.13 * sin(dot(p, vec2<f32>(-0.21, 0.68)) + 1.7);", "h += 0.13 * sin(dot(p, vec2<f32>(-0.21, 0.68)) + 1.7 - U_TIME * 1.3);"),
+    ("h += 0.06 * sin(dot(p, vec2<f32>(0.55, 1.35)) + 4.1);", "h += 0.06 * sin(dot(p, vec2<f32>(0.55, 1.35)) + 4.1 - U_TIME * 1.9);"),
+    ("h += 0.22 * sin(dot(p, float2(0.06, 0.34)));", "h += 0.22 * sin(dot(p, float2(0.06, 0.34)) - U_TIME * 0.9);"),
+    ("h += 0.13 * sin(dot(p, float2(-0.21, 0.68)) + 1.7);", "h += 0.13 * sin(dot(p, float2(-0.21, 0.68)) + 1.7 - U_TIME * 1.3);"),
+    ("h += 0.06 * sin(dot(p, float2(0.55, 1.35)) + 4.1);", "h += 0.06 * sin(dot(p, float2(0.55, 1.35)) + 4.1 - U_TIME * 1.9);"),
 ]
 
 
@@ -482,6 +492,21 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v10 look pass (2026-12-25 twelfth cut, preset v8): cloud
+# gradient recovery vs v9 -- inner billow coeff 0.90->1.55,
+# edge erosion freq 0.050/0.070->0.060/0.084 coeff
+# 1.40->1.55 (partway back toward v8 grain, not all the
+# way); inner fbm coords rotated in the xz plane
+# (+-0.013 cross terms, ~21 deg) to break the axis-aligned
+# striping seen in the v9 upper-right dark cloud. Sky
+# colours unchanged from v9 (lavender fix held). U_TIME
+# time uniform added (twelfth cut, M9 per-frame re-render):
+# Vulkan push constant / OpenGL uniform drive wave phase
+# (PATCHES) and cloud drift (cloud_base_shape +6.0/+1.5
+# m/s); WGSL/MSL generated text pins U_TIME=0.0 const
+# (uniform binding not wired there, NOT_VERIFIED); native
+# Shader.metal already had U.time. U_TIME=0 reproduces the
+# v10 still exactly.
 # v8 look pass (2026-12-25 tenth cut, preset v6): high-frequency
 # edge-erosion layer in cloud_density -- fbm at 0.062/0.088
 # (~16m/11m cells, ~3x the centred erosion freq), coeff 1.55,
@@ -529,7 +554,7 @@ float cloud_base_shape(vec3 p) {
   vec3 warp = vec3(fbm(p * 0.00045 + vec3(3.0), 2) - 0.5,
                    fbm(p * 0.00045 + vec3(13.0), 2) - 0.5,
                    fbm(p * 0.00045 + vec3(23.0), 2) - 0.5);
-  vec3 q = p + FIELD_OFF + warp * vec3(520.0, 80.0, 380.0);
+  vec3 q = p + FIELD_OFF + vec3(U_TIME * 6.0, 0.0, U_TIME * 1.5) + warp * vec3(520.0, 80.0, 380.0);
   vec3 aniso = vec3(q.x * 0.0016, q.y * 0.0038, q.z * 0.0016);
   float s1 = 0.62 * fbm(aniso, 3) + 0.38 * fbm(aniso * 3.3 + vec3(7.0), 2);
   float s2 = fbm(aniso * 0.62 + vec3(40.0), 2) * 0.96;
@@ -550,11 +575,11 @@ float cloud_density(vec3 p) {
   float ero = fbm(vec3(p.x * 0.021, p.y * 0.031, p.z * 0.021) + vec3(7.0), 2);
   dens = dens - (ero - 0.5) * (0.30 + 1.0 * hf);
   float edge_band = smoothstep(-0.22, 0.12, dens) * (1.0 - smoothstep(0.50, 1.05, dens));
-  float edge_n = fbm(vec3(p.x * 0.050, p.y * 0.070, p.z * 0.050) + vec3(17.0), 2);
-  dens = dens - (edge_n - 0.44) * 1.40 * edge_band;
+  float edge_n = fbm(vec3(p.x * 0.060, p.y * 0.084, p.z * 0.060) + vec3(17.0), 2);
+  dens = dens - (edge_n - 0.44) * 1.55 * edge_band;
   float inner_band = smoothstep(0.35, 0.90, dens);
-  float inner_n = fbm(vec3(p.x * 0.034, p.y * 0.048, p.z * 0.034) + vec3(29.0), 2);
-  dens = dens + (inner_n - 0.50) * 0.90 * inner_band;
+  float inner_n = fbm(vec3(p.x * 0.034 + p.z * 0.013, p.y * 0.048, p.z * 0.034 - p.x * 0.013) + vec3(29.0), 2);
+  dens = dens + (inner_n - 0.50) * 1.55 * inner_band;
   dens = clamp(dens, 0.0, 1.3);
   float base_flat = smoothstep(-0.01, 0.025, hf + (shape - 0.55) * 0.14);
   float top_fade = 1.0 - smoothstep(0.82, 1.05, hf);
@@ -681,8 +706,8 @@ def build():
     assert sat in glsl_body
     glsl_body = glsl_body.replace(sat, FLARE_GLSL + "  " + sat)
 
-    def glsl_frag(flip, decl):
-        return f"const float FLIP = {flip};\n" + v1.fill(glsl_body) + \
+    def glsl_frag(flip, decl, time_decl):
+        return f"const float FLIP = {flip};\n" + time_decl + v1.fill(glsl_body) + \
             f"\n{decl}\nvoid main() {{ o_color = vec4(render_scene(gl_FragCoord.xy), 1.0); }}\n"
 
     wgsl = patch(v1.WGSL_TMPL, 3)
@@ -699,7 +724,9 @@ def build():
     wsat = "col = mix(vec3<f32>(dot(col,"
     assert wsat in wgsl
     wgsl = wgsl.replace(wsat, to_wgsl(FLARE_GLSL) + "  " + wsat)
-    wgsl = brace_wgsl(v1.fill(wgsl).strip()) + "\n"
+    wgsl = ("const U_TIME: f32 = 0.0; // time uniform not wired"
+            " in WGSL text (NOT_VERIFIED)\n"
+            + brace_wgsl(v1.fill(wgsl).strip()) + "\n")
     assert_wgsl_braced(wgsl, "v2 wgsl")
 
     msl = patch(v1.MSL_TMPL, 3)
@@ -717,25 +744,35 @@ def build():
     assert msat in msl
     msl = msl.replace(msat, to_msl(FLARE_GLSL) + "  " + msat)
     msl = v1.fill(msl).strip() + "\n"
+    msl = msl.replace("constant float FLIP",
+                      "constant float U_TIME = 0.0; // time uniform"
+                      " not wired in MSL text (NOT_VERIFIED)\n"
+                      "constant float FLIP", 1)
 
+    _tag = os.path.basename(OUT.rstrip("/"))
+    if not (_tag.startswith("v") and _tag[1:].isdigit()):
+        _tag = "v2"
     html = v1.HTML_TMPL.replace("__WGSL__", wgsl)
-    html = html.replace("tri_metal_1080.png", "tri_metal_v2_1080.png")
-    html = html.replace("tri_metal_4k.png", "tri_metal_v2_4k.png")
-    html = html.replace("tri_metal_8k.png", "tri_metal_v2_8k.png")
+    html = html.replace("tri_metal_1080.png", f"tri_metal_{_tag}_1080.png")
+    html = html.replace("tri_metal_4k.png", f"tri_metal_{_tag}_4k.png")
+    html = html.replace("tri_metal_8k.png", f"tri_metal_{_tag}_8k.png")
     html = html.replace("观海场景 — Metal 后端",
-                        "观海场景 v2（逐粒沙+实心礁石）— Metal 后端")
-    html = html.replace("tri_scene.wgsl", "v2/tri_scene.wgsl")
+                        f"观海场景 {_tag}（逐粒沙+实心礁石）— Metal 后端")
+    html = html.replace("tri_scene.wgsl", f"{_tag}/tri_scene.wgsl")
 
     files = {
         "tri_scene_vulkan.vert": v1.GLSL_VERT_VK,
         "tri_scene_vulkan.frag": "#version 450\n" + glsl_frag(
-            "-1.0", "layout(location = 0) out vec4 o_color;"),
+            "-1.0", "layout(location = 0) out vec4 o_color;",
+            "layout(push_constant) uniform PushConsts "
+            "{ float u_time; } pc;\n#define U_TIME pc.u_time\n"),
         "tri_scene_opengl.vert": v1.GLSL_VERT_GL,
         "tri_scene_opengl.frag": "#version 330 core\n" + glsl_frag(
-            "1.0", "out vec4 o_color;"),
+            "1.0", "out vec4 o_color;",
+            "uniform float u_time;\n#define U_TIME u_time\n"),
         "tri_scene.wgsl": wgsl,
         "tri_scene.metal": msl,
-        "tri_metal_webgpu_v2.html": html,
+        f"tri_metal_webgpu_{_tag}.html": html,
     }
     for name, text in files.items():
         leftover = text
