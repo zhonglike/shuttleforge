@@ -70,7 +70,14 @@ function(wf_apply_warnings target)
   elseif(MSVC)
     # /utf-8: sources are UTF-8; without it MSVC under a
     # non-UTF-8 codepage raises C4819 (error under /WX).
+    # NOMINMAX: windows.h min/max macros break std::min/max.
+    # _CRT_SECURE_NO_WARNINGS: test TUs read hog/gate env vars
+    # with std::getenv, whose C4996 deprecation is an error
+    # under /WX (Windows verify 2026-12-26); production code
+    # uses _dupenv_s where it reads the environment.
     target_compile_options(${target} PRIVATE /W4 /utf-8)
+    target_compile_definitions(${target} PRIVATE
+      NOMINMAX _CRT_SECURE_NO_WARNINGS)
     if(WF_WERROR)
       target_compile_options(${target} PRIVATE /WX)
     endif()
@@ -393,6 +400,15 @@ if(WF_ENABLE_AICL)
   target_include_directories(weftforge_aicl PRIVATE ${CMAKE_SOURCE_DIR}/third_party/aicl)
   target_link_libraries(weftforge_aicl PUBLIC weftforge_framework Threads::Threads)
   target_compile_definitions(weftforge_aicl PUBLIC WF_ENABLE_AICL=1)
+  if(MSVC)
+    # Vendored sources carry UTF-8 literals and use std::max;
+    # without /utf-8 + NOMINMAX they fail under a non-UTF-8
+    # codepage / windows.h macros (Windows verify 2026-12-26).
+    # Warnings stay off for third-party code (no /W4 /WX here).
+    target_compile_options(weftforge_aicl PRIVATE /utf-8)
+    target_compile_definitions(weftforge_aicl PRIVATE
+      NOMINMAX _CRT_SECURE_NO_WARNINGS)
+  endif()
 endif()
 
 
@@ -1528,6 +1544,57 @@ if(WF_BUILD_TESTS)
     target_link_libraries(aicl_merged_text_nav_sequence_demo
       PRIVATE weftforge_aicl Threads::Threads)
     wf_apply_warnings(aicl_merged_text_nav_sequence_demo)
+  endif()
+  # advance38 test likewise carries its own main
+  # (pure data/text layer, no threads of its own).
+  add_executable(weftforge_advance38_tests
+    tests/test_m8_m11_advance38.cpp)
+  target_include_directories(weftforge_advance38_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance38_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance38_tests)
+  add_test(NAME weftforge_advance38_tests
+    COMMAND weftforge_advance38_tests)
+  # advance38 demo tools (header-only data layer; the
+  # M9 demo runs a real ffmpeg encode, the AICL demo
+  # links the vendored runtime when enabled).
+  add_executable(m9_rotate3_camera_encode_demo
+    tools/m9_rotate3_camera_encode_demo.cpp)
+  target_include_directories(m9_rotate3_camera_encode_demo
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m9_rotate3_camera_encode_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(m9_rotate3_camera_encode_demo)
+  add_executable(m10_multi3_batch_export_index_demo
+    tools/m10_multi3_batch_export_index_demo.cpp)
+  target_include_directories(
+    m10_multi3_batch_export_index_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(
+    m10_multi3_batch_export_index_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(
+    m10_multi3_batch_export_index_demo)
+  add_executable(m11_chain_tail_console_merge_demo
+    tools/m11_chain_tail_console_merge_demo.cpp)
+  target_include_directories(
+    m11_chain_tail_console_merge_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(
+    m11_chain_tail_console_merge_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(
+    m11_chain_tail_console_merge_demo)
+  if(WF_ENABLE_AICL)
+    add_executable(aicl_nav_sequence_detail_merge_demo
+      tools/aicl_nav_sequence_detail_merge_demo.cpp)
+    target_include_directories(
+      aicl_nav_sequence_detail_merge_demo
+      PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(aicl_nav_sequence_detail_merge_demo
+      PRIVATE weftforge_aicl Threads::Threads)
+    wf_apply_warnings(aicl_nav_sequence_detail_merge_demo)
   endif()
   # WF-M5-003 design-phase benchmark candidates (benchmarks/) are
   # compiled into tests and bench only, never into runtime libraries.
