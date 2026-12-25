@@ -192,8 +192,8 @@ void test_m9_rotate_camera() {
   const VbvRotateCameraEncode again =
       run_vbv_rotate_camera_encode(dry_inputs(),
                                    camera_replay_obs());
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.lines == r.lines);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.lines == r.lines));
 
   // Measured misses are verdicts, not refusals: the
   // bound does not guarantee the cap, and an over-cap
@@ -212,8 +212,8 @@ void test_m9_rotate_camera() {
   blurry.measured_psnr_db = 28.5;
   const VbvRotateCameraEncode blurry_r =
       run_vbv_rotate_camera_encode(dry_inputs(), blurry);
-  CHECK(blurry_r.ok() && !blurry_r.psnr_above_floor &&
-        !blurry_r.held && blurry_r.window_within_cap);
+  CHECK((blurry_r.ok() && !blurry_r.psnr_above_floor &&
+        !blurry_r.held && blurry_r.window_within_cap));
 }
 
 void test_m9_rotate_camera_refusals() {
@@ -391,8 +391,8 @@ void test_m10_two_tamper_chain() {
   CHECK(chain.mismatched == 2);
   CHECK(chain.unaffected == 3);
   CHECK(chain.tamper_offsets.size() == 2);
-  CHECK(chain.tamper_offsets[0] > 0 &&
-        chain.tamper_offsets[1] > 0);
+  CHECK((chain.tamper_offsets[0] > 0 &&
+        chain.tamper_offsets[1] > 0));
   CHECK(chain.stages ==
         (std::vector<std::string>{
             "export", "index", "verify_clean",
@@ -442,13 +442,13 @@ void test_m10_two_tamper_chain() {
   // identically (no path in lines/hash).
   const AvOffsetSvgBatchVerification after =
       verify_av_offset_svg_batch(tmp.dir);
-  CHECK(after.ok() && after.hash == chain.reverified.hash);
+  CHECK((after.ok() && after.hash == chain.reverified.hash));
   TempDir tmp2("wf_adv30_two_tamper_chain_b");
   const AvOffsetSvgBatchTwoTamperChain again =
       run_av_offset_svg_batch_two_tamper_localization_chain(
           chain_items(), tmp2.dir, cfg);
-  CHECK(again.ok() && again.hash == chain.hash &&
-        again.lines == chain.lines);
+  CHECK((again.ok() && again.hash == chain.hash &&
+        again.lines == chain.lines));
 }
 
 void test_m10_two_tamper_refusals() {
@@ -765,8 +765,8 @@ void test_aicl_marker_keyboard_nav() {
   // Deterministic.
   const AiclMarkerKeyboardNavSequence again =
       build_aicl_marker_keyboard_nav_sequence(steps);
-  CHECK(again.ok() && again.hash == seq.hash &&
-        again.lines == seq.lines);
+  CHECK((again.ok() && again.hash == seq.hash &&
+        again.lines == seq.lines));
 }
 
 void test_aicl_marker_keyboard_nav_refusals() {
@@ -931,7 +931,7 @@ void test_m11_dual_text_progress_stream() {
   CHECK(r.ok());
   if (!r.ok()) std::printf("m11 error: %s\n", r.error.c_str());
   CHECK(r.runs.size() == 2);
-  CHECK(r.runs[0].workers == 1 && r.runs[1].workers == 4);
+  CHECK((r.runs[0].workers == 1 && r.runs[1].workers == 4));
   for (const ImportBatchProgressStreamRunSummary& s :
        r.runs) {
     CHECK(s.event_count == 44);
@@ -941,7 +941,7 @@ void test_m11_dual_text_progress_stream() {
     CHECK(s.terminal == 8);
     CHECK(s.done == 6);
     CHECK(s.failed == 2);
-    CHECK(s.cancelled == 0 && s.timeout == 0);
+    CHECK((s.cancelled == 0 && s.timeout == 0));
   }
   CHECK(r.canonical_equal);
   CHECK(r.canonical_hash != 0);
@@ -998,8 +998,8 @@ void test_m11_dual_text_progress_stream() {
   const ImportBatchDualTextProgressStream again =
       render_import_batch_dual_text_progress_stream(
           {serial, reversed}, {1, 4});
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.merged_text == r.merged_text);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.merged_text == r.merged_text));
   // Differing stream counts: deterministic=false
   // verdict with text, never softened.
   const ImportBatchDualTextProgressStream diff =
