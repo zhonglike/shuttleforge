@@ -347,6 +347,51 @@ struct AssembleResult {
 
 namespace detail {
 
+// Portable int64 overflow checks (MSVC has no
+// __builtin_*_overflow). Return true on overflow; *out always
+// receives the wrapped result, matching the builtin contract
+// (callers trap on overflow and never consume *out then).
+inline bool add_overflow_i64(std::int64_t x, std::int64_t y,
+                             std::int64_t* out) {
+  *out = static_cast<std::int64_t>(static_cast<std::uint64_t>(x) +
+                                   static_cast<std::uint64_t>(y));
+  constexpr std::int64_t kMax =
+      std::numeric_limits<std::int64_t>::max();
+  constexpr std::int64_t kMin =
+      std::numeric_limits<std::int64_t>::min();
+  return (y > 0 && x > kMax - y) || (y < 0 && x < kMin - y);
+}
+
+inline bool sub_overflow_i64(std::int64_t x, std::int64_t y,
+                             std::int64_t* out) {
+  *out = static_cast<std::int64_t>(static_cast<std::uint64_t>(x) -
+                                   static_cast<std::uint64_t>(y));
+  constexpr std::int64_t kMax =
+      std::numeric_limits<std::int64_t>::max();
+  constexpr std::int64_t kMin =
+      std::numeric_limits<std::int64_t>::min();
+  return (y < 0 && x > kMax + y) || (y > 0 && x < kMin + y);
+}
+
+inline bool mul_overflow_i64(std::int64_t x, std::int64_t y,
+                             std::int64_t* out) {
+  *out = static_cast<std::int64_t>(static_cast<std::uint64_t>(x) *
+                                   static_cast<std::uint64_t>(y));
+  if (x == 0 || y == 0) return false;
+  constexpr std::int64_t kMax =
+      std::numeric_limits<std::int64_t>::max();
+  constexpr std::int64_t kMin =
+      std::numeric_limits<std::int64_t>::min();
+  if (x == -1) return y == kMin;
+  if (y == -1) return x == kMin;
+  // Division-based bound check; neither operand is 0/-1 here,
+  // so kMin / -1 cannot occur.
+  if (x > 0) {
+    return y > 0 ? x > kMax / y : y < kMin / x;
+  }
+  return y > 0 ? x < kMin / y : x < kMax / y;
+}
+
 inline std::string trim(const std::string& s) {
   std::size_t b = 0, e = s.size();
   while (b < e && std::isspace(static_cast<unsigned char>(s[b]))) ++b;
@@ -973,9 +1018,9 @@ class Vm {
             std::int64_t x = a.as_int(), y = b.as_int(), r = 0;
             bool overflow = false;
             switch (in.op) {
-              case Op::Add: overflow = __builtin_add_overflow(x, y, &r); break;
-              case Op::Sub: overflow = __builtin_sub_overflow(x, y, &r); break;
-              case Op::Mul: overflow = __builtin_mul_overflow(x, y, &r); break;
+              case Op::Add: overflow = detail::add_overflow_i64(x, y, &r); break;
+              case Op::Sub: overflow = detail::sub_overflow_i64(x, y, &r); break;
+              case Op::Mul: overflow = detail::mul_overflow_i64(x, y, &r); break;
               case Op::Div:
                 if (y == 0)
                   return trap(TrapKind::DivisionByZero, "integer division by zero");
