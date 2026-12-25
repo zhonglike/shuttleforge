@@ -177,6 +177,8 @@ float cloud_density(float3 p, constant Uniforms &U) {
   float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
   if (hf < -0.05 || hf > 1.05) { return 0.0; }
   float shape = cloud_base_shape(p, U);
+  float shape_frag_n = fbm(float3(p.x * 0.024, 151.0, p.z * 0.004), 2, U);
+  shape = shape + (shape_frag_n - 0.50) * 0.10;
   float thr = (1.05 - COVERAGE) + hf * hf * 0.26;
   float dens = (shape - thr) * 8.0;
   if (dens < -0.35) { return 0.0; }
@@ -207,10 +209,14 @@ float cloud_density(float3 p, constant Uniforms &U) {
   float inner_band = smoothstep(0.35, 0.90, dens);
   float inner_n = fbm(float3(p.x * 0.034 + p.z * 0.013, p.y * 0.034, p.z * 0.034 - p.x * 0.013) + float3(29.0), 2, U);
   dens = dens + (inner_n - 0.50) * 1.55 * inner_band;
+  float lens_band = smoothstep(-0.35, -0.05, dens) * (1.0 - smoothstep(0.05, 0.35, dens));
+  float lens_n = fbm(float3(p.x * 0.028, 141.0, p.z * 0.004), 2, U);
+  dens = dens + lens_band * (lens_n - 0.52) * 0.90 * (1.0 - smoothstep(0.40, 0.75, hf));
   dens = max(dens - 0.05, 0.0) * 1.06;
   dens = clamp(dens, 0.0, 1.3);
   float base_n = fbm(float3(p.x * 0.006, 127.0, p.z * 0.006), 2, U);
-  float base_flat = smoothstep(-0.01, 0.025, hf + (shape - 0.55) * 0.14 + (base_n - 0.50) * 0.07);
+  float base_frag_n = fbm(float3(p.x * 0.030, 139.0, p.z * 0.004), 2, U);
+  float base_flat = smoothstep(-0.01, 0.025, hf + (shape - 0.55) * 0.14 + (base_n - 0.50) * 0.07 + (base_frag_n - 0.50) * 0.05);
   float top_fade = 1.0 - smoothstep(0.82, 1.05, hf);
   dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
   float dens_out = dens * base_flat * top_fade * mix(1.15, 1.0, smoothstep(0.0, 0.35, hf)) * 1.5;
@@ -228,6 +234,8 @@ float cloud_density_cheap(float3 p, constant Uniforms &U) {
   float cheap_tower = fbm(float3(p.x * 0.0019, 43.0, p.z * 0.0019), 2, U);
   float cheap_tower_core = smoothstep(0.60, 0.74, cheap_tower);
   dens = dens + cheap_hole * ((cheap_tower - 0.50) * 0.52 + cheap_tower_core * 0.35) * smoothstep(0.08, 0.55, hf);
+  float cheap_lens_n = fbm(float3(p.x * 0.028, 143.0, p.z * 0.004), 2, U);
+  dens = dens + cheap_hole * (cheap_lens_n - 0.30) * 0.65 * smoothstep(0.08, 0.55, hf);
   dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
   float base_flat = smoothstep(-0.01, 0.03, hf);
   return dens * base_flat * (1.0 - smoothstep(0.82, 1.05, hf)) * mix(1.15, 1.0, smoothstep(0.0, 0.35, hf)) * 1.5;
@@ -327,6 +335,9 @@ float4 march_clouds(float3 ro, float3 dir, float jitter, constant Uniforms &U) {
       float thin_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.30, 0.65, dens));
       float thin_n = fbm(float3(p.x * 0.02, p.y * 0.02, p.z * 0.02) + float3(103.0), 2, U);
       lit = lit * (1.0 + (thin_n - 0.52) * 1.15 * thin_w);
+      float lens_lit_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.55, 1.05, dens));
+      float lens_lit_n = fbm(float3(p.x * 0.035, p.y * 0.007, 137.0), 2, U);
+      lit = lit * (1.0 + (lens_lit_n - 0.62) * 1.90 * lens_lit_w);
       lit = lit * (1.0 + 0.34 * (cloud_vert_w - 0.32) * cloud_inner_w * (0.35 + 0.65 * cloud_lt_sharp));
       float3 cloud_temp_tint = mix(float3(0.995, 1.00, 1.008), float3(1.010, 1.00, 0.990), lt);
       lit = lit * cloud_temp_tint;
@@ -798,6 +809,7 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     sss_gate = sss_gate * mix(0.32, 1.0, smoothstep(0.35, 0.70, face_patch));
     float3 sss = float3(0.024, 0.068, 0.056) * sss_gate * 0.60 *
                pow(max(dot(dir, SUN_DIR), 0.0), 4.0) * shadow;
+    sss = sss * mix(1.0, 0.55, sea_near_w);
     float face_lift = 0.82 * trough * smoothstep(0.22, 0.78, face_patch);
     float face_fcurve = pow(clamp(fres, 0.0, 1.0), 0.60);
     float face_grad = smoothstep(0.02, 0.42, refl.y);
@@ -805,10 +817,10 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     face_grad = clamp(face_grad + (0.5 - rough_patch) * 0.24, 0.0, 1.0);
     float face_disp = 0.18 * (0.5 + 0.5 * face_patch);
     float3 face_sky = mix(float3(0.54, 0.37, 0.36), float3(0.44, 0.37, 0.355), smoothstep(0.0, 0.45, face_grad));
-    face_sky = mix(face_sky, float3(0.29, 0.335, 0.385), smoothstep(0.45, 1.0, face_grad));
+    face_sky = mix(face_sky, float3(0.315, 0.34, 0.368), smoothstep(0.45, 1.0, face_grad));
     face_sky = face_sky + float3(0.145, 0.0, 0.035) * face_disp;
     float face_lum = dot(face_sky, float3(0.299, 0.587, 0.114));
-    face_sky = mix(float3(face_lum), face_sky, 1.10 * (1.0 - 0.30 * sea_near_w));
+    face_sky = mix(float3(face_lum), face_sky, 1.10 * (1.0 - 0.42 * sea_near_w));
     float3 face_col = face_sky * (max(refl_lum, 0.24) / max(face_lum, 0.001)) * 1.26;
     face_lift = face_lift * mix(0.78, 1.0, face_fcurve) * (1.0 + (slope_n0 - 0.5) * 0.48);
     face_lift = face_lift * mix(1.0, mix(0.95, 1.02, near_patch), sea_near_w);
@@ -817,6 +829,7 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     float depth = sw_edge - d;
     float lace = fbm(float3(p.x * 1.7, 5.0, p.z * 1.7), 3, U);
     float3 shallow = float3(0.065, 0.085, 0.068) + SUN_COL * 0.06 * shadow;
+    shallow = mix(shallow, float3(0.142, 0.126, 0.100), sea_near_w * 0.85);
     float shallow_mix = pow(smoothstep(-17.0, -1.0, d), 2.0) * (0.18 + 0.22 * lace);
     col = mix(col, shallow, shallow_mix);
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w) * (0.75 + 0.50 * gust(U));
