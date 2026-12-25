@@ -23,6 +23,9 @@ option(WF_WERROR "Treat compiler warnings as errors" ON)
 option(WF_BUILD_EDITOR "Build the native editor (never linked into games)" ON)
 option(WF_SHIPPING "Shipping build: runtime libraries + game only, no editor/tests" OFF)
 # NOTE: unfinished experimental audio adapter is not included in this public snapshot.
+# AICL script runtime (vendored 0.2.8 in third_party/aicl, MIT; spec
+# docs/design/AICL_SUPPORT_SPEC.md A1). Default ON; OFF trims it entirely.
+option(WF_ENABLE_AICL "Build vendored AICL script runtime + host bridge" ON)
 
 if(WF_SHIPPING)
   set(WF_BUILD_EDITOR OFF CACHE BOOL "Build the native editor" FORCE)
@@ -374,6 +377,24 @@ add_library(weftforge_framework STATIC
 target_link_libraries(weftforge_framework PUBLIC weftforge_core)
 wf_apply_warnings(weftforge_framework)
 
+# AICL runtime + bridge (A1). Vendored sources compile without project warnings.
+if(WF_ENABLE_AICL)
+  add_library(weftforge_aicl STATIC
+    third_party/aicl/util.cpp
+    third_party/aicl/lexer.cpp
+    third_party/aicl/parser.cpp
+    third_party/aicl/compiler.cpp
+    third_party/aicl/vm.cpp
+    third_party/aicl/stdlib.cpp
+    third_party/aicl/ai.cpp
+    src/framework/aicl_runtime.cpp
+  )
+  target_include_directories(weftforge_aicl PUBLIC ${CMAKE_SOURCE_DIR}/include)
+  target_include_directories(weftforge_aicl PRIVATE ${CMAKE_SOURCE_DIR}/third_party/aicl)
+  target_link_libraries(weftforge_aicl PUBLIC weftforge_framework Threads::Threads)
+  target_compile_definitions(weftforge_aicl PUBLIC WF_ENABLE_AICL=1)
+endif()
+
 
 # Shipping package: assembles build/package from the game binary and
 # runs the shipping audit (allowlist, sensitive-string scan, editor
@@ -695,9 +716,15 @@ if(WF_BUILD_TESTS)
     tests/test_m8_m11_advance3.cpp
     tests/test_m8_m11_advance4.cpp
     tests/test_m8_m11_advance5.cpp
+    tests/test_m8_m11_advance6.cpp
     tests/test_terrain_vulkan.cpp
+    tests/test_aicl_host.cpp
   )
   target_link_libraries(weftforge_tests PRIVATE weftforge_core weftforge_graphics weftforge_world weftforge_physics weftforge_world_render weftforge_runtime weftforge_framework weftforge_editor_core weftforge_editor weftforge_imgui weftforge_catch2)
+  if(WF_ENABLE_AICL)
+    target_sources(weftforge_tests PRIVATE tests/test_aicl_runtime.cpp)
+    target_link_libraries(weftforge_tests PRIVATE weftforge_aicl)
+  endif()
   # WF-M5-003 design-phase benchmark candidates (benchmarks/) are
   # compiled into tests and bench only, never into runtime libraries.
   target_include_directories(weftforge_tests PRIVATE ${CMAKE_SOURCE_DIR})

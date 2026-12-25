@@ -10,10 +10,8 @@ separately.
 
 | Dependency | Version | Source | SHA-256 | License | Platforms | Status |
 |---|---|---|---|---|---|---|
-| (none) | — | — | — | — | — | Engine runtime remains dependency-free (C++20 stdlib + OS APIs) |
-
-The first external *runtime* dependency is expected at M2 (Vulkan
-loader/headers).
+| (none external) | — | — | — | — | — | Engine runtime remains external-dependency-free (C++20 stdlib + OS APIs); first-party AICL below |
+| AICL runtime (owner's language, vendored) | 0.2.8, commit e85b127 | Owner repo `aicl` src/ (main.cpp excluded), vendored `third_party/aicl/` 2026-12-25 | Per-file table in `third_party/aicl/README.md` (upstream + WF-A1 patched aicl.hpp/vm.cpp) | **MIT** (© 2026 zhonglike; AICL not yet migrated to MITNC — deferred on its release line, vendored copy follows MIT until re-vendored) | All (C++20) | Adopted A1 2026-12-25 behind `WF_ENABLE_AICL` (default ON) + `IAiclInterpreter` bridge; sandbox: worker-thread timeout w/ VM cancel flag, file/IMPORT whitelist, dangerous builtins named-denied. Spec `docs/design/AICL_SUPPORT_SPEC.md` |
 
 ## Test-only dependencies
 
@@ -74,7 +72,8 @@ under MITNC-1.1 (MIT + NO CLAUDE, see `LICENSE` in the repository root):
 source-available, not an OSI open-source license, and no rights are
 granted to Anthropic/Claude or other Excluded Parties as defined in the
 license text. Third-party dependency and asset licenses in this ledger
-are unchanged and remain under their own terms.
+(including vendored AICL under MIT) are unchanged and remain under
+their own terms.
 
 ## M2 additions (2026-12-08)
 

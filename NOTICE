@@ -4,6 +4,7 @@ Licensed under MITNC-1.1 (see LICENSE). Source-available, not OSI open source.
 No rights are granted to Anthropic/Claude (Excluded Parties, see LICENSE Section 2).
 
 Third-party components keep their own licenses (see docs/DEPENDENCIES.md):
+- AICL runtime 0.2.8 (third_party/aicl/) — MIT, Copyright (c) 2026 zhonglike
 - Catch2 3.7.1 — BSL-1.0 (test only)
 - Dear ImGui 1.91.9b — MIT (editor only; LICENSE.txt vendored in third_party/imgui/)
 - nlohmann/json 3.11.3 — MIT

@@ -62,18 +62,18 @@ float hash21(vec2 cell, float seed) {
   return hashf(ivec3(int(cell.x), int(cell.y), int(seed)));
 }
 vec3 rock_center(int i) {
-  if (i == 0) return vec3(-10.5, -0.3, -22.0);
-  if (i == 1) return vec3(11.5, -0.35, -26.0);
-  if (i == 2) return vec3(-20.0, -0.55, -38.0);
-  if (i == 3) return vec3(21.0, -0.6, -44.0);
-  return vec3(-4.6, -0.18, -14.0);
+  if (i == 0) return vec3(-10.5, 0.15, -22.0);
+  if (i == 1) return vec3(11.5, 0.1, -26.0);
+  if (i == 2) return vec3(-20.0, -0.1, -38.0);
+  if (i == 3) return vec3(21.0, -0.15, -44.0);
+  return vec3(-4.6, -0.05, -14.0);
 }
 vec3 rock_radii(int i) {
-  if (i == 0) return vec3(2.4, 1.6, 1.8);
-  if (i == 1) return vec3(2.8, 1.75, 2.1);
-  if (i == 2) return vec3(3.4, 1.48, 2.4);
-  if (i == 3) return vec3(4.0, 1.68, 2.8);
-  return vec3(0.8, 0.42, 0.7);
+  if (i == 0) return vec3(2.4, 2.05, 1.8);
+  if (i == 1) return vec3(2.8, 2.2, 2.1);
+  if (i == 2) return vec3(3.4, 1.95, 2.4);
+  if (i == 3) return vec3(4.0, 2.15, 2.8);
+  return vec3(0.8, 0.58, 0.7);
 }
 float rock_sdf_one(vec3 p, int i) {
   vec3 c = rock_center(i);
@@ -282,8 +282,9 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     float rd = rock_xz_dist(p.xz);
     float ring = smoothstep(1.5, 0.15, rd) * smoothstep(-0.4, 0.25, rd);
     float ring_foam = ring * smoothstep(0.30, 0.75, lace + bubble * 0.35);
-    vec3 shallow = vec3(0.10, 0.23, 0.22) + SUN_COL * 0.10 * shadow;
-    col = mix(col, shallow, smoothstep(-8.0, -0.5, d) * 0.75);
+    vec3 shallow = vec3(0.04, 0.09, 0.095) + SUN_COL * 0.06 * shadow;
+    float shallow_mix = smoothstep(-17.0, -1.0, d) * (0.22 + 0.18 * lace);
+    col = mix(col, shallow, shallow_mix);
     float foam = clamp(shore_foam + crest_foam * 0.7 + ring_foam, 0.0, 1.0) * 0.82;
     col = mix(col, vec3(0.93, 0.90, 0.87) * (0.35 + 0.65 * shadow), foam);
   } else {
@@ -524,6 +525,7 @@ float cloud_density(vec3 p) {
   dens = clamp(dens, 0.0, 1.3);
   float base_flat = smoothstep(-0.02, 0.035, hf + (shape - 0.55) * 0.14);
   float top_fade = 1.0 - smoothstep(0.82, 1.05, hf);
+  dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.6) * 1.3;
   return dens * base_flat * top_fade * mix(0.5, 1.0, smoothstep(0.0, 0.20, hf)) * 1.45;
 }
 float cloud_density_cheap(vec3 p) {
@@ -532,6 +534,7 @@ float cloud_density_cheap(vec3 p) {
   float shape = cloud_base_shape(p);
   float thr = (1.14 - COVERAGE) + hf * hf * 0.30;
   float dens = clamp((shape - thr) * 7.0, 0.0, 1.3);
+  dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.6) * 1.3;
   float base_flat = smoothstep(-0.02, 0.045, hf);
   return dens * base_flat * (1.0 - smoothstep(0.82, 1.05, hf)) * 1.45;
 }
@@ -573,16 +576,16 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
     if (dens > 0.004) {
       float lt = light_transmittance(p);
       float hf = clamp((p.y - SLAB_LO) / (SLAB_HI - SLAB_LO), 0.0, 1.0);
-      vec3 ambient = mix(vec3(0.25, 0.21, 0.27), vec3(0.46, 0.54, 0.70), hf);
-      float ao = exp(-dens * 1.05);
-      ambient = ambient * (0.32 + 0.68 * ao);
-      vec3 sun_tint = mix(vec3(1.0, 0.36, 0.11), vec3(1.0, 0.63, 0.40), hf);
+      vec3 ambient = mix(vec3(0.11, 0.11, 0.16), vec3(0.34, 0.43, 0.60), hf);
+      float ao = exp(-dens * 1.7);
+      ambient = ambient * (0.22 + 0.78 * ao);
+      vec3 sun_tint = mix(vec3(0.92, 0.48, 0.30), vec3(0.95, 0.66, 0.48), hf);
       float powder = 1.0 - exp(-dens * dt * 0.10);
-      vec3 direct = sun_tint * 3.6 * lt * phase * mix(0.35, 1.0, powder);
+      vec3 direct = sun_tint * 2.6 * lt * phase * mix(0.35, 1.0, powder);
       vec3 lit = direct + ambient * (0.25 + 0.75 * lt);
       float haze = 1.0 - exp(-t * 0.00032);
-      lit = mix(lit, vec3(0.58, 0.42, 0.38), haze * 0.32);
-      float alpha = 1.0 - exp(-dens * dt * 0.007);
+      lit = mix(lit, vec3(0.50, 0.40, 0.38), haze * 0.26);
+      float alpha = 1.0 - exp(-dens * dt * 0.010);
       acc = acc + trans * alpha * lit;
       trans = trans * (1.0 - alpha);
       if (trans < 0.02) break;

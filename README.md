@@ -28,11 +28,37 @@ technology in the game runtime. Formerly WEFTFORGE, renamed Shuttleforge on
 | M9 捕获/编码 Capture & encode | 🔄 推进中 in progress |
 | M10+ Sequencer/过场 | 🔄 推进中 in progress |
 | M11+ 展示场景 Showcase scenes | 🔄 推进中，正式资产未完成 formal assets pending |
+| M8–M11 第六刀 Sixth cut (2026-12-25) | 🔄 云对比/近岸去带/礁石轮廓 v4 预览、严格 VBV GOP bits 预算、溶解播放合并求值、冰透光代理+天气草风 16s 闭合；软件层证据，非真实 GPU |
 | 真实 GPU 验证 Real-GPU verification | ❌ **待验证** — 目前证据为 CPU 软件渲染与 llvmpipe/lavapipe 软件设备 |
 
 只有通过测试的功能才标记 VERIFIED；软件渲染图是引擎渲染图，**不是实机游戏截图**。
 Only test-backed features are VERIFIED. Software-rendered images are engine
 renders, **not gameplay screenshots**.
+
+## 语言 / Languages
+
+- **C++20** 引擎核心；**C ABI** 稳定接口层（C99 探针验证）
+- **AICL**（`.aicl`/`.aijs`）：A1 引擎内真嵌入——vendored 0.2.8 运行时
+  （`third_party/aicl/`，MIT，随附 LICENSE；`WF_ENABLE_AICL` 默认 ON），
+  宿主绑定 ECS、AI 指令默认离线具名拒绝、超时隔离+文件白名单沙箱。
+  验证口径：单 TU 端到端测试实跑通过，**全量构建待内存门**，不冒充全量绿。
+  规格见 `docs/design/AICL_SUPPORT_SPEC.md`。
+- **GLSL 450 / MSL** 着色器同源生成；**Swift** 原生 macOS 应用层；
+  **Python** 工具脚本；自研脚本 VM 字节码。
+- **Rust**：规格已定（C ABI→绑定→安全封装），工具链未接入，未验证，不宣称已支持。
+
+- **C++20** core; **C ABI** stable interface (C99 probe verified).
+- **AICL** (`.aicl`/`.aijs`): A1 true in-engine embedding — vendored 0.2.8
+  runtime (`third_party/aicl/`, MIT with LICENSE included;
+  `WF_ENABLE_AICL` default ON), ECS host bindings, AI directives denied
+  offline by name, timeout isolation + file-whitelist sandbox.
+  Verification scope: single-TU end-to-end tests pass; **full build pending
+  the memory gate** — not claimed fully green. See
+  `docs/design/AICL_SUPPORT_SPEC.md`.
+- **GLSL 450 / MSL** same-source shaders; **Swift** native macOS app layer;
+  **Python** tooling; in-house script VM bytecode.
+- **Rust**: spec only (C ABI → bindings → safe wrapper), toolchain not yet
+  integrated, unverified — not claimed as supported.
 
 ## 构建 / Build (Ubuntu)
 
