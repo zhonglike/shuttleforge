@@ -533,8 +533,21 @@ void cleanup_temp_directories() {
 }
 
 void register_temp_directory(const std::string& path) {
+  // MSVC deprecates std::getenv (C4996, an error under /WX);
+  // _dupenv_s has identical semantics here: keep iff the
+  // variable is set and its first character is '1'.
+#if defined(_MSC_VER)
+  char* keep_buf = nullptr;
+  std::size_t keep_len = 0;
+  const bool keep = _dupenv_s(&keep_buf, &keep_len,
+                              "WF_KEEP_TEMP_DIRS") == 0 &&
+                    keep_buf != nullptr && keep_buf[0] == '1';
+  std::free(keep_buf);
+  if (keep) return;
+#else
   const char* keep = std::getenv("WF_KEEP_TEMP_DIRS");
   if (keep != nullptr && keep[0] == '1') return;
+#endif
   std::lock_guard<std::mutex> lock(g_temp_mutex);
   if (!g_temp_handler_installed) {
     std::atexit(cleanup_temp_directories);
