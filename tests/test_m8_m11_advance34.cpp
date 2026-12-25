@@ -610,28 +610,28 @@ void test_m9_rotate2_camera() {
   const VbvRotate2CameraEncode again =
       run_vbv_rotate2_camera_encode(dry_inputs(),
                                     camera_replay_obs());
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.lines == r.lines);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.lines == r.lines));
 
   // Measured misses are verdicts, not refusals.
   VbvRotateEncodeObservation over = camera_replay_obs();
   over.measured_window_bps = 3'100'000;
   const VbvRotate2CameraEncode over_r =
       run_vbv_rotate2_camera_encode(dry_inputs(), over);
-  CHECK(over_r.ok() && !over_r.window_within_cap &&
-        !over_r.held && !over_r.guarantees_window_cap);
+  CHECK((over_r.ok() && !over_r.window_within_cap &&
+        !over_r.held && !over_r.guarantees_window_cap));
   VbvRotateEncodeObservation at_cap = camera_replay_obs();
   at_cap.measured_window_bps = 3'000'000;
   const VbvRotate2CameraEncode at_cap_r =
       run_vbv_rotate2_camera_encode(dry_inputs(), at_cap);
-  CHECK(at_cap_r.ok() && at_cap_r.held &&
-        !at_cap_r.guarantees_window_cap);
+  CHECK((at_cap_r.ok() && at_cap_r.held &&
+        !at_cap_r.guarantees_window_cap));
   VbvRotateEncodeObservation blurry = camera_replay_obs();
   blurry.measured_psnr_db = 28.5;
   const VbvRotate2CameraEncode blurry_r =
       run_vbv_rotate2_camera_encode(dry_inputs(), blurry);
-  CHECK(blurry_r.ok() && !blurry_r.psnr_above_floor &&
-        !blurry_r.held && blurry_r.window_within_cap);
+  CHECK((blurry_r.ok() && !blurry_r.psnr_above_floor &&
+        !blurry_r.held && blurry_r.window_within_cap));
 }
 
 void test_m9_rotate2_camera_refusals() {
@@ -786,8 +786,8 @@ void test_m10_full_chain_multi_localized() {
   CHECK(full.unaffected == 2);
   CHECK(full.total_bytes == full.chain.exported.total_bytes);
   CHECK(full.verify_hash == full.chain.clean.hash);
-  CHECK(full.chain.ok() && full.audit.ok() &&
-        full.cross.ok());
+  CHECK((full.chain.ok() && full.audit.ok() &&
+        full.cross.ok()));
   CHECK(full.chain.stages.size() == 8);
   CHECK(full.audit.localized.size() == 3);
   CHECK(full.audit.mismatched == 3);
@@ -811,7 +811,7 @@ void test_m10_full_chain_multi_localized() {
   // Directory left restored/clean after the chain.
   const AvOffsetSvgBatchVerification after =
       verify_av_offset_svg_batch(tmp.dir);
-  CHECK(after.ok() && after.hash == full.verify_hash);
+  CHECK((after.ok() && after.hash == full.verify_hash));
   for (const std::string& line : full.lines)
     std::printf("%s\n", line.c_str());
   CHECK(any_contains(full.lines,
@@ -893,8 +893,8 @@ void test_m10_full_chain_multi_localized_refusals() {
     const AvOffsetSvgBatchFullChainMultiLocalized full =
         run_av_offset_svg_batch_full_chain_multi_localized(
             {items[0], items[2], items[4]}, tmp.dir, cfg);
-    CHECK(!full.ok() && full.lines.empty() &&
-          full.stages.empty());
+    CHECK((!full.ok() && full.lines.empty() &&
+          full.stages.empty()));
     CHECK(contains(full.error, "TOO_FEW_DOCUMENTS"));
     CHECK(!fs::exists(tmp.dir));
   }
@@ -955,7 +955,7 @@ void test_m10_full_chain_multi_localized_refusals() {
     const AvOffsetSvgBatchThreeLocalizedCrossCheck c =
         cross_check_av_offset_svg_batch_three_localized_audit_index(
             full.audit, e);
-    CHECK(!c.ok() && c.rows.empty() && c.lines.empty());
+    CHECK((!c.ok() && c.rows.empty() && c.lines.empty()));
     CHECK(contains(c.error, "HASH_MISMATCH"));
   }
   {
@@ -968,7 +968,7 @@ void test_m10_full_chain_multi_localized_refusals() {
     const AvOffsetSvgBatchThreeLocalizedCrossCheck c =
         cross_check_av_offset_svg_batch_three_localized_audit_index(
             full.audit, e);
-    CHECK(!c.ok() && c.rows.empty() && c.lines.empty());
+    CHECK((!c.ok() && c.rows.empty() && c.lines.empty()));
     CHECK(contains(c.error, "TOTAL_BYTES_MISMATCH"));
   }
   {
@@ -979,7 +979,7 @@ void test_m10_full_chain_multi_localized_refusals() {
     const AvOffsetSvgBatchThreeTamperAuditJson a =
         render_av_offset_svg_batch_three_tamper_audit_json(
             chain);
-    CHECK(!a.ok() && a.json.empty() && a.lines.empty());
+    CHECK((!a.ok() && a.json.empty() && a.lines.empty()));
     CHECK(contains(a.error, "MISMATCHED_SET_UNEXPECTED"));
   }
 }
@@ -1111,13 +1111,13 @@ void test_aicl_event_merge_text_sequence() {
   // rebuild is deterministic.
   const AiclEventMergeTextSequence rendered =
       render_aicl_event_merge_text_sequence(seq.merge);
-  CHECK(rendered.ok() && rendered.text == seq.text &&
+  CHECK((rendered.ok() && rendered.text == seq.text &&
         rendered.hash == seq.hash &&
-        rendered.sequence_hash == seq.sequence_hash);
+        rendered.sequence_hash == seq.sequence_hash));
   const AiclEventMergeTextSequence again =
       build_aicl_event_merge_text_sequence(steps);
-  CHECK(again.ok() && again.hash == seq.hash &&
-        again.text == seq.text && again.lines == seq.lines);
+  CHECK((again.ok() && again.hash == seq.hash &&
+        again.text == seq.text && again.lines == seq.lines));
   // Width variant renders at exactly that width.
   AiclEventMergeTextSequenceConfig wide;
   wide.width = 140;
@@ -1215,15 +1215,15 @@ void test_aicl_event_merge_text_sequence_refusals() {
     const AiclEventMergeTextSequence seq =
         build_aicl_event_merge_text_sequence(prune_steps(),
                                              widened);
-    CHECK(!seq.ok() && seq.text.empty() &&
-          seq.steps.empty());
+    CHECK((!seq.ok() && seq.text.empty() &&
+          seq.steps.empty()));
     CHECK(contains(seq.error, "AI_POLICY_WIDENED"));
     auto steps = prune_steps();
     steps[6].merged.nav.diff.expansion_changes[0].event =
         "ENTER_EXPAND:script:hud:expanded=9";
     const AiclEventMergeTextSequence conflict =
         build_aicl_event_merge_text_sequence(steps);
-    CHECK(!conflict.ok() && conflict.text.empty());
+    CHECK((!conflict.ok() && conflict.text.empty()));
     CHECK(contains(conflict.error, "MERGE_REFUSED"));
     CHECK(contains(conflict.error, "EVENT_TEXT_CONFLICT"));
   }
@@ -1339,14 +1339,14 @@ void test_m11_merged_chain_console_report() {
   const ImportBatchMergedChainConsoleReport live_free =
       render_import_batch_merged_chain_console_report(
           {serial, serial}, {1, 4});
-  CHECK(live_free.ok() && live_free.text == report.text &&
+  CHECK((live_free.ok() && live_free.text == report.text &&
         live_free.hash == report.hash &&
-        live_free.report_hash == report.report_hash);
+        live_free.report_hash == report.report_hash));
   // Explicit merged+console overload agrees.
   const ImportBatchMergedChainConsoleReport explicit_r =
       render_import_batch_merged_chain_console_report(
           report.merged, report.console);
-  CHECK(explicit_r.ok() && explicit_r.text == report.text);
+  CHECK((explicit_r.ok() && explicit_r.text == report.text));
   // Width variant renders at exactly that width.
   ImportBatchMergedChainConsoleReportConfig wide;
   wide.width = 140;
@@ -1457,13 +1457,13 @@ void test_m11_merged_chain_console_report_refusals() {
     const ImportBatchMergedChainConsoleReport r =
         render_import_batch_merged_chain_console_report(
             {serial, serial}, {1, 2});
-    CHECK(!r.ok() && r.text.empty() && r.lines.empty());
+    CHECK((!r.ok() && r.text.empty() && r.lines.empty()));
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
     // Nonzero formal report refuses, no text.
     const ImportBatchMergedChainConsoleReport r2 =
         render_import_batch_merged_chain_console_report(
             {make_stream_report(false, 1), serial}, {1, 4});
-    CHECK(!r2.ok() && r2.text.empty());
+    CHECK((!r2.ok() && r2.text.empty()));
     CHECK(contains(r2.error, "FORMAL"));
   }
 }
