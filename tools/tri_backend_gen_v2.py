@@ -152,9 +152,14 @@ float rock_ground_shadow(vec2 p) {
 vec3 shade_rock(vec3 p, vec3 dir, float t) {
   float eps = clamp(t * 0.0012, 0.012, 0.05);
   vec3 n = rock_normal(p, eps);
-  vec3 bump = vec3(fbm(p * 3.5, 2), fbm(p * 3.5 + vec3(9.0), 2),
-                   fbm(p * 3.5 + vec3(18.0), 2)) - 0.5;
-  n = normalize(n + bump * 0.5);
+  vec3 bump_lo = vec3(fbm(p * 0.90 + vec3(3.0), 2), fbm(p * 0.90 + vec3(12.0), 2),
+                      fbm(p * 0.90 + vec3(21.0), 2)) - 0.5;
+  vec3 bump_mid = vec3(fbm(p * 3.5, 2), fbm(p * 3.5 + vec3(9.0), 2),
+                       fbm(p * 3.5 + vec3(18.0), 2)) - 0.5;
+  vec3 bump_hi = vec3(fbm(p * 11.0 + vec3(6.0), 2), fbm(p * 11.0 + vec3(15.0), 2),
+                      fbm(p * 11.0 + vec3(24.0), 2)) - 0.5;
+  vec3 bump = bump_lo * 1.10 + bump_mid * 0.65 + bump_hi * 0.40;
+  n = normalize(n + bump);
   vec3 v = -dir;
   float strata = 0.93 + 0.14 * sin(p.y * 3.1 + fbm(p * 0.7, 2) * 5.0);
   float tone = fbm(p * 0.85 + vec3(3.0), 3);
@@ -264,9 +269,9 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     float cloud_tint = fbm(vec3(p.x * 0.004 - 3.6, 1.0, p.z * 0.004 + 2.0), 2);
     sky_refl = mix(sky_refl, vec3(0.80, 0.48, 0.36),
                    clamp((cloud_tint - 0.42) * 1.6, 0.0, 0.50) * fres);
-    vec3 deep = vec3(0.006, 0.045, 0.075);
+    vec3 deep = vec3(0.008, 0.04, 0.06);
     float crest = clamp(wave_height(p.xz) * 1.6 + 0.25, 0.0, 1.0);
-    vec3 sss = vec3(0.01, 0.11, 0.10) * crest *
+    vec3 sss = vec3(0.012, 0.085, 0.075) * crest *
                pow(max(dot(dir, SUN_DIR), 0.0), 3.0) * shadow;
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0)) + sss;
     float rough = mix(0.028, 0.20, clamp(t / 900.0, 0.0, 1.0));
@@ -278,12 +283,12 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     float shore_foam = smoothstep(-4.5, -0.4, d) *
                        smoothstep(0.58, 1.08, band * 0.5 + lace * 0.55 + bubble * 0.38);
     float crest_foam = smoothstep(0.72, 0.95, crest) *
-                       smoothstep(0.55, 0.85, lace + bubble * 0.25);
+                       smoothstep(0.48, 0.95, lace + bubble * 0.25);
     float rd = rock_xz_dist(p.xz);
     float ring = smoothstep(1.5, 0.15, rd) * smoothstep(-0.4, 0.25, rd);
     float ring_foam = ring * smoothstep(0.30, 0.75, lace + bubble * 0.35);
-    vec3 shallow = vec3(0.04, 0.09, 0.095) + SUN_COL * 0.06 * shadow;
-    float shallow_mix = smoothstep(-17.0, -1.0, d) * (0.22 + 0.18 * lace);
+    vec3 shallow = vec3(0.065, 0.085, 0.068) + SUN_COL * 0.06 * shadow;
+    float shallow_mix = pow(smoothstep(-17.0, -1.0, d), 2.0) * (0.18 + 0.22 * lace);
     col = mix(col, shallow, shallow_mix);
     float foam = clamp(shore_foam + crest_foam * 0.7 + ring_foam, 0.0, 1.0) * 0.82;
     col = mix(col, vec3(0.93, 0.90, 0.87) * (0.35 + 0.65 * shadow), foam);
@@ -502,6 +507,49 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v14 look pass (2026-12-26 sixteenth cut, preset v12):
+# (1) silver-lining softening: HG dual-lobe forward weight
+# 0.72->0.66, forward g 0.72->0.64 (broader lobe), back g
+# -0.32->-0.28, phase scale 3.4->2.9 (new preset fields
+# cloud_hg_forward_weight/_g, cloud_hg_back_weight/_g,
+# cloud_phase_scale; forward peak mu=1 about -54%, off-axis
+# body roughly held). (2) nearshore teal-band governance:
+# shallow colour (0.04,0.09,0.095)->(0.065,0.085,0.068),
+# band curve pow(smoothstep, shallow_curve_exp=2.0) new
+# field, shallow mix 0.22+0.18lace -> 0.18+0.22lace,
+# crest-foam edge 0.55/0.85->0.48/0.95 (foam_crest_edge_
+# lo/_hi new), sea_deep_color (0.006,0.045,0.075)->
+# (0.008,0.04,0.06) and sea_sss_color (0.01,0.11,0.10)->
+# (0.012,0.085,0.075) new fields (native Metal sss colour
+# was (0.01,0.13,0.11), unified; exponent/coeff divergence
+# there unchanged). (3) rock normal detail: single bump
+# layer fbm(p*3.5)*0.5 -> three layers freq 0.90/3.5/11.0
+# weights 1.10/0.65/0.40 (rock_bump_freq_lo/_mid/_hi,
+# rock_bump_weight_lo/_mid/_hi new fields). Sky/cloud
+# density/composition/ACES untouched. Result 1080 Vulkan
+# llvmpipe vs v13: mean lum 154.90->153.04, cream
+# 29.41->31.00% (<=36, up: sea desaturation removes blue
+# from cream test), lavender 0.401->0.411% (<0.5),
+# gradient 2.572->2.352 (>=2.2, down: silver softening
+# cost), shadow R-B +4.36->+3.69 (<=+8), lit R-B
+# +28.19->+28.40. Silver rim (bright px within 6px of
+# dark cloud lum<110, top third): lum>=220 px 96->46,
+# lum>=205 px 1195->1382 at mean 212.0->210.5 (wider,
+# dimmer), bright215 share of top 15.02->9.46%, rim
+# mean|dx| 0.896->0.858, top p99|dx| 14.44->13.47.
+# Nearshore band (rows630-715 cols600-1320 lum<175):
+# teal index (G+B)/2-R +3.49->-4.28, teal px
+# 33.13->18.05%, mean sat 0.141->0.115, mean RGB
+# (129.3,131.3,134.3)->(131.2,127.2,126.7). Rock boxes:
+# grad mean left 3.953->4.131, right 3.145->3.257,
+# grad@dark +2.2% both. Trials: t1 HG+shallow+foam+
+# bump0.55/0.38/0.18 (teal index only +3.04, rock grad
+# +1%), t2 +deep/sss fields, curve 2.0, bump
+# 0.80/0.50/0.30, t3 bump 1.10/0.65/0.40 final.
+# Still NOT photo-real: cloud soft blobby slabs, sky
+# cream/lavender wash, rocks smooth pasted blobs with
+# drawn-looking crack squiggles (albedo, untouched),
+# teal crest strip reduced not gone; owner judges v14.
 # v13 look pass (2026-12-26 fifteenth cut, preset v11): cloud
 # colour-temperature separation, de-brown the cloud body.
 # Diagnosis vs v12: shadowed cloud (top-third proxy lum<95,
@@ -697,8 +745,8 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
   if (t1 <= t0) return vec4(0.0);
   float dt = (t1 - t0) / float(MARCH_STEPS);
   float mu = dot(dir, SUN_DIR);
-  float phase = (0.72 * hg_phase(mu, 0.72) + 0.28 * hg_phase(mu, -0.32));
-  phase = phase / (4.0 * 3.14159265) * 3.4;
+  float phase = (0.66 * hg_phase(mu, 0.64) + 0.34 * hg_phase(mu, -0.28));
+  phase = phase / (4.0 * 3.14159265) * 2.9;
   vec3 acc = vec3(0.0);
   float trans = 1.0;
   float t = t0 + dt * jitter;
