@@ -33,38 +33,97 @@
 # M9_WINDOW_CAP_BPS overrides the sliding-window gate
 # (default 3000000). See VbvProfile in
 # include/weftforge/render/m8_m11_advance10.h.
+#
+# Named profile via M9_PROFILE (fifteenth cut, mirrors
+# the VbvProfileRegistry in m8_m11_advance15.h):
+#   default_2m  bitrate=2000000 maxrate=2400000
+#               bufsize=600000; VBV bound 3000000 ==
+#               window cap, sliding 1s window
+#               guaranteed <= 3.0Mbps. The default.
+#   tight_2p5m  bitrate=2500000 maxrate=2800000
+#               bufsize=560000; VBV bound 3360000 >
+#               window cap 3000000, sliding 1s window
+#               <= 3.0Mbps NOT guaranteed (the window
+#               gate below may fail, by design; the cap
+#               is NOT silently raised for this profile).
+# Unknown M9_PROFILE is named-refused
+# (M9_PROFILE_UNKNOWN) before anything runs.
+# Priority, highest first, per field: explicit
+# M9_BITRATE / M9_MAXRATE / M9_BUFSIZE /
+# M9_WINDOW_CAP_BPS env > M9_PROFILE values > the
+# default_2m values above. So the old env-only usage
+# (M9_MAXRATE=3000000 M9_BUFSIZE=800000, no profile)
+# behaves exactly as before, and
+# M9_PROFILE=tight_2p5m M9_BUFSIZE=200000 keeps the
+# tight bitrate/maxrate with a 200k bucket (bound
+# 3000000, guarantee restored). M9_DRY_RUN=1 prints
+# the resolved mapping and exits 0 without rendering
+# or encoding (lightweight profile verification).
 # Usage: tools/m9_capture_chain.sh [workdir]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 WORK="${1:-/tmp/m9_capture_chain_work}"
 M9_WIDTH="${M9_WIDTH:-160}"
 M9_HEIGHT="${M9_HEIGHT:-90}"
-M9_MAXRATE="${M9_MAXRATE:-2400000}"
-M9_BUFSIZE="${M9_BUFSIZE:-600000}"
+M9_PROFILE="${M9_PROFILE:-default_2m}"
+case "$M9_PROFILE" in
+  default_2m)
+    P_BITRATE=2000000; P_MAXRATE=2400000; P_BUFSIZE=600000 ;;
+  tight_2p5m)
+    P_BITRATE=2500000; P_MAXRATE=2800000; P_BUFSIZE=560000 ;;
+  *)
+    echo "M9_PROFILE_UNKNOWN: $M9_PROFILE" \
+         "known=default_2m,tight_2p5m" >&2
+    exit 2 ;;
+esac
+M9_BITRATE="${M9_BITRATE:-$P_BITRATE}"
+M9_MAXRATE="${M9_MAXRATE:-$P_MAXRATE}"
+M9_BUFSIZE="${M9_BUFSIZE:-$P_BUFSIZE}"
 M9_WINDOW_CAP_BPS="${M9_WINDOW_CAP_BPS:-3000000}"
-for v in "$M9_WIDTH" "$M9_HEIGHT" "$M9_MAXRATE" \
-         "$M9_BUFSIZE" "$M9_WINDOW_CAP_BPS"; do
+for v in "$M9_WIDTH" "$M9_HEIGHT" "$M9_BITRATE" \
+         "$M9_MAXRATE" "$M9_BUFSIZE" "$M9_WINDOW_CAP_BPS"; do
   case "$v" in
     ''|*[!0-9]*)
       echo "M9_CHAIN_ENV_NOT_A_NONNEGATIVE_INTEGER: $v" >&2
       exit 2 ;;
   esac
 done
-if [ "$M9_MAXRATE" -eq 0 ] || [ "$M9_BUFSIZE" -eq 0 ] || \
+if [ "$M9_BITRATE" -eq 0 ] || [ "$M9_MAXRATE" -eq 0 ] || \
+   [ "$M9_BUFSIZE" -eq 0 ] || \
    [ "$M9_WINDOW_CAP_BPS" -eq 0 ]; then
-  echo "M9_CHAIN_VBV_PROFILE_INVALID: maxrate/bufsize/cap" \
-       "must be > 0" >&2
+  echo "M9_CHAIN_VBV_PROFILE_INVALID:" \
+       "bitrate/maxrate/bufsize/cap must be > 0" >&2
+  exit 2
+fi
+if [ "$M9_MAXRATE" -lt "$M9_BITRATE" ]; then
+  echo "M9_CHAIN_VBV_PROFILE_INVALID: maxrate $M9_MAXRATE" \
+       "below bitrate $M9_BITRATE" >&2
   exit 2
 fi
 M9_VBV_BOUND=$((M9_MAXRATE + M9_BUFSIZE))
-echo "vbv bitrate=2000000 maxrate=$M9_MAXRATE" \
-     "bufsize=$M9_BUFSIZE window_bound=$M9_VBV_BOUND" \
-     "window_cap=$M9_WINDOW_CAP_BPS"
+if [ "$M9_VBV_BOUND" -le "$M9_WINDOW_CAP_BPS" ]; then
+  M9_WINDOW_GUARANTEED=yes
+else
+  M9_WINDOW_GUARANTEED=no
+fi
+echo "vbv profile=$M9_PROFILE bitrate=$M9_BITRATE" \
+     "maxrate=$M9_MAXRATE bufsize=$M9_BUFSIZE" \
+     "window_bound=$M9_VBV_BOUND" \
+     "window_cap=$M9_WINDOW_CAP_BPS" \
+     "window_guaranteed=$M9_WINDOW_GUARANTEED"
 if [ "$M9_VBV_BOUND" -gt "$M9_WINDOW_CAP_BPS" ]; then
   echo "VBV_WINDOW_BOUND_EXCEEDS_CAP: bound=$M9_VBV_BOUND" \
        "cap=$M9_WINDOW_CAP_BPS suggested_bufsize_max=" \
        "$((M9_WINDOW_CAP_BPS - M9_MAXRATE)) (encoding" \
        "anyway; the measured window gate decides)"
+fi
+if [ -n "${M9_DRY_RUN:-}" ]; then
+  echo "M9_DRY_RUN_OK profile=$M9_PROFILE" \
+       "bitrate=$M9_BITRATE maxrate=$M9_MAXRATE" \
+       "bufsize=$M9_BUFSIZE window_bound=$M9_VBV_BOUND" \
+       "window_cap=$M9_WINDOW_CAP_BPS" \
+       "window_guaranteed=$M9_WINDOW_GUARANTEED"
+  exit 0
 fi
 mkdir -p "$WORK/frames"
 echo "capture size ${M9_WIDTH}x${M9_HEIGHT} frames=240 fps=24"
@@ -140,7 +199,7 @@ encode() {
   ffmpeg -v error -y -framerate 24 \
     -i "$WORK/frames/frame_%04d.ppm" \
     -c:v libx264 -pix_fmt yuv420p -r 24 \
-    -b:v 2000000 -maxrate "$M9_MAXRATE" -bufsize "$M9_BUFSIZE" \
+    -b:v "$M9_BITRATE" -maxrate "$M9_MAXRATE" -bufsize "$M9_BUFSIZE" \
     -g 48 -keyint_min 48 -sc_threshold 0 \
     -x264-params threads=1 -movflags +faststart "$1"
 }
@@ -166,11 +225,12 @@ MD5_COUNT=$(grep -vc '^#' "$WORK/framemd5.txt")
 echo "framemd5 frames=$MD5_COUNT"
 
 python3 - "$WORK" "$M9_WINDOW_CAP_BPS" "$M9_MAXRATE" \
-  "$M9_BUFSIZE" <<'PYEOF'
+  "$M9_BUFSIZE" "$M9_BITRATE" "$M9_PROFILE" <<'PYEOF'
 import subprocess, sys
 work = sys.argv[1]
 cap = int(sys.argv[2]); maxrate = int(sys.argv[3])
 bufsize = int(sys.argv[4])
+bitrate = int(sys.argv[5]); profile = sys.argv[6]
 out = subprocess.check_output(
     ["ffprobe", "-v", "error", "-select_streams", "v:0",
      "-show_entries", "packet=pts_time,size,flags",
@@ -196,7 +256,7 @@ print(f"worst sliding 1s window bits={worst} "
 assert worst <= cap, worst
 total = sum(s * 8 for _, s in packets)
 print(f"encoded total bits={total} avg={total/10/1e6:.3f} Mbps "
-      f"(target 2.000, 10s)")
+      f"(profile {profile}, target {bitrate/1e6:.3f}, 10s)")
 print("M9_CAPTURE_CHAIN_SH_OK")
 PYEOF
 cp "$WORK/frames/plan_table.csv" "$WORK/frames/capture_meta.txt" \
