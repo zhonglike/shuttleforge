@@ -643,8 +643,8 @@ void test_m9_rotate2_fresh() {
   const VbvRotate2FreshEncode again =
       run_vbv_rotate2_fresh_encode(dry_inputs(),
                                    fresh_replay_input());
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.lines == r.lines);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.lines == r.lines));
   // Measured window over cap: held=false verdict,
   // not a refusal (guarantees=false is honest).
   {
@@ -652,10 +652,10 @@ void test_m9_rotate2_fresh() {
     in.obs.measured_window_bps = 3'120'000;
     const VbvRotate2FreshEncode over =
         run_vbv_rotate2_fresh_encode(dry_inputs(), in);
-    CHECK(over.ok() && !over.window_within_cap &&
-          !over.held && !over.guarantees_window_cap);
+    CHECK((over.ok() && !over.window_within_cap &&
+          !over.held && !over.guarantees_window_cap));
     CHECK(over.legacy_failure_window_bps == 3'031'632);
-    CHECK(over.legacy_retained && !over.legacy_held);
+    CHECK((over.legacy_retained && !over.legacy_held));
   }
   // Exactly at cap still holds.
   {
@@ -663,8 +663,8 @@ void test_m9_rotate2_fresh() {
     in.obs.measured_window_bps = 3'000'000;
     const VbvRotate2FreshEncode at_cap =
         run_vbv_rotate2_fresh_encode(dry_inputs(), in);
-    CHECK(at_cap.ok() && at_cap.held &&
-          at_cap.window_within_cap);
+    CHECK((at_cap.ok() && at_cap.held &&
+          at_cap.window_within_cap));
   }
   // PSNR below floor: held=false verdict.
   {
@@ -672,8 +672,8 @@ void test_m9_rotate2_fresh() {
     in.obs.measured_psnr_db = 28.50;
     const VbvRotate2FreshEncode blurry =
         run_vbv_rotate2_fresh_encode(dry_inputs(), in);
-    CHECK(blurry.ok() && !blurry.psnr_above_floor &&
-          !blurry.held);
+    CHECK((blurry.ok() && !blurry.psnr_above_floor &&
+          !blurry.held));
   }
 }
 
@@ -808,11 +808,11 @@ void test_m9_rotate2_fresh_refusals() {
     const VbvRotate2FreshEncode r =
         run_vbv_rotate2_fresh_encode({},
                                      fresh_replay_input());
-    CHECK(!r.ok() && r.lines.empty() && r.hash == 0);
+    CHECK((!r.ok() && r.lines.empty() && r.hash == 0));
     CHECK(contains(r.error, "ROTATE_REFUSED"));
     CHECK(contains(r.error, "DRY_BATCH_REFUSED"));
     CHECK(r.legacy_failure_window_bps == 3'031'632);
-    CHECK(r.legacy_retained && !r.legacy_held);
+    CHECK((r.legacy_retained && !r.legacy_held));
   }
 }
 
@@ -935,15 +935,15 @@ void test_m10_multi3_cross_fullchain() {
   // Directory left restored/clean after the chain.
   const AvOffsetSvgBatchVerification after =
       verify_av_offset_svg_batch(tmp.dir);
-  CHECK(after.ok() && after.hash == r.verify_hash);
+  CHECK((after.ok() && after.hash == r.verify_hash));
   // From-full overload over the same artifacts
   // agrees exactly (hash + lines + stages).
   const AvOffsetSvgBatchMulti3CrossFullChain again =
       cross_av_offset_svg_batch_multi3_fullchain_from_full(
           r.full, artifacts_of(r.full), tmp.dir,
           AvOffsetSvgBatchVerifyConfig{});
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.lines == r.lines && again.stages == r.stages);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.lines == r.lines && again.stages == r.stages));
 }
 
 void test_m10_multi3_cross_fullchain_refusals() {
@@ -978,7 +978,7 @@ void test_m10_multi3_cross_fullchain_refusals() {
     // never touch disk.
     const AvOffsetSvgBatchVerification after =
         verify_av_offset_svg_batch(tmp.dir);
-    CHECK(after.ok() && after.hash == full.verify_hash);
+    CHECK((after.ok() && after.hash == full.verify_hash));
   };
   {
     // Forged audit field (mismatched count).
@@ -1043,7 +1043,7 @@ void test_m10_multi3_cross_fullchain_refusals() {
     const AvOffsetSvgBatchMulti3CrossFullChain r =
         run_av_offset_svg_batch_multi3_cross_fullchain(
             chain_items(), tmp3.dir, cfg);
-    CHECK(!r.ok() && r.lines.empty() && r.stages.empty());
+    CHECK((!r.ok() && r.lines.empty() && r.stages.empty()));
     CHECK(contains(r.error, "TAMPER_ID_DUPLICATE"));
   }
 }
@@ -1165,9 +1165,9 @@ void test_aicl_cross_event_text_merge() {
   // Inputs overload agrees exactly.
   const AiclCrossEventTextMerge via_inputs =
       build_aicl_cross_event_text_merge(steps);
-  CHECK(via_inputs.ok() && via_inputs.hash == merged.hash &&
+  CHECK((via_inputs.ok() && via_inputs.hash == merged.hash &&
         via_inputs.text == merged.text &&
-        via_inputs.merged_hash == merged.merged_hash);
+        via_inputs.merged_hash == merged.merged_hash));
 }
 
 void test_aicl_cross_event_text_merge_refusals() {
@@ -1219,7 +1219,7 @@ void test_aicl_cross_event_text_merge_refusals() {
     refused(sequence, widened, "AI_POLICY_WIDENED");
     const AiclCrossEventTextMerge m =
         build_aicl_cross_event_text_merge(steps, widened);
-    CHECK(!m.ok() && m.text.empty() && m.lines.empty());
+    CHECK((!m.ok() && m.text.empty() && m.lines.empty()));
     CHECK(contains(m.error, "AI_POLICY_WIDENED"));
     CHECK(!m.a3_online_authorized);
   }
@@ -1387,17 +1387,17 @@ void test_m11_full_verify_console_merged_report() {
   const ImportBatchFullVerifyConsoleMergedReport explicit_m =
       render_import_batch_full_verify_console_merged_report(
           report, chain.segments);
-  CHECK(explicit_m.ok() &&
+  CHECK((explicit_m.ok() &&
         explicit_m.hash == merged.hash &&
         explicit_m.text == merged.text &&
-        explicit_m.merged_hash == merged.merged_hash);
+        explicit_m.merged_hash == merged.merged_hash));
   // Reversed report order (workers 4 then 1 shape)
   // still merges to the same text: deterministic.
   const ImportBatchFullVerifyConsoleMergedReport swapped =
       render_import_batch_full_verify_console_merged_report(
           {reversed, serial}, {1, 4});
-  CHECK(swapped.ok() && swapped.hash == merged.hash &&
-        swapped.text == merged.text);
+  CHECK((swapped.ok() && swapped.hash == merged.hash &&
+        swapped.text == merged.text));
 }
 
 void test_m11_full_verify_console_merged_report_refusals() {
@@ -1510,13 +1510,13 @@ void test_m11_full_verify_console_merged_report_refusals() {
         render_import_batch_full_verify_console_merged_report(
             {make_stream_report(), make_stream_report(true)},
             {2, 4});
-    CHECK(!m.ok() && m.text.empty() && m.lines.empty());
+    CHECK((!m.ok() && m.text.empty() && m.lines.empty()));
     CHECK(contains(m.error, "WORKERS_1_4_REQUIRED"));
     CHECK(m.formal_assets_present == 0);
     const ImportBatchFullVerifyConsoleMergedReport m2 =
         render_import_batch_full_verify_console_merged_report(
             {make_stream_report()}, {1});
-    CHECK(!m2.ok() && m2.text.empty());
+    CHECK((!m2.ok() && m2.text.empty()));
     CHECK(contains(m2.error, "WORKERS_1_4_REQUIRED"));
     // Formal claim through the reports overload.
     ImportBatchFullVerifyConsoleMergedReportConfig formal;
@@ -1525,7 +1525,7 @@ void test_m11_full_verify_console_merged_report_refusals() {
         render_import_batch_full_verify_console_merged_report(
             {make_stream_report(), make_stream_report(true)},
             {1, 4}, formal);
-    CHECK(!m3.ok() && m3.text.empty());
+    CHECK((!m3.ok() && m3.text.empty()));
     CHECK(contains(m3.error, "FORMAL_ASSETS_PRESENT"));
   }
 }
