@@ -69,10 +69,19 @@ fi
 mkdir -p "$WORK/frames"
 echo "capture size ${M9_WIDTH}x${M9_HEIGHT} frames=240 fps=24"
 
-g++ -std=c++20 -O1 -Wall -Wextra -I include \
-  tools/m9_capture_chain_demo.cpp -o "$WORK/m9_capture_chain"
-"$WORK/m9_capture_chain" "$WORK/frames" "$M9_WIDTH" "$M9_HEIGHT" \
-  | tee "$WORK/demo.log"
+if [ -n "${M9_BEACH_PNG:-}" ]; then
+  # Eleventh cut: real beach-content frames (pan-crop over
+  # one engine render, disclosed in capture_meta.txt)
+  # instead of the synthetic-scene demo.
+  python3 tools/m9_beach_frames.py "$WORK/frames" \
+    "$M9_BEACH_PNG" "$M9_WIDTH" "$M9_HEIGHT" \
+    | tee "$WORK/demo.log"
+else
+  g++ -std=c++20 -O1 -Wall -Wextra -I include \
+    tools/m9_capture_chain_demo.cpp -o "$WORK/m9_capture_chain"
+  "$WORK/m9_capture_chain" "$WORK/frames" "$M9_WIDTH" "$M9_HEIGHT" \
+    | tee "$WORK/demo.log"
+fi
 
 python3 - "$WORK" <<'PYEOF'
 import glob, hashlib, json, os, sys
