@@ -37,6 +37,39 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v36, checks the v36 look (fortieth
+cut M8 part, preview v38: cloud-plate dark rollback
+-- cloud_ao_floor 0.18->0.38 dense-selective ambient
+lift, cloud_base_dark_factor 0.62->0.70,
+cloud_ambient_top (0.365,0.355,0.385)->(0.375,
+0.360,0.375), cloud_haze_color (0.39,0.405,0.43)->
+(0.40,0.405,0.42); cloud-top dark<90 30.08->22.16%
+(v36-preview 22.71); almond left-edge further
+fragmentation -- cloud_shape_frag freq_x 0.024->
+0.042 center 0.50->0.54 amp 0.10->0.14, cloud_lens
+freq_x 0.028->0.036 center 0.52->0.55 amp 0.90->
+1.10, cloud_base_frag center 0.50->0.52 amp 0.05->
+0.07, cloud_lens_lit freq_x 0.035->0.045 center
+0.62->0.69 amp 1.90->2.40 (t4 fill-biased frag lens
+frac>190 10.6, t5 carve centres 0.58 lavender 0.66
+FAIL, t7 lens_lit 0.66/2.40 lavender 0.59 FAIL
+recovered by warm ambient-top/haze); lens frac>190
+6.8->6.4%, UL pale 11.80->9.56%, almond still
+visible; lavender 0.17->0.37% worse disclosed,
+cream 7.35->7.21%, gradient 3.035->3.645;
+between-rocks dark teal-grey wave face --
+sea_deep_color (0.008,0.04,0.06)->(0.016,0.038,
+0.045), sea_trough_color (0.028,0.042,0.050)->
+(0.040,0.045,0.045), sea_sss_near_scale 0.55->0.42,
+sea_face_sky_zenith (0.315,0.34,0.368)->(0.335,
+0.345,0.355), sea_near_face_chroma_cut 0.42->0.52,
+sea_face_lum_floor 0.24->0.27, sea_shallow_near_
+color (0.142,0.126,0.100)->(0.155,0.135,0.105);
+nearshore teal-grey 15.46->0.83%, strong 1.43->0.0,
+central 15.99->2.43%, central dark 14.33->12.40%;
+0 new fields, 22 changed values) in BOTH sources
+against docs/reports/m8-m11-advance40-20261226/
+m8_sunset_preset_v36.json.
 With --preset-v35, checks the v35 look (thirty-ninth
 cut M8 part, preview v37: lens almond edge
 fragmentation -- NEW shape contour frag shape +=
@@ -972,7 +1005,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 35 if "--preset-v35" in sys.argv else \
+    look_ver = 36 if "--preset-v36" in sys.argv else \
+        35 if "--preset-v35" in sys.argv else \
         34 if "--preset-v34" in sys.argv else \
         33 if "--preset-v33" in sys.argv else \
         32 if "--preset-v32" in sys.argv else \
@@ -1008,7 +1042,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
