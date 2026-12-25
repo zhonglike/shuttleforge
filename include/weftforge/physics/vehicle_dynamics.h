@@ -25,6 +25,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <utility>
 #include <optional>
@@ -444,7 +445,7 @@ class VehicleDynamics {
     std::uint64_t h = 1469598103934665603ull;
     auto mixf = [&h](float v) {
       std::uint32_t bits;
-      __builtin_memcpy(&bits, &v, 4);
+      std::memcpy(&bits, &v, 4);
       for (int i = 0; i < 4; ++i) {
         h ^= (bits >> (i * 8)) & 0xffu;
         h *= 1099511628211ull;
