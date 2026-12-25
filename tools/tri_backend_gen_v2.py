@@ -502,6 +502,23 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v12 look pass (2026-12-25 fourteenth cut, preset v10):
+# darkness rolled back about half from v11 toward v10.
+# Exact-half rollback of every v9 lever rendered first:
+# mean lum 154.57 on target but cream 38.25% over the 36%
+# cap, so rollback is uneven: sky_horizon
+# (0.94,0.38,0.20)->(1.10,0.415,0.205), thr 1.03->1.05
+# (warm/cream levers less), direct 1.88->2.02, sun_tint_top
+# (0.88,0.55,0.36)->(0.92,0.585,0.38), cirrus_lit
+# (0.86,0.53,0.40)->(0.92,0.565,0.42) (~half),
+# cloud_ambient_top (0.29,0.31,0.39)->(0.34,0.36,0.44)
+# full rollback (cool: lum without cream), sky_mid
+# (0.44,0.31,0.27)->(0.50,0.35,0.31) brighter but cooler
+# than v10's (0.54,0.34,0.28); extra blue is anti-cream
+# compensation (exact-half sky_mid measured cream 37.09%).
+# Result 1080 Vulkan llvmpipe: mean lum 152.25 (v11 145.04,
+# v10 162.99, target ~154+-3), cream 34.04% (<=36%),
+# lavender 0.024% (<0.5%), gradient 2.359 (>=2.2).
 # v11 look pass (2026-12-25 thirteenth cut, preset v9): cream-sky
 # governance -- cream share (full-frame lum601>170 and R>B+30)
 # was 41.71% at v10, concentrated in the cloud-lower-edge /
@@ -590,7 +607,7 @@ float cloud_density(vec3 p) {
   float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
   if (hf < -0.05 || hf > 1.05) return 0.0;
   float shape = cloud_base_shape(p);
-  float thr = (1.03 - COVERAGE) + hf * hf * 0.26;
+  float thr = (1.05 - COVERAGE) + hf * hf * 0.26;
   float dens = (shape - thr) * 8.0;
   if (dens < -0.35) return 0.0;
   vec3 bq = vec3(p.x * 0.0034, p.y * 0.0054, p.z * 0.0034);
@@ -616,7 +633,7 @@ float cloud_density_cheap(vec3 p) {
   float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
   if (hf < 0.0 || hf > 1.0) return 0.0;
   float shape = cloud_base_shape(p);
-  float thr = (1.03 - COVERAGE) + hf * hf * 0.26;
+  float thr = (1.05 - COVERAGE) + hf * hf * 0.26;
   float dens = clamp((shape - thr) * 8.0, 0.0, 1.3);
   dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
   float base_flat = smoothstep(-0.01, 0.03, hf);
@@ -626,7 +643,7 @@ float cloud_density_cheap(vec3 p) {
 SKY_MARCH_GLSL = r"""
 vec3 sky_color(vec3 dir) {
   float h = clamp(dir.y, 0.0, 1.0);
-  vec3 col = mix(vec3(0.94, 0.38, 0.20), vec3(0.44, 0.31, 0.27),
+  vec3 col = mix(vec3(1.10, 0.415, 0.205), vec3(0.50, 0.35, 0.31),
                  smoothstep(0.0, 0.060, h));
   col = mix(col, vec3(0.16, 0.18, 0.30), smoothstep(0.07, 0.38, h));
   float haze_var = fbm(vec3(dir.x * 6.0, dir.y * 22.0, dir.z * 6.0), 2);
@@ -660,13 +677,13 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
     if (dens > 0.004) {
       float lt = light_transmittance(p);
       float hf = clamp((p.y - SLAB_LO) / (SLAB_HI - SLAB_LO), 0.0, 1.0);
-      vec3 ambient = mix(vec3(0.058, 0.052, 0.062), vec3(0.29, 0.31, 0.39), hf);
+      vec3 ambient = mix(vec3(0.058, 0.052, 0.062), vec3(0.34, 0.36, 0.44), hf);
       float ao = exp(-dens * 2.0);
       ambient = ambient * (0.18 + 0.82 * ao);
       ambient = ambient * mix(0.40, 1.0, smoothstep(0.0, 0.52, hf));
-      vec3 sun_tint = mix(vec3(0.65, 0.27, 0.15), vec3(0.88, 0.55, 0.36), hf);
+      vec3 sun_tint = mix(vec3(0.65, 0.27, 0.15), vec3(0.92, 0.585, 0.38), hf);
       float powder = 1.0 - exp(-dens * dt * 0.10);
-      vec3 direct = sun_tint * 1.88 * lt * phase * mix(0.35, 1.0, powder);
+      vec3 direct = sun_tint * 2.02 * lt * phase * mix(0.35, 1.0, powder);
       vec3 lit = direct + ambient * (0.25 + 0.75 * lt);
       float haze = 1.0 - exp(-t * 0.00032);
       lit = mix(lit, vec3(0.44, 0.37, 0.36), haze * 0.22);
@@ -693,7 +710,7 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       float wisp = fbm(cq + vec3(31.0), 3);
       float dens = clamp((wisp - 0.58) * 2.6, 0.0, 1.0);
       float alpha = 1.0 - exp(-dens * cdt * 0.00065);
-      vec3 lit = mix(vec3(0.42, 0.35, 0.34), vec3(0.86, 0.53, 0.40),
+      vec3 lit = mix(vec3(0.42, 0.35, 0.34), vec3(0.92, 0.565, 0.42),
                      pow(max(mu, 0.0), 3.0));
       cirrus_acc = cirrus_acc + ctrans * alpha * lit;
       ctrans = ctrans * (1.0 - alpha);
