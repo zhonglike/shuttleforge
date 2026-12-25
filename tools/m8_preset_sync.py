@@ -17,8 +17,19 @@ parameters (cloud contrast/ambient/AO/haze, shallow
 water, rock height radii; sixth cut) in
 tools/tri_backend_gen_v2.py against
 docs/reports/m8-m11-advance6-20261225/
-m8_sunset_preset_v2.json. Composition fields are
-unchanged from v1, so the v1 checks still apply.
+m8_sunset_preset_v2.json (superseded by v3; drift
+against current sources is expected and reported).
+With --preset-v3, checks the v3 look (seventh cut:
+cloud shape threshold/slope, Worley billow remap and
+coeffs, centred erosion, bottom-heavy height profile,
+gamma, ambient/AO/base-dark/haze/sun-tint/direct/alpha,
+shallow water, rock centres/radii) in BOTH
+tools/tri_backend_gen_v2.py and native Metal
+Shader.metal against docs/reports/
+m8-m11-advance7-20261225/m8_sunset_preset_v3.json.
+Composition fields are unchanged from v1 in both
+presets, so the v1 checks still apply. MSL is checked
+as text only here; it is not compiled on this VM.
 
 Exit 0 = zero drift; exit 1 = drift list printed as
 PRESET_DRIFT:<source>:<field> preset=<v> actual=<v>.
@@ -132,106 +143,227 @@ def main():
     check("main_swift", "light_steps", preset["light_steps"],
           int(mm.group(1)) if mm else None, tol=0)
 
-    # 4. preset v2 look parameters in the generator source
-    if "--preset-v2" in sys.argv:
-        v2 = json.loads((ROOT / "docs/reports/"
-                         "m8-m11-advance6-20261225/"
-                         "m8_sunset_preset_v2.json").read_text())
+    # 4. preset look parameters. --preset-v2: generator only
+    #    (sixth cut, superseded). --preset-v3: generator AND
+    #    native Metal Shader.metal against preset v3 (seventh
+    #    cut: cloud shape field + dark base + de-pink, shallow
+    #    and rock carried from v2). Composition fields are
+    #    unchanged from v1 in both, so the v1 checks still apply.
+    look_ver = 4 if "--preset-v4" in sys.argv else \
+        3 if "--preset-v3" in sys.argv else \
+        2 if "--preset-v2" in sys.argv else 0
+    if look_ver:
+        if look_ver == 4:
+            look = json.loads((ROOT / "docs/reports/"
+                               "m8-m11-advance8-20261225/"
+                               "m8_sunset_preset_v4.json").read_text())
+            look_sources = (("tri_gen_v2", gen, "vec3"),
+                            ("shader_metal", metal, "float3"))
+        elif look_ver == 3:
+            look = json.loads((ROOT / "docs/reports/"
+                               "m8-m11-advance7-20261225/"
+                               "m8_sunset_preset_v3.json").read_text())
+            look_sources = (("tri_gen_v2", gen, "vec3"),
+                            ("shader_metal", metal, "float3"))
+        else:
+            look = json.loads((ROOT / "docs/reports/"
+                               "m8-m11-advance6-20261225/"
+                               "m8_sunset_preset_v2.json").read_text())
+            look_sources = (("tri_gen_v2", gen, "vec3"),)
         for field in ("cloud_base_m", "cloud_top_m", "coverage",
                       "sun_elevation_deg", "sun_azimuth_deg",
                       "march_steps", "light_steps"):
-            check("preset_v2_composition", field,
-                  preset[field], v2[field], tol=0)
+            check(f"preset_v{look_ver}_composition", field,
+                  preset[field], look[field], tol=0)
 
-        def lit_vec3(pattern):
-            mm = re.search(pattern, gen)
-            return tuple(float(x) for x in mm.groups()) \
+        def check_vec3(source, field, pattern, text):
+            mm = re.search(pattern, text)
+            got = tuple(float(x) for x in mm.groups()) \
                 if mm else None
-
-        def check_vec3(field, pattern):
-            got = lit_vec3(pattern)
-            want = tuple(v2[field])
+            want = tuple(look[field])
             if got is None or any(abs(a - b) > 1e-6
                                   for a, b in zip(want, got)):
                 drift.append(
-                    f"PRESET_DRIFT:tri_gen_v2:{field} "
+                    f"PRESET_DRIFT:{source}:{field} "
                     f"preset={want} actual={got}")
 
-        def check_lit(field, pattern):
-            mm = re.search(pattern, gen)
-            check("tri_gen_v2", field, v2[field],
+        def check_lit(source, field, pattern, text):
+            mm = re.search(pattern, text)
+            check(source, field, look[field],
                   float(mm.group(1)) if mm else None, tol=1e-6)
 
-        check_vec3("cloud_ambient_base",
-                   r"ambient = mix\(vec3\(([\d.]+), ([\d.]+), "
-                   r"([\d.]+)\), vec3\(")
-        check_vec3("cloud_ambient_top",
-                   r"ambient = mix\(vec3\([\d.]+, [\d.]+, "
-                   r"[\d.]+\), vec3\(([\d.]+), ([\d.]+), "
-                   r"([\d.]+)\), hf\)")
-        check_vec3("cloud_haze_color",
-                   r"lit = mix\(lit, vec3\(([\d.]+), ([\d.]+), "
-                   r"([\d.]+)\), haze")
-        check_vec3("shallow_color",
-                   r"shallow = vec3\(([\d.]+), ([\d.]+), "
-                   r"([\d.]+)\)")
-        check_lit("cloud_density_contrast_exp",
-                  r"pow\(clamp\(dens / 1\.3, 0\.0, 1\.0\), "
-                  r"([\d.]+)\)")
-        check_lit("cloud_ao_strength",
-                  r"ao = exp\(-dens \* ([\d.]+)\)")
-        check_lit("cloud_ao_floor",
-                  r"ambient \* \(([\d.]+) \+ [\d.]+ \* ao\)")
-        check_lit("cloud_haze_mix", r"haze \* ([\d.]+)\)")
-        check_lit("shallow_sun_add",
-                  r"SUN_COL \* ([\d.]+) \* shadow;\n"
-                  r"    float shallow_mix")
-        check_lit("shallow_mix_base",
-                  r"shallow_mix = smoothstep\(-[\d.]+, -[\d.]+, "
-                  r"d\) \* \(([\d.]+) \+")
-        check_lit("shallow_mix_lace",
-                  r"shallow_mix = smoothstep\(-[\d.]+, -[\d.]+, "
-                  r"d\) \* \([\d.]+ \+ ([\d.]+) \* lace\)")
-        mm = re.search(
-            r"shallow_mix = smoothstep\((-[\d.]+), (-[\d.]+), d\)",
-            gen)
-        check("tri_gen_v2", "shallow_band_lo_m",
-              v2["shallow_band_lo_m"],
-              float(mm.group(1)) if mm else None, tol=1e-6)
-        check("tri_gen_v2", "shallow_band_hi_m",
-              v2["shallow_band_hi_m"],
-              float(mm.group(2)) if mm else None, tol=1e-6)
-        check_vec3("cloud_sun_tint_base",
-                   r"sun_tint = mix\(vec3\(([\d.]+), ([\d.]+), "
-                   r"([\d.]+)\), vec3\(")
-        check_vec3("cloud_sun_tint_top",
-                   r"sun_tint = mix\(vec3\([\d.]+, [\d.]+, "
-                   r"[\d.]+\), vec3\(([\d.]+), ([\d.]+), "
-                   r"([\d.]+)\), hf\)")
-        check_lit("cloud_direct_strength",
-                  r"direct = sun_tint \* ([\d.]+) \* lt")
-        check_lit("cloud_alpha_coeff",
-                  r"alpha = 1\.0 - exp\(-dens \* dt \* "
-                  r"([\d.]+)\)")
-        centers = re.findall(
-            r"return vec3\(-?[\d.]+, (-?[\d.]+), "
-            r"-[\d.]+\);", gen)
-        want_c = v2["rock_centers_y"]
-        got_c = [float(x) for x in centers[:5]]
-        if len(got_c) != 5 or any(abs(a - b) > 1e-6
-                                  for a, b in zip(want_c, got_c)):
-            drift.append(
-                f"PRESET_DRIFT:tri_gen_v2:rock_centers_y "
-                f"preset={want_c} actual={got_c}")
-        radii = re.findall(
-            r"return vec3\([\d.]+, ([\d.]+), [\d.]+\);", gen)
-        want_r = v2["rock_radii_y"]
-        got_r = [float(x) for x in radii[:5]]
-        if len(got_r) != 5 or any(abs(a - b) > 1e-6
-                                  for a, b in zip(want_r, got_r)):
-            drift.append(
-                f"PRESET_DRIFT:tri_gen_v2:rock_radii_y "
-                f"preset={want_r} actual={got_r}")
+        def check_all(source, fields, pattern, text, min_count=1):
+            rows = [r if isinstance(r, tuple) else (r,)
+                    for r in re.findall(pattern, text)]
+            if len(rows) < min_count:
+                drift.append(
+                    f"PRESET_DRIFT:{source}:{'+'.join(fields)} "
+                    f"preset={tuple(look[f] for f in fields)} "
+                    f"actual=FOUND_{len(rows)}_NEED_{min_count}")
+                return
+            for row in rows:
+                for field, got in zip(fields, row):
+                    check(source, field, look[field],
+                          float(got), tol=1e-6)
+
+        def check_list(source, field, got):
+            want = look[field]
+            if len(got) != len(want) or any(
+                    abs(a - b) > 1e-6 for a, b in zip(want, got)):
+                drift.append(
+                    f"PRESET_DRIFT:{source}:{field} "
+                    f"preset={want} actual={got}")
+
+        for source, text, vec in look_sources:
+            check_vec3(source, "cloud_ambient_base",
+                       rf"ambient = mix\({vec}\(([\d.]+), "
+                       rf"([\d.]+), ([\d.]+)\), {vec}\(", text)
+            check_vec3(source, "cloud_ambient_top",
+                       rf"ambient = mix\({vec}\([\d.]+, [\d.]+, "
+                       rf"[\d.]+\), {vec}\(([\d.]+), ([\d.]+), "
+                       r"([\d.]+)\), hf\)", text)
+            check_vec3(source, "cloud_haze_color",
+                       rf"lit = mix\(lit, {vec}\(([\d.]+), "
+                       r"([\d.]+), ([\d.]+)\), haze", text)
+            check_vec3(source, "shallow_color",
+                       rf"shallow = {vec}\(([\d.]+), ([\d.]+), "
+                       r"([\d.]+)\)", text)
+            check_vec3(source, "cloud_sun_tint_base",
+                       rf"sun_tint = mix\({vec}\(([\d.]+), "
+                       rf"([\d.]+), ([\d.]+)\), {vec}\(", text)
+            check_vec3(source, "cloud_sun_tint_top",
+                       rf"sun_tint = mix\({vec}\([\d.]+, [\d.]+, "
+                       rf"[\d.]+\), {vec}\(([\d.]+), ([\d.]+), "
+                       r"([\d.]+)\), hf\)", text)
+            # density gamma on both density paths (full + cheap)
+            check_all(source, ("cloud_density_contrast_exp",),
+                      r"pow\(clamp\(dens / 1\.3, 0\.0, 1\.0\), "
+                      r"([\d.]+)\)", text, min_count=2)
+            check_lit(source, "cloud_ao_strength",
+                      r"ao = exp\(-dens \* ([\d.]+)\)", text)
+            mm = re.search(
+                r"ambient \* \(([\d.]+) \+ ([\d.]+) \* ao\)", text)
+            check(source, "cloud_ao_floor", look["cloud_ao_floor"],
+                  float(mm.group(1)) if mm else None, tol=1e-6)
+            check(source, "cloud_ao_complement",
+                  1.0 - look["cloud_ao_floor"],
+                  float(mm.group(2)) if mm else None, tol=1e-6)
+            check_lit(source, "cloud_haze_mix",
+                      r"haze \* ([\d.]+)\)", text)
+            check_lit(source, "shallow_sun_add",
+                      r"SUN_COL \* ([\d.]+) \* shadow;", text)
+            check_lit(source, "shallow_mix_base",
+                      r"shallow_mix = smoothstep\(-[\d.]+, "
+                      r"-[\d.]+, d\) \* \(([\d.]+) \+", text)
+            check_lit(source, "shallow_mix_lace",
+                      r"shallow_mix = smoothstep\(-[\d.]+, "
+                      r"-[\d.]+, d\) \* \([\d.]+ \+ "
+                      r"([\d.]+) \* lace\)", text)
+            mm = re.search(
+                r"shallow_mix = smoothstep\((-[\d.]+), "
+                r"(-[\d.]+), d\)", text)
+            check(source, "shallow_band_lo_m",
+                  look["shallow_band_lo_m"],
+                  float(mm.group(1)) if mm else None, tol=1e-6)
+            check(source, "shallow_band_hi_m",
+                  look["shallow_band_hi_m"],
+                  float(mm.group(2)) if mm else None, tol=1e-6)
+            check_lit(source, "cloud_direct_strength",
+                      r"direct = sun_tint \* ([\d.]+) \* lt", text)
+            check_lit(source, "cloud_alpha_coeff",
+                      r"alpha = 1\.0 - exp\(-dens \* dt \* "
+                      r"([\d.]+)\)", text)
+            check_list(source, "rock_centers_y",
+                       [float(x) for x in re.findall(
+                           rf"return {vec}\(-?[\d.]+, "
+                           r"(-?[\d.]+), -[\d.]+\)", text)][:5])
+            check_list(source, "rock_radii_y",
+                       [float(x) for x in re.findall(
+                           rf"return {vec}\([\d.]+, ([\d.]+), "
+                           r"[\d.]+\)", text)][:5])
+            if look_ver >= 3:
+                check_all(
+                    source,
+                    ("cloud_shape_thr_offset",
+                     "cloud_shape_thr_height_slope"),
+                    r"thr = \(([\d.]+) - COVERAGE\) \+ hf \* hf "
+                    r"\* ([\d.]+);", text, min_count=2)
+                check_all(source, ("cloud_density_slope",),
+                          r"\(shape - thr\) \* ([\d.]+)", text,
+                          min_count=2)
+                check_all(
+                    source,
+                    ("cloud_billow_remap_lo",
+                     "cloud_billow_remap_scale"),
+                    r"billow = clamp\(\(worley3\(bq \+ FIELD_OFF "
+                    r"\* 0\.0026(?:, U)?\) - ([\d.]+)\) \* "
+                    r"([\d.]+), 0\.0, 1\.0\);", text)
+                check_all(
+                    source,
+                    ("cloud_billow2_remap_lo",
+                     "cloud_billow2_remap_scale"),
+                    rf"billow2 = clamp\(\(worley3\(bq \* 2\.7 "
+                    rf"\+ {vec}\(5\.0\)(?:, U)?\) - ([\d.]+)\) "
+                    r"\* ([\d.]+), 0\.0, 1\.0\);", text)
+                check_all(
+                    source,
+                    ("cloud_billow_center",
+                     "cloud_billow_base_coeff",
+                     "cloud_billow_height_coeff"),
+                    r"dens = dens \+ \(billow - ([\d.]+)\) \* "
+                    r"\(([\d.]+) \+ ([\d.]+) \* hf\);", text)
+                check_all(
+                    source,
+                    ("cloud_billow_center", "cloud_billow2_coeff"),
+                    r"dens = dens \+ \(billow2 - ([\d.]+)\) \* "
+                    r"([\d.]+) \* hf;", text)
+                check_all(
+                    source,
+                    ("cloud_erosion_base_coeff",
+                     "cloud_erosion_height_coeff"),
+                    r"dens = dens - \(ero - 0\.5\) \* "
+                    r"\(([\d.]+) \+ ([\d.]+) \* hf\);", text)
+                check_all(
+                    source,
+                    ("cloud_base_profile_boost",
+                     "cloud_base_profile_height",
+                     "cloud_final_density_scale"),
+                    r"mix\(([\d.]+), 1\.0, smoothstep\(0\.0, "
+                    r"([\d.]+), hf\)\) \* ([\d.]+)", text,
+                    min_count=2)
+                check_all(
+                    source,
+                    ("cloud_base_dark_factor",
+                     "cloud_base_dark_height"),
+                    r"ambient = ambient \* mix\(([\d.]+), 1\.0, "
+                    r"smoothstep\(0\.0, ([\d.]+), hf\)\);", text)
+                if look_ver == 4:
+                    check_vec3(
+                        source, "sky_horizon",
+                        rf"col = mix\({vec}\(([\d.]+), ([\d.]+), "
+                        rf"([\d.]+)\), {vec}\([\d.]+, [\d.]+, "
+                        r"[\d.]+\),\s*smoothstep\(0\.0, 0\.060",
+                        text)
+                    check_vec3(
+                        source, "sky_mid",
+                        rf"col = mix\({vec}\([\d.]+, [\d.]+, "
+                        rf"[\d.]+\), {vec}\(([\d.]+), ([\d.]+), "
+                        r"([\d.]+)\),\s*smoothstep\(0\.0, 0\.060",
+                        text)
+                    check_vec3(
+                        source, "sky_zenith",
+                        rf"col = mix\(col, {vec}\(([\d.]+), "
+                        rf"([\d.]+), ([\d.]+)\), "
+                        r"smoothstep\(0\.07, 0\.38", text)
+                    check_vec3(
+                        source, "cirrus_shadow",
+                        rf"lit = mix\({vec}\(([\d.]+), ([\d.]+), "
+                        rf"([\d.]+)\), {vec}\(", text)
+                    check_vec3(
+                        source, "cirrus_lit",
+                        rf"lit = mix\({vec}\([\d.]+, [\d.]+, "
+                        rf"[\d.]+\), {vec}\(([\d.]+), ([\d.]+), "
+                        r"([\d.]+)\),\s*pow\(max\(mu", text)
 
     if drift:
         print("\n".join(drift))
@@ -245,8 +377,9 @@ def main():
           f"{preset['sun_azimuth_deg']}deg "
           f"steps {preset['march_steps']}/{preset['light_steps']}; "
           f"tri_gen_v2 + beach_frag + Shader.metal + main.swift"
-          + (" + preset_v2 look" if "--preset-v2" in sys.argv
-             else "") + ")")
+          + (f" + preset_v{look_ver} look (tri_gen_v2 + Shader.metal)"
+             if look_ver >= 3 else
+             " + preset_v2 look" if look_ver == 2 else "") + ")")
     return 0
 
 

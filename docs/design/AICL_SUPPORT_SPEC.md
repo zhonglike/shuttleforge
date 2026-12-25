@@ -74,16 +74,23 @@ AICL 与引擎同为所有者项目，但两仓独立发布线，引擎不 vendo
     零警告）+ 等价 harness 实跑 **15/15 PASS
     `AICL_A1_HARNESS_OK`** + 测试 TU 单独编译过；Catch 全量套件
     待内存门，不冒充全量绿。
-- **A2 热重载（PLANNED）**：脚本文件监视 + 全局状态迁移策略（保留/重置
-  二选一具名）、失败回滚旧 chunk、编辑器控制台。
+- **A2 热重载（2026-12-25 入仓完成，VERIFIED 单 TU 实跑）**：
+  `framework/aicl_hot_reload.h` 内容 hash 检出（touch 不重载、
+  mtime 回旧照检），候选新解释器+HostBindings 重注册试跑成功
+  才替换、坏脚本回滚旧版具名 outcome，`EntityStatePolicy`
+  PreserveEntities（默认，旧句柄有效位置连续）/ResetEntities
+  （旧句柄具名 stale）二选一；真 .aicl 改文件移动方向改变
+  端到端，测试 6 例 182 断言连跑两遍全过。限制具名：失败
+  候选销毁实体新句柄重建计 unrestored、poll 非 OS watcher、
+  全局不跨跑保留；OS 监视/编辑器控制台/平行多 world
+  NOT_VERIFIED。
 - **A3 AI 生成游戏逻辑管线（PLANNED）**：ASK/THINK 在线通道经所有者
   授权开启后，AI 生成 `.aicl` 逻辑 → 校验（semanticCheck + 沙箱试跑）
   → 入场景；密钥仅运行时内存、强度默认 HIGH、生成物 provenance 登记。
 
 ## 诚实口径
 
-- A0 适配层逻辑 VERIFIED（单 TU 测试）；A1 真嵌入入仓 VERIFIED
-  （单 TU 编译+harness 15/15 实跑，Catch 全量待内存门）。
+- A0 适配层逻辑 VERIFIED（单 TU 测试）；A1 真嵌入+A2 热重载入仓 VERIFIED（单 TU 实跑，Catch 全量待内存门）。
   引擎内 AICL 脚本执行已支持（WF_ENABLE_AICL 默认 ON）；在线
   ASK/THINK 通道仍默认离线具名拒绝，开启须所有者授权（A3）。
 - 公开仓同步等下一批发布，不单独推送。

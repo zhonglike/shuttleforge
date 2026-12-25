@@ -177,29 +177,31 @@ float cloud_density(float3 p, constant Uniforms &U) {
   float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
   if (hf < -0.05 || hf > 1.05) { return 0.0; }
   float shape = cloud_base_shape(p, U);
-  float thr = (1.14 - COVERAGE) + hf * hf * 0.30;
-  float dens = (shape - thr) * 7.0;
-  if (dens < -0.25) { return 0.0; }
+  float thr = (1.09 - COVERAGE) + hf * hf * 0.26;
+  float dens = (shape - thr) * 8.0;
+  if (dens < -0.35) { return 0.0; }
   float3 bq = float3(p.x * 0.0026, p.y * 0.0042, p.z * 0.0026);
-  float billow = worley3(bq + FIELD_OFF * 0.0026, U);
-  float billow2 = worley3(bq * 2.7 + float3(5.0), U);
-  dens = dens + (billow - 0.30) * (0.35 + 1.75 * hf);
-  dens = dens + (billow2 - 0.40) * 0.55 * hf;
+  float billow = clamp((worley3(bq + FIELD_OFF * 0.0026, U) - 0.18) * 1.9, 0.0, 1.0);
+  float billow2 = clamp((worley3(bq * 2.7 + float3(5.0), U) - 0.25) * 1.7, 0.0, 1.0);
+  dens = dens + (billow - 0.45) * (0.40 + 2.0 * hf);
+  dens = dens + (billow2 - 0.45) * 0.70 * hf;
   float ero = fbm(float3(p.x * 0.016, p.y * 0.024, p.z * 0.016) + float3(7.0), 2, U);
-  dens = dens - ero * (0.10 + 0.75 * hf);
+  dens = dens - (ero - 0.5) * (0.30 + 1.0 * hf);
   dens = clamp(dens, 0.0, 1.3);
-  float base_flat = smoothstep(-0.02, 0.035, hf + (shape - 0.55) * 0.14);
+  float base_flat = smoothstep(-0.01, 0.025, hf + (shape - 0.55) * 0.14);
   float top_fade = 1.0 - smoothstep(0.82, 1.05, hf);
-  return dens * base_flat * top_fade * mix(0.5, 1.0, smoothstep(0.0, 0.20, hf)) * 1.45;
+  dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
+  return dens * base_flat * top_fade * mix(1.15, 1.0, smoothstep(0.0, 0.35, hf)) * 1.5;
 }
 float cloud_density_cheap(float3 p, constant Uniforms &U) {
   float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
   if (hf < 0.0 || hf > 1.0) { return 0.0; }
   float shape = cloud_base_shape(p, U);
-  float thr = (1.14 - COVERAGE) + hf * hf * 0.30;
-  float dens = clamp((shape - thr) * 7.0, 0.0, 1.3);
-  float base_flat = smoothstep(-0.02, 0.045, hf);
-  return dens * base_flat * (1.0 - smoothstep(0.82, 1.05, hf)) * 1.45;
+  float thr = (1.09 - COVERAGE) + hf * hf * 0.26;
+  float dens = clamp((shape - thr) * 8.0, 0.0, 1.3);
+  dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
+  float base_flat = smoothstep(-0.01, 0.03, hf);
+  return dens * base_flat * (1.0 - smoothstep(0.82, 1.05, hf)) * mix(1.15, 1.0, smoothstep(0.0, 0.35, hf)) * 1.5;
 }
 float light_transmittance(float3 p, constant Uniforms &U) {
   auto acc = 0.0; auto dt = 17.0; auto t = 0.0;
@@ -212,9 +214,9 @@ float light_transmittance(float3 p, constant Uniforms &U) {
 }
 float3 sky_color(float3 dir, constant Uniforms &U) {
   float h = clamp(dir.y, 0.0, 1.0);
-  float3 col = mix(float3(1.30, 0.45, 0.20), float3(0.36, 0.38, 0.56),
+  float3 col = mix(float3(1.30, 0.45, 0.20), float3(0.50, 0.33, 0.30),
                  smoothstep(0.0, 0.060, h));
-  col = mix(col, float3(0.05, 0.14, 0.38), smoothstep(0.07, 0.38, h));
+  col = mix(col, float3(0.08, 0.15, 0.33), smoothstep(0.07, 0.38, h));
   float haze_var = fbm(float3(dir.x * 6.0, dir.y * 22.0, dir.z * 6.0), 2, U);
   col = col * (0.92 + 0.16 * haze_var * (1.0 - smoothstep(0.0, 0.25, h)));
   col = col + float3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.30;
@@ -246,16 +248,17 @@ float4 march_clouds(float3 ro, float3 dir, float jitter, constant Uniforms &U) {
     if (dens > 0.004) {
       float lt = light_transmittance(p, U);
       float hf = clamp((p.y - SLAB_LO) / (SLAB_HI - SLAB_LO), 0.0, 1.0);
-      float3 ambient = mix(float3(0.25, 0.21, 0.27), float3(0.46, 0.54, 0.70), hf);
-      float ao = exp(-dens * 1.05);
-      ambient = ambient * (0.32 + 0.68 * ao);
-      float3 sun_tint = mix(float3(1.0, 0.36, 0.11), float3(1.0, 0.63, 0.40), hf);
+      float3 ambient = mix(float3(0.075, 0.07, 0.085), float3(0.30, 0.36, 0.48), hf);
+      float ao = exp(-dens * 2.0);
+      ambient = ambient * (0.18 + 0.82 * ao);
+      ambient = ambient * mix(0.52, 1.0, smoothstep(0.0, 0.45, hf));
+      float3 sun_tint = mix(float3(0.82, 0.36, 0.20), float3(0.96, 0.62, 0.40), hf);
       float powder = 1.0 - exp(-dens * dt * 0.10);
-      float3 direct = sun_tint * 3.6 * lt * phase * mix(0.35, 1.0, powder);
+      float3 direct = sun_tint * 2.3 * lt * phase * mix(0.35, 1.0, powder);
       float3 lit = direct + ambient * (0.25 + 0.75 * lt);
       float haze = 1.0 - exp(-t * 0.00032);
-      lit = mix(lit, float3(0.58, 0.42, 0.38), haze * 0.32);
-      float alpha = 1.0 - exp(-dens * dt * 0.007);
+      lit = mix(lit, float3(0.42, 0.38, 0.40), haze * 0.22);
+      float alpha = 1.0 - exp(-dens * dt * 0.011);
       acc = acc + trans * alpha * lit;
       trans = trans * (1.0 - alpha);
       if (trans < 0.02) { break; }
@@ -279,7 +282,7 @@ float4 march_clouds(float3 ro, float3 dir, float jitter, constant Uniforms &U) {
       float wisp = fbm(cq + float3(31.0), 3, U);
       float dens = clamp((wisp - 0.58) * 2.6, 0.0, 1.0);
       float alpha = 1.0 - exp(-dens * cdt * 0.00065);
-      float3 lit = mix(float3(0.42, 0.47, 0.62), float3(0.98, 0.60, 0.44),
+      float3 lit = mix(float3(0.40, 0.36, 0.38), float3(0.98, 0.60, 0.44),
                      pow(max(mu, 0.0), 3.0));
       cirrus_acc = cirrus_acc + ctrans * alpha * lit;
       ctrans = ctrans * (1.0 - alpha);
@@ -410,18 +413,18 @@ float hash21(float2 cell, float seed, constant Uniforms &U) {
   return hashf(int3(int(cell.x), int(cell.y), int(seed)), U);
 }
 float3 rock_center(int i, constant Uniforms &U) {
-  if (i == 0) { return float3(-10.5, -0.3, -22.0); }
-  if (i == 1) { return float3(11.5, -0.35, -26.0); }
-  if (i == 2) { return float3(-20.0, -0.55, -38.0); }
-  if (i == 3) { return float3(21.0, -0.6, -44.0); }
-  return float3(-4.6, -0.18, -14.0);
+  if (i == 0) { return float3(-10.5, 0.15, -22.0); }
+  if (i == 1) { return float3(11.5, 0.1, -26.0); }
+  if (i == 2) { return float3(-20.0, -0.1, -38.0); }
+  if (i == 3) { return float3(21.0, -0.15, -44.0); }
+  return float3(-4.6, -0.05, -14.0);
 }
 float3 rock_radii(int i, constant Uniforms &U) {
-  if (i == 0) { return float3(2.4, 1.6, 1.8); }
-  if (i == 1) { return float3(2.8, 1.75, 2.1); }
-  if (i == 2) { return float3(3.4, 1.48, 2.4); }
-  if (i == 3) { return float3(4.0, 1.68, 2.8); }
-  return float3(0.8, 0.42, 0.7);
+  if (i == 0) { return float3(2.4, 2.05, 1.8); }
+  if (i == 1) { return float3(2.8, 2.2, 2.1); }
+  if (i == 2) { return float3(3.4, 1.95, 2.4); }
+  if (i == 3) { return float3(4.0, 2.15, 2.8); }
+  return float3(0.8, 0.58, 0.7);
 }
 float rock_sdf_one(float3 p, int i, constant Uniforms &U) {
   float3 c = rock_center(i, U);
@@ -636,14 +639,14 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
                pow(max(dot(dir, SUN_DIR), 0.0), 4.0) * 1.1 * shadow;
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0)) + sss;
     float depth = sw_edge - d;
-    float shallow = 1.0 - smoothstep(0.0, 2.6, depth);
-    col = mix(col, float3(0.16, 0.12, 0.09) * (0.4 + 0.6 * shadow) +
-                   SUN_COL * 0.10, shallow * 0.30);
+    float lace = fbm(float3(p.x * 1.7, 5.0, p.z * 1.7), 3, U);
+    float3 shallow = float3(0.04, 0.09, 0.095) + SUN_COL * 0.06 * shadow;
+    float shallow_mix = smoothstep(-17.0, -1.0, d) * (0.22 + 0.18 * lace);
+    col = mix(col, shallow, shallow_mix);
     float rough = mix(0.028, 0.20, clamp(t / 900.0, 0.0, 1.0)) *
                      (0.75 + 0.50 * gust(U));
     col = col + SUN_COL * 10.0 * ggx(n, v, SUN_DIR, rough, U) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
-    float lace = fbm(float3(p.x * 1.7, 5.0, p.z * 1.7), 3, U);
     float bubble = foam_bubbles(p.xz, 11.0, U);
     float lead = exp(-abs(depth - 0.18) * 1.9) *
                     smoothstep(0.20, 0.72, lace + 0.50 * bubble);
