@@ -116,7 +116,7 @@ void test_m9_camera_resolve_and_held() {
       resolve_vbv_regression_camera_spotcheck_case();
   CHECK(resolved.ok());
   CHECK(resolved.found);
-  CHECK(resolved.dry.ok() && resolved.dry.passed);
+  CHECK((resolved.dry.ok() && resolved.dry.passed));
   CHECK(resolved.case_result.id == "camera_motion_tight");
   CHECK(resolved.case_result.category == "camera_motion");
   CHECK(resolved.case_result.profile_name ==
@@ -195,7 +195,7 @@ void test_m9_camera_resolve_and_held() {
           adv25,
           "derived frames decoded from advance13 camera "
           "mp4, not per-frame re-render");
-  CHECK(d2.ok() && d2.hash == d.hash && d2.lines == d.lines);
+  CHECK((d2.ok() && d2.hash == d.hash && d2.lines == d.lines));
 }
 
 void test_m9_camera_verdicts_and_refusals() {
@@ -235,7 +235,7 @@ void test_m9_camera_verdicts_and_refusals() {
   const VbvCameraRealEncodeSpotCheck frames_v =
       verify_vbv_regression_camera_real_encode_spotcheck(
           bad, label);
-  CHECK(!frames_v.ok() && frames_v.lines.empty());
+  CHECK((!frames_v.ok() && frames_v.lines.empty()));
   CHECK(contains(frames_v.error, "M9_CAMERA_SPOTCHECK_"
                                  "REFUSED:"));
   CHECK(contains(frames_v.error, "FRAME_COUNT_MISMATCH"));
@@ -378,7 +378,7 @@ void test_m10_index_recovery_sequence() {
   const AvOffsetSvgBatchIndexRecoverySequence again =
       run_av_offset_svg_batch_index_verify_recovery_sequence(
           make_batch_items(), tmp.dir, cfg);
-  CHECK(!again.ok() && again.lines.empty());
+  CHECK((!again.ok() && again.lines.empty()));
   CHECK(contains(again.error, "EXPORT_REFUSED"));
   CHECK(contains(again.error, "TARGET_EXISTS"));
   CHECK(again.stages.empty());
@@ -393,7 +393,7 @@ void test_m10_index_recovery_refusals() {
   const AvOffsetSvgBatchIndexRecoverySequence seq =
       run_av_offset_svg_batch_index_verify_recovery_sequence(
           make_batch_items(), tmp.dir, cfg);
-  CHECK(!seq.ok() && seq.lines.empty());
+  CHECK((!seq.ok() && seq.lines.empty()));
   CHECK(contains(seq.error, "TAMPER_ID_UNKNOWN:drift_nope"));
   CHECK(contains(seq.error,
                  "known=drift_plus300,drift_minus200,"
@@ -537,11 +537,11 @@ void test_aicl_enter_toggle() {
   // panel order regardless of toggle order.
   const AiclPanelEnterToggleResult both =
       toggle.handle_key_name("Enter");
-  CHECK(both.ok() && both.action == "EXPANDED");
+  CHECK((both.ok() && both.action == "EXPANDED"));
   CHECK(both.expanded_ids ==
         (std::vector<std::string>{"pkg:game", "script:hud"}));
   const AiclPanelExpandedCursorText snap2 = toggle.render();
-  CHECK(snap2.ok() && snap2.expanded_count == 2);
+  CHECK((snap2.ok() && snap2.expanded_count == 2));
   CHECK(snap2.detail_lines.size() == 2);
   CHECK(contains(snap2.detail_lines[0], "id=pkg:game"));
   CHECK(contains(snap2.detail_lines[1], "id=script:hud"));
@@ -668,7 +668,7 @@ void test_aicl_enter_toggle_refusals_and_poll() {
   CHECK(contains(healthy.error,
                  "EXPAND_HEALTHY_ROW:script:hud"));
   const AiclPanelExpandedCursorText snap = toggle.render();
-  CHECK(snap.ok() && snap.expanded_count == 1);
+  CHECK((snap.ok() && snap.expanded_count == 1));
   CHECK(contains(snap.text, "ERROR DETAIL id=pkg:game"));
   CHECK(!contains(snap.text, "ERROR DETAIL id=script:hud"));
 }
@@ -774,8 +774,8 @@ void test_m11_merged_console() {
               console.text.c_str());
   const ImportBatchVerdictProgressConsoleText again =
       render_import_batch_verdict_progress_console(merged);
-  CHECK(again.ok() && again.hash == console.hash &&
-        again.text == console.text);
+  CHECK((again.ok() && again.hash == console.hash &&
+        again.text == console.text));
 
   // Reports overload: merge + console in one call,
   // partial checkpoint snapshot labelled partial.
@@ -833,7 +833,7 @@ void test_m11_merged_console_refusals() {
   forged.formal_assets_present = 1;
   const ImportBatchVerdictProgressConsoleText formal_r =
       render_import_batch_verdict_progress_console(forged);
-  CHECK(!formal_r.ok() && formal_r.text.empty());
+  CHECK((!formal_r.ok() && formal_r.text.empty()));
   CHECK(formal_r.lines.empty());
   CHECK(contains(formal_r.error,
                  "FORMAL_ASSETS_PRESENT:merged=1:expected=0"));
@@ -858,7 +858,7 @@ void test_m11_merged_console_refusals() {
       render_import_batch_verdict_progress_console(
           {serial, formal}, {1, 4},
           ImportBatchVerdictProgressMergedConfig{});
-  CHECK(!formal_rep.ok() && formal_rep.text.empty());
+  CHECK((!formal_rep.ok() && formal_rep.text.empty()));
   CHECK(contains(formal_rep.error, "MERGED_REFUSED"));
   CHECK(contains(formal_rep.error, "FORMAL_ASSETS_PRESENT"));
   // Width disagreement refuses instead of truncating.
@@ -867,7 +867,7 @@ void test_m11_merged_console_refusals() {
   const ImportBatchVerdictProgressConsoleText width_r =
       render_import_batch_verdict_progress_console(merged,
                                                    cfg);
-  CHECK(!width_r.ok() && width_r.text.empty());
+  CHECK((!width_r.ok() && width_r.text.empty()));
   CHECK(contains(width_r.error,
                  "WIDTH_MISMATCH:console=64"));
   CHECK(contains(width_r.error, "merged_width=100"));
