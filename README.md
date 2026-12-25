@@ -33,6 +33,7 @@ technology in the game runtime. Formerly WEFTFORGE, renamed Shuttleforge on
 | M8–M11 第九刀 Ninth cut (2026-12-25) | 🔄 云下缘压暗/billow 频率 v7 预览、preset v5 三后端+Metal 同步、M9 捕获链 640×360（目标码率 88.3%，sliding-window FAIL 保留不掩盖）、M10 音频主时钟同步模型、M11 formal 资产许可证门（合成占位具名拒绝，present=0）；软件层证据，非真实 GPU/真实音频设备 |
 | M8–M11 第十刀 Tenth cut (2026-12-25) | 🔄 M8 v8 边缘侵蚀梯度 +35.3%（preset v6 三后端+Metal 同步）、M9 VBV 收紧滑动窗转绿（旧红保留不掩盖）、M10 呈现节拍 vsync 模型、AICL 包批量加载（拓扑/隔离/回滚 e2e）、M11 资产导入流水线数据层；A3 在线 AI 通道**未授权未做**；口径不变 carrier 0/4、template 0/7、READY NONE、真实 GPU **NOT_VERIFIED**，软件层证据非实机 |
 | M8–M11 第十一刀 Eleventh cut (2026-12-25) | 🔄 M8 v9 云内 billow+天空暖化（preset v7 三后端+Metal 同步）：薰衣草色偏 5.15%→0.17%，但梯度 -18%（颗粒感权衡，如实记录不掩盖）；M9 海滩内容 VBV 复验：滑动窗 2.532Mbps 门 PASS、平均码率达目标 98.4%、PSNR 43.02dB；M10 音画对齐（音频主时钟 × vsync 网格）；AICL 包控制台行数据层；M11 导入流水线 QEM LOD executor；A3 在线 AI 通道**未授权未做**；口径不变 carrier 0/4、template 0/7、READY NONE、真实 GPU **NOT_VERIFIED**、formal_assets=0，软件层证据非实机 |
+| M8–M11 第十二刀 Twelfth cut (2026-12-25) | 🔄 M8 v10 云梯度补回（preset v8 三后端+Metal 同步）：梯度对 v9 +29.8% 超 v8、薰衣草 0.15%、奶油占比 41.71% 基本持平（如实）；M9 U_TIME 逐帧真重渲 240 帧捕获链：滑动窗 2.324Mbps 门 PASS、均值达目标 94.5%、PSNR 43.41dB（静态机位）；M10 溶解帧呈现偏移（首次呈现 mean -12.32ms/max 16.67ms）；AICL 合并编辑器面板数据层；M11 QEM 接 glTF 解析网格 glb 往返（合成球非 formal，formal_assets=0）；A3 在线 AI 通道**未授权未做**；口径不变 carrier 0/4、template 0/7、READY NONE、真实 GPU **NOT_VERIFIED**，软件层证据非实机 |
 | 真实 GPU 验证 Real-GPU verification | ❌ **待验证** — 目前证据为 CPU 软件渲染与 llvmpipe/lavapipe 软件设备 |
 
 只有通过测试的功能才标记 VERIFIED；软件渲染图是引擎渲染图，**不是实机游戏截图**。
