@@ -116,7 +116,7 @@ void test_m9_spotcheck_resolve_and_held() {
           "beach_v17_peak_fallback");
   CHECK(resolved.ok());
   CHECK(resolved.found);
-  CHECK(resolved.dry.ok() && resolved.dry.passed);
+  CHECK((resolved.dry.ok() && resolved.dry.passed));
   CHECK(resolved.dry.cases.size() == 3);
   CHECK(resolved.case_result.category == "beach_v17");
   CHECK(resolved.case_result.profile_name ==
@@ -163,7 +163,7 @@ void test_m9_spotcheck_resolve_and_held() {
           "beach_v17_peak_fallback", obs,
           "advance24 test replay of advance21 measured "
           "beach encode");
-  CHECK(v2.ok() && v2.hash == v.hash && v2.lines == v.lines);
+  CHECK((v2.ok() && v2.hash == v.hash && v2.lines == v.lines));
 }
 
 void test_m9_spotcheck_verdicts_and_refusals() {
@@ -218,7 +218,7 @@ void test_m9_spotcheck_verdicts_and_refusals() {
   const VbvRegressionRealEncodeSpotCheck unknown =
       verify_vbv_regression_real_encode_spotcheck(
           "no_such_case", tight_obs, label);
-  CHECK(!unknown.ok() && unknown.lines.empty());
+  CHECK((!unknown.ok() && unknown.lines.empty()));
   CHECK(contains(unknown.error, "CASE_UNKNOWN:no_such_case"));
   CHECK(contains(unknown.error,
                  "known=synthetic_static_default,"
@@ -380,7 +380,7 @@ void test_m10_batch_chain() {
   const AvOffsetSvgBatchExportVerifyChain again =
       run_av_offset_svg_batch_export_verify_chain(
           make_batch_items(), tmp.dir, cfg);
-  CHECK(!again.ok() && again.lines.empty());
+  CHECK((!again.ok() && again.lines.empty()));
   CHECK(contains(again.error, "EXPORT_REFUSED"));
   CHECK(contains(again.error, "TARGET_EXISTS"));
   CHECK(verify_av_offset_svg_batch(tmp.dir).ok());
@@ -394,7 +394,7 @@ void test_m10_batch_chain_refusals() {
   const AvOffsetSvgBatchExportVerifyChain chain =
       run_av_offset_svg_batch_export_verify_chain(
           make_batch_items(), tmp.dir, cfg);
-  CHECK(!chain.ok() && chain.lines.empty());
+  CHECK((!chain.ok() && chain.lines.empty()));
   CHECK(contains(chain.error, "TAMPER_ID_UNKNOWN:drift_nope"));
   CHECK(contains(chain.error,
                  "known=drift_plus300,drift_minus200,"
@@ -519,7 +519,7 @@ void test_aicl_error_detail_expansion() {
   const AiclPanelExpandedCursorText r2 =
       render_aicl_panel_expanded_cursor_text(
           rows, "script:hud", "script:hud", expanded);
-  CHECK(r2.ok() && r2.hash == r.hash && r2.text == r.text);
+  CHECK((r2.ok() && r2.hash == r.hash && r2.text == r.text));
   // Empty expansion: base snapshot + expanded=0 footer.
   const AiclPanelExpandedCursorText none =
       render_aicl_panel_expanded_cursor_text(
@@ -574,7 +574,7 @@ void test_aicl_error_detail_refusals() {
   // Healthy row has no error detail to expand.
   const AiclPanelExpandedCursorText healthy =
       render({{"pkg:core-lib", "NOT_APPLICABLE", -1, ""}});
-  CHECK(!healthy.ok() && healthy.text.empty());
+  CHECK((!healthy.ok() && healthy.text.empty()));
   CHECK(contains(healthy.error,
                  "EXPAND_HEALTHY_ROW:pkg:core-lib"));
   CHECK(!healthy.ai_policy_widened);
@@ -616,13 +616,13 @@ void test_aicl_error_detail_refusals() {
   const AiclPanelExpandedCursorText width_r =
       render_aicl_panel_expanded_cursor_text(
           rows, "script:hud", "script:hud", {}, bad_width);
-  CHECK(!width_r.ok() && width_r.text.empty());
+  CHECK((!width_r.ok() && width_r.text.empty()));
   CHECK(contains(width_r.error, "CURSOR_REFUSED"));
   CHECK(contains(width_r.error, "WIDTH_INVALID:47"));
   const AiclPanelExpandedCursorText focus_r =
       render_aicl_panel_expanded_cursor_text(
           rows, "script:hud", "script:nope", {});
-  CHECK(!focus_r.ok() && focus_r.text.empty());
+  CHECK((!focus_r.ok() && focus_r.text.empty()));
   CHECK(contains(focus_r.error, "FOCUS_UNKNOWN:script:nope"));
   // Nav overload: seeded nav renders, order mismatch
   // and unseeded nav refuse by name.
@@ -748,7 +748,7 @@ void test_m11_merged_snapshot() {
   const ImportBatchVerdictProgressMerged r2 =
       render_import_batch_verdict_progress_merged(
           {serial, serial}, {1, 4});
-  CHECK(r2.ok() && r2.hash == r.hash && r2.text == r.text);
+  CHECK((r2.ok() && r2.hash == r.hash && r2.text == r.text));
 
   // Partial checkpoint: QUEUED block only (8 events).
   ImportBatchVerdictProgressMergedConfig partial_cfg;
@@ -790,7 +790,7 @@ void test_m11_merged_refusals() {
   const ImportBatchVerdictProgressMerged formal_r =
       render_import_batch_verdict_progress_merged(
           {serial, formal}, {1, 4});
-  CHECK(!formal_r.ok() && formal_r.text.empty());
+  CHECK((!formal_r.ok() && formal_r.text.empty()));
   CHECK(formal_r.progress_snapshots.empty());
   CHECK(contains(formal_r.error, "FORMAL_ASSETS_PRESENT"));
   // Width / snapshot count gates.
@@ -799,7 +799,7 @@ void test_m11_merged_refusals() {
   const ImportBatchVerdictProgressMerged width_r =
       render_import_batch_verdict_progress_merged(
           {serial, serial}, {1, 4}, cfg);
-  CHECK(!width_r.ok() && width_r.text.empty());
+  CHECK((!width_r.ok() && width_r.text.empty()));
   CHECK(contains(width_r.error, "WIDTH_INVALID:63"));
   cfg.width = 100;
   cfg.snapshot_event_count = 0;
@@ -811,7 +811,7 @@ void test_m11_merged_refusals() {
   const ImportBatchVerdictProgressMerged count_r =
       render_import_batch_verdict_progress_merged(
           {serial, serial}, {1, 4}, cfg);
-  CHECK(!count_r.ok() && count_r.text.empty());
+  CHECK((!count_r.ok() && count_r.text.empty()));
   CHECK(contains(count_r.error, "PROGRESS_REFUSED:run=0"));
   CHECK(contains(count_r.error, "EVENT_COUNT_INVALID:17"));
   // Verdict refusals propagate: no runs, duplicate
