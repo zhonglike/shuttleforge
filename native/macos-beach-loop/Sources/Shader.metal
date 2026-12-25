@@ -187,6 +187,9 @@ float cloud_density(float3 p, constant Uniforms &U) {
   dens = dens + (billow2 - 0.45) * 0.70 * hf;
   float ero = fbm(float3(p.x * 0.021, p.y * 0.031, p.z * 0.021) + float3(7.0), 2, U);
   dens = dens - (ero - 0.5) * (0.30 + 1.0 * hf);
+  float edge_band = smoothstep(-0.22, 0.12, dens) * (1.0 - smoothstep(0.50, 1.05, dens));
+  float edge_n = fbm(float3(p.x * 0.062, p.y * 0.088, p.z * 0.062) + float3(17.0), 2, U);
+  dens = dens - (edge_n - 0.44) * 1.55 * edge_band;
   dens = clamp(dens, 0.0, 1.3);
   float base_flat = smoothstep(-0.01, 0.025, hf + (shape - 0.55) * 0.14);
   float top_fade = 1.0 - smoothstep(0.82, 1.05, hf);
@@ -709,7 +712,7 @@ float3 shade_scene(float3 ro, float3 dir, constant Uniforms &U) {
 }
 
 float3 aces(float3 x, constant Uniforms &U) {
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14),
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.58 * x + 0.59) + 0.14),
                float3(0.0), float3(1.0));
 }
 float3 to_srgb(float3 c, constant Uniforms &U) {
