@@ -10,12 +10,62 @@
 # size; M9_WIDTH=640 M9_HEIGHT=360 for the ninth-cut
 # bitrate-spend re-verification). Frames stay in workdir
 # (put it in /tmp for 640x360: ~165MB of PPM).
+#
+# VBV profile via M9_MAXRATE/M9_BUFSIZE env (bits/s and
+# bits; tenth cut). DEFAULT CHANGED in the tenth cut:
+# was maxrate=3000000 bufsize=800000, whose VBV bucket
+# bound on any sliding 1s window is maxrate+bufsize =
+# 3.8Mbps -- above the 3.0Mbps window gate, and the
+# ninth-cut 640x360 run measured 3.207Mbps (red, kept in
+# docs/reports/m8-m11-advance9-20261225/). The new default
+# maxrate=2400000 bufsize=600000 bounds the window at
+# exactly 3.0Mbps while keeping the 2.0Mbps average
+# target. Chosen over 2700000/300000 by measurement on
+# the same 640x360 frames (tenth cut): bucket depth
+# matters more than peak for the spike GOP -- 2.4M/600k
+# spent avg 1.715Mbps (97% of the old 1.765) at PSNR
+# 56.24dB vs source (old 56.57), worst window 2.553Mbps;
+# 2.7M/300k spent only 1.502Mbps at 55.62dB. Peak
+# headroom over average is 1.2x (was 1.5x), bucket holds
+# 0.25s at maxrate. Reproduce the
+# old profile with M9_MAXRATE=3000000 M9_BUFSIZE=800000
+# (the window gate below then fails again, by design).
+# M9_WINDOW_CAP_BPS overrides the sliding-window gate
+# (default 3000000). See VbvProfile in
+# include/weftforge/render/m8_m11_advance10.h.
 # Usage: tools/m9_capture_chain.sh [workdir]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 WORK="${1:-/tmp/m9_capture_chain_work}"
 M9_WIDTH="${M9_WIDTH:-160}"
 M9_HEIGHT="${M9_HEIGHT:-90}"
+M9_MAXRATE="${M9_MAXRATE:-2400000}"
+M9_BUFSIZE="${M9_BUFSIZE:-600000}"
+M9_WINDOW_CAP_BPS="${M9_WINDOW_CAP_BPS:-3000000}"
+for v in "$M9_WIDTH" "$M9_HEIGHT" "$M9_MAXRATE" \
+         "$M9_BUFSIZE" "$M9_WINDOW_CAP_BPS"; do
+  case "$v" in
+    ''|*[!0-9]*)
+      echo "M9_CHAIN_ENV_NOT_A_NONNEGATIVE_INTEGER: $v" >&2
+      exit 2 ;;
+  esac
+done
+if [ "$M9_MAXRATE" -eq 0 ] || [ "$M9_BUFSIZE" -eq 0 ] || \
+   [ "$M9_WINDOW_CAP_BPS" -eq 0 ]; then
+  echo "M9_CHAIN_VBV_PROFILE_INVALID: maxrate/bufsize/cap" \
+       "must be > 0" >&2
+  exit 2
+fi
+M9_VBV_BOUND=$((M9_MAXRATE + M9_BUFSIZE))
+echo "vbv bitrate=2000000 maxrate=$M9_MAXRATE" \
+     "bufsize=$M9_BUFSIZE window_bound=$M9_VBV_BOUND" \
+     "window_cap=$M9_WINDOW_CAP_BPS"
+if [ "$M9_VBV_BOUND" -gt "$M9_WINDOW_CAP_BPS" ]; then
+  echo "VBV_WINDOW_BOUND_EXCEEDS_CAP: bound=$M9_VBV_BOUND" \
+       "cap=$M9_WINDOW_CAP_BPS suggested_bufsize_max=" \
+       "$((M9_WINDOW_CAP_BPS - M9_MAXRATE)) (encoding" \
+       "anyway; the measured window gate decides)"
+fi
 mkdir -p "$WORK/frames"
 echo "capture size ${M9_WIDTH}x${M9_HEIGHT} frames=240 fps=24"
 
@@ -64,7 +114,7 @@ encode() {
   ffmpeg -v error -y -framerate 24 \
     -i "$WORK/frames/frame_%04d.ppm" \
     -c:v libx264 -pix_fmt yuv420p -r 24 \
-    -b:v 2000000 -maxrate 3000000 -bufsize 800000 \
+    -b:v 2000000 -maxrate "$M9_MAXRATE" -bufsize "$M9_BUFSIZE" \
     -g 48 -keyint_min 48 -sc_threshold 0 \
     -x264-params threads=1 -movflags +faststart "$1"
 }
@@ -89,9 +139,12 @@ MD5_COUNT=$(grep -vc '^#' "$WORK/framemd5.txt")
 [ "$MD5_COUNT" = "240" ] || { echo "framemd5 count $MD5_COUNT"; exit 1; }
 echo "framemd5 frames=$MD5_COUNT"
 
-python3 - "$WORK" <<'PYEOF'
+python3 - "$WORK" "$M9_WINDOW_CAP_BPS" "$M9_MAXRATE" \
+  "$M9_BUFSIZE" <<'PYEOF'
 import subprocess, sys
 work = sys.argv[1]
+cap = int(sys.argv[2]); maxrate = int(sys.argv[3])
+bufsize = int(sys.argv[4])
 out = subprocess.check_output(
     ["ffprobe", "-v", "error", "-select_streams", "v:0",
      "-show_entries", "packet=pts_time,size,flags",
@@ -111,8 +164,10 @@ for t0, _ in packets:
     worst = max(worst, bits)
 print(f"keyframe grid exact {keys}")
 print(f"worst sliding 1s window bits={worst} "
-      f"({worst/1e6:.3f} Mbps, maxrate 3.000)")
-assert worst <= 3_000_000, worst
+      f"({worst/1e6:.3f} Mbps, cap {cap/1e6:.3f}, "
+      f"maxrate {maxrate/1e6:.3f}, bufsize {bufsize}, "
+      f"vbv bound {(maxrate+bufsize)/1e6:.3f})")
+assert worst <= cap, worst
 total = sum(s * 8 for _, s in packets)
 print(f"encoded total bits={total} avg={total/10/1e6:.3f} Mbps "
       f"(target 2.000, 10s)")
