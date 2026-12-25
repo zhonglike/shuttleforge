@@ -228,7 +228,7 @@ void test_svg_basic() {
   CHECK(svg.ok());
   CHECK(svg.error.empty());
   CHECK(svg.point_count == 2);
-  CHECK(svg.width == 960 && svg.height == 420);
+  CHECK((svg.width == 960 && svg.height == 420));
   CHECK(svg.title == "AV offset (ms) vs t (s)");
   CHECK(svg.svg.rfind("<?xml version=\"1.0\"", 0) == 0);
   CHECK(svg.svg.find("<svg xmlns=") != std::string::npos);
@@ -254,7 +254,7 @@ void test_svg_basic() {
   // (smaller pixel y); zero inside the y domain.
   CHECK(svg.peak_ms == 40.0);
   CHECK(svg.peak_y_px < svg.zero_y_px);
-  CHECK(svg.y_min_ms < 0.0 && svg.y_max_ms > 40.0);
+  CHECK((svg.y_min_ms < 0.0 && svg.y_max_ms > 40.0));
   CHECK(approx(svg.t_min_s, 0.0));
   CHECK(approx(svg.t_max_s, 4.5));
   // Band polygon carries 2 points per bucket.
@@ -275,7 +275,7 @@ void test_svg_basic() {
   cfg.title = "film65 drift +300ppm";
   const AvOffsetSvg custom = av_offset_series_svg(viz, cfg);
   CHECK(custom.ok());
-  CHECK(custom.width == 640 && custom.height == 300);
+  CHECK((custom.width == 640 && custom.height == 300));
   CHECK(custom.svg.find("film65 drift +300ppm") !=
         std::string::npos);
   CHECK(custom.hash != svg.hash);
@@ -351,7 +351,7 @@ void test_svg_escaping_and_refusals() {
   CHECK(flat_svg.point_count == 1);
   CHECK(flat_svg.peak_ms == 0.0);
   CHECK(approx(flat_svg.peak_y_px, flat_svg.zero_y_px));
-  CHECK(flat_svg.y_min_ms < 0.0 && flat_svg.y_max_ms > 0.0);
+  CHECK((flat_svg.y_min_ms < 0.0 && flat_svg.y_max_ms > 0.0));
 }
 
 // ---- M11 threaded batch ----
@@ -392,7 +392,7 @@ void test_threaded_matches_serial() {
       build_mixed_items(files, &serial_a, &serial_d),
       serial_cfg);
   CHECK(serial.ok());
-  CHECK(serial.succeeded == 2 && serial.failed == 3);
+  CHECK((serial.succeeded == 2 && serial.failed == 3));
   CHECK(serial.formal_assets_present == 0);
 
   // Threaded, 3 real workers, same batch.
@@ -412,7 +412,7 @@ void test_threaded_matches_serial() {
   CHECK(r.max_concurrent_observed >= 1);
   CHECK(r.max_concurrent_observed <= 3);
   CHECK(r.schedule_order == serial.schedule_order);
-  CHECK(r.total == 5 && r.succeeded == 2 && r.failed == 3);
+  CHECK((r.total == 5 && r.succeeded == 2 && r.failed == 3));
   CHECK(r.items.size() == 5);
   CHECK(r.items[0].base.item_id == "bad_pack");
   CHECK(r.items[4].base.item_id == "synth_c");
@@ -439,14 +439,14 @@ void test_threaded_matches_serial() {
   // Named per-asset failures, isolation preserved.
   const ImportBatchThreadedItemResult* bad =
       find_threaded(r, "bad_pack");
-  CHECK(bad != nullptr &&
+  CHECK((bad != nullptr &&
         bad->base.result.error ==
-            "WMFPROJ_IMPORT_VALIDATION_FAILED:WMFPROJ_NOT_ZIP");
+            "WMFPROJ_IMPORT_VALIDATION_FAILED:WMFPROJ_NOT_ZIP"));
   const ImportBatchThreadedItemResult* lodfail =
       find_threaded(r, "lodfail_e");
-  CHECK(lodfail != nullptr &&
+  CHECK((lodfail != nullptr &&
         lodfail->base.result.error ==
-            "WMFPROJ_IMPORT_LOD_FAILED:LOD_STATS_SINK_MISSING");
+            "WMFPROJ_IMPORT_LOD_FAILED:LOD_STATS_SINK_MISSING"));
   CHECK(r.stage_counts.at("COMPLETE") == 2);
   CHECK(r.failure_reason_counts.size() == 3);
   // Sinks replayed on the calling thread with real QEM
@@ -485,7 +485,7 @@ void test_threaded_workers_invariance_and_concurrency() {
   const ImportBatchThreadedReport r1 =
       run_import_batch_threaded(build(sinks1), one,
                                 toy_requirements(reqs));
-  CHECK(r1.ok() && r1.all_succeeded());
+  CHECK((r1.ok() && r1.all_succeeded()));
   CHECK(r1.workers_effective == 1);
   CHECK(r1.max_concurrent_observed == 1);
   CHECK(r1.formal_assets_present == 0);
@@ -512,7 +512,7 @@ void test_threaded_workers_invariance_and_concurrency() {
   const ImportBatchThreadedReport r2 =
       run_import_batch_threaded(build(sinks2), two,
                                 toy_requirements(reqs));
-  CHECK(r2.ok() && r2.all_succeeded());
+  CHECK((r2.ok() && r2.all_succeeded()));
   CHECK(entered.load() == 8);
   CHECK(r2.max_concurrent_observed >= 2);
   CHECK(r2.max_concurrent_observed <= 2);
@@ -530,7 +530,7 @@ void test_threaded_workers_invariance_and_concurrency() {
   const ImportBatchThreadedReport r4 =
       run_import_batch_threaded(build(sinks4), four,
                                 toy_requirements(reqs));
-  CHECK(r4.ok() && r4.all_succeeded());
+  CHECK((r4.ok() && r4.all_succeeded()));
   CHECK(r4.hash == r1.hash);
   CHECK(r4.max_concurrent_observed >= 1);
   CHECK(r4.max_concurrent_observed <= 4);
@@ -542,7 +542,7 @@ void test_threaded_workers_invariance_and_concurrency() {
       run_import_batch_threaded(
           {make_item(files, "only", "toy_0", 0, &only_sink)},
           wide, toy_requirements(reqs));
-  CHECK(rw.ok() && rw.all_succeeded());
+  CHECK((rw.ok() && rw.all_succeeded()));
   CHECK(rw.workers_effective == 1);
   CHECK(rw.formal_assets_present == 0);
 }
@@ -633,7 +633,7 @@ void test_threaded_refusals_and_isolation() {
         run_import_batch_threaded(items, throw_cfg,
                                   toy_requirements(reqs));
     CHECK(r.ok());
-    CHECK(r.succeeded == 1 && r.failed == 1);
+    CHECK((r.succeeded == 1 && r.failed == 1));
     const ImportBatchThreadedItemResult* boom =
         find_threaded(r, "boom");
     CHECK(boom != nullptr);
@@ -645,7 +645,7 @@ void test_threaded_refusals_and_isolation() {
     }
     const ImportBatchThreadedItemResult* fine =
         find_threaded(r, "fine");
-    CHECK(fine != nullptr && fine->base.result.ok());
+    CHECK((fine != nullptr && fine->base.result.ok()));
     CHECK(sink_b.size() == 3);
     CHECK(r.formal_assets_present == 0);
     CHECK(r.pipeline_present_count == 1);
@@ -663,7 +663,7 @@ void test_threaded_refusals_and_isolation() {
         run_import_batch_threaded(items, cfg,
                                   toy_requirements(reqs));
     CHECK(r.ok());
-    CHECK(r.succeeded == 1 && r.failed == 0);
+    CHECK((r.succeeded == 1 && r.failed == 0));
     CHECK(!r.all_succeeded());
     CHECK(r.sink_replay_errors.size() == 1);
     CHECK(r.sink_replay_errors[0] ==
@@ -693,7 +693,7 @@ void test_threaded_formal_pipeline_stays_zero() {
   const ImportBatchThreadedReport r =
       run_import_batch_threaded(items, cfg);
   CHECK(r.ok());
-  CHECK(r.succeeded == 0 && r.failed == 2);
+  CHECK((r.succeeded == 0 && r.failed == 2));
   CHECK(!r.toy_fixture_not_formal);
   CHECK(r.formal_assets_present == 0);
   CHECK(r.pipeline_present_count == 0);
