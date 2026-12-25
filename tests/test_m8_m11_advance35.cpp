@@ -614,8 +614,8 @@ void test_m9_rotate2_beach() {
   const VbvRotate2BeachEncode again =
       run_vbv_rotate2_beach_encode(dry_inputs(),
                                    beach_replay_obs());
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.lines == r.lines);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.lines == r.lines));
 
   // Measured misses are verdicts, not refusals;
   // guarantees stays true (bound == cap) either way.
@@ -623,22 +623,22 @@ void test_m9_rotate2_beach() {
   over.measured_window_bps = 3'100'000;
   const VbvRotate2BeachEncode over_r =
       run_vbv_rotate2_beach_encode(dry_inputs(), over);
-  CHECK(over_r.ok() && !over_r.window_within_cap &&
-        !over_r.held && over_r.guarantees_window_cap);
+  CHECK((over_r.ok() && !over_r.window_within_cap &&
+        !over_r.held && over_r.guarantees_window_cap));
   CHECK(over_r.legacy_failure_window_bps == 3'031'632);
-  CHECK(over_r.legacy_retained && !over_r.legacy_held);
+  CHECK((over_r.legacy_retained && !over_r.legacy_held));
   VbvRotateEncodeObservation at_cap = beach_replay_obs();
   at_cap.measured_window_bps = 3'000'000;
   const VbvRotate2BeachEncode at_cap_r =
       run_vbv_rotate2_beach_encode(dry_inputs(), at_cap);
-  CHECK(at_cap_r.ok() && at_cap_r.held &&
-        at_cap_r.guarantees_window_cap);
+  CHECK((at_cap_r.ok() && at_cap_r.held &&
+        at_cap_r.guarantees_window_cap));
   VbvRotateEncodeObservation blurry = beach_replay_obs();
   blurry.measured_psnr_db = 28.5;
   const VbvRotate2BeachEncode blurry_r =
       run_vbv_rotate2_beach_encode(dry_inputs(), blurry);
-  CHECK(blurry_r.ok() && !blurry_r.psnr_above_floor &&
-        !blurry_r.held && blurry_r.window_within_cap);
+  CHECK((blurry_r.ok() && !blurry_r.psnr_above_floor &&
+        !blurry_r.held && blurry_r.window_within_cap));
 }
 
 void test_m9_rotate2_beach_refusals() {
@@ -766,11 +766,11 @@ void test_m9_rotate2_beach_refusals() {
     // Empty dry batch refuses through advance29.
     const VbvRotate2BeachEncode r =
         run_vbv_rotate2_beach_encode({}, beach_replay_obs());
-    CHECK(!r.ok() && r.lines.empty() && r.hash == 0);
+    CHECK((!r.ok() && r.lines.empty() && r.hash == 0));
     CHECK(contains(r.error, "ROTATE_REFUSED"));
     CHECK(contains(r.error, "DRY_BATCH_REFUSED"));
     CHECK(r.legacy_failure_window_bps == 3'031'632);
-    CHECK(r.legacy_retained && !r.legacy_held);
+    CHECK((r.legacy_retained && !r.legacy_held));
   }
 }
 
@@ -880,17 +880,17 @@ void test_m10_multi3_audit_cross_check() {
   const AvOffsetSvgBatchMulti3AuditCrossCheck again =
       cross_check_av_offset_svg_batch_multi3_audit_artifacts(
           artifacts);
-  CHECK(again.ok() && again.hash == cross.hash &&
-        again.lines == cross.lines);
+  CHECK((again.ok() && again.hash == cross.hash &&
+        again.lines == cross.lines));
   const AvOffsetSvgBatchMulti3AuditCrossCheck via_full =
       cross_check_av_offset_svg_batch_multi3_audit_artifacts(
           full);
-  CHECK(via_full.ok() && via_full.hash == cross.hash &&
-        via_full.rows.size() == cross.rows.size());
+  CHECK((via_full.ok() && via_full.hash == cross.hash &&
+        via_full.rows.size() == cross.rows.size()));
   // Directory left restored/clean after the chain.
   const AvOffsetSvgBatchVerification after =
       verify_av_offset_svg_batch(tmp.dir);
-  CHECK(after.ok() && after.hash == full.verify_hash);
+  CHECK((after.ok() && after.hash == full.verify_hash));
 }
 
 void test_m10_multi3_audit_cross_check_refusals() {
@@ -1096,7 +1096,7 @@ void test_m10_multi3_audit_cross_check_refusals() {
     const AvOffsetSvgBatchMulti3AuditCrossCheck c =
         cross_check_av_offset_svg_batch_multi3_audit_artifacts(
             broken);
-    CHECK(!c.ok() && c.rows.empty() && c.lines.empty());
+    CHECK((!c.ok() && c.rows.empty() && c.lines.empty()));
     CHECK(contains(c.error, "FULL_CHAIN_REFUSED"));
     CHECK(contains(c.error, "SYNTHETIC_REFUSAL"));
   }
@@ -1220,12 +1220,12 @@ void test_aicl_text_sequence_diff_cross() {
   // Inputs overload and rebuild agree exactly.
   const AiclTextSequenceDiffCrossCheck built =
       build_aicl_text_sequence_diff_cross_check(steps);
-  CHECK(built.ok() && built.hash == cross.hash &&
-        built.text == cross.text && built.lines == cross.lines);
+  CHECK((built.ok() && built.hash == cross.hash &&
+        built.text == cross.text && built.lines == cross.lines));
   const AiclTextSequenceDiffCrossCheck again =
       cross_check_aicl_text_sequence_diff_events(sequence,
                                                  steps);
-  CHECK(again.ok() && again.hash == cross.hash);
+  CHECK((again.ok() && again.hash == cross.hash));
   // Width variant crosses at exactly that width.
   AiclTextSequenceDiffCrossConfig wide;
   wide.width = 140;
@@ -1236,7 +1236,7 @@ void test_aicl_text_sequence_diff_cross() {
     std::printf("aicl wide error: %s\n", wide_r.error.c_str());
   for (const std::string& line : split_lines(wide_r.text))
     CHECK(line.size() == 140);
-  CHECK(wide_r.event_count == 6 && wide_r.diff_events == 4);
+  CHECK((wide_r.event_count == 6 && wide_r.diff_events == 4));
   CHECK(wide_r.sequence_hash != cross.sequence_hash);
 }
 
@@ -1373,7 +1373,7 @@ void test_aicl_text_sequence_diff_cross_refusals() {
     const AiclTextSequenceDiffCrossCheck c =
         build_aicl_text_sequence_diff_cross_check(steps,
                                                   widened);
-    CHECK(!c.ok() && c.text.empty() && c.steps.empty());
+    CHECK((!c.ok() && c.text.empty() && c.steps.empty()));
     CHECK(contains(c.error, "AI_POLICY_WIDENED"));
     CHECK(!c.a3_online_authorized);
     auto inputs = steps;
@@ -1381,7 +1381,7 @@ void test_aicl_text_sequence_diff_cross_refusals() {
         "ENTER_EXPAND:script:hud:expanded=9";
     const AiclTextSequenceDiffCrossCheck conflict =
         build_aicl_text_sequence_diff_cross_check(inputs);
-    CHECK(!conflict.ok() && conflict.text.empty());
+    CHECK((!conflict.ok() && conflict.text.empty()));
     CHECK(contains(conflict.error, "SEQUENCE_REFUSED"));
     CHECK(!conflict.a3_online_authorized);
   }
@@ -1475,9 +1475,9 @@ void test_m11_merged_report_chain_full_verify() {
   const ImportBatchMergedReportChainFullVerify explicit_r =
       verify_import_batch_merged_report_chain_full(
           report, chain.segments);
-  CHECK(explicit_r.ok() && explicit_r.text == verify.text &&
+  CHECK((explicit_r.ok() && explicit_r.text == verify.text &&
         explicit_r.hash == verify.hash &&
-        explicit_r.lines == verify.lines);
+        explicit_r.lines == verify.lines));
   for (const std::string& line : verify.lines)
     std::printf("%s\n", line.c_str());
   CHECK(verify.lines.size() == 6);
@@ -1504,8 +1504,8 @@ void test_m11_merged_report_chain_full_verify() {
   const ImportBatchMergedReportChainFullVerify live_free =
       verify_import_batch_merged_report_chain_full(
           {serial, serial}, {1, 4});
-  CHECK(live_free.ok() && live_free.text == verify.text &&
-        live_free.hash == verify.hash);
+  CHECK((live_free.ok() && live_free.text == verify.text &&
+        live_free.hash == verify.hash));
   // Width variant verifies at exactly that width.
   ImportBatchMergedReportChainFullVerifyConfig wide;
   wide.width = 140;
@@ -1684,18 +1684,18 @@ void test_m11_merged_report_chain_full_verify_refusals() {
     const ImportBatchMergedReportChainFullVerify v =
         verify_import_batch_merged_report_chain_full(
             {serial, serial}, {1, 2});
-    CHECK(!v.ok() && v.text.empty() && v.segments.empty());
+    CHECK((!v.ok() && v.text.empty() && v.segments.empty()));
     CHECK(contains(v.error, "WORKERS_1_4_REQUIRED"));
     CHECK(v.formal_assets_present == 0);
     const ImportBatchMergedReportChainFullVerify v2 =
         verify_import_batch_merged_report_chain_full(
             {make_stream_report(false, 1), serial}, {1, 4});
-    CHECK(!v2.ok() && v2.text.empty());
+    CHECK((!v2.ok() && v2.text.empty()));
     CHECK(contains(v2.error, "FORMAL"));
     const ImportBatchMergedReportChainFullVerify v3 =
         verify_import_batch_merged_report_chain_full(
             {serial}, {1, 4});
-    CHECK(!v3.ok() && v3.text.empty());
+    CHECK((!v3.ok() && v3.text.empty()));
   }
 }
 
