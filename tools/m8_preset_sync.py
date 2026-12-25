@@ -37,6 +37,42 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v24, checks the v24 look (twenty-eighth
+cut, preview v26: horizon pale rose-cream band narrowed
++ saturation gradient -- sky_horizon_band_hi 0.016->
+0.011, sky_horizon_band_lo 0.055->0.034,
+sky_horizon_band_mid_hi 0.10->0.070, band colour
+sky_horizon_band_color (0.53,0.36,0.32)->(0.53,0.365,
+0.325), sky_mid (0.50,0.35,0.31)->(0.495,0.35,0.315),
+sky_zenith warmed (0.175,0.185,0.295) lavender guard,
+haze add sky_haze_add_strength 0.26->0.24, NEW
+saturation gradient col=mix(vec3(sky_lum),col,mix(1,
+sky_horizon_sat_floor 0.84,smoothstep(
+sky_horizon_sat_lo 0.010,sky_horizon_sat_hi 0.080,h)))
+after the haze add (full saturation only at the true
+horizon, lum preserved); sun aureole ring r15-25
+brighter than the disc -- glow radial curve steepened
+NEW sun_glow_wide/mid/inner/core_exp 6/24/110/420->
+10/200/1100/4200 with strengths 0.085/0.17/0.26/0.34->
+0.085/0.15/0.24/0.34, HG forward lobe concentrated
+sun_fwd_g 0.88->0.98 sun_fwd_strength 0.0038->
+0.00010 (centre value held, radial decay far faster),
+disc lum lifted sun_disc_strength 3.10->3.45,
+sun_disc_color G 0.135->0.170, disc glow colour
+(1.0,0.48,0.14) strength 0.40->0.48; slate wave face
+roughness spatial variation -- NEW rough_patch=
+fbm(p.xz*sea_rough_patch_freq 0.55,19.0) drives
+glitter rough *=mix(1-sea_rough_patch_amp 0.55,
+1+0.55,rough_patch), reflection desat *=mix(1-
+sea_rough_desat_var 0.22,1+0.22,rough_patch) and
+face_grad+= (0.5-rough_patch)*
+sea_face_rough_grad_shift 0.24 (rough patches reflect
+warm horizon, smooth patches cool zenith), face lum
+floor/gain sea_face_lum_floor 0.20->0.22 /
+sea_face_refl_gain 1.12->1.20 (dark<110 callback); pre-v24
+defaults below name older drift by value) in BOTH
+sources against docs/reports/
+m8-m11-advance28-20261226/m8_sunset_preset_v24.json.
 With --preset-v23, checks the v23 look (twenty-seventh
 cut, preview v25: pale flat yellow-coin sun governance --
 disc brightness/saturation hierarchy sun_disc_strength
@@ -533,7 +569,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 23 if "--preset-v23" in sys.argv else \
+    look_ver = 24 if "--preset-v24" in sys.argv else \
+        23 if "--preset-v23" in sys.argv else \
         22 if "--preset-v22" in sys.argv else \
         21 if "--preset-v21" in sys.argv else \
         20 if "--preset-v20" in sys.argv else \
@@ -557,7 +594,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -818,6 +855,21 @@ def main():
                        ("sea_face_grad_mid", 0.5),
                        ("sea_deep_color", (0.006, 0.045, 0.075)),
                        ("sea_sss_color", (0.01, 0.11, 0.10)),
+                       # pre-v24: no horizon saturation
+                       # gradient (floor 1.0 held), stock
+                       # glow exponents, uniform roughness
+                       # (patch freq/amp/shift/var 0 held)
+                       ("sky_horizon_sat_floor", 1.0),
+                       ("sky_horizon_sat_lo", 0.0),
+                       ("sky_horizon_sat_hi", 0.0),
+                       ("sun_glow_wide_exp", 6.0),
+                       ("sun_glow_mid_exp", 24.0),
+                       ("sun_glow_inner_exp", 110.0),
+                       ("sun_glow_core_exp", 420.0),
+                       ("sea_rough_patch_freq", 0.0),
+                       ("sea_rough_patch_amp", 0.0),
+                       ("sea_rough_desat_var", 0.0),
+                       ("sea_face_rough_grad_shift", 0.0),
                        ("aces_shoulder_coeff", 2.43),
                        ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
@@ -1169,9 +1221,40 @@ def main():
                  "sea_glitter_rough_far"),
                 r"float rough = mix\(([\d.]+), ([\d.]+), "
                 r"clamp\(t / 900\.0", text)
+            # v24 wave-face roughness spatial variation
+            # (defaults above name pre-v24 drift by value)
+            check_all(
+                source,
+                ("sea_rough_patch_freq",
+                 "sea_rough_patch_freq"),
+                rf"rough_patch = fbm\({vec}\(p\.x \* "
+                r"([\d.]+), 19\.0, p\.z \* ([\d.]+)\)",
+                text)
+            check_all(
+                source,
+                ("sea_rough_desat_var",
+                 "sea_rough_desat_var"),
+                r"refl_desat = refl_desat \* mix\(1\.0 - "
+                r"([\d.]+), 1\.0 \+ ([\d.]+), "
+                r"rough_patch\);", text)
+            check_all(
+                source, ("sea_face_rough_grad_shift",),
+                r"face_grad = clamp\(face_grad \+ \(0\.5 - "
+                r"rough_patch\) \* ([\d.]+), 0\.0, 1\.0\);",
+                text)
+            check_all(
+                source,
+                ("sea_rough_patch_amp",
+                 "sea_rough_patch_amp"),
+                r"float rough = mix\([\d.]+, [\d.]+, "
+                r"clamp\(t / 900\.0, 0\.0, 1\.0\)\) \* "
+                r"mix\(1\.0 - ([\d.]+), 1\.0 \+ ([\d.]+), "
+                r"rough_patch\)", text)
             check_lit(
                 source, "sea_glitter_strength",
                 r"clamp\(t / 900\.0, 0\.0, 1\.0\)\)"
+                r"(?: \* mix\(1\.0 - [\d.]+, 1\.0 \+ "
+                r"[\d.]+, rough_patch\))?"
                 r"(?: \*\s*\(0\.75 \+ 0\.50 \* gust\(U\)\))?;"
                 r"\s*col = col \+ SUN_COL \* ([\d.]+) "
                 r"\* ggx\(n, v, SUN_DIR, rough", text)
@@ -1404,14 +1487,18 @@ def main():
                 min_count=5)
             check_all(
                 source,
-                ("sun_glow_wide_strength",
+                ("sun_glow_wide_exp",
+                 "sun_glow_wide_strength",
+                 "sun_glow_mid_exp",
                  "sun_glow_mid_strength",
+                 "sun_glow_inner_exp",
                  "sun_glow_inner_strength",
+                 "sun_glow_core_exp",
                  "sun_glow_core_strength"),
-                r"pow\(sd, 6\.0\) \* ([\d.]+) \+ "
-                r"pow\(sd, 24\.0\) \* ([\d.]+) \+ "
-                r"pow\(sd, 110\.0\) \* ([\d.]+) \+ "
-                r"pow\(sd, 420\.0\) \* ([\d.]+)\)",
+                r"pow\(sd, ([\d.]+)\) \* ([\d.]+) \+ "
+                r"pow\(sd, ([\d.]+)\) \* ([\d.]+) \+ "
+                r"pow\(sd, ([\d.]+)\) \* ([\d.]+) \+ "
+                r"pow\(sd, ([\d.]+)\) \* ([\d.]+)\)",
                 text)
             check_all(
                 source,
@@ -1806,6 +1893,16 @@ def main():
                         source, "sky_haze_add_strength",
                         r"pow\(1\.0 - h, 10\.0\) \* "
                         r"([\d.]+);", text)
+                    # v24 horizon saturation gradient
+                    check_all(
+                        source,
+                        ("sky_horizon_sat_floor",
+                         "sky_horizon_sat_lo",
+                         "sky_horizon_sat_hi"),
+                        rf"col = mix\({vec}\(sky_lum\), col, "
+                        r"mix\(1\.0, ([\d.]+), smoothstep\("
+                        r"([\d.]+), ([\d.]+), h\)\)\);",
+                        text)
                     check_vec3(
                         source, "cirrus_shadow",
                         rf"lit = mix\({vec}\(([\d.]+), ([\d.]+), "
