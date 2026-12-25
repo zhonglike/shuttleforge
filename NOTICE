@@ -1,0 +1,12 @@
+Shuttleforge (formerly WEFTFORGE)
+Copyright (c) 2026 zhonglike
+Licensed under MITNC-1.1 (see LICENSE). Source-available, not OSI open source.
+No rights are granted to Anthropic/Claude (Excluded Parties, see LICENSE Section 2).
+
+Third-party components keep their own licenses (see docs/DEPENDENCIES.md):
+- Catch2 3.7.1 — BSL-1.0 (test only)
+- Dear ImGui 1.91.9b — MIT (editor only; LICENSE.txt vendored in third_party/imgui/)
+- nlohmann/json 3.11.3 — MIT
+- stb_image / stb_image_write — public domain / MIT
+- DamagedHelmet.glb (assets/models/) — CC BY 4.0, model by theblueturtle_,
+  glTF conversion by Khronos (KhronosGroup/glTF-Sample-Assets); test/demo use.

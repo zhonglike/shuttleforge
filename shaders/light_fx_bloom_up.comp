@@ -1,0 +1,22 @@
+#version 450
+
+// LIGHT FX bloom upsample accumulate (WF-M6-018): adds a
+// bilinearly upsampled coarser mip into the finer mip
+// (read-modify-write storage image), matching the CPU
+// pyramid accumulation in light_fx.cpp (equal level
+// weights applied in composite via intensity / mips).
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform sampler2D src_tex;
+layout(set = 0, binding = 1, rgba16f) uniform image2D dst_img;
+
+void main() {
+  ivec2 dst_pos = ivec2(gl_GlobalInvocationID.xy);
+  ivec2 dst_size = imageSize(dst_img);
+  if (dst_pos.x >= dst_size.x || dst_pos.y >= dst_size.y) return;
+  vec2 uv = (vec2(dst_pos) + 0.5) / vec2(dst_size);
+  vec3 add = texture(src_tex, uv).rgb;
+  vec4 cur = imageLoad(dst_img, dst_pos);
+  imageStore(dst_img, dst_pos, vec4(cur.rgb + add, 1.0));
+}

@@ -1,0 +1,15 @@
+{
+  "carrier": "platformer2d",
+  "accent_rgb": [
+    250,
+    205,
+    70
+  ],
+  "base_rgb": [
+    64,
+    140,
+    72
+  ],
+  "font_scale": 1.0,
+  "corner_radius_px": 6
+}

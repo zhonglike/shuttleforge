@@ -1,0 +1,121 @@
+#version 450
+
+// Forward+ cluster light culling (WF-M6-012).
+//
+// One invocation per cluster. Each cluster is a view-space
+// AABB: the tile frustum (screen tile x exponential depth
+// slice) intersected with the near/far planes. A light is
+// assigned to the cluster when its view-space sphere
+// (center = CPU-transformed light position, radius = light
+// range) intersects the AABB. Lights are tested in index
+// order and appended in index order (deterministic);
+// assignments beyond max_lights_per_cluster are truncated
+// and counted in stats[1] (named overflow, never silent).
+//
+// Cluster AABB math (identical to the CPU reference in
+// forward_plus.cpp):
+//   depth slice s covers [d0, d1) with
+//     d(s) = near * pow(far / near, s / slices)
+//   tile (tx, ty) covers NDC x in [nx0, nx1], NDC y in
+//   [ny0, ny1] (NDC y points down, matching gl_FragCoord).
+//   At view depth d (= -view_z): x = nx * d * aspect / f,
+//   y = -ny * d / f, where f = 1 / tan(fov_y / 2).
+//   The AABB is the min/max box over the 8 frustum corners
+//   (x from nx0/nx1 at d0/d1, y likewise, z in [-d1, -d0]).
+
+layout(local_size_x = 64) in;
+
+struct GpuLight {
+  vec4 view_pos_range;   // xyz: view-space position, w: range
+  vec4 world_pos_range;  // xyz: world position, w: range
+  vec4 color_intensity;  // rgb: color, w: intensity
+};
+
+layout(set = 0, binding = 0) buffer Lights {
+  GpuLight lights[];
+} lights_buf;
+
+layout(set = 0, binding = 1) buffer ClusterCounts {
+  uint counts[];
+} counts_buf;
+
+layout(set = 0, binding = 2) buffer ClusterIndices {
+  uint indices[];
+} indices_buf;
+
+layout(set = 0, binding = 3) buffer CullStats {
+  uint stats[];  // [0] stored assignments, [1] overflow hits
+} stats_buf;
+
+layout(push_constant) uniform Push {
+  uvec4 grid;          // x: grid_x, y: grid_y, z: slices, w: light_count
+  vec4 proj;           // x: aspect/f, y: 1/f, z: near, w: far
+  vec4 screen;         // x: width, y: height, z: tile_px, w: max_per_cluster
+} push;
+
+bool sphere_intersects_aabb(vec3 center, float radius, vec3 aabb_min, vec3 aabb_max) {
+  vec3 closest = clamp(center, aabb_min, aabb_max);
+  vec3 delta = center - closest;
+  return dot(delta, delta) <= radius * radius;
+}
+
+void main() {
+  uint cluster = gl_GlobalInvocationID.x;
+  uint cluster_total = push.grid.x * push.grid.y * push.grid.z;
+  if (cluster >= cluster_total) {
+    return;
+  }
+  uint grid_x = push.grid.x;
+  uint grid_y = push.grid.y;
+  uint slices = push.grid.z;
+  uint tx = cluster % grid_x;
+  uint ty = (cluster / grid_x) % grid_y;
+  uint slice = cluster / (grid_x * grid_y);
+
+  float near_plane = push.proj.z;
+  float far_plane = push.proj.w;
+  float ratio = far_plane / near_plane;
+  float d0 = near_plane * pow(ratio, float(slice) / float(slices));
+  float d1 = near_plane * pow(ratio, float(slice + 1u) / float(slices));
+
+  float tile = push.screen.z;
+  float nx0 = -1.0 + 2.0 * (float(tx) * tile) / push.screen.x;
+  float nx1 = -1.0 + 2.0 * min(float(tx + 1u) * tile, push.screen.x) / push.screen.x;
+  float ny0 = -1.0 + 2.0 * (float(ty) * tile) / push.screen.y;
+  float ny1 = -1.0 + 2.0 * min(float(ty + 1u) * tile, push.screen.y) / push.screen.y;
+
+  float ax = push.proj.x;  // aspect / f
+  float ay = push.proj.y;  // 1 / f
+  float x0 = nx0 * d0 * ax;
+  float x1 = nx1 * d0 * ax;
+  float x2 = nx0 * d1 * ax;
+  float x3 = nx1 * d1 * ax;
+  float y0 = -ny0 * d0 * ay;
+  float y1 = -ny1 * d0 * ay;
+  float y2 = -ny0 * d1 * ay;
+  float y3 = -ny1 * d1 * ay;
+  vec3 aabb_min = vec3(min(min(x0, x1), min(x2, x3)), min(min(y0, y1), min(y2, y3)), -d1);
+  vec3 aabb_max = vec3(max(max(x0, x1), max(x2, x3)), max(max(y0, y1), max(y2, y3)), -d0);
+
+  uint max_per = uint(push.screen.w);
+  uint stored = 0u;
+  uint hits = 0u;
+  uint base = cluster * max_per;
+  for (uint i = 0u; i < push.grid.w; ++i) {
+    vec4 lp = lights_buf.lights[i].view_pos_range;
+    if (sphere_intersects_aabb(lp.xyz, lp.w, aabb_min, aabb_max)) {
+      ++hits;
+      if (stored < max_per) {
+        indices_buf.indices[base + stored] = i;
+        ++stored;
+      }
+    }
+  }
+  counts_buf.counts[cluster] = stored;
+  if (stored > 0u) {
+    atomicAdd(stats_buf.stats[0], stored);
+  }
+  if (hits > stored) {
+    atomicAdd(stats_buf.stats[1], hits - stored);
+  }
+}

@@ -1,0 +1,128 @@
+{
+ "atmosphere_both": {
+  "fog": "distance",
+  "model": "rayleigh_mie",
+  "palette": "pink_violet_to_warm_orange",
+  "sun_elevation_deg": [
+   4.0,
+   5.0
+  ],
+  "volumetric": "NOT_AVAILABLE_gap_recorded"
+ },
+ "diamond_beach": {
+  "black_sand_dry": {
+   "albedo_srgb": [
+    0.045,
+    0.045,
+    0.05
+   ],
+   "roughness": 0.95
+  },
+  "black_sand_wet": {
+   "albedo_srgb": [
+    0.03,
+    0.03,
+    0.035
+   ],
+   "reflection": "mirror_band_target",
+   "roughness": 0.18
+  },
+  "ice": {
+   "bubble_density": 0.35,
+   "crack_density": 0.25,
+   "gap": "true refraction/SSS need 1.0 pipeline; approx until then",
+   "ior": 1.31,
+   "roughness": 0.12,
+   "sss_approx": {
+    "color_srgb": [
+     0.35,
+     0.65,
+     0.85
+    ],
+    "radius_m": 0.35,
+    "thickness_driven": true
+   },
+   "transmission": 0.72,
+   "wet_specular": 1.8
+  },
+  "ocean": {
+   "albedo_srgb": [
+    0.05,
+    0.12,
+    0.18
+   ],
+   "foam_albedo_srgb": [
+    0.9,
+    0.93,
+    0.95
+   ],
+   "roughness": 0.08
+  }
+ },
+ "note": "Highest-standard targets; gaps vs current pipeline recorded, no silent downgrade. Real GPU NOT_VERIFIED.",
+ "saltflat_road": {
+  "bus_stop_glass": {
+   "ior": 1.52,
+   "roughness": 0.08,
+   "transmission": 0.85
+  },
+  "concrete_pole": {
+   "albedo_srgb": [
+    0.55,
+    0.54,
+    0.52
+   ],
+   "roughness": 0.9
+  },
+  "dry_grass": {
+   "albedo_srgb": [
+    0.45,
+    0.38,
+    0.22
+   ],
+   "alpha_card": true,
+   "roughness": 1.0
+  },
+  "vending_emissive": {
+   "bloom_target": true,
+   "emissive_srgb": [
+    0.75,
+    0.92,
+    1.0
+   ],
+   "intensity": 6.0
+  },
+  "wet_asphalt": {
+   "albedo_srgb": [
+    0.09,
+    0.09,
+    0.1
+   ],
+   "metallic": 0.0,
+   "puddle_frac": 0.18,
+   "roughness": 0.28,
+   "wet_specular_boost": 1.6
+  },
+  "wet_saltflat": {
+   "albedo_srgb": [
+    0.82,
+    0.78,
+    0.74
+   ],
+   "clearcoat_water_film": 0.85,
+   "metallic": 0.0,
+   "reflection": "planar_or_ssr_target",
+   "roughness": 0.32
+  },
+  "wire": {
+   "albedo_srgb": [
+    0.05,
+    0.05,
+    0.05
+   ],
+   "radius_m": 0.018,
+   "roughness": 0.6
+  }
+ },
+ "status": "PARAMS_ONLY_NOT_VERIFIED"
+}

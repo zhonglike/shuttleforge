@@ -1,0 +1,28 @@
+{
+ "files": [
+  {
+   "bytes": 112325,
+   "path": "saltflat_road.json",
+   "sha256": "80885bb3065623b2c49064a447b9254841f068972d0c2f34b1e255dc058192c2"
+  },
+  {
+   "bytes": 31700,
+   "path": "diamond_beach.json",
+   "sha256": "915ab2af0d1baf87b80a596787ff2a64dc8c719ddd99fbca68a42486d7990a9f"
+  },
+  {
+   "bytes": 2095,
+   "path": "materials.json",
+   "sha256": "73728ea33610fecf86aad3f6c690ec8be03a9b6c7f67797f262ce7ec6f25a0aa"
+  },
+  {
+   "bytes": 1203,
+   "path": "music_briefs.json",
+   "sha256": "7bd39881996d0e195d8daff395025e9ec7805bfe1352aa945808c1d58c35ba4b"
+  }
+ ],
+ "formal_art": false,
+ "formal_scene_started": false,
+ "real_gpu": "NOT_VERIFIED",
+ "status": "WHITEBOX_PREP_NOT_STARTED"
+}

@@ -1,0 +1,836 @@
+cmake_minimum_required(VERSION 3.24)
+
+project(weftforge
+  VERSION 0.6.0
+  DESCRIPTION "WEFTFORGE - native AI game engine"
+  LANGUAGES CXX)
+
+# ---------------------------------------------------------------------------
+# Global settings
+# ---------------------------------------------------------------------------
+# B122: vkCreateDevice call-site guard preprocesses with exact build flags.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+option(WF_BUILD_TESTS "Build WEFTFORGE automated tests" ON)
+option(WF_WERROR "Treat compiler warnings as errors" ON)
+option(WF_BUILD_EDITOR "Build the native editor (never linked into games)" ON)
+option(WF_SHIPPING "Shipping build: runtime libraries + game only, no editor/tests" OFF)
+# NOTE: unfinished experimental audio adapter is not included in this public snapshot.
+
+if(WF_SHIPPING)
+  set(WF_BUILD_EDITOR OFF CACHE BOOL "Build the native editor" FORCE)
+  set(WF_BUILD_TESTS OFF CACHE BOOL "Build WEFTFORGE automated tests" FORCE)
+  add_compile_definitions(WF_SHIPPING=1)
+endif()
+if(WF_BUILD_TESTS AND NOT WF_BUILD_EDITOR)
+  message(FATAL_ERROR
+    "The test suite includes editor tests; build with WF_BUILD_EDITOR=ON "
+    "(development/editor presets) or WF_BUILD_TESTS=OFF (shipping preset).")
+endif()
+
+find_package(Threads REQUIRED)
+
+# ---------------------------------------------------------------------------
+# Build info (version, git revision, compiler) generated at configure time
+# ---------------------------------------------------------------------------
+execute_process(
+  COMMAND git rev-parse --short HEAD
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+  OUTPUT_VARIABLE WF_GIT_REVISION
+  OUTPUT_STRIP_TRAILING_WHITESPACE
+  ERROR_QUIET)
+if(NOT WF_GIT_REVISION)
+  set(WF_GIT_REVISION "uncommitted")
+endif()
+
+configure_file(
+  ${CMAKE_SOURCE_DIR}/cmake/build_info.h.in
+  ${CMAKE_BINARY_DIR}/generated/weftforge/build_info.h
+  @ONLY)
+
+# ---------------------------------------------------------------------------
+# Compiler warnings
+# ---------------------------------------------------------------------------
+function(wf_apply_warnings target)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    if(WF_WERROR)
+      target_compile_options(${target} PRIVATE -Werror)
+    endif()
+  elseif(MSVC)
+    # /utf-8: sources are UTF-8; without it MSVC under a
+    # non-UTF-8 codepage raises C4819 (error under /WX).
+    target_compile_options(${target} PRIVATE /W4 /utf-8)
+    if(WF_WERROR)
+      target_compile_options(${target} PRIVATE /WX)
+    endif()
+  endif()
+endfunction()
+
+# Export symbols so crash diagnostics can resolve backtrace names (Linux).
+function(wf_enable_backtrace_symbols target)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_link_options(${target} PRIVATE -rdynamic)
+    target_link_libraries(${target} PRIVATE ${CMAKE_DL_LIBS})
+  endif()
+endfunction()
+
+# ---------------------------------------------------------------------------
+# Core library: weftforge_core
+# ---------------------------------------------------------------------------
+add_library(weftforge_core STATIC
+  src/core/result.cpp
+  src/core/platform.cpp
+  src/core/log.cpp
+  src/core/time.cpp
+  src/core/filesystem.cpp
+  src/core/config.cpp
+  src/core/event_bus.cpp
+  src/core/task_scheduler.cpp
+  src/core/serialization.cpp
+  src/core/memory.cpp
+  src/core/module_registry.cpp
+  src/core/lifecycle.cpp
+  src/core/perf.cpp
+  src/core/allocator.cpp
+  src/core/job_system.cpp
+  src/core/diagnostics.cpp
+  src/core/rng.cpp
+  src/core/plugin.cpp
+  src/core/math.cpp
+  src/core/sha256.cpp
+  src/core/wf_c_api.cpp
+)
+
+target_include_directories(weftforge_core PUBLIC
+  ${CMAKE_SOURCE_DIR}/include
+  ${CMAKE_BINARY_DIR}/generated)
+
+target_link_libraries(weftforge_core PUBLIC Threads::Threads)
+wf_apply_warnings(weftforge_core)
+# Frame pointers keep the crash handler's frame chain walkable.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(weftforge_core PRIVATE -fno-omit-frame-pointer)
+endif()
+
+# ---------------------------------------------------------------------------
+# Graphics library: platform window, Vulkan RHI, renderer, scene, assets (M2)
+# ---------------------------------------------------------------------------
+find_package(Vulkan REQUIRED)
+find_package(X11 QUIET)
+find_program(WF_GLSLANG glslangValidator REQUIRED)
+
+set(WF_SHADER_SOURCES
+  shaders/triangle.vert
+  shaders/triangle.frag
+  shaders/pbr.vert
+  shaders/pbr.frag
+  shaders/shadow.vert
+  shaders/shadow.frag
+  shaders/ui.vert
+  shaders/ui.frag
+  shaders/compute_fill.comp
+  shaders/skinning.comp
+  shaders/depth_prepass.vert
+  shaders/depth_prepass.frag
+  shaders/cluster_cull.comp
+  shaders/pbr_forward_plus.vert
+  shaders/pbr_forward_plus.frag
+  shaders/motion_vectors.vert
+  shaders/motion_vectors.frag
+  shaders/light_fx_bloom_down.comp
+  shaders/light_fx_bloom_up.comp
+  shaders/light_fx_fullscreen.vert
+  shaders/light_fx_composite.frag
+  shaders/light_fx_volumetric.frag)
+# Debug-draw shaders are dev-only: excluded from Shipping
+# so no debug SPIR-V bytes ship (WF-M6-018 G10).
+if(NOT WF_SHIPPING)
+  list(APPEND WF_SHADER_SOURCES
+    shaders/debug_draw.vert
+    shaders/debug_draw.frag)
+endif()
+set(WF_SHADER_SPV_DIR ${CMAKE_BINARY_DIR}/generated/shaders)
+set(WF_SHADER_SPV_FILES "")
+set(WF_SHADER_EMBED_ARGS "")
+foreach(shader ${WF_SHADER_SOURCES})
+  get_filename_component(shader_name ${shader} NAME_WE)
+  get_filename_component(shader_ext ${shader} EXT)
+  string(REPLACE "." "" shader_stage ${shader_ext})
+  set(spv_file ${WF_SHADER_SPV_DIR}/${shader_name}_${shader_stage}.spv)
+  add_custom_command(
+    OUTPUT ${spv_file}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${WF_SHADER_SPV_DIR}
+    COMMAND ${WF_GLSLANG} -V ${CMAKE_SOURCE_DIR}/${shader} -o ${spv_file}
+    DEPENDS ${CMAKE_SOURCE_DIR}/${shader}
+    COMMENT "Compiling shader ${shader}")
+  list(APPEND WF_SHADER_SPV_FILES ${spv_file})
+  list(APPEND WF_SHADER_EMBED_ARGS "${shader_name}_${shader_stage}=${spv_file}")
+endforeach()
+set(WF_SHADERS_HEADER ${CMAKE_BINARY_DIR}/generated/weftforge/shaders_embedded.h)
+add_custom_command(
+  OUTPUT ${WF_SHADERS_HEADER}
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/generated/weftforge
+  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/embed_shaders.py ${WF_SHADERS_HEADER} ${WF_SHADER_EMBED_ARGS}
+  DEPENDS ${WF_SHADER_SPV_FILES} ${CMAKE_SOURCE_DIR}/tools/embed_shaders.py
+  COMMENT "Embedding SPIR-V shaders")
+add_custom_target(weftforge_shaders DEPENDS ${WF_SHADERS_HEADER})
+
+add_library(weftforge_graphics STATIC
+  src/platform/window_headless.cpp
+  src/platform/window_x11.cpp
+  src/platform/window_win32.cpp
+  src/rhi/vulkan_backend.cpp
+  src/render/renderer.cpp
+  src/scene/scene.cpp
+  src/assets/image_io.cpp
+  src/assets/gltf_loader.cpp
+  src/assets/asset_foundation.cpp
+  src/render/frame_graph.cpp
+  src/render/pso_cache.cpp
+  src/render/frame_graph_lifetime.cpp
+  src/render/quality_tier.cpp
+  src/render/forward_plus.cpp
+  src/render/temporal.cpp
+  src/render/light_fx.cpp
+)
+# Debug draw implementation is excluded from Shipping builds
+# (WF-M6-018 gate G10): the header provides inline no-ops
+# under WF_SHIPPING, so no DebugDraw symbols are emitted.
+if(NOT WF_SHIPPING)
+  target_sources(weftforge_graphics PRIVATE src/render/debug_draw.cpp)
+endif()
+add_dependencies(weftforge_graphics weftforge_shaders)
+target_include_directories(weftforge_graphics PRIVATE
+  ${CMAKE_SOURCE_DIR}/third_party
+  ${CMAKE_SOURCE_DIR}/third_party/stb)
+target_link_libraries(weftforge_graphics PUBLIC weftforge_core Vulkan::Vulkan)
+wf_apply_warnings(weftforge_graphics)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  # Third-party single-header libraries (stb) are not warning-clean.
+  set_source_files_properties(src/assets/image_io.cpp PROPERTIES COMPILE_OPTIONS "-w")
+endif()
+if(X11_FOUND)
+  target_compile_definitions(weftforge_graphics PRIVATE WF_HAVE_X11)
+  target_link_libraries(weftforge_graphics PRIVATE X11::X11)
+  message(STATUS "WEFTFORGE: X11 window backend enabled")
+else()
+  message(STATUS "WEFTFORGE: X11 not found, headless window backend only")
+endif()
+
+add_executable(weftforge_viewer apps/viewer/main.cpp)
+target_link_libraries(weftforge_viewer PRIVATE weftforge_graphics)
+wf_apply_warnings(weftforge_viewer)
+wf_enable_backtrace_symbols(weftforge_viewer)
+
+# ---------------------------------------------------------------------------
+# World runtime library: coordinates, instances, time, persistence,
+# partition/streaming (ADR-0011). Runtime library: depends only on core
+# (plus vendored nlohmann/json for save files); never links editor code.
+# ---------------------------------------------------------------------------
+add_library(weftforge_world STATIC
+  src/world/world_coord.cpp
+  src/world/world_instance.cpp
+  src/world/time_system.cpp
+  src/world/world_save.cpp
+  src/world/partition.cpp
+  src/world/observatory.cpp
+  src/world/teleport.cpp
+  src/world/teleport_service.cpp
+  src/world/heightfield_landing.cpp
+)
+target_include_directories(weftforge_world PRIVATE ${CMAKE_SOURCE_DIR}/third_party)
+target_link_libraries(weftforge_world PUBLIC weftforge_core)
+wf_apply_warnings(weftforge_world)
+
+# ---------------------------------------------------------------------------
+# Physics library: WEFT WORLD PHYSICS (M5, ADR-0012). Runtime library:
+# depends on the world runtime only; never links editor or graphics.
+# WF-M5-001 ships the architecture skeleton (registries, region
+# reconciliation, fixed-step driver, snapshots); dynamics land in
+# WF-M5-002..005.
+# ---------------------------------------------------------------------------
+add_library(weftforge_physics STATIC
+  src/physics/physics_region.cpp
+  src/physics/physics_world.cpp
+  src/physics/fixed_step_driver.cpp
+  src/physics/solver_settings.cpp
+  src/physics/collision_shape.cpp
+  src/physics/convex_hull.cpp
+  src/physics/shape_registry.cpp
+  src/physics/broadphase.cpp
+  src/physics/production_broadphase.cpp
+  src/physics/narrowphase.cpp
+  src/physics/narrowphase_convex.cpp
+  src/physics/rigid_solver.cpp
+  src/physics/teleport_adapter.cpp
+  src/physics/landing_validation.cpp
+  src/physics/weft_body.cpp
+  src/physics/physics_save_format.cpp
+  src/physics/physics_save.cpp
+  src/physics/physics_debug.cpp
+  src/physics/physics_observatory.cpp
+  src/physics/physics_benchmark.cpp
+)
+
+add_executable(wfphys_dump apps/wfphys_dump/main.cpp)
+target_link_libraries(wfphys_dump PRIVATE weftforge_physics)
+wf_apply_warnings(wfphys_dump)
+
+# Crash fault-injection child for WF-M5-008 P3 (design S8): the
+# persistence tests kill it mid-save and verify the surviving
+# save. Test tool only; not part of any shipped package.
+add_executable(wf_save_crash_child apps/save_crash_child/main.cpp)
+target_link_libraries(wf_save_crash_child PRIVATE weftforge_physics)
+wf_apply_warnings(wf_save_crash_child)
+
+add_executable(wf_save_seed apps/save_seed/main.cpp)
+target_link_libraries(wf_save_seed PRIVATE weftforge_physics)
+wf_apply_warnings(wf_save_seed)
+target_link_libraries(weftforge_physics PUBLIC weftforge_world)
+wf_apply_warnings(weftforge_physics)
+# Determinism contract (ADR-0012 s.4): FP contraction must not change
+# results between build machines of the same target.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(weftforge_physics PRIVATE -ffp-contract=off)
+endif()
+
+# ---------------------------------------------------------------------------
+# World render library: WEFT FAR HORIZON projection of world chunks into
+# the scene/RHI renderer (WF-M4-006). Runtime library; never links editor.
+# ---------------------------------------------------------------------------
+add_library(weftforge_world_render STATIC
+  src/render/far_horizon.cpp
+)
+target_link_libraries(weftforge_world_render PUBLIC weftforge_graphics weftforge_world)
+wf_apply_warnings(weftforge_world_render)
+
+add_executable(weftforge_world_viewer apps/world/main.cpp)
+target_link_libraries(weftforge_world_viewer PRIVATE weftforge_world_render)
+wf_apply_warnings(weftforge_world_viewer)
+wf_enable_backtrace_symbols(weftforge_world_viewer)
+
+# ---------------------------------------------------------------------------
+# Game runtime library (WF-M4-008): native game UI, ESC menu, layered
+# world/UI presentation. Links runtime libraries only; the editor is
+# never part of this dependency graph.
+# ---------------------------------------------------------------------------
+add_library(weftforge_runtime STATIC
+  src/runtime/ui_font.cpp
+  src/runtime/ui_renderer.cpp
+  src/runtime/game_ui.cpp
+  src/runtime/gamepad_linux.cpp
+  src/runtime/layered_presenter.cpp
+)
+target_include_directories(weftforge_runtime PRIVATE ${CMAKE_SOURCE_DIR}/third_party)
+target_link_libraries(weftforge_runtime PUBLIC weftforge_world_render weftforge_physics)
+wf_apply_warnings(weftforge_runtime)
+
+add_executable(weftforge_game apps/game/main.cpp)
+target_link_libraries(weftforge_game PRIVATE weftforge_runtime)
+wf_apply_warnings(weftforge_game)
+wf_enable_backtrace_symbols(weftforge_game)
+
+# ---------------------------------------------------------------------------
+# Framework library (WF-M7-001): shared interface contract freeze for
+# M7 (assets/input/save/observatory-accounting/template-metadata
+# versioned contracts + template manifest validation). Depends on
+# core only; every M7 line negotiates against these contracts.
+# ---------------------------------------------------------------------------
+add_library(weftforge_framework STATIC
+  src/framework/contract.cpp
+  src/framework/logic.cpp
+  src/framework/ui_foundation.cpp
+  src/framework/ui_ledger.cpp
+  src/framework/template_infra.cpp
+  src/framework/animation.cpp
+  src/framework/foot_ik.cpp
+  src/framework/vehicle_core.cpp
+  src/framework/agent_bridge.cpp
+  src/framework/audio.cpp
+  src/framework/text_layout.cpp
+  src/framework/racing.cpp
+  src/framework/tuning_ui.cpp
+  src/framework/rpg.cpp
+  src/framework/physics2d.cpp
+  src/framework/platformer2d.cpp
+  src/framework/arpg.cpp
+  src/framework/full3d.cpp
+  src/framework/galvn.cpp
+  src/framework/galvn_present.cpp
+  src/framework/fpstps.cpp
+  src/framework/rtstd.cpp
+  src/framework/skin_render.cpp
+  src/framework/gpu_skeletal.cpp
+  src/framework/minimap_lease.cpp
+)
+target_link_libraries(weftforge_framework PUBLIC weftforge_core)
+wf_apply_warnings(weftforge_framework)
+
+
+# Shipping package: assembles build/package from the game binary and
+# runs the shipping audit (allowlist, sensitive-string scan, editor
+# symbol audit, SHA-256 manifest). Packaging fails if the audit does.
+add_custom_target(shipping_package
+  COMMAND ${CMAKE_COMMAND} -E env python3 ${CMAKE_SOURCE_DIR}/tools/package_shipping.py
+          --binary $<TARGET_FILE:weftforge_game>
+          --out ${CMAKE_BINARY_DIR}/package
+          --license ${CMAKE_SOURCE_DIR}/LICENSE
+  DEPENDS weftforge_game
+  COMMENT "Assembling and auditing the Shipping package")
+
+# ---------------------------------------------------------------------------
+# Editor UI library: Dear ImGui (ADR-0008). Editor-only; game targets never
+# link this. Third-party sources compile without project warnings.
+# ---------------------------------------------------------------------------
+if(WF_BUILD_EDITOR)
+add_library(weftforge_imgui STATIC
+  third_party/imgui/imgui.cpp
+  third_party/imgui/imgui_draw.cpp
+  third_party/imgui/imgui_tables.cpp
+  third_party/imgui/imgui_widgets.cpp
+)
+target_include_directories(weftforge_imgui PUBLIC ${CMAKE_SOURCE_DIR}/third_party/imgui)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(weftforge_imgui PRIVATE -w)
+endif()
+
+# ---------------------------------------------------------------------------
+# Editor core library: document model, commands, persistence, scene builder
+# (ADR-0007/0009). Editor-only; runtime libraries never link this.
+# ---------------------------------------------------------------------------
+add_library(weftforge_editor_core STATIC
+  src/editor/id.cpp
+  src/editor/document.cpp
+  src/editor/commands.cpp
+  src/editor/document_io.cpp
+  src/editor/scene_builder.cpp
+  src/editor/project.cpp
+  src/editor/asset_library.cpp
+)
+target_include_directories(weftforge_editor_core PRIVATE ${CMAKE_SOURCE_DIR}/third_party)
+target_link_libraries(weftforge_editor_core PUBLIC weftforge_graphics)
+wf_apply_warnings(weftforge_editor_core)
+
+# ---------------------------------------------------------------------------
+# Editor application library + binary (M3 phase 2). Editor-only; game
+# targets never link this (ADR-0007 build isolation).
+# ---------------------------------------------------------------------------
+add_library(weftforge_editor STATIC
+  src/editor/ui_context.cpp
+  src/editor/ui_renderer.cpp
+  src/editor/editor_app.cpp
+  src/editor/script_runner.cpp
+  src/editor/minimap.cpp
+  src/editor/minimap_panel.cpp
+  src/editor/minimap_teleport.cpp
+  src/editor/physics_panel.cpp
+  src/editor/physics_panel_ui.cpp
+)
+# The editor hosts live worlds (minimap demo drives a real
+# PhysicsWorld + TeleportService); physics is engine public API
+# (ADR-0007 layering: Editor -> Engine Public API). Shipping
+# never links the editor library, so isolation is unaffected.
+target_link_libraries(weftforge_editor PUBLIC weftforge_editor_core weftforge_imgui weftforge_world weftforge_physics)
+wf_apply_warnings(weftforge_editor)
+
+add_executable(weftforge_editor_app apps/editor/main.cpp)
+set_target_properties(weftforge_editor_app PROPERTIES OUTPUT_NAME weftforge_editor)
+target_link_libraries(weftforge_editor_app PRIVATE weftforge_editor)
+wf_apply_warnings(weftforge_editor_app)
+wf_enable_backtrace_symbols(weftforge_editor_app)
+endif()  # WF_BUILD_EDITOR
+
+# ---------------------------------------------------------------------------
+# Smoke application and benchmark tool
+# ---------------------------------------------------------------------------
+add_executable(weftforge_smoke apps/smoke/main.cpp)
+target_link_libraries(weftforge_smoke PRIVATE weftforge_core)
+wf_apply_warnings(weftforge_smoke)
+wf_enable_backtrace_symbols(weftforge_smoke)
+
+# Win32 acceptance program (WF-M6-021 stage 6): scripted
+# real-window lifecycle + rendering evidence on the Windows
+# node; prints a named refusal off Windows.
+add_executable(weftforge_win32_acceptance apps/win32_acceptance/main.cpp)
+target_link_libraries(weftforge_win32_acceptance PRIVATE weftforge_graphics)
+wf_apply_warnings(weftforge_win32_acceptance)
+wf_enable_backtrace_symbols(weftforge_win32_acceptance)
+
+# TD-04I performance-gate evidence runner (WF-M6-022).
+add_executable(weftforge_td04i_evidence apps/td04i_evidence/main.cpp)
+target_link_libraries(weftforge_td04i_evidence PRIVATE weftforge_physics)
+wf_apply_warnings(weftforge_td04i_evidence)
+wf_enable_backtrace_symbols(weftforge_td04i_evidence)
+
+add_executable(weftforge_bench apps/bench/main.cpp)
+target_link_libraries(weftforge_bench PRIVATE weftforge_core weftforge_physics)
+target_include_directories(weftforge_bench PRIVATE ${CMAKE_SOURCE_DIR})
+wf_apply_warnings(weftforge_bench)
+wf_enable_backtrace_symbols(weftforge_bench)
+
+# ---------------------------------------------------------------------------
+# Tests (Catch2 v3.7.1 amalgamated, ADR-0005; test-only dependency)
+# ---------------------------------------------------------------------------
+if(WF_BUILD_TESTS)
+  enable_testing()
+
+  add_library(weftforge_catch2 STATIC third_party/catch2/catch_amalgamated.cpp)
+  target_include_directories(weftforge_catch2 PUBLIC ${CMAKE_SOURCE_DIR}/third_party/catch2)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_catch2 PRIVATE -w)
+  endif()
+
+  add_executable(weftforge_tests
+    tests/test_main.cpp
+    tests/test_platform.cpp
+    tests/test_time.cpp
+    tests/test_filesystem_config.cpp
+    tests/test_event_task.cpp
+    tests/test_resource_serialization.cpp
+    tests/test_module_lifecycle.cpp
+    tests/test_perf.cpp
+    tests/test_allocator.cpp
+    tests/test_job_system.cpp
+    tests/test_diagnostics.cpp
+    tests/test_rng.cpp
+    tests/test_plugin.cpp
+    tests/test_integration_m1.cpp
+    tests/test_math.cpp
+    tests/test_window.cpp
+    tests/test_rhi.cpp
+    tests/test_render.cpp
+    tests/test_gltf.cpp
+    tests/test_editor_ui.cpp
+    tests/test_gpu_allocator.cpp
+    tests/test_editor_core.cpp
+  tests/test_color.cpp
+  tests/test_mipmaps.cpp
+    tests/test_editor_app.cpp
+    tests/test_world_coord.cpp
+    tests/test_world_time.cpp
+    tests/test_world_save.cpp
+    tests/test_partition.cpp
+    tests/test_streaming.cpp
+    tests/test_far_horizon.cpp
+    tests/test_observatory.cpp
+    tests/test_game_ui.cpp
+    tests/test_world_acceptance.cpp
+    tests/test_teleport_design.cpp
+    tests/test_teleport_service.cpp
+    tests/test_teleport_physics_adapter.cpp
+    tests/test_teleport_landing_validation.cpp
+    tests/test_teleport_velocity.cpp
+    tests/test_editor_minimap.cpp
+    tests/test_minimap_teleport.cpp
+    tests/test_minimap_layer_isolation.cpp
+    tests/test_physics_skeleton.cpp
+  tests/test_physics_shapes.cpp
+    tests/test_physics_hull_parallel.cpp
+    tests/test_m6_stage1.cpp
+    tests/test_m6_stage2.cpp
+    tests/test_m6_stage3.cpp
+    tests/test_m6_stage4.cpp
+    tests/test_m6_stage5.cpp
+    tests/test_power_loss_equivalent.cpp
+    tests/test_physics_broadphase_design.cpp
+    tests/test_physics_broadphase_production.cpp
+    tests/test_physics_narrowphase.cpp
+    tests/test_physics_narrowphase_convex.cpp
+    tests/test_physics_solver.cpp
+    tests/test_physics_region.cpp
+    tests/test_physics_body.cpp
+    tests/test_teleport_character.cpp
+    tests/test_physics_persistence_format.cpp
+    tests/test_physics_persistence_save.cpp
+    tests/test_physics_persistence_p3.cpp
+    tests/test_physics_observatory.cpp
+    tests/test_physics_observatory_p3.cpp
+    tests/test_physics_panel.cpp
+    tests/test_m5_integration.cpp
+    tests/test_framework_contract.cpp
+    tests/test_framework_integration.cpp
+    tests/test_framework_logic_ui.cpp
+    tests/test_framework_batch3.cpp
+    tests/test_framework_evidence.cpp
+    tests/test_framework_batch4.cpp
+    tests/test_framework_batch5.cpp
+    tests/test_framework_batch6.cpp
+    tests/test_framework_batch7.cpp
+    tests/test_framework_batch8.cpp
+    tests/test_framework_batch9.cpp
+    tests/test_framework_batch10.cpp
+    tests/test_framework_batch11.cpp
+    tests/test_framework_batch12.cpp
+    tests/test_framework_batch13.cpp
+    tests/test_framework_batch14.cpp
+    tests/test_framework_batch15.cpp
+    tests/test_framework_batch16.cpp
+    tests/test_framework_batch17.cpp
+    tests/test_framework_batch18.cpp
+    tests/test_framework_batch19.cpp
+    tests/test_framework_batch20.cpp
+    tests/test_framework_batch21.cpp
+    tests/test_framework_batch22.cpp
+    tests/test_framework_batch23.cpp
+    tests/test_framework_batch24.cpp
+    tests/test_framework_batch25.cpp
+    tests/test_framework_batch26.cpp
+    tests/test_framework_batch27.cpp
+    tests/test_framework_batch28.cpp
+    tests/test_framework_batch29.cpp
+    tests/test_framework_batch30.cpp
+    tests/test_framework_batch31.cpp
+    tests/test_framework_batch32.cpp
+    tests/test_framework_batch33.cpp
+    tests/test_framework_batch34.cpp
+    tests/test_framework_batch35.cpp
+    tests/test_framework_batch36.cpp
+    tests/test_framework_batch37.cpp
+    tests/test_framework_batch38.cpp
+    tests/test_framework_batch39.cpp
+    tests/test_framework_batch40.cpp
+    tests/test_framework_batch41.cpp
+    tests/test_framework_batch42.cpp
+    tests/test_framework_batch43.cpp
+    tests/test_framework_batch44.cpp
+    tests/test_framework_batch45.cpp
+    tests/test_framework_batch46.cpp
+    tests/test_framework_batch47.cpp
+    tests/test_framework_batch48.cpp
+    tests/test_framework_batch49.cpp
+    tests/test_framework_batch50.cpp
+    tests/test_framework_batch53.cpp
+    tests/test_framework_batch54.cpp
+    tests/test_framework_batch55.cpp
+    tests/test_framework_batch56.cpp
+    tests/test_framework_batch57.cpp
+    tests/test_framework_batch58.cpp
+    tests/test_framework_batch59.cpp
+    tests/test_framework_batch60.cpp
+    tests/test_framework_batch61.cpp
+    tests/test_framework_batch62.cpp
+    tests/test_framework_batch63.cpp
+    tests/test_framework_batch64.cpp
+    tests/test_framework_batch65.cpp
+    tests/test_framework_batch66.cpp
+    tests/test_framework_batch67.cpp
+    tests/test_framework_batch68.cpp
+    tests/test_framework_batch69.cpp
+    tests/test_framework_batch70.cpp
+    tests/test_framework_batch71.cpp
+    tests/test_framework_batch72.cpp
+    tests/test_framework_batch73.cpp
+    tests/test_framework_batch74.cpp
+    tests/test_framework_batch75.cpp
+    tests/test_framework_batch76.cpp
+    tests/test_framework_batch77.cpp
+    tests/test_framework_batch78.cpp
+    tests/test_framework_batch79.cpp
+    tests/test_framework_batch80.cpp
+    tests/test_framework_batch81.cpp
+    tests/test_a1_persistence.cpp
+    tests/test_a2_weight_normalization.cpp
+    tests/test_a3_foot_ik.cpp
+    tests/test_a7_a8.cpp
+    tests/test_a6_null_audio.cpp
+    tests/test_a11_vehicle_core.cpp
+    tests/test_v1_software.cpp
+    tests/test_csm_drs.cpp
+    tests/test_terrain_collision.cpp
+    tests/test_world_streaming.cpp
+    tests/test_integration_slice.cpp
+    tests/test_audio_node_graph.cpp
+    tests/test_cloth_rope.cpp
+    tests/test_replication.cpp
+    tests/test_animation_ext.cpp
+    tests/test_pcg_graph.cpp
+    tests/test_material_graph.cpp
+    tests/test_ai_behavior.cpp
+    tests/test_save_versioning.cpp
+    tests/test_input_actions.cpp
+    tests/test_localization_accessibility.cpp
+    tests/test_weather.cpp
+    tests/test_shallow_water.cpp
+    tests/test_destruction.cpp
+    tests/test_vehicle_dynamics.cpp
+    tests/test_integration_slice2.cpp
+    tests/test_editor_core_ext.cpp
+    tests/test_asset_pipeline.cpp
+    tests/test_import_parsers.cpp
+    tests/test_animation_clip.cpp
+    tests/test_software_render.cpp
+    tests/test_profiler_telemetry.cpp
+    tests/test_gameplay_data.cpp
+    tests/test_ecs_parallel.cpp
+    tests/test_script_vm.cpp
+    tests/test_ui_layout_widgets.cpp
+    tests/test_font_raster.cpp
+    tests/test_ui_glyph_hud.cpp
+    tests/test_main_menu_composite.cpp
+    tests/test_replay_photo.cpp
+    tests/test_resource_manager.cpp
+    tests/test_resource_file_io.cpp
+    tests/test_ecosystem.cpp
+    tests/test_building.cpp
+    tests/test_movement_fishing.cpp
+    tests/test_survival_schedule.cpp
+    tests/test_integration_slice3.cpp
+    tests/test_terrain_gen.cpp
+    tests/test_terrain_software_render.cpp
+    tests/test_spatial_audio.cpp
+    tests/test_profile_settings.cpp
+    tests/test_udp_transport.cpp
+    tests/test_frame_graph_plan.cpp
+    tests/test_shader_stages.cpp
+    tests/test_m8_m11_advance.cpp
+    tests/test_m8_m11_advance2.cpp
+    tests/test_m8_m11_advance3.cpp
+    tests/test_m8_m11_advance4.cpp
+    tests/test_m8_m11_advance5.cpp
+    tests/test_terrain_vulkan.cpp
+  )
+  target_link_libraries(weftforge_tests PRIVATE weftforge_core weftforge_graphics weftforge_world weftforge_physics weftforge_world_render weftforge_runtime weftforge_framework weftforge_editor_core weftforge_editor weftforge_imgui weftforge_catch2)
+  # WF-M5-003 design-phase benchmark candidates (benchmarks/) are
+  # compiled into tests and bench only, never into runtime libraries.
+  target_include_directories(weftforge_tests PRIVATE ${CMAKE_SOURCE_DIR})
+  target_compile_definitions(weftforge_tests PRIVATE
+    WF_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    WF_TEST_BINARY="$<TARGET_FILE:weftforge_tests>"
+    WF_GAME_BINARY="$<TARGET_FILE:weftforge_game>")
+  wf_apply_warnings(weftforge_tests)
+  wf_enable_backtrace_symbols(weftforge_tests)
+
+  add_test(NAME weftforge_unit_tests
+    COMMAND weftforge_tests --reporter junit --out ${CMAKE_BINARY_DIR}/test-results.xml)
+  add_test(NAME weftforge_stress_tests
+    COMMAND weftforge_tests "[stress]")
+  # Repeat runs keep their output: a flaky failure must remain diagnosable
+  # (the previous /dev/null form hid which test failed).
+  # Batch33 P0: failure identity (exact test name/run/exit code)
+  # is captured by tools/repeat_stability.sh; raw per-run logs are
+  # preserved in the build dir and never deleted by the runner.
+  add_test(NAME weftforge_repeat_stability
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tools/repeat_stability.sh
+            $<TARGET_FILE:weftforge_tests> ${CMAKE_BINARY_DIR} 3)
+  add_test(NAME weftforge_smoke_run
+    COMMAND weftforge_smoke --ticks 5 --log ${CMAKE_BINARY_DIR}/smoke_test.log)
+  add_test(NAME weftforge_viewer_gltf
+    COMMAND weftforge_viewer --model ${CMAKE_SOURCE_DIR}/assets/models/DamagedHelmet.glb
+            --frames 6 --out ${CMAKE_BINARY_DIR}/viewer_out)
+  add_test(NAME weftforge_viewer_test_scene
+    COMMAND weftforge_viewer --frames 4 --out ${CMAKE_BINARY_DIR}/viewer_out_scene)
+  # The script creates a project under the work dir; remove leftovers from
+  # previous runs so the test is idempotent.
+  add_test(NAME weftforge_world_viewer
+    COMMAND weftforge_world_viewer --width 480 --height 270 --radius 6000
+            --out ${CMAKE_BINARY_DIR}/world_out)
+  add_test(NAME weftforge_editor_script
+    COMMAND bash -c "rm -rf ${CMAKE_BINARY_DIR}/editor_ctest && $<TARGET_FILE:weftforge_editor_app> --script ${CMAKE_SOURCE_DIR}/tests/editor_smoke.wfscript --work-dir ${CMAKE_BINARY_DIR}/editor_ctest --source-dir ${CMAKE_SOURCE_DIR} --frames 3")
+  add_test(NAME content_audit_selftest
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/content_audit.py --self-test)
+  add_test(NAME state_check
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/state_check.py
+            ${CMAKE_SOURCE_DIR}/state/project_state.json)
+  # ADR-0007: game/runtime libraries must carry no editor symbols.
+  add_test(NAME editor_symbol_audit
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/check_no_editor_symbols.py
+            $<TARGET_FILE:weftforge_core> $<TARGET_FILE:weftforge_graphics>
+            $<TARGET_FILE:weftforge_world> $<TARGET_FILE:weftforge_physics>
+            $<TARGET_FILE:weftforge_world_render>
+            $<TARGET_FILE:weftforge_runtime> $<TARGET_FILE:weftforge_game>)
+  add_test(NAME weftforge_game_script
+    COMMAND bash -c "rm -rf ${CMAKE_BINARY_DIR}/game_ctest && $<TARGET_FILE:weftforge_game> --width 640 --height 360 --radius 2500 --script ${CMAKE_SOURCE_DIR}/tests/game_smoke.wfscript --out ${CMAKE_BINARY_DIR}/game_ctest --settings ${CMAKE_BINARY_DIR}/game_ctest/settings.json --save-dir ${CMAKE_BINARY_DIR}/game_ctest/save1")
+  add_test(NAME shipping_audit_selftest
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/shipping_audit.py --selftest
+            --game-binary $<TARGET_FILE:weftforge_game>)
+  # WF-EDITOR-001: minimap model/panel stay read-only; Phase C
+  # click-teleport goes through TeleportService only (the audit
+  # also forbids direct physics access from minimap files).
+  add_test(NAME minimap_readonly_audit
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/check_minimap_readonly.py
+            ${CMAKE_SOURCE_DIR}/src/editor/minimap.cpp
+            ${CMAKE_SOURCE_DIR}/src/editor/minimap_panel.cpp
+            ${CMAKE_SOURCE_DIR}/src/editor/minimap_teleport.cpp
+            ${CMAKE_SOURCE_DIR}/include/weftforge/editor/minimap.h
+            ${CMAKE_SOURCE_DIR}/include/weftforge/editor/minimap_teleport.h)
+  add_test(NAME weftforge_minimap_script
+    COMMAND bash -c "rm -rf ${CMAKE_BINARY_DIR}/minimap_ctest && $<TARGET_FILE:weftforge_editor_app> --script ${CMAKE_SOURCE_DIR}/tests/minimap_smoke.wfscript --work-dir ${CMAKE_BINARY_DIR}/minimap_ctest --source-dir ${CMAKE_SOURCE_DIR} --frames 3")
+  add_test(NAME physics_panel_readonly_audit
+    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/check_physics_panel_readonly.py
+            ${CMAKE_SOURCE_DIR}/src/editor/physics_panel.cpp
+            ${CMAKE_SOURCE_DIR}/src/editor/physics_panel_ui.cpp
+            ${CMAKE_SOURCE_DIR}/include/weftforge/editor/physics_panel.h)
+  # WF-M5-009 P2: physics panel script smoke (real demo world,
+  # tab tour, 1920x1080 screenshots into the test work dir).
+  add_test(NAME weftforge_physics_panel_script
+    COMMAND bash -c "rm -rf ${CMAKE_BINARY_DIR}/physics_panel_ctest && $<TARGET_FILE:weftforge_editor_app> --script ${CMAKE_SOURCE_DIR}/tests/physics_panel_smoke.wfscript --work-dir ${CMAKE_BINARY_DIR}/physics_panel_ctest --source-dir ${CMAKE_SOURCE_DIR} --frames 3")
+  add_test(NAME wfphys_dump_golden
+    COMMAND wfphys_dump ${CMAKE_SOURCE_DIR}/tests/golden/phys_chunk_golden.wfphys)
+  # B118: formal entries default to isolated Vulkan gate;
+  # CTest entry runs explicitly select default mode (the
+  # documented opt-out) so dual-ICD hosts keep prior
+  # behavior. Isolation itself is covered by [b118] tests
+  # and batch evidence, not by silently weakening entries.
+  set_tests_properties(weftforge_viewer_gltf weftforge_viewer_test_scene
+    weftforge_world_viewer weftforge_editor_script weftforge_game_script
+    weftforge_minimap_script weftforge_physics_panel_script
+    PROPERTIES ENVIRONMENT "WF_VULKAN_ISOLATION_MODE=default")
+  add_test(NAME wfphys_dump_corrupt_rejected
+    COMMAND bash -c "head -c 200 ${CMAKE_SOURCE_DIR}/tests/golden/phys_chunk_golden.wfphys > ${CMAKE_BINARY_DIR}/wfphys_corrupt.wfphys && ! $<TARGET_FILE:wfphys_dump> ${CMAKE_BINARY_DIR}/wfphys_corrupt.wfphys")
+endif()
+
+# ---------------------------------------------------------------------------
+# B121: vkCreateDevice call-site anti-regression guard (build-time).
+# Source scan + compiler-preprocessor expansion scan; a violation or a
+# preprocessing failure fails the build (fail-closed, never skipped
+# silently). GNU/Clang only: other compilers print an explicit
+# NOT_VERIFIED warning at configure time instead of pretending coverage.
+# ---------------------------------------------------------------------------
+option(WF_CALLSITE_GUARD "Run vkCreateDevice call-site guard at build time" ON)
+if(WF_CALLSITE_GUARD)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    find_program(WF_PYTHON3 python3 REQUIRED)
+    file(GLOB_RECURSE WF_GUARD_SOURCES CONFIGURE_DEPENDS
+      ${CMAKE_SOURCE_DIR}/src/*.cpp ${CMAKE_SOURCE_DIR}/src/*.h
+      ${CMAKE_SOURCE_DIR}/include/*.h ${CMAKE_SOURCE_DIR}/include/*.hpp
+      ${CMAKE_SOURCE_DIR}/apps/*.cpp ${CMAKE_SOURCE_DIR}/apps/*.h)
+    add_custom_command(
+      OUTPUT ${CMAKE_BINARY_DIR}/wf_callsite_guard.stamp
+      COMMAND ${WF_PYTHON3}
+        ${CMAKE_SOURCE_DIR}/tools/vkcreatedevice_callsite_guard.py
+        ${CMAKE_SOURCE_DIR} --preprocess
+        --build-dir ${CMAKE_BINARY_DIR}
+        --cxx ${CMAKE_CXX_COMPILER}
+      COMMAND ${CMAKE_COMMAND} -E touch
+        ${CMAKE_BINARY_DIR}/wf_callsite_guard.stamp
+      DEPENDS ${WF_GUARD_SOURCES}
+        ${CMAKE_SOURCE_DIR}/tools/vkcreatedevice_callsite_guard.py
+        ${WF_SHADERS_HEADER}
+        ${CMAKE_BINARY_DIR}/generated/weftforge/build_info.h
+      COMMENT "vkCreateDevice call-site guard (source + preprocess scan)"
+      VERBATIM)
+    add_custom_target(wf_callsite_guard ALL
+      DEPENDS ${CMAKE_BINARY_DIR}/wf_callsite_guard.stamp)
+  else()
+    message(WARNING
+      "WF_CALLSITE_GUARD: compiler ${CMAKE_CXX_COMPILER_ID} not "
+      "GNU/Clang; call-site guard NOT_VERIFIED for this configuration")
+  endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Install
+# ---------------------------------------------------------------------------
+include(GNUInstallDirs)
+install(TARGETS weftforge_core weftforge_graphics weftforge_smoke weftforge_viewer
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(DIRECTORY include/weftforge DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})

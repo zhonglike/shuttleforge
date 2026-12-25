@@ -1,0 +1,15 @@
+{
+  "carrier": "arpg",
+  "accent_rgb": [
+    200,
+    60,
+    90
+  ],
+  "base_rgb": [
+    52,
+    44,
+    66
+  ],
+  "font_scale": 1.0,
+  "corner_radius_px": 6
+}

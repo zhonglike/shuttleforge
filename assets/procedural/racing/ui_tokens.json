@@ -1,0 +1,15 @@
+{
+  "carrier": "racing",
+  "accent_rgb": [
+    232,
+    72,
+    48
+  ],
+  "base_rgb": [
+    38,
+    38,
+    44
+  ],
+  "font_scale": 1.0,
+  "corner_radius_px": 6
+}

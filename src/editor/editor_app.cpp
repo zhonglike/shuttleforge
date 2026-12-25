@@ -1,0 +1,2013 @@
+#include "weftforge/editor/editor_app.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#include "imgui.h"
+#include "weftforge/assets/gltf_loader.h"
+#include "weftforge/editor/scene_builder.h"
+#include "weftforge/assets/image_io.h"
+#include "weftforge/core/filesystem.h"
+
+namespace wf::editor {
+namespace {
+
+constexpr float kClearColor[4] = {0.10f, 0.11f, 0.13f, 1.0f};
+constexpr float kViewportClear[4] = {0.08f, 0.09f, 0.11f, 1.0f};
+
+bool finite3(const Vec3& v) {
+  return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+// Quaternion from a rotation matrix (upper 3x3, columns normalized first).
+Quat quat_from_mat4(const Mat4& m) {
+  Vec3 c0{m.m[0], m.m[1], m.m[2]};
+  Vec3 c1{m.m[4], m.m[5], m.m[6]};
+  Vec3 c2{m.m[8], m.m[9], m.m[10]};
+  c0 = c0.normalized();
+  c1 = c1.normalized();
+  c2 = c2.normalized();
+  const float trace = c0.x + c1.y + c2.z;
+  Quat q;
+  if (trace > 0.0f) {
+    const float s = std::sqrt(trace + 1.0f) * 2.0f;
+    q.w = 0.25f * s;
+    q.x = (c1.z - c2.y) / s;
+    q.y = (c2.x - c0.z) / s;
+    q.z = (c0.y - c1.x) / s;
+  } else if (c0.x > c1.y && c0.x > c2.z) {
+    const float s = std::sqrt(1.0f + c0.x - c1.y - c2.z) * 2.0f;
+    q.w = (c1.z - c2.y) / s;
+    q.x = 0.25f * s;
+    q.y = (c0.y + c1.x) / s;
+    q.z = (c0.z + c2.x) / s;
+  } else if (c1.y > c2.z) {
+    const float s = std::sqrt(1.0f + c1.y - c0.x - c2.z) * 2.0f;
+    q.w = (c2.x - c0.z) / s;
+    q.x = (c0.y + c1.x) / s;
+    q.y = 0.25f * s;
+    q.z = (c1.z + c2.y) / s;
+  } else {
+    const float s = std::sqrt(1.0f + c2.z - c0.x - c1.y) * 2.0f;
+    q.w = (c0.y - c1.x) / s;
+    q.x = (c0.z + c2.x) / s;
+    q.y = (c1.z + c2.y) / s;
+    q.z = 0.25f * s;
+  }
+  return q.normalized();
+}
+
+// Euler XYZ (degrees): R = Rx * Ry * Rz, q = qx * qy * qz.
+Quat quat_from_euler_xyz_degrees(const Vec3& degrees) {
+  const Quat qx = Quat::from_axis_angle({1, 0, 0}, radians(degrees.x));
+  const Quat qy = Quat::from_axis_angle({0, 1, 0}, radians(degrees.y));
+  const Quat qz = Quat::from_axis_angle({0, 0, 1}, radians(degrees.z));
+  return (qx * qy * qz).normalized();
+}
+
+Vec3 euler_xyz_degrees_from_quat(const Quat& quat) {
+  const Mat4 m = quat.to_mat4();
+  // R = Rx Ry Rz: m[8] = sin(y) element (col2,row0) with sign per layout.
+  const float sy = std::clamp(m.m[8], -1.0f, 1.0f);
+  const float y = std::asin(sy);
+  float x = 0.0f;
+  float z = 0.0f;
+  if (std::abs(std::cos(y)) > 1e-4f) {
+    x = std::atan2(-m.m[9], m.m[10]);
+    z = std::atan2(-m.m[4], m.m[0]);
+  } else {
+    x = std::atan2(m.m[6], m.m[5]);
+    z = 0.0f;
+  }
+  constexpr float kRadToDeg = 57.29577951308232f;
+  return {x * kRadToDeg, y * kRadToDeg, z * kRadToDeg};
+}
+
+bool parse_float(const std::string& text, float& out) {
+  if (text.empty()) {
+    return false;
+  }
+  char* end = nullptr;
+  const float value = std::strtof(text.c_str(), &end);
+  if (end == text.c_str() || *end != '\0' || !std::isfinite(value)) {
+    return false;
+  }
+  out = value;
+  return true;
+}
+
+std::string format_float(float value) {
+  char buffer[64];
+  std::snprintf(buffer, sizeof(buffer), "%.4g", static_cast<double>(value));
+  return buffer;
+}
+
+float point_segment_distance(float px, float py, float ax, float ay, float bx, float by) {
+  const float abx = bx - ax;
+  const float aby = by - ay;
+  const float length_sq = abx * abx + aby * aby;
+  float t = 0.0f;
+  if (length_sq > 0.0f) {
+    t = std::clamp(((px - ax) * abx + (py - ay) * aby) / length_sq, 0.0f, 1.0f);
+  }
+  const float dx = px - (ax + abx * t);
+  const float dy = py - (ay + aby * t);
+  return std::sqrt(dx * dx + dy * dy);
+}
+
+UiRect current_item_rect() {
+  const ImVec2 min = ImGui::GetItemRectMin();
+  const ImVec2 max = ImGui::GetItemRectMax();
+  return UiRect{min.x, min.y, max.x - min.x, max.y - min.y, true};
+}
+
+}  // namespace
+
+EditorApp::~EditorApp() = default;
+
+Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
+  color_format_ = color_format;
+  if (Status status = ui_.init(); !status.ok()) {
+    return status;
+  }
+  if (Status status = ui_renderer_.init(device, color_format); !status.ok()) {
+    return status;
+  }
+  std::uint32_t font_width = 0;
+  std::uint32_t font_height = 0;
+  const std::uint8_t* pixels = ui_.font_pixels(font_width, font_height);
+  auto font = ui_renderer_.upload_font_texture(device, pixels, font_width, font_height);
+  if (!font.ok()) {
+    return font.error();
+  }
+  ui_.set_font_texture_id(font.value());
+  if (Status status = scene_renderer_.init(device, color_format); !status.ok()) {
+    return status;
+  }
+  camera_.target = {0.0f, 0.5f, 0.0f};
+  camera_.yaw = 0.65f;
+  camera_.pitch = 0.38f;
+  camera_.distance = 7.5f;
+  initialized_ = true;
+  return ok_status();
+}
+
+void EditorApp::shutdown(rhi::Device& device) {
+  // Editor close releases the physics panel's debug buffer and
+  // every cached snapshot byte (WF-M5-009 P2-03), whether or not
+  // the UI was initialized.
+  physics_panel_.detach();
+  physics_visible_ = false;
+  if (!initialized_) {
+    return;
+  }
+  release_viewport(device);
+  release_thumbnails(device);
+  ui_renderer_.shutdown(device);
+  scene_renderer_.shutdown(device);
+  ui_.shutdown();
+  initialized_ = false;
+}
+
+void EditorApp::release_viewport(rhi::Device& device) {
+  device.wait_idle();
+  if (viewport_scene_ != nullptr) {
+    viewport_scene_->release_gpu(device);
+    viewport_scene_.reset();
+  }
+  ui_renderer_.forget_texture(device, viewport_image_);
+  device.destroy_image(viewport_image_);
+  viewport_image_ = rhi::kInvalidHandle;
+  viewport_image_ready_ = false;
+  scene_revision_ = ~0ull;
+}
+
+void EditorApp::release_thumbnails(rhi::Device& device) {
+  for (auto& [id, image] : thumbnails_) {
+    ui_renderer_.forget_texture(device, image);
+    device.destroy_image(image);
+  }
+  thumbnails_.clear();
+}
+
+// ---------------------------------------------------------------------------
+// Project lifecycle
+// ---------------------------------------------------------------------------
+
+Status EditorApp::new_project(const std::string& project_root, const std::string& name) {
+  auto info = create_project(project_root, name);
+  if (!info.ok()) {
+    last_error_ = info.error().message;
+    return info.error();
+  }
+  return open_project(project_root);
+}
+
+Status EditorApp::open_project(const std::string& project_root) {
+  auto opened = ::wf::editor::open_project(project_root);
+  if (!opened.ok()) {
+    last_error_ = opened.error().message;
+    return opened.error();
+  }
+  project_root_ = project_root;
+  project_info_ = opened.value().info;
+  manifest_ = std::move(opened.value().manifest);
+  document_ = std::move(opened.value().document);
+  interrupted_save_found_ = opened.value().interrupted_save_found;
+  has_project_ = true;
+  stack_.clear();
+  selection_.clear();
+  primary_selection_ = kInvalidObjectId;
+  document_revision_ += 1;
+  asset_scan_dirty_ = true;
+  mark_saved();
+  status_message_ = "Opened project '" + project_info_.name + "'";
+  if (interrupted_save_found_) {
+    status_message_ += " (interrupted save file ignored: " +
+                       opened.value().interrupted_save_path + ")";
+  }
+  last_error_.clear();
+  return ok_status();
+}
+
+Status EditorApp::save_project() {
+  if (!has_project_) {
+    last_error_ = "no project is open";
+    return make_error(ErrorCode::NotInitialized, last_error_);
+  }
+  if (Status status = ::wf::editor::save_project(project_root_, project_info_, manifest_, document_);
+      !status.ok()) {
+    last_error_ = status.error().message;
+    return status;
+  }
+  mark_saved();
+  status_message_ = "Saved";
+  last_error_.clear();
+  return ok_status();
+}
+
+void EditorApp::mark_saved() {
+  saved_undo_depth_ = stack_.undo_depth();
+  save_point_valid_ = true;
+}
+
+bool EditorApp::dirty() const {
+  return !save_point_valid_ || stack_.undo_depth() != saved_undo_depth_;
+}
+
+// ---------------------------------------------------------------------------
+// Document operations
+// ---------------------------------------------------------------------------
+
+Status EditorApp::execute(std::unique_ptr<Command> command) {
+  const std::size_t depth_before = stack_.undo_depth();
+  if (Status status = stack_.execute(std::move(command), document_); !status.ok()) {
+    last_error_ = status.error().message;
+    return status;
+  }
+  if (depth_before < saved_undo_depth_) {
+    save_point_valid_ = false;  // new branch cut the path back to the save point
+  }
+  document_revision_ += 1;
+  // Prune selection entries that no longer exist.
+  for (auto it = selection_.begin(); it != selection_.end();) {
+    if (!document_.contains(*it)) {
+      it = selection_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  if (!document_.contains(primary_selection_)) {
+    primary_selection_ = selection_.empty() ? kInvalidObjectId : *selection_.rbegin();
+  }
+  last_error_.clear();
+  return ok_status();
+}
+
+namespace {
+
+Status check_editable(const EditorDocument& document, ObjectId id) {
+  const SceneObject* object = document.find(id);
+  if (object == nullptr) {
+    return make_error(ErrorCode::NotFound, "object not found: " + id.to_string());
+  }
+  if (object->locked) {
+    return make_error(ErrorCode::InvalidArgument,
+                      "object '" + object->name + "' is locked; unlock it before editing");
+  }
+  return ok_status();
+}
+
+}  // namespace
+
+Result<ObjectId> EditorApp::create_object(const std::string& name, ObjectId parent) {
+  auto command = std::make_unique<CreateObjectCommand>(name, parent);
+  CreateObjectCommand* raw = command.get();
+  if (Status status = execute(std::move(command)); !status.ok()) {
+    return status.error();
+  }
+  select(raw->created_id(), false);
+  return raw->created_id();
+}
+
+Status EditorApp::delete_object(ObjectId id) {
+  if (Status status = check_editable(document_, id); !status.ok()) {
+    last_error_ = status.error().message;
+    return status;
+  }
+  return execute(std::make_unique<DeleteObjectCommand>(id));
+}
+
+Status EditorApp::delete_selected() {
+  if (selection_.empty()) {
+    return make_error(ErrorCode::NotFound, "nothing is selected");
+  }
+  // Delete topmost selected objects only (children go with their parents).
+  std::vector<ObjectId> roots;
+  for (const ObjectId id : selection_) {
+    bool ancestor_selected = false;
+    for (const ObjectId other : selection_) {
+      if (other != id && document_.is_ancestor(other, id)) {
+        ancestor_selected = true;
+        break;
+      }
+    }
+    if (!ancestor_selected) {
+      roots.push_back(id);
+    }
+  }
+  if (Status status = stack_.begin_transaction("Delete selection"); !status.ok()) {
+    return status;
+  }
+  for (const ObjectId id : roots) {
+    if (Status status = delete_object(id); !status.ok()) {
+      stack_.end_transaction(document_);
+      return status;
+    }
+  }
+  return stack_.end_transaction(document_);
+}
+
+Status EditorApp::rename_object(ObjectId id, const std::string& name) {
+  if (name.empty()) {
+    last_error_ = "object name must not be empty";
+    return make_error(ErrorCode::InvalidArgument, last_error_);
+  }
+  if (Status status = check_editable(document_, id); !status.ok()) {
+    last_error_ = status.error().message;
+    return status;
+  }
+  return execute(std::make_unique<RenameObjectCommand>(id, name));
+}
+
+Status EditorApp::reparent_object(ObjectId id, ObjectId new_parent) {
+  if (Status status = check_editable(document_, id); !status.ok()) {
+    last_error_ = status.error().message;
+    return status;
+  }
+  return execute(std::make_unique<ReparentObjectCommand>(id, new_parent));
+}
+
+Status EditorApp::set_transform(ObjectId id, const Transform& transform) {
+  if (Status status = check_editable(document_, id); !status.ok()) {
+    last_error_ = status.error().message;
+    return status;
+  }
+  if (!finite3(transform.position) || !finite3(transform.scale) ||
+      !std::isfinite(transform.rotation.x) || !std::isfinite(transform.rotation.y) ||
+      !std::isfinite(transform.rotation.z) || !std::isfinite(transform.rotation.w)) {
+    last_error_ = "transform contains non-finite values";
+    return make_error(ErrorCode::InvalidArgument, last_error_);
+  }
+  return execute(std::make_unique<SetTransformCommand>(id, transform));
+}
+
+Status EditorApp::set_components(ObjectId id, const Components& components) {
+  if (Status status = check_editable(document_, id); !status.ok()) {
+    last_error_ = status.error().message;
+    return status;
+  }
+  return execute(std::make_unique<SetComponentsCommand>(id, components));
+}
+
+Status EditorApp::set_visibility(ObjectId id, bool hidden, bool locked) {
+  const SceneObject* object = document_.find(id);
+  if (object == nullptr) {
+    last_error_ = "object not found: " + id.to_string();
+    return make_error(ErrorCode::NotFound, last_error_);
+  }
+  // Visibility toggles stay available on locked objects (unlocking must
+  // always be possible); the command itself is undoable.
+  return execute(std::make_unique<SetVisibilityCommand>(id, hidden, locked));
+}
+
+Status EditorApp::set_lights(const DirectionalLightData& directional, const PointLightData& point) {
+  return execute(std::make_unique<SetLightsCommand>(directional, point));
+}
+
+Status EditorApp::undo() {
+  if (Status status = stack_.undo(document_); !status.ok()) {
+    last_error_ = status.error().message;
+    return status;
+  }
+  document_revision_ += 1;
+  for (auto it = selection_.begin(); it != selection_.end();) {
+    if (!document_.contains(*it)) {
+      it = selection_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  if (!document_.contains(primary_selection_)) {
+    primary_selection_ = selection_.empty() ? kInvalidObjectId : *selection_.rbegin();
+  }
+  last_error_.clear();
+  return ok_status();
+}
+
+Status EditorApp::redo() {
+  if (Status status = stack_.redo(document_); !status.ok()) {
+    last_error_ = status.error().message;
+    return status;
+  }
+  document_revision_ += 1;
+  last_error_.clear();
+  return ok_status();
+}
+
+void EditorApp::select(ObjectId id, bool additive) {
+  if (!document_.contains(id)) {
+    return;
+  }
+  if (!additive) {
+    selection_.clear();
+  }
+  selection_.insert(id);
+  primary_selection_ = id;
+  field_buffers_.clear();
+  inspector_error_.clear();
+}
+
+void EditorApp::clear_selection() {
+  selection_.clear();
+  primary_selection_ = kInvalidObjectId;
+  field_buffers_.clear();
+}
+
+ObjectId EditorApp::find_by_name(const std::string& name) const {
+  for (const auto& [id, object] : document_.objects()) {
+    if (object.name == name) {
+      return id;
+    }
+  }
+  return kInvalidObjectId;
+}
+
+// ---------------------------------------------------------------------------
+// Assets
+// ---------------------------------------------------------------------------
+
+Result<AssetId> EditorApp::import_asset(const std::string& relative_path) {
+  if (!has_project_) {
+    return make_error(ErrorCode::NotInitialized, "no project is open");
+  }
+  auto id = manifest_.register_file(project_root_, relative_path, classify_asset_path(relative_path));
+  if (!id.ok()) {
+    last_error_ = id.error().message;
+    return id.error();
+  }
+  asset_scan_dirty_ = true;
+  document_revision_ += 1;  // manifest changed; scene rebuild re-verifies
+  status_message_ = "Imported " + relative_path;
+  return id.value();
+}
+
+Result<std::vector<AssetFileInfo>> EditorApp::scan_assets() {
+  if (!has_project_) {
+    return make_error(ErrorCode::NotInitialized, "no project is open");
+  }
+  auto scanned = scan_project_assets(project_root_, manifest_);
+  if (scanned.ok()) {
+    asset_scan_cache_ = scanned.value();
+    asset_scan_dirty_ = false;
+  }
+  return scanned;
+}
+
+Status EditorApp::relocate_asset(AssetId asset_id) {
+  if (!has_project_) {
+    return make_error(ErrorCode::NotInitialized, "no project is open");
+  }
+  auto relocated = ::wf::editor::relocate_asset(project_root_, manifest_, asset_id);
+  if (!relocated.ok()) {
+    last_error_ = relocated.error().message;
+    return relocated.error();
+  }
+  asset_scan_dirty_ = true;
+  document_revision_ += 1;
+  status_message_ = "Relocated asset to " + relocated.value();
+  return ok_status();
+}
+
+// ---------------------------------------------------------------------------
+// Viewport scene + rendering
+// ---------------------------------------------------------------------------
+
+Mat4 EditorApp::object_world_matrix(ObjectId id) const {
+  const SceneObject* object = document_.find(id);
+  if (object == nullptr) {
+    return Mat4::identity();
+  }
+  Mat4 local = object->transform.to_mat4();
+  if (object->parent.valid()) {
+    return object_world_matrix(object->parent) * local;
+  }
+  return local;
+}
+
+Vec3 EditorApp::object_world_position(ObjectId id) const {
+  return object_world_matrix(id).transform_point(Vec3{0.0f, 0.0f, 0.0f});
+}
+
+Status EditorApp::rebuild_viewport_scene(rhi::Device& device) {
+  if (viewport_scene_ != nullptr) {
+    viewport_scene_->release_gpu(device);
+    viewport_scene_.reset();
+  }
+  auto built = build_runtime_scene(document_, manifest_, project_root_, device);
+  if (!built.ok()) {
+    last_error_ = built.error().message;
+    return built.error();
+  }
+  viewport_scene_ = std::make_unique<Scene>(std::move(built.value()));
+  scene_revision_ = document_revision_;
+  return ok_status();
+}
+
+Status EditorApp::ensure_viewport_image(rhi::Device& device, std::uint32_t width,
+                                        std::uint32_t height) {
+  if (viewport_image_ != rhi::kInvalidHandle && viewport_width_ == width &&
+      viewport_height_ == height) {
+    return ok_status();
+  }
+  device.wait_idle();
+  ui_renderer_.forget_texture(device, viewport_image_);
+  device.destroy_image(viewport_image_);
+  viewport_image_ = rhi::kInvalidHandle;
+  viewport_image_ready_ = false;
+  rhi::ImageDesc desc;
+  desc.width = width;
+  desc.height = height;
+  desc.format = color_format_;
+  desc.usage = rhi::ImageUsage::ColorAttachment | rhi::ImageUsage::Sampled |
+               rhi::ImageUsage::TransferSrc;
+  auto image = device.create_image(desc);
+  if (!image.ok()) {
+    return image.error();
+  }
+  viewport_image_ = image.value();
+  viewport_width_ = width;
+  viewport_height_ = height;
+  return ok_status();
+}
+
+void EditorApp::set_viewport_size(std::uint32_t width, std::uint32_t height) {
+  viewport_requested_width_ = std::max(width, 16u);
+  viewport_requested_height_ = std::max(height, 16u);
+}
+
+Status EditorApp::render_viewport(rhi::Device& device) {
+  if (!viewport_open_) {
+    return ok_status();
+  }
+  if (Status status = ensure_viewport_image(device, viewport_requested_width_,
+                                            viewport_requested_height_);
+      !status.ok()) {
+    return status;
+  }
+  if (scene_revision_ != document_revision_ || viewport_scene_ == nullptr) {
+    if (Status status = rebuild_viewport_scene(device); !status.ok()) {
+      return status;
+    }
+  }
+  auto cmd = device.create_command_buffer();
+  if (!cmd.ok()) {
+    return cmd.error();
+  }
+  cmd.value()->begin();
+  const std::uint32_t slot = viewport_frame_slot_ % Renderer::kFrameSlots;
+  viewport_frame_slot_ += 1;
+  if (Status status = scene_renderer_.render(device, *cmd.value(), *viewport_scene_, camera_,
+                                             viewport_image_, viewport_width_, viewport_height_,
+                                             slot, kViewportClear);
+      !status.ok()) {
+    cmd.value()->end();
+    return status;
+  }
+  cmd.value()->barrier_image(viewport_image_, rhi::ImageLayout::ColorAttachment,
+                             rhi::ImageLayout::ShaderReadOnly);
+  cmd.value()->end();
+  if (Status status = device.submit_and_wait(*cmd.value()); !status.ok()) {
+    return status;
+  }
+  viewport_image_ready_ = true;
+  return ok_status();
+}
+
+void EditorApp::orbit_camera(float delta_yaw, float delta_pitch, float wheel) {
+  camera_.yaw += delta_yaw;
+  camera_.pitch = std::clamp(camera_.pitch + delta_pitch, -1.45f, 1.45f);
+  if (wheel != 0.0f) {
+    camera_.distance = std::clamp(camera_.distance * std::exp(-wheel * 0.12f), 0.2f, 500.0f);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Gizmo math
+// ---------------------------------------------------------------------------
+
+bool EditorApp::project_to_viewport(const Vec3& world, float& out_x, float& out_y) const {
+  if (!probe_.viewport.valid || viewport_width_ == 0 || viewport_height_ == 0) {
+    return false;
+  }
+  const float aspect =
+      static_cast<float>(viewport_width_) / static_cast<float>(viewport_height_);
+  const Mat4 view_proj = camera_.projection_matrix(aspect) * camera_.view_matrix();
+  const Vec4 clip = view_proj * Vec4{world.x, world.y, world.z, 1.0f};
+  if (clip.w <= 1e-6f) {
+    return false;
+  }
+  const float ndc_x = clip.x / clip.w;
+  const float ndc_y = clip.y / clip.w;
+  out_x = probe_.viewport.x + (ndc_x * 0.5f + 0.5f) * probe_.viewport.width;
+  out_y = probe_.viewport.y + (ndc_y * 0.5f + 0.5f) * probe_.viewport.height;
+  return true;
+}
+
+Vec3 EditorApp::viewport_ray(float screen_x, float screen_y, Vec3& origin) const {
+  const float aspect =
+      static_cast<float>(std::max(viewport_width_, 1u)) / static_cast<float>(std::max(viewport_height_, 1u));
+  const Mat4 view_proj = camera_.projection_matrix(aspect) * camera_.view_matrix();
+  const Mat4 inverse = view_proj.inverse();
+  const float ndc_x = 2.0f * (screen_x - probe_.viewport.x) / std::max(probe_.viewport.width, 1.0f) - 1.0f;
+  const float ndc_y = 2.0f * (screen_y - probe_.viewport.y) / std::max(probe_.viewport.height, 1.0f) - 1.0f;
+  const Vec4 near4 = inverse * Vec4{ndc_x, ndc_y, 0.0f, 1.0f};
+  const Vec4 far4 = inverse * Vec4{ndc_x, ndc_y, 1.0f, 1.0f};
+  origin = Vec3{near4.x / near4.w, near4.y / near4.w, near4.z / near4.w};
+  const Vec3 far_point{far4.x / far4.w, far4.y / far4.w, far4.z / far4.w};
+  return (far_point - origin).normalized();
+}
+
+namespace {
+
+Vec3 axis_unit(int axis) {
+  switch (axis) {
+    case 0: return {1.0f, 0.0f, 0.0f};
+    case 1: return {0.0f, 1.0f, 0.0f};
+    default: return {0.0f, 0.0f, 1.0f};
+  }
+}
+
+// Closest-point parameter along the axis line (P + t*A) to the mouse ray.
+float axis_ray_parameter(const Vec3& origin, const Vec3& direction, const Vec3& point,
+                         const Vec3& axis) {
+  const Vec3 w0 = point - origin;
+  const float b = axis.dot(direction);
+  const float d = axis.dot(w0);
+  const float e = direction.dot(w0);
+  const float denom = 1.0f - b * b;
+  if (std::abs(denom) < 1e-6f) {
+    return 0.0f;
+  }
+  return (b * e - d) / denom;
+}
+
+float axis_ray_angle(const Vec3& origin, const Vec3& direction, const Vec3& point,
+                     const Vec3& axis, const Vec3& reference) {
+  const float denom = direction.dot(axis);
+  if (std::abs(denom) < 1e-6f) {
+    return 0.0f;
+  }
+  const float s = (point - origin).dot(axis) / denom;
+  const Vec3 hit = origin + direction * s;
+  const Vec3 v = hit - point;
+  if (v.length() < 1e-6f || reference.length() < 1e-6f) {
+    return 0.0f;
+  }
+  return std::atan2(reference.cross(v).dot(axis), reference.dot(v));
+}
+
+Vec3 axis_plane_reference(const Vec3& origin, const Vec3& direction, const Vec3& point,
+                          const Vec3& axis) {
+  const float denom = direction.dot(axis);
+  if (std::abs(denom) < 1e-6f) {
+    return axis_unit(0);
+  }
+  const float s = (point - origin).dot(axis) / denom;
+  return (origin + direction * s) - point;
+}
+
+}  // namespace
+
+Status EditorApp::apply_gizmo_delta(int axis, float world_delta, float angle_radians,
+                                    float scale_factor) {
+  const ObjectId id = primary_selection_;
+  const SceneObject* object = document_.find(id);
+  if (object == nullptr) {
+    return make_error(ErrorCode::NotFound, "no object selected for gizmo");
+  }
+  if (object->locked) {
+    return make_error(ErrorCode::InvalidArgument, "object '" + object->name + "' is locked");
+  }
+  const Mat4 parent_world =
+      object->parent.valid() ? object_world_matrix(object->parent) : Mat4::identity();
+  const Quat parent_quat = quat_from_mat4(parent_world);
+  const Quat start_world_quat = (parent_quat * gizmo_drag_start_transform_.rotation).normalized();
+  const Vec3 axis_world =
+      gizmo_space_ == GizmoSpace::World
+          ? axis_unit(axis)
+          : start_world_quat.rotate(axis_unit(axis)).normalized();
+
+  Transform result = gizmo_drag_start_transform_;
+  switch (gizmo_mode_) {
+    case GizmoMode::Translate: {
+      const Vec3 start_world = gizmo_drag_start_position_;
+      const Vec3 new_world = start_world + axis_world * world_delta;
+      result.position = parent_world.inverse().transform_point(new_world);
+      break;
+    }
+    case GizmoMode::Rotate: {
+      const Quat delta = Quat::from_axis_angle(axis_world, angle_radians);
+      const Quat new_world_quat = (delta * start_world_quat).normalized();
+      const Quat parent_inverse{-parent_quat.x, -parent_quat.y, -parent_quat.z, parent_quat.w};
+      result.rotation = (parent_inverse * new_world_quat).normalized();
+      break;
+    }
+    case GizmoMode::Scale: {
+      if (gizmo_space_ == GizmoSpace::Local) {
+        float* components[3] = {&result.scale.x, &result.scale.y, &result.scale.z};
+        *components[axis] = *components[axis] * scale_factor;
+      } else {
+        const float weights[3] = {std::abs(start_world_quat.rotate(axis_unit(0)).dot(axis_world)),
+                                  std::abs(start_world_quat.rotate(axis_unit(1)).dot(axis_world)),
+                                  std::abs(start_world_quat.rotate(axis_unit(2)).dot(axis_world))};
+        result.scale.x = gizmo_drag_start_scale_.x * (1.0f + (scale_factor - 1.0f) * weights[0]);
+        result.scale.y = gizmo_drag_start_scale_.y * (1.0f + (scale_factor - 1.0f) * weights[1]);
+        result.scale.z = gizmo_drag_start_scale_.z * (1.0f + (scale_factor - 1.0f) * weights[2]);
+      }
+      break;
+    }
+  }
+  if (gizmo_preview_active_) {
+    // Live preview: mutate directly; the command is committed on release.
+    return document_.set_transform(id, result);
+  }
+  return execute(std::make_unique<SetTransformCommand>(id, result));
+}
+
+Status EditorApp::gizmo_drag(int axis, float delta_pixels) {
+  const ObjectId id = primary_selection_;
+  const SceneObject* object = document_.find(id);
+  if (object == nullptr) {
+    return make_error(ErrorCode::NotFound, "no object selected for gizmo");
+  }
+  if (!probe_.gizmo_visible) {
+    return make_error(ErrorCode::NotInitialized, "gizmo is not visible (run a frame first)");
+  }
+  gizmo_drag_start_transform_ = object->transform;
+  gizmo_drag_start_position_ = object_world_position(id);
+  gizmo_drag_start_rotation_ = object->transform.rotation;
+  gizmo_drag_start_scale_ = object->transform.scale;
+
+  const float origin_x = probe_.gizmo_origin_x;
+  const float origin_y = probe_.gizmo_origin_y;
+  const float tip_x = probe_.gizmo_tip_x[axis];
+  const float tip_y = probe_.gizmo_tip_y[axis];
+  float dir_x = tip_x - origin_x;
+  float dir_y = tip_y - origin_y;
+  const float length = std::sqrt(dir_x * dir_x + dir_y * dir_y);
+  if (length < 1e-3f) {
+    return make_error(ErrorCode::InvalidArgument, "gizmo axis projects to a point");
+  }
+  dir_x /= length;
+  dir_y /= length;
+
+  // Rotation drags tangentially (perpendicular to the axis on screen);
+  // translate/scale drag along the axis.
+  if (gizmo_mode_ == GizmoMode::Rotate) {
+    const float tangent_x = -dir_y;
+    const float tangent_y = dir_x;
+    dir_x = tangent_x;
+    dir_y = tangent_y;
+  }
+  Vec3 ray_origin;
+  const Vec3 start_dir = viewport_ray(tip_x, tip_y, ray_origin);
+  const Vec3 end_dir = viewport_ray(tip_x + dir_x * delta_pixels, tip_y + dir_y * delta_pixels,
+                                    ray_origin);
+  const Quat parent_quat =
+      object->parent.valid() ? quat_from_mat4(object_world_matrix(object->parent)) : Quat{};
+  const Quat world_quat = (parent_quat * object->transform.rotation).normalized();
+  const Vec3 axis_world = gizmo_space_ == GizmoSpace::World
+                              ? axis_unit(axis)
+                              : world_quat.rotate(axis_unit(axis)).normalized();
+  const Vec3 point = gizmo_drag_start_position_;
+
+  float world_delta = 0.0f;
+  float angle = 0.0f;
+  float scale_factor = 1.0f;
+  switch (gizmo_mode_) {
+    case GizmoMode::Translate: {
+      const float t0 = axis_ray_parameter(ray_origin, start_dir, point, axis_world);
+      const float t1 = axis_ray_parameter(ray_origin, end_dir, point, axis_world);
+      world_delta = t1 - t0;
+      break;
+    }
+    case GizmoMode::Rotate: {
+      const Vec3 reference = axis_plane_reference(ray_origin, start_dir, point, axis_world);
+      angle = axis_ray_angle(ray_origin, end_dir, point, axis_world, reference);
+      break;
+    }
+    case GizmoMode::Scale: {
+      const float t0 = axis_ray_parameter(ray_origin, start_dir, point, axis_world);
+      const float t1 = axis_ray_parameter(ray_origin, end_dir, point, axis_world);
+      const float gizmo_world_length = std::max(std::abs(t0), 0.001f);
+      scale_factor = std::max(0.01f, 1.0f + (t1 - t0) / gizmo_world_length);
+      break;
+    }
+  }
+  return apply_gizmo_delta(axis, world_delta, angle, scale_factor);
+}
+
+// ---------------------------------------------------------------------------
+// Frame flow
+// ---------------------------------------------------------------------------
+
+Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& events,
+                        const InputState& input, std::uint32_t display_width,
+                        std::uint32_t display_height, float dpi_scale, float delta_seconds) {
+  if (!initialized_) {
+    return make_error(ErrorCode::NotInitialized, "editor app is not initialized");
+  }
+  last_input_ = input;
+  last_dpi_ = dpi_scale;
+  if (Status status = render_viewport(device); !status.ok()) {
+    last_error_ = status.error().message;
+    // Keep the UI alive so the error is visible in the status bar.
+  }
+  ui_.begin_frame(events, display_width, display_height, dpi_scale, delta_seconds);
+  probe_.minimap_visible = minimap_visible_;
+  if (!minimap_visible_) probe_.minimap_canvas = UiRect{};
+  handle_shortcuts(input);
+  build_menu_bar();
+  build_hierarchy_panel();
+  build_inspector_panel();
+  build_viewport_panel(device);
+  build_asset_panel(device);
+  if (show_history_) {
+    build_history_panel();
+  }
+  if (minimap_visible_) {
+    build_minimap_panel();
+  }
+  physics_clock_seconds_ += delta_seconds;
+  probe_.physics_visible = physics_visible_;
+  if (!physics_visible_) {
+    probe_.physics_canvas = UiRect{};
+    probe_.physics_window = UiRect{};
+  }
+  if (physics_visible_) {
+    // Throttled consumer refresh: UI frame rate never drives
+    // physics sampling (WF-M5-009 P2).
+    physics_panel_.refresh_if_due(physics_clock_seconds_);
+    build_physics_panel();
+  }
+  build_status_bar();
+  last_draw_data_ = ui_.end_frame();
+  frame_built_ = true;
+  frame_count_ += 1;
+  previous_input_ = input;
+  return ok_status();
+}
+
+Status EditorApp::render_ui(rhi::Device& device, rhi::CommandBuffer& cmd, rhi::ImageHandle target,
+                            std::uint32_t width, std::uint32_t height, std::uint32_t frame_slot) {
+  if (!frame_built_) {
+    return make_error(ErrorCode::NotInitialized, "render_ui called before frame()");
+  }
+  return ui_renderer_.render(device, cmd, static_cast<ImDrawData*>(last_draw_data_), target, width,
+                             height, frame_slot, kClearColor);
+}
+
+Result<RenderedImage> EditorApp::screenshot(rhi::Device& device, std::uint32_t width,
+                                            std::uint32_t height) {
+  if (Status status = frame(device, {}, last_input_, width, height, last_dpi_, 1.0f / 60.0f);
+      !status.ok()) {
+    return status.error();
+  }
+  return ui_renderer_.render_offscreen(device, static_cast<ImDrawData*>(last_draw_data_), width,
+                                       height, kClearColor);
+}
+
+namespace {
+
+bool pressed_edge(const InputState& now, const InputState& before, KeyCode key) {
+  return now.key_down(key) && !before.key_down(key);
+}
+
+}  // namespace
+
+void EditorApp::handle_shortcuts(const InputState& input) {
+  const bool typing = ui_.wants_text_input();
+  if (input.ctrl_down() && pressed_edge(input, previous_input_, KeyCode::S)) {
+    save_project();
+    return;
+  }
+  if (typing) {
+    return;  // text fields own undo/delete while editing
+  }
+  if (input.ctrl_down() && pressed_edge(input, previous_input_, KeyCode::Z)) {
+    if (input.shift_down()) {
+      redo();
+    } else {
+      undo();
+    }
+  } else if (input.ctrl_down() && pressed_edge(input, previous_input_, KeyCode::Y)) {
+    redo();
+  } else if (pressed_edge(input, previous_input_, KeyCode::Delete)) {
+    if (!selection_.empty()) {
+      delete_selected();
+    }
+  }
+  if (viewport_focused_) {
+    if (pressed_edge(input, previous_input_, KeyCode::W)) {
+      gizmo_mode_ = GizmoMode::Translate;
+    } else if (pressed_edge(input, previous_input_, KeyCode::E)) {
+      gizmo_mode_ = GizmoMode::Rotate;
+    } else if (pressed_edge(input, previous_input_, KeyCode::R)) {
+      gizmo_mode_ = GizmoMode::Scale;
+    } else if (pressed_edge(input, previous_input_, KeyCode::F)) {
+      if (viewport_scene_ != nullptr) {
+        camera_.frame_bounds(viewport_scene_->bounds_min, viewport_scene_->bounds_max);
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Panels
+// ---------------------------------------------------------------------------
+
+void EditorApp::build_menu_bar() {
+  probe_.menu_bar = UiRect{};
+  if (ImGui::BeginMainMenuBar()) {
+    probe_.menu_bar = UiRect{0.0f, 0.0f, ImGui::GetIO().DisplaySize.x,
+                             ImGui::GetFrameHeight(), true};
+    if (ImGui::BeginMenu("File")) {
+      if (ImGui::MenuItem("New Project", nullptr, false, !has_project_)) {
+        new_project("weftforge_project", "Untitled Project");
+      }
+      if (ImGui::MenuItem("Open Project", nullptr, false, has_project_)) {
+        open_project(project_root_);
+      }
+      if (ImGui::MenuItem("Save Project", "Ctrl+S", false, has_project_)) {
+        save_project();
+      }
+      ImGui::Separator();
+      if (ImGui::MenuItem("Quit")) {
+        quit_requested_ = true;
+      }
+      ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Edit")) {
+      if (ImGui::MenuItem("Undo", "Ctrl+Z", false, can_undo())) {
+        undo();
+      }
+      if (ImGui::MenuItem("Redo", "Ctrl+Y", false, can_redo())) {
+        redo();
+      }
+      ImGui::Separator();
+      if (ImGui::MenuItem("Delete Selected", "Del", false, !selection_.empty())) {
+        delete_selected();
+      }
+      if (ImGui::MenuItem("Create Object")) {
+        create_object("Object", primary_selection_);
+      }
+      ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("View")) {
+      ImGui::MenuItem("History Panel", nullptr, &show_history_);
+      ImGui::MenuItem("Debug Minimap", nullptr, &minimap_visible_);
+      ImGui::MenuItem("Physics Observatory", nullptr, &physics_visible_);
+      ImGui::MenuItem("Viewport", nullptr, &viewport_open_);
+      ImGui::Separator();
+      if (ImGui::MenuItem("Gizmo: Translate", "W", gizmo_mode_ == GizmoMode::Translate)) {
+        gizmo_mode_ = GizmoMode::Translate;
+      }
+      if (ImGui::MenuItem("Gizmo: Rotate", "E", gizmo_mode_ == GizmoMode::Rotate)) {
+        gizmo_mode_ = GizmoMode::Rotate;
+      }
+      if (ImGui::MenuItem("Gizmo: Scale", "R", gizmo_mode_ == GizmoMode::Scale)) {
+        gizmo_mode_ = GizmoMode::Scale;
+      }
+      if (ImGui::MenuItem("Gizmo Space: World", nullptr, gizmo_space_ == GizmoSpace::World)) {
+        gizmo_space_ = GizmoSpace::World;
+      }
+      if (ImGui::MenuItem("Gizmo Space: Local", nullptr, gizmo_space_ == GizmoSpace::Local)) {
+        gizmo_space_ = GizmoSpace::Local;
+      }
+      ImGui::Separator();
+      if (ImGui::MenuItem("Frame All", "F")) {
+        if (viewport_scene_ != nullptr) {
+          camera_.frame_bounds(viewport_scene_->bounds_min, viewport_scene_->bounds_max);
+        }
+      }
+      ImGui::EndMenu();
+    }
+    ImGui::Separator();
+    ImGui::Text("%s%s", has_project_ ? project_info_.name.c_str() : "(no project)",
+                dirty() ? " *" : "");
+    ImGui::EndMainMenuBar();
+  }
+}
+
+void EditorApp::draw_hierarchy_node(ObjectId id) {
+  const SceneObject* object = document_.find(id);
+  if (object == nullptr) {
+    return;
+  }
+  const std::vector<ObjectId> children = document_.children_of(id);
+  ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanFullWidth |
+                             ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap;
+  if (children.empty()) {
+    flags |= ImGuiTreeNodeFlags_Leaf;
+  }
+  if (selection_.count(id) > 0) {
+    flags |= ImGuiTreeNodeFlags_Selected;
+  }
+  ImGui::PushID(object->id.to_string().c_str());
+  if (renaming_id_ == id) {
+    ImGui::SetKeyboardFocusHere();
+    ImGui::SetNextItemWidth(-1.0f);
+    const bool submitted = ImGui::InputText("##rename", rename_buffer_, sizeof(rename_buffer_),
+                                            ImGuiInputTextFlags_EnterReturnsTrue |
+                                                ImGuiInputTextFlags_AutoSelectAll);
+    if (submitted) {
+      rename_object(id, rename_buffer_);
+      renaming_id_ = kInvalidObjectId;
+    } else if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+      renaming_id_ = kInvalidObjectId;
+    }
+    probe_.hierarchy_rows[id] = current_item_rect();
+    ImGui::PopID();
+    for (const ObjectId child : children) {
+      draw_hierarchy_node(child);
+    }
+    return;
+  }
+  const bool open = ImGui::TreeNodeEx(object->name.c_str(), flags);
+  probe_.hierarchy_rows[id] = current_item_rect();
+  if (ImGui::IsItemClicked(0)) {
+    select(id, ImGui::GetIO().KeyCtrl);
+    if (ImGui::IsMouseDoubleClicked(0)) {
+      renaming_id_ = id;
+      std::snprintf(rename_buffer_, sizeof(rename_buffer_), "%s", object->name.c_str());
+    }
+  }
+  if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) {
+    ImGui::SetDragDropPayload("WF_OBJECT", &id, sizeof(ObjectId));
+    ImGui::Text("%s", object->name.c_str());
+    ImGui::EndDragDropSource();
+  }
+  if (ImGui::BeginDragDropTarget()) {
+    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("WF_OBJECT")) {
+      ObjectId dragged;
+      std::memcpy(&dragged, payload->Data, sizeof(ObjectId));
+      if (dragged != id) {
+        reparent_object(dragged, id);
+      }
+    }
+    ImGui::EndDragDropTarget();
+  }
+  // Hide/lock toggles sit at the right edge of the row (the tree item
+  // itself spans the full width, so a plain SameLine would overflow).
+  const float right_edge = ImGui::GetWindowContentRegionMax().x;
+  ImGui::SameLine(right_edge - 92.0f * last_dpi_);
+  bool hidden = object->hidden;
+  if (ImGui::Checkbox("H", &hidden)) {
+    set_visibility(id, hidden, object->locked);
+  }
+  probe_.hierarchy_hide_boxes[id] = current_item_rect();
+  ImGui::SameLine();
+  bool locked = object->locked;
+  if (ImGui::Checkbox("L", &locked)) {
+    set_visibility(id, object->hidden, locked);
+  }
+  probe_.hierarchy_lock_boxes[id] = current_item_rect();
+  if (ImGui::BeginPopupContextItem()) {
+    if (ImGui::MenuItem("Create Child")) {
+      create_object("Object", id);
+    }
+    if (ImGui::MenuItem("Rename")) {
+      renaming_id_ = id;
+      std::snprintf(rename_buffer_, sizeof(rename_buffer_), "%s", object->name.c_str());
+    }
+    if (ImGui::MenuItem("Reparent to Root")) {
+      reparent_object(id, kInvalidObjectId);
+    }
+    if (ImGui::MenuItem("Delete")) {
+      delete_object(id);
+    }
+    ImGui::EndPopup();
+  }
+  if (open) {
+    for (const ObjectId child : children) {
+      draw_hierarchy_node(child);
+    }
+    ImGui::TreePop();
+  }
+  ImGui::PopID();
+}
+
+void EditorApp::build_hierarchy_panel() {
+  const ImVec2 display = ImGui::GetIO().DisplaySize;
+  const float menu_height = ImGui::GetFrameHeight();
+  const float bottom_height = 244.0f * last_dpi_;  // asset panel + status bar
+  ImGui::SetNextWindowPos(ImVec2(0.0f, menu_height), ImGuiCond_Always);
+  ImGui::SetNextWindowSize(ImVec2(300.0f * last_dpi_, display.y - menu_height - bottom_height),
+                           ImGuiCond_Always);
+  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                                 ImGuiWindowFlags_NoCollapse;
+  probe_.hierarchy_rows.clear();
+  if (ImGui::Begin("Hierarchy", nullptr, flags)) {
+    if (ImGui::Button("Create Object")) {
+      create_object("Object", primary_selection_);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Delete") && !selection_.empty()) {
+      delete_selected();
+    }
+    ImGui::Separator();
+    for (const ObjectId root : document_.roots()) {
+      draw_hierarchy_node(root);
+    }
+    if (document_.object_count() == 0) {
+      ImGui::TextDisabled("(empty scene)");
+    }
+    // Dropping an object on empty hierarchy space reparents it to root.
+    const ImVec2 remaining = ImGui::GetContentRegionAvail();
+    ImGui::InvisibleButton("##hierarchy_root_drop",
+                           ImVec2(std::max(remaining.x, 1.0f), std::max(remaining.y, 24.0f)));
+    if (ImGui::BeginDragDropTarget()) {
+      if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("WF_OBJECT")) {
+        ObjectId dragged;
+        std::memcpy(&dragged, payload->Data, sizeof(ObjectId));
+        reparent_object(dragged, kInvalidObjectId);
+      }
+      ImGui::EndDragDropTarget();
+    }
+  }
+  ImGui::End();
+}
+
+namespace {
+
+// Numeric text field with explicit parse/range feedback. Returns true when
+// the user committed a valid value (Enter). On invalid input the error is
+// recorded and the document is untouched.
+bool float_field(EditorApp& app, std::map<std::string, std::string>& buffers,
+                 const std::string& key, const char* label, float current, float min_value,
+                 float max_value, float& out_value, std::string& error, UiRect* probe_rect,
+                 float width = 90.0f) {
+  auto it = buffers.find(key);
+  if (it == buffers.end()) {
+    it = buffers.emplace(key, format_float(current)).first;
+  }
+  char buffer[64];
+  std::snprintf(buffer, sizeof(buffer), "%s", it->second.c_str());
+  ImGui::SetNextItemWidth(width);
+  const bool submitted = ImGui::InputText(label, buffer, sizeof(buffer),
+                                          ImGuiInputTextFlags_EnterReturnsTrue);
+  if (probe_rect != nullptr) {
+    *probe_rect = current_item_rect();
+  }
+  it->second = buffer;
+  if (!submitted) {
+    return false;
+  }
+  float parsed = 0.0f;
+  if (!parse_float(buffer, parsed)) {
+    error = std::string(label) + ": '" + buffer + "' is not a number";
+    return false;
+  }
+  if (parsed < min_value || parsed > max_value) {
+    error = std::string(label) + ": value " + buffer + " outside [" + format_float(min_value) +
+            ", " + format_float(max_value) + "]";
+    return false;
+  }
+  error.clear();
+  out_value = parsed;
+  buffers.erase(key);
+  (void)app;
+  return true;
+}
+
+}  // namespace
+
+void EditorApp::build_inspector_panel() {
+  const ImVec2 display = ImGui::GetIO().DisplaySize;
+  const float menu_height = ImGui::GetFrameHeight();
+  const float bottom_height = 244.0f * last_dpi_;  // asset panel + status bar
+  const float width = 340.0f * last_dpi_;
+  ImGui::SetNextWindowPos(ImVec2(display.x - width, menu_height), ImGuiCond_Always);
+  ImGui::SetNextWindowSize(ImVec2(width, display.y - menu_height - bottom_height),
+                           ImGuiCond_Always);
+  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                                 ImGuiWindowFlags_NoCollapse;
+  if (ImGui::Begin("Inspector", nullptr, flags)) {
+    const SceneObject* object = document_.find(primary_selection_);
+    if (object == nullptr) {
+      ImGui::TextDisabled("No object selected");
+    } else {
+      ImGui::Text("ID: %s", object->id.to_string().c_str());
+      auto name_it = field_buffers_.find("__name");
+      if (name_it == field_buffers_.end()) {
+        name_it = field_buffers_.emplace("__name", object->name).first;
+      }
+      char name_buffer[128];
+      std::snprintf(name_buffer, sizeof(name_buffer), "%s", name_it->second.c_str());
+      ImGui::SetNextItemWidth(-1.0f);
+      if (ImGui::InputText("Name", name_buffer, sizeof(name_buffer),
+                           ImGuiInputTextFlags_EnterReturnsTrue)) {
+        rename_object(object->id, name_buffer);
+        field_buffers_.erase("__name");
+      } else {
+        name_it->second = name_buffer;
+      }
+      probe_.inspector_name = current_item_rect();
+      bool hidden = object->hidden;
+      if (ImGui::Checkbox("Hidden", &hidden)) {
+        set_visibility(object->id, hidden, object->locked);
+      }
+      ImGui::SameLine();
+      bool locked = object->locked;
+      if (ImGui::Checkbox("Locked", &locked)) {
+        set_visibility(object->id, object->hidden, locked);
+      }
+      if (object->locked) {
+        ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "Locked: unlock to edit");
+      }
+
+      ImGui::SeparatorText("Transform");
+      Transform transform = object->transform;
+      bool transform_changed = false;
+      float value = 0.0f;
+      ImGui::Text("Position");
+      const float triple_width = std::max(40.0f, (ImGui::GetContentRegionAvail().x - 70.0f) / 3.0f);
+      if (float_field(*this, field_buffers_, "pos0", "X##pos", transform.position.x, -1e6f, 1e6f,
+                      value, inspector_error_, &probe_.inspector_position[0], triple_width)) {
+        transform.position.x = value;
+        transform_changed = true;
+      }
+      ImGui::SameLine();
+      if (float_field(*this, field_buffers_, "pos1", "Y##pos", transform.position.y, -1e6f, 1e6f,
+                      value, inspector_error_, &probe_.inspector_position[1], triple_width)) {
+        transform.position.y = value;
+        transform_changed = true;
+      }
+      ImGui::SameLine();
+      if (float_field(*this, field_buffers_, "pos2", "Z##pos", transform.position.z, -1e6f, 1e6f,
+                      value, inspector_error_, &probe_.inspector_position[2], triple_width)) {
+        transform.position.z = value;
+        transform_changed = true;
+      }
+      Vec3 euler = euler_xyz_degrees_from_quat(transform.rotation);
+      bool euler_changed = false;
+      ImGui::Text("Rotation (deg)");
+      if (float_field(*this, field_buffers_, "rot0", "X##rot", euler.x, -3600.0f, 3600.0f, value,
+                      inspector_error_, nullptr, triple_width)) {
+        euler.x = value;
+        euler_changed = true;
+      }
+      ImGui::SameLine();
+      if (float_field(*this, field_buffers_, "rot1", "Y##rot", euler.y, -3600.0f, 3600.0f, value,
+                      inspector_error_, nullptr, triple_width)) {
+        euler.y = value;
+        euler_changed = true;
+      }
+      ImGui::SameLine();
+      if (float_field(*this, field_buffers_, "rot2", "Z##rot", euler.z, -3600.0f, 3600.0f, value,
+                      inspector_error_, nullptr, triple_width)) {
+        euler.z = value;
+        euler_changed = true;
+      }
+      if (euler_changed) {
+        transform.rotation = quat_from_euler_xyz_degrees(euler);
+        transform_changed = true;
+      }
+      ImGui::Text("Scale");
+      if (float_field(*this, field_buffers_, "scl0", "X##scl", transform.scale.x, -1e4f, 1e4f,
+                      value, inspector_error_, &probe_.inspector_scale[0], triple_width)) {
+        if (value == 0.0f) {
+          inspector_error_ = "Scale X: zero scale is not allowed";
+        } else {
+          transform.scale.x = value;
+          transform_changed = true;
+        }
+      }
+      ImGui::SameLine();
+      if (float_field(*this, field_buffers_, "scl1", "Y##scl", transform.scale.y, -1e4f, 1e4f,
+                      value, inspector_error_, &probe_.inspector_scale[1], triple_width)) {
+        if (value == 0.0f) {
+          inspector_error_ = "Scale Y: zero scale is not allowed";
+        } else {
+          transform.scale.y = value;
+          transform_changed = true;
+        }
+      }
+      ImGui::SameLine();
+      if (float_field(*this, field_buffers_, "scl2", "Z##scl", transform.scale.z, -1e4f, 1e4f,
+                      value, inspector_error_, &probe_.inspector_scale[2], triple_width)) {
+        if (value == 0.0f) {
+          inspector_error_ = "Scale Z: zero scale is not allowed";
+        } else {
+          transform.scale.z = value;
+          transform_changed = true;
+        }
+      }
+      if (transform_changed) {
+        set_transform(object->id, transform);
+      }
+
+      ImGui::SeparatorText("Components");
+      Components components = object->components;
+      bool components_changed = false;
+      // Mesh asset combo.
+      {
+        const AssetRecord* current =
+            components.mesh.has_value() ? manifest_.find(components.mesh->asset) : nullptr;
+        const std::string preview = current != nullptr ? current->relative_path : "(none)";
+        if (ImGui::BeginCombo("Mesh", preview.c_str())) {
+          if (ImGui::Selectable("(none)", !components.mesh.has_value())) {
+            components.mesh.reset();
+            components_changed = true;
+          }
+          for (const auto& [asset_id, record] : manifest_.records()) {
+            if (record.kind != AssetKind::Mesh) {
+              continue;
+            }
+            const bool selected =
+                components.mesh.has_value() && components.mesh->asset == asset_id;
+            if (ImGui::Selectable(record.relative_path.c_str(), selected)) {
+              components.mesh = MeshComponent{asset_id};
+              components_changed = true;
+            }
+          }
+          ImGui::EndCombo();
+        }
+      }
+      bool has_material = components.material.has_value();
+      if (ImGui::Checkbox("Material", &has_material)) {
+        if (has_material) {
+          components.material = MaterialComponent{};
+        } else {
+          components.material.reset();
+        }
+        components_changed = true;
+      }
+      if (components.material.has_value()) {
+        MaterialComponent& material = *components.material;
+        float color[4] = {material.base_color.x, material.base_color.y, material.base_color.z,
+                          material.base_color.w};
+        if (ImGui::ColorEdit4("Base Color", color)) {
+          material.base_color = Vec4{color[0], color[1], color[2], color[3]};
+          components_changed = true;
+        }
+        if (float_field(*this, field_buffers_, "metallic", "Metallic", material.metallic, 0.0f,
+                        1.0f, value, inspector_error_, &probe_.inspector_metallic)) {
+          material.metallic = value;
+          components_changed = true;
+        }
+        if (float_field(*this, field_buffers_, "roughness", "Roughness", material.roughness, 0.0f,
+                        1.0f, value, inspector_error_, nullptr)) {
+          material.roughness = value;
+          components_changed = true;
+        }
+        float emissive[3] = {material.emissive.x, material.emissive.y, material.emissive.z};
+        if (ImGui::ColorEdit3("Emissive", emissive)) {
+          material.emissive = Vec3{emissive[0], emissive[1], emissive[2]};
+          components_changed = true;
+        }
+        const AssetRecord* current = manifest_.find(material.asset);
+        const std::string preview = current != nullptr ? current->relative_path : "(none)";
+        if (ImGui::BeginCombo("Material Asset", preview.c_str())) {
+          if (ImGui::Selectable("(none)", !material.asset.valid())) {
+            material.asset = kInvalidAssetId;
+            components_changed = true;
+          }
+          for (const auto& [asset_id, record] : manifest_.records()) {
+            if (record.kind != AssetKind::Material) {
+              continue;
+            }
+            if (ImGui::Selectable(record.relative_path.c_str(), material.asset == asset_id)) {
+              material.asset = asset_id;
+              components_changed = true;
+            }
+          }
+          ImGui::EndCombo();
+        }
+      }
+      bool has_camera = components.camera.has_value();
+      if (ImGui::Checkbox("Camera", &has_camera)) {
+        if (has_camera) {
+          components.camera = CameraComponent{};
+        } else {
+          components.camera.reset();
+        }
+        components_changed = true;
+      }
+      if (components.camera.has_value()) {
+        CameraComponent& camera = *components.camera;
+        if (float_field(*this, field_buffers_, "fov", "FOV Y (deg)", camera.fov_y_degrees, 0.1f,
+                        179.9f, value, inspector_error_, nullptr)) {
+          camera.fov_y_degrees = value;
+          components_changed = true;
+        }
+        if (float_field(*this, field_buffers_, "near", "Near", camera.near_plane, 0.001f, 1000.0f,
+                        value, inspector_error_, nullptr)) {
+          camera.near_plane = value;
+          components_changed = true;
+        }
+        if (float_field(*this, field_buffers_, "far", "Far", camera.far_plane, 0.01f, 100000.0f,
+                        value, inspector_error_, nullptr)) {
+          if (value <= camera.near_plane) {
+            inspector_error_ = "Far: must be greater than Near";
+          } else {
+            camera.far_plane = value;
+            components_changed = true;
+          }
+        }
+      }
+      if (components_changed) {
+        set_components(object->id, components);
+      }
+      if (!inspector_error_.empty()) {
+        ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.3f, 1.0f), "%s", inspector_error_.c_str());
+      }
+    }
+
+    ImGui::SeparatorText("Scene Lights");
+    DirectionalLightData directional = document_.directional_light();
+    PointLightData point = document_.point_light();
+    bool lights_changed = false;
+    float value = 0.0f;
+    ImGui::Text("Directional");
+    if (float_field(*this, field_buffers_, "ldir0", "Dir X", directional.direction_to_light.x, -10.0f,
+                    10.0f, value, inspector_error_, nullptr)) {
+      directional.direction_to_light.x = value;
+      lights_changed = true;
+    }
+    ImGui::SameLine();
+    if (float_field(*this, field_buffers_, "ldir1", "Dir Y", directional.direction_to_light.y, -10.0f,
+                    10.0f, value, inspector_error_, nullptr)) {
+      directional.direction_to_light.y = value;
+      lights_changed = true;
+    }
+    ImGui::SameLine();
+    if (float_field(*this, field_buffers_, "ldir2", "Dir Z", directional.direction_to_light.z, -10.0f,
+                    10.0f, value, inspector_error_, nullptr)) {
+      directional.direction_to_light.z = value;
+      lights_changed = true;
+    }
+    float dir_color[3] = {directional.color.x, directional.color.y, directional.color.z};
+    if (ImGui::ColorEdit3("Dir Color", dir_color)) {
+      directional.color = Vec3{dir_color[0], dir_color[1], dir_color[2]};
+      lights_changed = true;
+    }
+    ImGui::Text("Point");
+    if (float_field(*this, field_buffers_, "ppos0", "Pos X", point.position.x, -1e4f, 1e4f, value,
+                    inspector_error_, nullptr)) {
+      point.position.x = value;
+      lights_changed = true;
+    }
+    ImGui::SameLine();
+    if (float_field(*this, field_buffers_, "ppos1", "Pos Y", point.position.y, -1e4f, 1e4f, value,
+                    inspector_error_, nullptr)) {
+      point.position.y = value;
+      lights_changed = true;
+    }
+    ImGui::SameLine();
+    if (float_field(*this, field_buffers_, "ppos2", "Pos Z", point.position.z, -1e4f, 1e4f, value,
+                    inspector_error_, nullptr)) {
+      point.position.z = value;
+      lights_changed = true;
+    }
+    if (float_field(*this, field_buffers_, "pint", "Intensity", point.intensity, 0.0f, 1e5f, value,
+                    inspector_error_, nullptr)) {
+      point.intensity = value;
+      lights_changed = true;
+    }
+    if (float_field(*this, field_buffers_, "prange", "Range", point.range, 0.01f, 1e5f, value,
+                    inspector_error_, nullptr)) {
+      point.range = value;
+      lights_changed = true;
+    }
+    float point_color[3] = {point.color.x, point.color.y, point.color.z};
+    if (ImGui::ColorEdit3("Point Color", point_color)) {
+      point.color = Vec3{point_color[0], point_color[1], point_color[2]};
+      lights_changed = true;
+    }
+    if (lights_changed) {
+      set_lights(directional, point);
+    }
+  }
+  ImGui::End();
+}
+
+void EditorApp::build_viewport_panel(rhi::Device& device) {
+  const ImVec2 display = ImGui::GetIO().DisplaySize;
+  const float menu_height = ImGui::GetFrameHeight();
+  const float bottom_height = 244.0f * last_dpi_;  // asset panel + status bar
+  const float left = 300.0f * last_dpi_;
+  const float right = 340.0f * last_dpi_;
+  ImGui::SetNextWindowPos(ImVec2(left, menu_height), ImGuiCond_Always);
+  ImGui::SetNextWindowSize(ImVec2(display.x - left - right, display.y - menu_height - bottom_height),
+                           ImGuiCond_Always);
+  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                                 ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar;
+  probe_.viewport = UiRect{};
+  if (!viewport_open_) {
+    probe_.gizmo_visible = false;
+    if (ImGui::Begin("Viewport", nullptr, flags)) {
+      ImGui::TextDisabled("Viewport closed");
+      if (ImGui::Button("Reopen Viewport")) {
+        viewport_open_ = true;
+      }
+    }
+    ImGui::End();
+    return;
+  }
+  if (ImGui::Begin("Viewport", nullptr, flags)) {
+    if (ImGui::Button("Translate (W)")) {
+      gizmo_mode_ = GizmoMode::Translate;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Rotate (E)")) {
+      gizmo_mode_ = GizmoMode::Rotate;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Scale (R)")) {
+      gizmo_mode_ = GizmoMode::Scale;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(gizmo_space_ == GizmoSpace::World ? "World" : "Local")) {
+      gizmo_space_ = gizmo_space_ == GizmoSpace::World ? GizmoSpace::Local : GizmoSpace::World;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Frame All")) {
+      if (viewport_scene_ != nullptr) {
+        camera_.frame_bounds(viewport_scene_->bounds_min, viewport_scene_->bounds_max);
+      }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Close")) {
+      viewport_open_ = false;
+      release_viewport(device);
+    }
+    const ImVec2 content = ImGui::GetContentRegionAvail();
+    if (content.x > 16.0f && content.y > 16.0f) {
+      viewport_requested_width_ = static_cast<std::uint32_t>(content.x);
+      viewport_requested_height_ = static_cast<std::uint32_t>(content.y);
+    }
+    const ImVec2 image_pos = ImGui::GetCursorScreenPos();
+    if (viewport_image_ready_ && viewport_image_ != rhi::kInvalidHandle) {
+      ImGui::Image(static_cast<ImTextureID>(viewport_image_),
+                   ImVec2(static_cast<float>(viewport_width_), static_cast<float>(viewport_height_)));
+      probe_.viewport = UiRect{image_pos.x, image_pos.y, static_cast<float>(viewport_width_),
+                               static_cast<float>(viewport_height_), true};
+    } else {
+      ImGui::TextDisabled("Viewport unavailable: %s", last_error_.c_str());
+      probe_.viewport = UiRect{image_pos.x, image_pos.y, content.x, content.y, true};
+    }
+    // Gizmo geometry first: mouse picking reads probe_.gizmo_* from this
+    // frame's projection.
+    draw_gizmo();
+    draw_physics_overlay();
+    handle_viewport_mouse(last_input_);
+  }
+  ImGui::End();
+}
+
+void EditorApp::handle_viewport_mouse(const InputState& input) {
+  if (!probe_.viewport.valid) {
+    return;
+  }
+  const bool hovered = probe_.viewport.contains(input.mouse_x, input.mouse_y);
+  const bool pressed = input.mouse_left && !previous_input_.mouse_left;
+  const bool released = !input.mouse_left && previous_input_.mouse_left;
+  if (pressed) {
+    viewport_focused_ = hovered;
+  }
+  if (hovered && input.wheel != 0.0f) {
+    orbit_camera(0.0f, 0.0f, input.wheel);
+  }
+  // Gizmo drag start: nearest axis within threshold.
+  if (pressed && hovered && probe_.gizmo_visible && gizmo_drag_axis_ < 0) {
+    float best = 10.0f;
+    int best_axis = -1;
+    for (int axis = 0; axis < 3; ++axis) {
+      const float distance =
+          point_segment_distance(input.mouse_x, input.mouse_y, probe_.gizmo_origin_x,
+                                 probe_.gizmo_origin_y, probe_.gizmo_tip_x[axis],
+                                 probe_.gizmo_tip_y[axis]);
+      if (distance < best) {
+        best = distance;
+        best_axis = axis;
+      }
+    }
+    if (best_axis >= 0) {
+      const SceneObject* object = document_.find(primary_selection_);
+      if (object != nullptr && !object->locked) {
+        gizmo_drag_axis_ = best_axis;
+        gizmo_preview_active_ = true;
+        gizmo_drag_start_transform_ = object->transform;
+        gizmo_drag_start_position_ = object_world_position(primary_selection_);
+        gizmo_drag_start_rotation_ = object->transform.rotation;
+        gizmo_drag_start_scale_ = object->transform.scale;
+        const Quat parent_quat = object->parent.valid()
+                                     ? quat_from_mat4(object_world_matrix(object->parent))
+                                     : Quat{};
+        const Quat world_quat = (parent_quat * object->transform.rotation).normalized();
+        const Vec3 axis_world = gizmo_space_ == GizmoSpace::World
+                                    ? axis_unit(best_axis)
+                                    : world_quat.rotate(axis_unit(best_axis)).normalized();
+        Vec3 origin;
+        const Vec3 direction = viewport_ray(input.mouse_x, input.mouse_y, origin);
+        gizmo_drag_start_t_ =
+            axis_ray_parameter(origin, direction, gizmo_drag_start_position_, axis_world);
+        gizmo_drag_start_angle_ = 0.0f;
+        gizmo_rotate_reference_valid_ = false;
+      }
+    }
+  }
+  if (gizmo_drag_axis_ >= 0) {
+    const SceneObject* object = document_.find(primary_selection_);
+    if (object == nullptr) {
+      gizmo_drag_axis_ = -1;
+      gizmo_preview_active_ = false;
+      return;
+    }
+    const Quat parent_quat = object->parent.valid()
+                                 ? quat_from_mat4(object_world_matrix(object->parent))
+                                 : Quat{};
+    const Quat world_quat = (parent_quat * gizmo_drag_start_transform_.rotation).normalized();
+    const Vec3 axis_world = gizmo_space_ == GizmoSpace::World
+                                ? axis_unit(gizmo_drag_axis_)
+                                : world_quat.rotate(axis_unit(gizmo_drag_axis_)).normalized();
+    Vec3 origin;
+    const Vec3 direction = viewport_ray(input.mouse_x, input.mouse_y, origin);
+    float world_delta = 0.0f;
+    float angle = 0.0f;
+    float scale_factor = 1.0f;
+    switch (gizmo_mode_) {
+      case GizmoMode::Translate:
+        world_delta = axis_ray_parameter(origin, direction, gizmo_drag_start_position_,
+                                         axis_world) -
+                      gizmo_drag_start_t_;
+        break;
+      case GizmoMode::Rotate: {
+        // Incremental angle tracking: accumulate the signed angle between
+        // successive mouse-plane vectors so full rotations work.
+        const Vec3 reference = axis_plane_reference(origin, direction, gizmo_drag_start_position_,
+                                                    axis_world);
+        if (!gizmo_rotate_reference_valid_) {
+          gizmo_rotate_reference_ = reference;
+          gizmo_rotate_reference_valid_ = true;
+        }
+        gizmo_drag_start_angle_ += axis_ray_angle(origin, direction, gizmo_drag_start_position_,
+                                                  axis_world, gizmo_rotate_reference_);
+        gizmo_rotate_reference_ = reference;
+        angle = gizmo_drag_start_angle_;
+        break;
+      }
+      case GizmoMode::Scale: {
+        const float t = axis_ray_parameter(origin, direction, gizmo_drag_start_position_,
+                                           axis_world);
+        const float base = std::max(std::abs(gizmo_drag_start_t_), 0.001f);
+        scale_factor = std::max(0.01f, 1.0f + (t - gizmo_drag_start_t_) / base);
+        break;
+      }
+    }
+    apply_gizmo_delta(gizmo_drag_axis_, world_delta, angle, scale_factor);
+    document_revision_ += 1;
+    if (released) {
+      // Commit: restore the start transform, then execute the final one
+      // as a single undoable command.
+      const Transform final_transform = document_.find(primary_selection_)->transform;
+      document_.set_transform(primary_selection_, gizmo_drag_start_transform_);
+      gizmo_preview_active_ = false;
+      gizmo_drag_axis_ = -1;
+      gizmo_rotate_reference_valid_ = false;
+      execute(std::make_unique<SetTransformCommand>(primary_selection_, final_transform));
+    }
+    return;
+  }
+  // Orbit drag (left button, not on a gizmo axis).
+  if (hovered && input.mouse_left && previous_input_.mouse_left) {
+    orbit_camera(input.mouse_dx * 0.005f, input.mouse_dy * 0.005f, 0.0f);
+  }
+  if (viewport_focused_) {
+    const float speed = camera_.distance * 0.02f;
+    const Vec3 forward = (camera_.target - camera_.position()).normalized();
+    const Vec3 right = forward.cross(Vec3{0.0f, 1.0f, 0.0f}).normalized();
+    Vec3 move{0.0f, 0.0f, 0.0f};
+    if (input.key_down(KeyCode::W)) move = move + forward * speed;
+    if (input.key_down(KeyCode::S)) move = move - forward * speed;
+    if (input.key_down(KeyCode::D)) move = move + right * speed;
+    if (input.key_down(KeyCode::A)) move = move - right * speed;
+    if (input.key_down(KeyCode::E)) move = move + Vec3{0.0f, speed, 0.0f};
+    if (input.key_down(KeyCode::Q)) move = move - Vec3{0.0f, speed, 0.0f};
+    camera_.target = camera_.target + move;
+  }
+}
+
+void EditorApp::draw_gizmo() {
+  probe_.gizmo_visible = false;
+  const SceneObject* object = document_.find(primary_selection_);
+  if (object == nullptr || !probe_.viewport.valid) {
+    return;
+  }
+  const Vec3 origin_world = object_world_position(primary_selection_);
+  float origin_x = 0.0f;
+  float origin_y = 0.0f;
+  if (!project_to_viewport(origin_world, origin_x, origin_y)) {
+    return;
+  }
+  const Quat parent_quat = object->parent.valid()
+                               ? quat_from_mat4(object_world_matrix(object->parent))
+                               : Quat{};
+  const Quat world_quat = (parent_quat * object->transform.rotation).normalized();
+  const float distance = (camera_.position() - origin_world).length();
+  const float gizmo_length = distance * std::tan(camera_.fov_y * 0.5f) * 2.0f * 90.0f /
+                             std::max(probe_.viewport.height, 1.0f);
+  ImDrawList* draw_list = ImGui::GetWindowDrawList();
+  const ImU32 colors[3] = {IM_COL32(230, 70, 60, 255), IM_COL32(80, 200, 90, 255),
+                           IM_COL32(70, 120, 240, 255)};
+  probe_.gizmo_origin_x = origin_x;
+  probe_.gizmo_origin_y = origin_y;
+  for (int axis = 0; axis < 3; ++axis) {
+    const Vec3 dir = gizmo_space_ == GizmoSpace::World
+                         ? axis_unit(axis)
+                         : world_quat.rotate(axis_unit(axis)).normalized();
+    const Vec3 tip_world = origin_world + dir * gizmo_length;
+    float tip_x = 0.0f;
+    float tip_y = 0.0f;
+    if (!project_to_viewport(tip_world, tip_x, tip_y)) {
+      continue;
+    }
+    probe_.gizmo_tip_x[axis] = tip_x;
+    probe_.gizmo_tip_y[axis] = tip_y;
+    const float thickness = gizmo_drag_axis_ == axis ? 4.0f : 2.5f;
+    draw_list->AddLine(ImVec2(origin_x, origin_y), ImVec2(tip_x, tip_y), colors[axis], thickness);
+    draw_list->AddCircleFilled(ImVec2(tip_x, tip_y), 4.0f, colors[axis]);
+    if (gizmo_mode_ == GizmoMode::Rotate) {
+      draw_list->AddCircle(ImVec2(origin_x, origin_y), 26.0f, colors[axis], 32, 1.5f);
+    }
+  }
+  probe_.gizmo_visible = true;
+}
+
+Result<rhi::ImageHandle> EditorApp::thumbnail_for(rhi::Device& device, const AssetFileInfo& info) {
+  if (!info.registered) {
+    return make_error(ErrorCode::NotFound, "asset is not registered");
+  }
+  const auto it = thumbnails_.find(info.asset_id);
+  if (it != thumbnails_.end()) {
+    return it->second;
+  }
+  RenderedImage thumb;
+  if (info.kind == AssetKind::Mesh) {
+    auto path = manifest_.resolve_verified(project_root_, info.asset_id);
+    if (!path.ok()) {
+      return path.error();
+    }
+    auto loaded = load_gltf(device, path.value());
+    if (!loaded.ok()) {
+      return loaded.error();
+    }
+    auto rendered = scene_renderer_.render_offscreen(device, loaded.value().scene,
+                                                     loaded.value().scene.camera, 128, 128);
+    loaded.value().scene.release_gpu(device);
+    if (!rendered.ok()) {
+      return rendered.error();
+    }
+    thumb = std::move(rendered.value());
+  } else if (info.kind == AssetKind::Texture) {
+    auto decoded = decode_image_file(fs::join_path(project_root_, info.relative_path));
+    if (!decoded.ok()) {
+      return decoded.error();
+    }
+    thumb.width = decoded.value().width;
+    thumb.height = decoded.value().height;
+    thumb.rgba = std::move(decoded.value().rgba);
+  } else {
+    return make_error(ErrorCode::InvalidArgument, "no thumbnail for this asset kind");
+  }
+  auto uploaded = upload_image(device, thumb.rgba.data(), thumb.width, thumb.height,
+                               rhi::Format::R8G8B8A8_UNORM);
+  if (!uploaded.ok()) {
+    return uploaded.error();
+  }
+  thumbnails_[info.asset_id] = uploaded.value();
+  return uploaded.value();
+}
+
+void EditorApp::build_asset_panel(rhi::Device& device) {
+  const ImVec2 display = ImGui::GetIO().DisplaySize;
+  const float bottom_height = 220.0f * last_dpi_;
+  ImGui::SetNextWindowPos(ImVec2(0.0f, display.y - bottom_height), ImGuiCond_Always);
+  ImGui::SetNextWindowSize(ImVec2(display.x, bottom_height), ImGuiCond_Always);
+  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                                 ImGuiWindowFlags_NoCollapse;
+  probe_.asset_rows.clear();
+  if (ImGui::Begin("Asset Browser", nullptr, flags)) {
+    if (!has_project_) {
+      ImGui::TextDisabled("Open a project to browse assets");
+      ImGui::End();
+      return;
+    }
+    if (asset_scan_dirty_) {
+      scan_assets();
+    }
+    ImGui::SetNextItemWidth(220.0f);
+    ImGui::InputText("Search", asset_search_, sizeof(asset_search_));
+    ImGui::SameLine();
+    const char* kinds[] = {"All", "Mesh", "Texture", "Material", "Other"};
+    ImGui::SetNextItemWidth(120.0f);
+    ImGui::Combo("Kind", &asset_kind_filter_, kinds, 5);
+    ImGui::SameLine();
+    if (ImGui::Button("Rescan")) {
+      asset_scan_dirty_ = true;
+      scan_assets();
+    }
+    const std::string search = asset_search_;
+    ImGui::BeginChild("asset_list", ImVec2(display.x * 0.55f, 0.0f), true);
+    for (const AssetFileInfo& info : asset_scan_cache_) {
+      if (!search.empty() && info.relative_path.find(search) == std::string::npos) {
+        continue;
+      }
+      if (asset_kind_filter_ > 0 &&
+          static_cast<int>(info.kind) != asset_kind_filter_ - 1) {
+        continue;
+      }
+      ImGui::PushID(info.relative_path.c_str());
+      const bool selected = info.registered && selected_asset_ == info.asset_id;
+      const std::string label =
+          info.relative_path + (info.registered ? "  [registered]" : "  [not imported]");
+      if (ImGui::Selectable(label.c_str(), selected)) {
+        if (info.registered) {
+          selected_asset_ = info.asset_id;
+        }
+      }
+      if (info.registered) {
+        probe_.asset_rows[info.asset_id] = current_item_rect();
+      }
+      ImGui::SameLine();
+      ImGui::TextDisabled("%llu bytes", static_cast<unsigned long long>(info.size_bytes));
+      if (!info.registered) {
+        ImGui::SameLine();
+        if (ImGui::Button("Import")) {
+          import_asset(info.relative_path);
+        }
+      }
+      ImGui::PopID();
+    }
+    ImGui::EndChild();
+    ImGui::SameLine();
+    ImGui::BeginChild("asset_detail", ImVec2(0.0f, 0.0f), true);
+    const AssetRecord* record = manifest_.find(selected_asset_);
+    if (record == nullptr) {
+      ImGui::TextDisabled("Select a registered asset");
+    } else {
+      ImGui::Text("Path: %s", record->relative_path.c_str());
+      ImGui::Text("ID: %s", record->id.to_string().c_str());
+      ImGui::Text("SHA-256: %.16s...", record->sha256_hex.c_str());
+      const Status verified = manifest_.verify_asset(project_root_, record->id);
+      if (verified.ok()) {
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "File verified");
+      } else {
+        ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.3f, 1.0f), "%s", verified.error().message.c_str());
+        if (ImGui::Button("Relocate by content hash")) {
+          relocate_asset(record->id);
+        }
+      }
+      AssetFileInfo info;
+      info.relative_path = record->relative_path;
+      info.kind = record->kind;
+      info.registered = true;
+      info.asset_id = record->id;
+      auto thumb = thumbnail_for(device, info);
+      if (thumb.ok()) {
+        ImGui::Image(static_cast<ImTextureID>(thumb.value()), ImVec2(96.0f, 96.0f));
+      }
+      ImGui::Text("References:");
+      const auto references = references_of(record->id);
+      if (references.empty()) {
+        ImGui::TextDisabled("  (none)");
+      }
+      for (const ObjectId ref : references) {
+        const SceneObject* object = document_.find(ref);
+        if (object != nullptr && ImGui::Selectable(object->name.c_str())) {
+          select(ref, false);
+        }
+      }
+      if (primary_selection_.valid()) {
+        if (record->kind == AssetKind::Mesh && ImGui::Button("Assign as Mesh")) {
+          const SceneObject* object = document_.find(primary_selection_);
+          if (object != nullptr) {
+            Components components = object->components;
+            components.mesh = MeshComponent{record->id};
+            set_components(primary_selection_, components);
+          }
+        }
+        if (record->kind == AssetKind::Material && ImGui::Button("Assign as Material")) {
+          const SceneObject* object = document_.find(primary_selection_);
+          if (object != nullptr) {
+            Components components = object->components;
+            if (!components.material.has_value()) {
+              components.material = MaterialComponent{};
+            }
+            components.material->asset = record->id;
+            set_components(primary_selection_, components);
+          }
+        }
+      }
+    }
+    ImGui::EndChild();
+  }
+  ImGui::End();
+}
+
+void EditorApp::build_history_panel() {
+  ImGui::SetNextWindowSize(ImVec2(320.0f * last_dpi_, 300.0f * last_dpi_), ImGuiCond_FirstUseEver);
+  if (ImGui::Begin("History", &show_history_)) {
+    const ImVec2 pos = ImGui::GetWindowPos();
+    probe_.history_panel = UiRect{pos.x, pos.y, ImGui::GetWindowWidth(), ImGui::GetWindowHeight(), true};
+    if (ImGui::Button("Undo") && can_undo()) {
+      undo();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Redo") && can_redo()) {
+      redo();
+    }
+    ImGui::Separator();
+    const std::vector<std::string> undo_labels = stack_.undo_labels();
+    for (std::size_t i = 0; i < undo_labels.size(); ++i) {
+      ImGui::Text("%zu. %s", i + 1, undo_labels[i].c_str());
+      if (save_point_valid_ && i + 1 == saved_undo_depth_) {
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "--- saved ---");
+      }
+    }
+    if (save_point_valid_ && saved_undo_depth_ == 0) {
+      ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "--- saved (initial) ---");
+    }
+    if (!save_point_valid_) {
+      ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "(save point superseded)");
+    }
+    const std::vector<std::string> redo_labels = stack_.redo_labels();
+    for (const std::string& label : redo_labels) {
+      ImGui::TextDisabled("(redo) %s", label.c_str());
+    }
+    if (undo_labels.empty() && redo_labels.empty()) {
+      ImGui::TextDisabled("(no edits yet)");
+    }
+  }
+  ImGui::End();
+}
+
+void EditorApp::build_status_bar() {
+  const ImVec2 display = ImGui::GetIO().DisplaySize;
+  const float height = 24.0f * last_dpi_;
+  ImGui::SetNextWindowPos(ImVec2(0.0f, display.y - height - 220.0f * last_dpi_), ImGuiCond_Always);
+  ImGui::SetNextWindowSize(ImVec2(display.x, height), ImGuiCond_Always);
+  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                                 ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar |
+                                 ImGuiWindowFlags_NoScrollbar;
+  if (ImGui::Begin("StatusBar", nullptr, flags)) {
+    ImGui::Text("%s", dirty() ? "Unsaved changes" : "Saved");
+    probe_.save_indicator = current_item_rect();
+    ImGui::SameLine();
+    ImGui::Text("| Objects: %zu", document_.object_count());
+    ImGui::SameLine();
+    ImGui::Text("| %s", status_message_.c_str());
+    if (!last_error_.empty()) {
+      ImGui::SameLine();
+      ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.3f, 1.0f), "| %s", last_error_.c_str());
+    }
+  }
+  ImGui::End();
+}
+
+}  // namespace wf::editor

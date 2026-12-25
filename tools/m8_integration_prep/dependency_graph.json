@@ -1,0 +1,13 @@
+{
+  "note": "Frozen for M8 integration-prep review. Edge A->B = A depends on B. One-way minimal; adapter must not depend on editor/M9/M10. DRAFT, not frozen contract.",
+  "graph": {
+    "scene_asset_wave_params": [],
+    "m8_adapter": ["sky_prototype", "ocean_prototype", "scene_asset_wave_params"],
+    "sky_prototype": [],
+    "ocean_prototype": [],
+    "frame_graph_pass_draft": ["m8_adapter", "rhi_resource_lifecycle"],
+    "rhi_resource_lifecycle": [],
+    "m9_capture_consumer": ["m8_adapter"],
+    "gameplay_height_query_flagged": ["m8_adapter"]
+  }
+}

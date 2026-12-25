@@ -1,0 +1,44 @@
+# WF-M5-009 P2 physics panel smoke: real partition + Full
+# PhysicsWorld demo (tower, cross-region stack, budget
+# deferrals, velocity-clamp anomaly, multi-kind cooks, real
+# save), panel tab tour with 1920x1080 screenshots.
+physics_demo
+assert_physics_bodies_at_least 20
+assert_physics_regions_at_least 2
+frames 3
+physics_panel_tab overview
+frames 2
+screenshot_hd {work}/physics_overview.png
+physics_panel_tab stages
+frames 2
+screenshot_hd {work}/physics_stages.png
+physics_panel_tab contacts
+frames 2
+screenshot_hd {work}/physics_contacts.png
+physics_panel_tab history
+frames 2
+screenshot_hd {work}/physics_history.png
+physics_panel_tab memory
+frames 2
+screenshot_hd {work}/physics_memory.png
+physics_panel_tab cook
+frames 2
+screenshot_hd {work}/physics_cook.png
+physics_panel_tab regions
+frames 2
+screenshot_hd {work}/physics_regions.png
+physics_panel_tab persistence
+frames 2
+screenshot_hd {work}/physics_persistence.png
+physics_panel_tab anomalies
+frames 2
+screenshot_hd {work}/physics_anomalies.png
+physics_panel_tab debug
+frames 2
+screenshot_hd {work}/physics_debug.png
+physics_overlay 1
+frames 2
+screenshot_hd {work}/physics_overlay.png
+physics_drive 30
+assert_physics_bodies_at_least 20
+quit

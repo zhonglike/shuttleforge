@@ -1,0 +1,48 @@
+# WF-EDITOR-001 smoke: real streaming states, the actor marker
+# layer, and Phase C/D click-to-teleport end-to-end on the debug
+# minimap. The demo world has three load centers, one genuinely
+# Failed chunk at (2,0), a player actor at (250,250) and a
+# selected actor at (750,750), a live TeleportService with the
+# physics adapter and GroundOnly landing provider.
+new_project {work}/minimap_project Minimap Smoke
+minimap_demo
+assert_minimap_centers 3
+assert_minimap_state 0 0 loaded
+assert_minimap_state 2 0 failed
+assert_minimap_state 40 40 unloaded
+minimap_focus 250 250
+minimap_zoom 2.0
+minimap_pan 40 -25
+frames 3
+assert_minimap_actors 2
+assert_minimap_actor player 250 250
+assert_minimap_actor selected 750 750
+
+# Click player to (2250,-1250): chunk (4,-3) is outside every
+# load center radius (player 1200 m at (250,250), camera 800 m
+# at (2250,750), story 600 m at (-1750,-250)), so the request
+# waits for streaming, then commits at the safe boundary; actor
+# marker and physics body land at the ground-validated
+# destination (search radius 80 m).
+minimap_click 2250 -1250
+minimap_drive 1
+assert_minimap_teleport waiting_for_streaming
+minimap_drive 200
+assert_minimap_teleport completed
+assert_minimap_teleport_grade ground_only
+frames 2
+assert_minimap_actor_near player 2250 -1250 80
+assert_actor_body_at player 2250 -1250 80
+assert_minimap_state 4 -3 loaded
+
+# Cancel flow: click far away, cancel while waiting; the actor
+# and its physics body stay at the committed landing.
+minimap_click 10250 250
+minimap_drive 1
+assert_minimap_teleport waiting_for_streaming
+minimap_teleport_cancel
+assert_minimap_teleport cancelled
+frames 2
+assert_minimap_actor_near player 2250 -1250 80
+assert_actor_body_at player 2250 -1250 80
+quit

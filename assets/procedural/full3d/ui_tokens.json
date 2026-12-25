@@ -1,0 +1,15 @@
+{
+  "carrier": "full3d",
+  "accent_rgb": [
+    90,
+    200,
+    230
+  ],
+  "base_rgb": [
+    70,
+    84,
+    110
+  ],
+  "font_scale": 1.0,
+  "corner_radius_px": 6
+}

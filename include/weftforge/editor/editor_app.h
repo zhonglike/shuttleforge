@@ -1,0 +1,359 @@
+#pragma once
+
+// WEFTFORGE editor application state and panels (ADR-0007/0008).
+//
+// EditorApp owns the document, manifest, command stack and all editor-
+// only state (selection, camera, gizmo, panel state). Every document
+// mutation goes through the command stack; panels are thin views over
+// the programmatic operation API below, which the headless script runner
+// and the tests drive through the same paths as mouse input.
+//
+// Verification hooks: after each frame the app records UiProbe rects for
+// key widgets (hierarchy rows, viewport, inspector fields, asset rows,
+// gizmo axes) so tests can inject clicks at real layout coordinates.
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "weftforge/core/result.h"
+#include "weftforge/editor/asset_library.h"
+#include "weftforge/editor/commands.h"
+#include "weftforge/editor/document.h"
+#include "weftforge/editor/document_io.h"
+#include "weftforge/editor/minimap.h"
+#include "weftforge/editor/minimap_teleport.h"
+#include "weftforge/editor/physics_panel.h"
+#include "weftforge/editor/project.h"
+#include "weftforge/editor/ui_context.h"
+#include "weftforge/editor/ui_renderer.h"
+#include "weftforge/platform/window.h"
+#include "weftforge/render/renderer.h"
+#include "weftforge/rhi/rhi.h"
+#include "weftforge/scene/scene.h"
+
+namespace wf::editor {
+
+struct UiRect {
+  float x = 0.0f;
+  float y = 0.0f;
+  float width = 0.0f;
+  float height = 0.0f;
+  bool valid = false;
+  float center_x() const { return x + width * 0.5f; }
+  float center_y() const { return y + height * 0.5f; }
+  bool contains(float px, float py) const {
+    return valid && px >= x && px <= x + width && py >= y && py <= y + height;
+  }
+};
+
+struct UiProbe {
+  UiRect viewport;
+  UiRect menu_bar;
+  std::map<ObjectId, UiRect> hierarchy_rows;
+  std::map<ObjectId, UiRect> hierarchy_hide_boxes;
+  std::map<ObjectId, UiRect> hierarchy_lock_boxes;
+  std::map<AssetId, UiRect> asset_rows;
+  UiRect inspector_position[3];
+  UiRect inspector_scale[3];
+  UiRect inspector_metallic;
+  UiRect inspector_name;
+  UiRect save_indicator;
+  UiRect history_panel;
+  UiRect minimap_canvas;
+  UiRect minimap_window;
+  bool minimap_visible = false;
+  UiRect physics_window;
+  UiRect physics_canvas;
+  bool physics_visible = false;
+  std::size_t physics_overlay_lines = 0;  // segments drawn last frame
+  // Gizmo axis screen endpoints (origin -> tip) for the primary selection.
+  float gizmo_origin_x = 0.0f;
+  float gizmo_origin_y = 0.0f;
+  float gizmo_tip_x[3] = {0.0f, 0.0f, 0.0f};
+  float gizmo_tip_y[3] = {0.0f, 0.0f, 0.0f};
+  bool gizmo_visible = false;
+};
+
+enum class GizmoMode { Translate, Rotate, Scale };
+enum class GizmoSpace { World, Local };
+
+class EditorApp {
+ public:
+  EditorApp() = default;
+  ~EditorApp();
+  EditorApp(const EditorApp&) = delete;
+  EditorApp& operator=(const EditorApp&) = delete;
+
+  // Initializes UI context/renderer and the scene renderer. `color_format`
+  // is the swapchain (or screenshot target) format.
+  Status init(rhi::Device& device, rhi::Format color_format);
+  void shutdown(rhi::Device& device);
+
+  // --- Project lifecycle -------------------------------------------------
+  Status new_project(const std::string& project_root, const std::string& name);
+  Status open_project(const std::string& project_root);
+  Status save_project();
+  bool has_project() const { return has_project_; }
+  const std::string& project_root() const { return project_root_; }
+  const ProjectInfo& project_info() const { return project_info_; }
+  bool interrupted_save_found() const { return interrupted_save_found_; }
+
+  // --- Document operations (all via the command stack) -------------------
+  Result<ObjectId> create_object(const std::string& name, ObjectId parent);
+  Status delete_object(ObjectId id);
+  Status delete_selected();
+  Status rename_object(ObjectId id, const std::string& name);
+  Status reparent_object(ObjectId id, ObjectId new_parent);
+  Status set_transform(ObjectId id, const Transform& transform);
+  Status set_components(ObjectId id, const Components& components);
+  Status set_visibility(ObjectId id, bool hidden, bool locked);
+  Status set_lights(const DirectionalLightData& directional, const PointLightData& point);
+  Status undo();
+  Status redo();
+  bool can_undo() const { return stack_.can_undo(); }
+  bool can_redo() const { return stack_.can_redo(); }
+  bool dirty() const;
+  std::string document_hash() const { return document_content_hash(document_); }
+
+  // --- Selection (editor-only state, never serialized) -------------------
+  void select(ObjectId id, bool additive);
+  void clear_selection();
+  const std::set<ObjectId>& selection() const { return selection_; }
+  ObjectId primary_selection() const { return primary_selection_; }
+  ObjectId find_by_name(const std::string& name) const;
+
+  // --- Assets -------------------------------------------------------------
+  Result<AssetId> import_asset(const std::string& relative_path);
+  Result<std::vector<AssetFileInfo>> scan_assets();
+  Status relocate_asset(AssetId asset_id);
+  std::vector<ObjectId> references_of(AssetId asset_id) const {
+    return asset_references(document_, asset_id);
+  }
+
+  // --- Viewport / gizmo ----------------------------------------------------
+  void set_gizmo_mode(GizmoMode mode) { gizmo_mode_ = mode; }
+  GizmoMode gizmo_mode() const { return gizmo_mode_; }
+  void set_gizmo_space(GizmoSpace space) { gizmo_space_ = space; }
+  GizmoSpace gizmo_space() const { return gizmo_space_; }
+  // Programmatic gizmo drag (script/tests): drags `axis` (0=X,1=Y,2=Z) by
+  // the given screen-pixel delta through the same math as mouse dragging.
+  Status gizmo_drag(int axis, float delta_pixels);
+  void orbit_camera(float delta_yaw, float delta_pitch, float wheel);
+  const Camera& camera() const { return camera_; }
+  void set_viewport_open(bool open) { viewport_open_ = open; }
+  void set_history_visible(bool visible) { show_history_ = visible; }
+  bool history_visible() const { return show_history_; }
+  bool viewport_open() const { return viewport_open_; }
+  std::uint32_t viewport_width() const { return viewport_width_; }
+  std::uint32_t viewport_height() const { return viewport_height_; }
+  // Forces a viewport size (tests / DPI changes); the next frame rebuilds.
+  void set_viewport_size(std::uint32_t width, std::uint32_t height);
+
+  // --- Debug Minimap (WF-EDITOR-001 Phase A+B+C) ------------------------
+  // View over a live WorldPartition (non-owning; the partition
+  // must outlive the attachment). The minimap never mutates
+  // world state directly; Phase C click-teleport goes through
+  // the formal TeleportService API via MinimapTeleportController.
+  void attach_minimap_partition(const world::WorldPartition* partition) {
+    minimap_partition_ = partition;
+  }
+  const world::WorldPartition* minimap_partition() const { return minimap_partition_; }
+  // Marker layer: the WorldInstance whose Actors are marked, the
+  // player Actor, and the runtime-selected Actor (distinct from
+  // document selection). All reads are const; missing actors are
+  // reported, never recreated.
+  void attach_minimap_instance(const world::WorldInstance* instance) {
+    minimap_instance_ = instance;
+    minimap_teleport_.attach_instance(instance);
+  }
+  // Click-teleport (Phase C): the host attaches its live
+  // TeleportService (non-owning) and drives partition/service/
+  // physics updates; the panel issues requests through the
+  // controller and displays polled status.
+  void attach_minimap_teleport_service(world::TeleportService* service) {
+    minimap_teleport_.attach_service(service);
+  }
+  MinimapTeleportController& minimap_teleport() { return minimap_teleport_; }
+  const MinimapTeleportController& minimap_teleport() const {
+    return minimap_teleport_;
+  }
+  const world::WorldInstance* minimap_instance() const { return minimap_instance_; }
+  void set_minimap_player_actor(world::WorldObjectId actor) {
+    minimap_player_actor_ = actor;
+  }
+  void set_minimap_selected_actor(world::WorldObjectId actor) {
+    minimap_selected_actor_ = actor;
+  }
+  world::WorldObjectId minimap_player_actor() const { return minimap_player_actor_; }
+  world::WorldObjectId minimap_selected_actor() const {
+    return minimap_selected_actor_;
+  }
+  void set_minimap_visible(bool visible) { minimap_visible_ = visible; }
+  bool minimap_visible() const { return minimap_visible_; }
+  MinimapView& minimap_view() { return minimap_view_; }
+  const MinimapView& minimap_view() const { return minimap_view_; }
+  const MinimapSnapshot& minimap_snapshot() const { return minimap_snapshot_; }
+
+  // --- Physics Observatory panel (WF-M5-009 P2) ---------------------------
+  // Read-only view over a live PhysicsWorld through the public
+  // snapshot API + debug-frame buffer. The host attaches its
+  // world (non-owning) and publishes debug frames after stepping
+  // (physics_panel().publish_debug_frame()); the panel only
+  // consumes. Detach/shutdown releases every cached byte.
+  void attach_physics_world(physics::PhysicsWorld* world) {
+    physics_panel_.attach(world);
+  }
+  void detach_physics_world() { physics_panel_.detach(); }
+  PhysicsPanelModel& physics_panel() { return physics_panel_; }
+  const PhysicsPanelModel& physics_panel() const { return physics_panel_; }
+  void set_physics_panel_visible(bool visible) { physics_visible_ = visible; }
+  bool physics_panel_visible() const { return physics_visible_; }
+
+  // --- Frame flow ----------------------------------------------------------
+  // Builds one UI frame from window events and renders the viewport scene
+  // into its image. Call render_ui() afterwards with the frame's command
+  // buffer, or screenshot() for an offscreen capture.
+  Status frame(rhi::Device& device, const std::vector<WindowEvent>& events,
+               const InputState& input, std::uint32_t display_width,
+               std::uint32_t display_height, float dpi_scale, float delta_seconds);
+  Status render_ui(rhi::Device& device, rhi::CommandBuffer& cmd, rhi::ImageHandle target,
+                   std::uint32_t width, std::uint32_t height, std::uint32_t frame_slot);
+  Result<RenderedImage> screenshot(rhi::Device& device, std::uint32_t width, std::uint32_t height);
+
+  bool quit_requested() const { return quit_requested_; }
+
+  const EditorDocument& document() const { return document_; }
+  const AssetManifest& manifest() const { return manifest_; }
+  const CommandStack& command_stack() const { return stack_; }
+  const UiProbe& probe() const { return probe_; }
+  const std::string& last_error() const { return last_error_; }
+  const std::string& status_message() const { return status_message_; }
+  const std::string& inspector_error() const { return inspector_error_; }
+  std::uint64_t frame_count() const { return frame_count_; }
+
+ private:
+  // Panel builders (editor_app.cpp).
+  void build_menu_bar();
+  void build_hierarchy_panel();
+  void build_inspector_panel();
+  void build_viewport_panel(rhi::Device& device);
+  void build_asset_panel(rhi::Device& device);
+  void build_history_panel();
+  void build_minimap_panel();
+  void build_physics_panel();
+  void draw_physics_overlay();
+  void build_status_bar();
+  void handle_shortcuts(const InputState& input);
+  void draw_hierarchy_node(ObjectId id);
+  void draw_gizmo();
+  void handle_viewport_mouse(const InputState& input);
+  Status rebuild_viewport_scene(rhi::Device& device);
+  Status render_viewport(rhi::Device& device);
+  Status ensure_viewport_image(rhi::Device& device, std::uint32_t width, std::uint32_t height);
+  Result<rhi::ImageHandle> thumbnail_for(rhi::Device& device, const AssetFileInfo& info);
+  void release_viewport(rhi::Device& device);
+  void release_thumbnails(rhi::Device& device);
+  void mark_saved();
+  void note_mutation(bool was_undo_or_redo);
+  Status execute(std::unique_ptr<Command> command);
+  Mat4 object_world_matrix(ObjectId id) const;
+  Vec3 object_world_position(ObjectId id) const;
+  bool project_to_viewport(const Vec3& world, float& out_x, float& out_y) const;
+  Vec3 viewport_ray(float screen_x, float screen_y, Vec3& origin) const;
+  Status apply_gizmo_delta(int axis, float world_delta, float angle_radians, float scale_factor);
+
+  UiContext ui_;
+  UiRenderer ui_renderer_;
+  Renderer scene_renderer_;
+  bool initialized_ = false;
+  rhi::Format color_format_ = rhi::Format::B8G8R8A8_UNORM;
+
+  bool has_project_ = false;
+  std::string project_root_;
+  ProjectInfo project_info_{};
+  bool interrupted_save_found_ = false;
+
+  EditorDocument document_ = EditorDocument::create("Untitled");
+  AssetManifest manifest_;
+  CommandStack stack_;
+  std::set<ObjectId> selection_;
+  ObjectId primary_selection_ = kInvalidObjectId;
+
+  // Save-point tracking: dirty unless undo depth matches the depth at the
+  // last save and the save point is still reachable.
+  std::size_t saved_undo_depth_ = 0;
+  bool save_point_valid_ = true;
+
+  Camera camera_{};
+  bool viewport_open_ = true;
+  bool viewport_focused_ = false;
+  std::uint32_t viewport_width_ = 640;
+  std::uint32_t viewport_height_ = 400;
+  std::uint32_t viewport_requested_width_ = 640;
+  std::uint32_t viewport_requested_height_ = 400;
+  rhi::ImageHandle viewport_image_ = rhi::kInvalidHandle;
+  bool viewport_image_ready_ = false;  // layout: ShaderReadOnly when true
+  std::unique_ptr<Scene> viewport_scene_;
+  std::uint64_t document_revision_ = 0;
+  std::uint64_t scene_revision_ = ~0ull;
+  std::uint32_t viewport_frame_slot_ = 0;
+
+  GizmoMode gizmo_mode_ = GizmoMode::Translate;
+  GizmoSpace gizmo_space_ = GizmoSpace::World;
+  int gizmo_drag_axis_ = -1;
+  float gizmo_drag_start_t_ = 0.0f;
+  float gizmo_drag_start_angle_ = 0.0f;
+  Vec3 gizmo_rotate_reference_{0.0f, 0.0f, 0.0f};
+  bool gizmo_rotate_reference_valid_ = false;
+  Vec3 gizmo_drag_start_position_{};
+  Quat gizmo_drag_start_rotation_{};
+  Vec3 gizmo_drag_start_scale_{1.0f, 1.0f, 1.0f};
+  Transform gizmo_drag_start_transform_{};
+  bool gizmo_preview_active_ = false;
+
+  bool show_history_ = false;
+  bool minimap_visible_ = false;
+  const world::WorldPartition* minimap_partition_ = nullptr;
+  const world::WorldInstance* minimap_instance_ = nullptr;
+  world::WorldObjectId minimap_player_actor_{};
+  world::WorldObjectId minimap_selected_actor_{};
+  MinimapView minimap_view_{};
+  MinimapSnapshot minimap_snapshot_{};
+  MinimapTeleportController minimap_teleport_;
+  PhysicsPanelModel physics_panel_;
+  bool physics_visible_ = false;
+  double physics_clock_seconds_ = 0.0;  // accumulated frame time for throttling
+  // Click-vs-drag discrimination on the minimap canvas (Phase C):
+  // press position in canvas pixels; a release within 4 px is a
+  // click (teleport), beyond that it is a pan drag.
+  bool minimap_press_active_ = false;
+  float minimap_press_x_ = 0.0f;
+  float minimap_press_y_ = 0.0f;
+  ObjectId renaming_id_ = kInvalidObjectId;
+  char rename_buffer_[128] = {};
+  char asset_search_[128] = {};
+  int asset_kind_filter_ = 0;  // 0 = all, else AssetKind + 1
+  AssetId selected_asset_ = kInvalidAssetId;
+  std::vector<AssetFileInfo> asset_scan_cache_;
+  bool asset_scan_dirty_ = true;
+  std::map<AssetId, rhi::ImageHandle> thumbnails_;
+
+  InputState previous_input_{};
+  InputState last_input_{};
+  float last_dpi_ = 1.0f;
+  bool quit_requested_ = false;
+  void* last_draw_data_ = nullptr;  // ImDrawData* from the latest frame()
+  std::map<std::string, std::string> field_buffers_;
+  UiProbe probe_{};
+  std::string last_error_;
+  std::string status_message_ = "Ready";
+  std::string inspector_error_;
+  std::uint64_t frame_count_ = 0;
+  bool frame_built_ = false;
+};
+
+}  // namespace wf::editor

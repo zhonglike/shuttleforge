@@ -1,0 +1,37 @@
+# Build output
+build/
+out/
+*.o
+*.a
+*.so
+*.dll
+*.dylib
+*.exe
+
+# Logs and runtime artifacts
+*.log
+weftforge_smoke.log
+
+# Editor / IDE
+.vscode/
+.idea/
+*.user
+compile_commands.json
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Evidence logs are auditable deliverables
+!docs/evidence/*.log
+!docs/evidence/platform/windows/**/*.log
+build-asan/
+
+# Windows evidence archive uses a literal build/ directory name (verdict §2.6)
+!docs/evidence/platform/windows/build/
+!docs/evidence/platform/windows/build/**
+.tmp_build/
+docs/evidence/td00801d_qemu/*.img
+build*/
+__pycache__/
+*.pyc

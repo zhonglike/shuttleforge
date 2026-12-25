@@ -1,0 +1,135 @@
+{
+  "scope": "PROCEDURAL_NOT_FORMAL_ART",
+  "license": "Apache-2.0 (self-made)",
+  "generator": "tools/procedural_assets.py",
+  "assets": [
+    {
+      "carrier": "racing",
+      "path": "assets/procedural/racing/cue_sfx.wav",
+      "bytes": 33644,
+      "sha256": "20a7712cc92b0881559be8a7d3792ebf8d605817e3ebbd70cb26aa2e274d4812",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "racing",
+      "path": "assets/procedural/racing/ground_texture.ppm",
+      "bytes": 196623,
+      "sha256": "bb7a237f68be06e191b4d908fa9223907b47367b277a7bcf035d2f6782f2d171",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "racing",
+      "path": "assets/procedural/racing/marker_prop.obj",
+      "bytes": 796,
+      "sha256": "bd046d59115860123c68334635cf27958d2e385c062ff23dd6b7763ed610f2f1",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "racing",
+      "path": "assets/procedural/racing/ui_tokens.json",
+      "bytes": 163,
+      "sha256": "97a7f5c9d8ed4c2dabd1bfb9d71e29ff10e0f135168a528b1fcc0faef02e8e93",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "platformer2d",
+      "path": "assets/procedural/platformer2d/cue_sfx.wav",
+      "bytes": 33644,
+      "sha256": "32a3e81dd4753e3752c15aa9830807c90ae22f0a4bbd7af19cafd3df10e0097f",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "platformer2d",
+      "path": "assets/procedural/platformer2d/ground_texture.ppm",
+      "bytes": 196623,
+      "sha256": "c4a238fc8466d1e07c2623b41354de85b6c1acc45e604cb11e00931f85cf6e94",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "platformer2d",
+      "path": "assets/procedural/platformer2d/marker_prop.obj",
+      "bytes": 796,
+      "sha256": "bd046d59115860123c68334635cf27958d2e385c062ff23dd6b7763ed610f2f1",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "platformer2d",
+      "path": "assets/procedural/platformer2d/ui_tokens.json",
+      "bytes": 171,
+      "sha256": "db21ca4ea8506434ad3eda6e44a0ee20d7a0652b607a9049d9bbc4f50251a4cd",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "full3d",
+      "path": "assets/procedural/full3d/cue_sfx.wav",
+      "bytes": 33644,
+      "sha256": "f6f4ce481a3e3a514d3bb13593760b66dde5e6cbf002ec5e5616d78b559d20f4",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "full3d",
+      "path": "assets/procedural/full3d/ground_texture.ppm",
+      "bytes": 196623,
+      "sha256": "0031f32a73dab947d0ba1f0bb3a8d0a304925c4093f9246d22cd9c2340e1c031",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "full3d",
+      "path": "assets/procedural/full3d/marker_prop.obj",
+      "bytes": 796,
+      "sha256": "bd046d59115860123c68334635cf27958d2e385c062ff23dd6b7763ed610f2f1",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "full3d",
+      "path": "assets/procedural/full3d/ui_tokens.json",
+      "bytes": 165,
+      "sha256": "7b86b81c0f4e24a3dd3f6c7a648bfa2cee432b92a4f6be8835f93773a09f93e5",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "arpg",
+      "path": "assets/procedural/arpg/cue_sfx.wav",
+      "bytes": 33644,
+      "sha256": "149f771d8acc03721a5d604518f60af42f86b1407af41081bbd7194f75300b77",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "arpg",
+      "path": "assets/procedural/arpg/ground_texture.ppm",
+      "bytes": 196623,
+      "sha256": "02d3c81568b94eab4e169007d12ac26586b2615b97c56e1b60de7d7e1e4c60c1",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "arpg",
+      "path": "assets/procedural/arpg/marker_prop.obj",
+      "bytes": 796,
+      "sha256": "bd046d59115860123c68334635cf27958d2e385c062ff23dd6b7763ed610f2f1",
+      "source": "procedural self-made",
+      "formal_art": false
+    },
+    {
+      "carrier": "arpg",
+      "path": "assets/procedural/arpg/ui_tokens.json",
+      "bytes": 161,
+      "sha256": "4ebb47de353fe09f217feca8aebecd702c3f1ea3f60340a5b64e7e2834ecd4d7",
+      "source": "procedural self-made",
+      "formal_art": false
+    }
+  ]
+}

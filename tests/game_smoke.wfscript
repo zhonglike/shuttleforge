@@ -1,0 +1,43 @@
+# WEFTFORGE game acceptance smoke: title -> play -> ESC menu ->
+# save/load -> settings -> controls rebind -> quit to title.
+frames 3
+screenshot title
+start
+frames 5
+move 800 0
+frames 3
+esc
+screenshot pause
+down
+confirm
+frames 2
+down
+confirm
+frames 2
+esc
+frames 3
+esc
+down
+down
+down
+confirm
+right
+screenshot settings
+cancel
+down
+down
+down
+down
+confirm
+confirm
+key E
+cancel
+down
+down
+down
+down
+down
+confirm
+frames 2
+screenshot title2
+quit

@@ -1,0 +1,421 @@
+// WF-M7 batch66 WF-M7-BATCH66-O4-TAIL-ASYMMETRY-ICD-PERSISTENCE-DELIVERY-001
+// GPT 2026-12-16 09:25 B65 PARTIAL. P0 ICD persistence
+// (shell-side), P1 O4 hog8 tail-asymmetry (position halves,
+// AB/BA split, estimator decomposition; internal hog only,
+// exact-name invocation), P2 snapshot evidence audit.
+// Thresholds 5ms/1.01 unchanged, history retained.
+// Helpers extracted verbatim from batch50 TU.
+#include "catch_amalgamated.hpp"
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <ctime>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <memory>
+#include <numeric>
+#include <thread>
+#include <vector>
+#if defined(__linux__)
+#include <sys/resource.h>
+#include <sched.h>
+#endif
+#include "weftforge/physics/physics_observatory.h"
+#include "weftforge/physics/physics_world.h"
+#include "weftforge/world/partition.h"
+using namespace wf::physics;
+namespace w = wf::world;
+namespace {
+double loadavg1_50() {
+  std::ifstream in("/proc/loadavg");
+  double v = -1.0;
+  in >> v;
+  return v;
+}
+
+long minor_faults_50() {
+#if defined(__linux__)
+  rusage ru{};
+  if (getrusage(RUSAGE_THREAD, &ru) == 0) return ru.ru_minflt;
+#endif
+  return -1;
+}
+
+double median50(std::vector<double> v) {
+  std::sort(v.begin(), v.end());
+  return v[v.size() / 2];
+}
+double mean50(const std::vector<double>& v) {
+  return std::accumulate(v.begin(), v.end(), 0.0) /
+         static_cast<double>(v.size());
+}
+
+// Exact E2E-11 workload replica: same config, same
+// 60-box pile, same salts (test_m5_integration.cpp).
+struct Sim50 {
+  std::unique_ptr<PhysicsWorld> world;
+  std::uint64_t next_counter = 1;
+  explicit Sim50(ObservatoryLevel level) {
+    PhysicsWorldConfig config;
+    config.step_seconds = 1.0 / 60.0;
+    config.observatory_level = level;
+    config.terrain_body_id_salt =
+        terrain_body_id_salt_for_world(0x010E2Eull);
+    auto created = PhysicsWorld::create(config);
+    REQUIRE(created.ok());
+    world = std::move(created.value());
+  }
+  ShapeHandle shape(const ShapeDesc& desc) {
+    auto handle = world->request_shape(desc);
+    REQUIRE(handle.ok());
+    REQUIRE(world->wait_shape_ready(handle.value(), 31.0).ok());
+    return handle.value();
+  }
+  BodyId add(BodyType type, w::WorldPosition position,
+             ShapeHandle handle, wf::Vec3 half,
+             bool persistent = true) {
+    BodyDesc desc;
+    desc.id = BodyId{101, next_counter++};
+    desc.type = type;
+    desc.position = position;
+    desc.shape = handle;
+    desc.collider_half_extents = half;
+    desc.persistent = persistent;
+    REQUIRE(world->register_body(desc).ok());
+    return desc.id;
+  }
+};
+
+ShapeDesc box50(float hx, float hy, float hz) {
+  ShapeDesc desc;
+  desc.kind = ShapeKind::Box;
+  desc.half_extents = wf::Vec3{hx, hy, hz};
+  return desc;
+}
+
+std::vector<BodyId> build_pile50(Sim50& sim, int boxes) {
+  REQUIRE(sim.world->activate_region(w::ChunkCoord{0, 0}).ok());
+  ShapeDesc plane;
+  plane.kind = ShapeKind::Plane;
+  plane.plane_normal = wf::Vec3{0.0f, 1.0f, 0.0f};
+  plane.plane_offset = 0.0f;
+  BodyDesc ground;
+  ground.id = BodyId{0xFFFF0000ull,
+                     static_cast<std::uint64_t>((0 + 100) * 1000 +
+                                                (0 + 100))};
+  ground.type = BodyType::Static;
+  ground.position = w::WorldPosition{250.0, 0.0, 250.0};
+  ground.shape = sim.shape(plane);
+  ground.collider_half_extents = wf::Vec3{250.0f, 1.0f, 250.0f};
+  ground.persistent = false;
+  REQUIRE(sim.world->register_body(ground).ok());
+  REQUIRE(sim.world->mark_region_static_ready(w::ChunkCoord{0, 0})
+              .ok());
+  const ShapeHandle box = sim.shape(box50(0.5f, 0.5f, 0.5f));
+  const ShapeHandle wall = sim.shape(box50(0.25f, 2.0f, 6.0f));
+  sim.add(BodyType::Static, w::WorldPosition{244.0, 2.0, 250.0},
+          wall, wf::Vec3{0.25f, 2.0f, 6.0f}, false);
+  sim.add(BodyType::Static, w::WorldPosition{256.0, 2.0, 250.0},
+          wall, wf::Vec3{0.25f, 2.0f, 6.0f}, false);
+  std::vector<BodyId> ids;
+  int placed = 0;
+  for (int layer = 0; placed < boxes; ++layer) {
+    for (int ix = 0; ix < 6 && placed < boxes; ++ix) {
+      for (int iz = 0; iz < 4 && placed < boxes; ++iz) {
+        ids.push_back(sim.add(
+            BodyType::Dynamic,
+            w::WorldPosition{247.5 + ix * 1.05, 0.6 + layer * 1.05,
+                             248.5 + iz * 1.05},
+            box, wf::Vec3{0.5f, 0.5f, 0.5f}));
+        ++placed;
+      }
+    }
+  }
+  return ids;
+}
+
+std::uint64_t state_hash50(Sim50& sim, std::vector<BodyId> ids) {
+  std::sort(ids.begin(), ids.end(),
+            [](BodyId a, BodyId b) {
+              return a.high != b.high ? a.high < b.high
+                                      : a.low < b.low;
+            });
+  std::uint64_t hash = 1469598103935665603ull;
+  auto mix = [&](const void* data, std::size_t size) {
+    const auto* bytes = static_cast<const std::uint8_t*>(data);
+    for (std::size_t i = 0; i < size; ++i) {
+      hash ^= bytes[i];
+      hash *= 1099511628211ull;
+    }
+  };
+  for (BodyId id : ids) {
+    auto s = sim.world->body_state(id);
+    REQUIRE(s.ok());
+    mix(&s.value().position.x, sizeof(double));
+    mix(&s.value().position.y, sizeof(double));
+    mix(&s.value().position.z, sizeof(double));
+    mix(&s.value().linear_velocity.x, sizeof(float));
+    mix(&s.value().linear_velocity.y, sizeof(float));
+    mix(&s.value().linear_velocity.z, sizeof(float));
+    const std::uint8_t sleeping = s.value().sleeping ? 1 : 0;
+    mix(&sleeping, 1);
+  }
+  return hash;
+}
+
+double quantile50(std::vector<double> v, double q) {
+  std::sort(v.begin(), v.end());
+  return v[static_cast<std::size_t>(q * double(v.size() - 1))];
+}
+struct Paired50 {
+  double ratio_p50 = 0;       // gate estimator: P50(B)/P50(A)
+  double ratio_paired = 0;    // median of per-step B/A
+  double ratio_mean = 0, ratio_p25 = 0, ratio_p75 = 0,
+         ratio_p90 = 0;  // B66 estimator decomposition (diagnostic)
+  double p50_a = 0, p50_b = 0;
+  double mean_a = 0, mean_b = 0;
+  std::uint64_t hash_a = 0, hash_b = 0;
+  long minor_delta = 0;
+};
+
+// One paired repetition: two identical worlds, 600
+// lockstep steps. alternate=true alternates AB/BA
+// arm order per step (p3 v2 protocol); alternate=
+// false with a_first=true is the exact fixed-order
+// gate shape. Ratio is always B/A; both estimators
+// are computed from the identical sample arrays.
+Paired50 paired50(ObservatoryLevel level_a,
+                  ObservatoryLevel level_b, bool a_first,
+                  bool alternate = true) {
+  Sim50 a(level_a);
+  Sim50 b(level_b);
+  const auto ids_a = build_pile50(a, 60);
+  const auto ids_b = build_pile50(b, 60);
+  std::vector<double> a_times, b_times;
+  const long minor0 = minor_faults_50();
+  for (int i = 0; i < 600; ++i) {
+    const bool a_first_now =
+        alternate ? ((i % 2 == 0) == a_first) : a_first;
+    if (a_first_now) {
+      auto t0 = std::chrono::steady_clock::now();
+      a.world->step_once();
+      auto t1 = std::chrono::steady_clock::now();
+      b.world->step_once();
+      auto t2 = std::chrono::steady_clock::now();
+      a_times.push_back(
+          std::chrono::duration<double, std::milli>(t1 - t0)
+              .count());
+      b_times.push_back(
+          std::chrono::duration<double, std::milli>(t2 - t1)
+              .count());
+    } else {
+      auto t0 = std::chrono::steady_clock::now();
+      b.world->step_once();
+      auto t1 = std::chrono::steady_clock::now();
+      a.world->step_once();
+      auto t2 = std::chrono::steady_clock::now();
+      b_times.push_back(
+          std::chrono::duration<double, std::milli>(t1 - t0)
+              .count());
+      a_times.push_back(
+          std::chrono::duration<double, std::milli>(t2 - t1)
+              .count());
+    }
+  }
+  Paired50 out;
+  out.p50_a = median50(a_times);
+  out.p50_b = median50(b_times);
+  out.mean_a = mean50(a_times);
+  out.mean_b = mean50(b_times);
+  out.ratio_p50 = out.p50_b / out.p50_a;
+  std::vector<double> paired;
+  for (std::size_t i = 0; i < a_times.size(); ++i)
+    paired.push_back(b_times[i] / a_times[i]);
+  out.ratio_paired = median50(paired);
+  out.ratio_mean = out.mean_b / out.mean_a;
+  out.ratio_p25 = quantile50(b_times, 0.25) / quantile50(a_times, 0.25);
+  out.ratio_p75 = quantile50(b_times, 0.75) / quantile50(a_times, 0.75);
+  out.ratio_p90 = quantile50(b_times, 0.90) / quantile50(a_times, 0.90);
+  out.hash_a = state_hash50(a, ids_a);
+  out.hash_b = state_hash50(b, ids_b);
+  out.minor_delta = minor_faults_50() - minor0;
+  return out;
+}
+struct Hog50 {
+  std::atomic<bool> stop{false};
+  std::atomic<std::uint64_t> sink{0};
+  std::vector<std::thread> threads;
+  void start(int n) {
+    for (int i = 0; i < n; ++i) {
+      threads.emplace_back([this] {
+        std::uint64_t x = 0;
+        while (!stop.load(std::memory_order_relaxed)) {
+          for (int k = 0; k < 100000; ++k)
+            x += static_cast<std::uint64_t>(k);
+        }
+        sink.fetch_add(x, std::memory_order_relaxed);
+      });
+    }
+  }
+  void join() {
+    stop.store(true, std::memory_order_relaxed);
+    for (auto& t : threads) t.join();
+    threads.clear();
+  }
+};
+
+double pct54(std::vector<double> v, double q) {
+  std::sort(v.begin(), v.end());
+  std::size_t i = static_cast<std::size_t>(q * double(v.size()-1));
+  return v[i];
+}
+std::unique_ptr<PhysicsObservatory> make_full_54() {
+  auto p = std::make_unique<PhysicsObservatory>(ObservatoryLevel::Full);
+  for (std::uint64_t step = 0; step < 900; ++step) {
+    PhysicsStepRecord rec; rec.step_index = step;
+    for (std::size_t s = 0; s < kPhysicsStageCount; ++s)
+      rec.stage_ms[s] = 0.1 + 0.01 * static_cast<double>(s);
+    rec.bodies_total = 257; rec.bodies_awake = 128;
+    p->record_step(rec);
+  }
+  for (int i = 0; i < 256; ++i)
+    p->record_anomaly(AnomalyKind::VelocityClamp,
+        static_cast<std::uint64_t>(i), BodyId{1},
+        wf::world::ChunkCoord{0, 0}, 0, 1);
+  return p;
+}
+}  // namespace
+namespace {
+struct Ru66{long minflt=0,nvcsw=0,nivcsw=0;};
+Ru66 ru66(){ Ru66 r;
+#if defined(__linux__)
+  rusage u{}; if(getrusage(RUSAGE_THREAD,&u)==0){
+    r.minflt=u.ru_minflt;r.nvcsw=u.ru_nvcsw;r.nivcsw=u.ru_nivcsw;}
+#endif
+  return r; }
+int cpu66(){
+#if defined(__linux__)
+  return sched_getcpu();
+#else
+  return -1;
+#endif
+}
+}  // namespace
+// P0 O4 hog8 regression: preregistered ABBA, hog0 control
+// 8 reps + hog8 16 reps, per-rep context (load before/after,
+// rusage deltas, cpu start/end, arm p50/mean, hash equality).
+// Bound 1.01 frozen, paired diagnostic only.
+TEST_CASE("b66 o4 hog8 regression context","[framework][b66]"){
+  std::printf("B66 o4 prereg=ABBA-clean internal_hog_only=1 "
+    "exact_name_invocation=1 primary=ratio_p50 bound=1.01 "
+    "paired=diagnostic_only hog0_reps=8 hog8_reps=16 "
+    "gate_switched=0 historical_reds=OPEN loadavg1_start=%.2f\n",
+    loadavg1_50());
+  for(int hog:{0,8}){
+    const int reps=hog==8?16:8;
+    Hog50 h; if(hog>0)h.start(hog);
+    std::vector<double> p50v,pairv; std::size_t cross=0;
+    const bool order[8]={true,false,false,true,
+                         true,false,false,true};
+    struct Row{double ratio,paired,load0,load1; long dmin,dnv,dniv;
+      int migrated; int rep; int ab;};
+    std::vector<Row> rows;
+    for(int rep=0;rep<reps;++rep){
+      double load0=loadavg1_50(); Ru66 r0=ru66(); int c0=cpu66();
+      Paired50 r=paired50(ObservatoryLevel::Off,
+          ObservatoryLevel::Full,order[rep%8],true);
+      Ru66 r1=ru66(); int c1=cpu66(); double load1=loadavg1_50();
+      p50v.push_back(r.ratio_p50); pairv.push_back(r.ratio_paired);
+      if(r.ratio_p50>1.01)++cross;
+      rows.push_back({r.ratio_p50,r.ratio_paired,load0,load1,
+        r1.minflt-r0.minflt,r1.nvcsw-r0.nvcsw,
+        r1.nivcsw-r0.nivcsw,c0!=c1?1:0,rep,
+        order[rep%8]?1:0});
+      std::printf("B66 o4 hog=%d rep=%d order=%s ratio_p50=%.5f "
+        "paired=%.5f cross=%d p50_a=%.5f p50_b=%.5f mean_a=%.5f "
+        "mean_b=%.5f hash_eq=%d load_before=%.2f load_after=%.2f "
+        "ratio_mean=%.5f ratio_p25=%.5f ratio_p75=%.5f "
+        "ratio_p90=%.5f dminflt=%ld dnvcsw=%ld dnivcsw=%ld cpu_start=%d "
+        "cpu_end=%d migrated=%d\n",hog,rep,
+        order[rep%8]?"AB":"BA",r.ratio_p50,r.ratio_paired,
+        r.ratio_p50>1.01?1:0,r.p50_a,r.p50_b,r.mean_a,r.mean_b,
+        r.hash_a==r.hash_b?1:0,load0,load1,
+        r.ratio_mean,r.ratio_p25,r.ratio_p75,r.ratio_p90,
+        r1.minflt-r0.minflt,r1.nvcsw-r0.nvcsw,
+        r1.nivcsw-r0.nivcsw,c0,c1,c0!=c1?1:0);
+    }
+    if(hog>0)h.join();
+    std::printf("B66 o4 hog=%d cross=%zu/%d median_p50=%.5f "
+      "median_paired=%.5f loadavg1_end=%.2f\n",hog,cross,reps,
+      median50(p50v),median50(pairv),loadavg1_50());
+    // cross vs non-cross context means (descriptive only)
+    for(int grp=0;grp<2;++grp){
+      double lr=0,lp=0,li=0,lm=0; int n=0;
+      for(auto&x:rows){ if((x.ratio>1.01?1:0)!=grp)continue;
+        ++n; lr+=x.ratio; lp+=x.paired; li+=double(x.dniv);
+        lm+=x.migrated; }
+      std::printf("B66 o4 hog=%d group=%s n=%d mean_ratio=%.5f "
+        "mean_paired=%.5f mean_dnivcsw=%.1f migr_rate=%.3f\n",
+        hog,grp?"cross":"noncross",n,n?lr/n:0,n?lp/n:0,
+        n?li/n:0,n?lm/n:0);
+    }
+    // B66 tail-asymmetry: cross by position half + AB/BA
+    // split + cross rep list (descriptive, no trimming).
+    int half_cross[2]={0,0},half_n[2]={0,0};
+    int ab_cross[2]={0,0},ab_n[2]={0,0};
+    std::printf("B66 o4 hog=%d cross_reps=[",hog);
+    bool first=true;
+    for(auto&x:rows){
+      int half=x.rep<reps/2?0:1;
+      ++half_n[half]; ++ab_n[x.ab];
+      if(x.ratio>1.01){ ++half_cross[half]; ++ab_cross[x.ab];
+        std::printf("%s%d",first?"":",",x.rep); first=false; }
+    }
+    std::printf("] half1_cross=%d/%d half2_cross=%d/%d "
+      "AB_cross=%d/%d BA_cross=%d/%d\n",
+      half_cross[0],half_n[0],half_cross[1],half_n[1],
+      ab_cross[1],ab_n[1],ab_cross[0],ab_n[0]);
+  }
+}
+// P1 current-implementation snapshot baseline (separate from
+// historical 7.09 audit; new samples never impersonate history).
+TEST_CASE("b66 snapshot current baseline","[framework][b66]"){
+  const char* e=std::getenv("WF_B66_HOG");
+  const int hog=e?std::atoi(e):0;
+  Hog50 h; if(hog>0)h.start(hog);
+  auto obs=make_full_54();
+  const MemoryReport memory{};const ShapeCookObservability cook{};
+  const RegionObservability regions{};
+  std::vector<double> cpu,wall; std::size_t ge5=0,stall=0;
+  double ident_max=0;
+  const auto deadline=std::chrono::steady_clock::now()+
+      std::chrono::seconds(6);
+  while(std::chrono::steady_clock::now()<deadline){
+    auto snap=obs->snapshot(memory,cook,regions,{});
+    REQUIRE(snap.ok());
+    const auto& v=snap.value();
+    cpu.push_back(v.snapshot_copy_cpu_ms);
+    wall.push_back(v.snapshot_copy_ms);
+    if(v.snapshot_copy_cpu_ms>=5.0)++ge5;
+    if(v.snapshot_copy_ms>=5.0&&v.snapshot_copy_cpu_ms>=5.0)++stall;
+    double ident=v.snapshot_copy_cpu_ms-(v.copy_reserve_cpu_ms+
+      v.copy_lock_cpu_ms+v.copy_ring_cpu_ms+v.copy_region_cpu_ms+
+      v.copy_events_cpu_ms+v.copy_stamp_gap_cpu_ms+
+      v.copy_tail_cpu_ms);
+    ident_max=std::max(ident_max,std::abs(ident));
+  }
+  if(hog>0)h.join();
+  std::printf("B66 baseline hog=%d n=%zu copy_cpu mean=%.5f "
+    "p50=%.5f p99=%.5f p999=%.5f max=%.5f ge5=%zu "
+    "copy_wall_max=%.5f stall=%zu identity_max_abs=%.8f "
+    "loadavg1=%.2f bound=5.0 hist_7.09082=OPEN\n",
+    hog,cpu.size(),mean50(cpu),pct54(cpu,0.5),pct54(cpu,0.99),
+    pct54(cpu,0.999),*std::max_element(cpu.begin(),cpu.end()),
+    ge5,*std::max_element(wall.begin(),wall.end()),stall,
+    ident_max,loadavg1_50());
+  REQUIRE(cpu.size()>100);
+  REQUIRE(ident_max<0.001);
+}

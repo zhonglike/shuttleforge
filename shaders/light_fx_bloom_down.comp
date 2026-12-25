@@ -1,0 +1,47 @@
+#version 450
+
+// LIGHT FX bloom downsample (WF-M6-018). 2x2 box filter;
+// the first pass (from the HDR buffer) applies the
+// soft-knee threshold extract identical to the CPU
+// reference in light_fx.cpp (bloom_threshold_extract).
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform sampler2D src_tex;
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D dst_img;
+
+layout(push_constant) uniform Push {
+  vec4 params;  // x: threshold, y: soft_knee, z: apply_threshold, w: unused
+} push;
+
+vec3 threshold_extract(vec3 color) {
+  float lum = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  float knee = max(push.params.y * push.params.x, 1e-6);
+  float scale;
+  if (lum <= push.params.x - knee) {
+    scale = 0.0;
+  } else if (lum >= push.params.x + knee) {
+    scale = 1.0;
+  } else {
+    float t = (lum - (push.params.x - knee)) / (2.0 * knee);
+    scale = t * t * (3.0 - 2.0 * t);
+  }
+  return color * scale;
+}
+
+void main() {
+  ivec2 dst_pos = ivec2(gl_GlobalInvocationID.xy);
+  ivec2 dst_size = imageSize(dst_img);
+  if (dst_pos.x >= dst_size.x || dst_pos.y >= dst_size.y) return;
+  ivec2 src_size = textureSize(src_tex, 0);
+  vec3 sum = vec3(0.0);
+  for (int dy = 0; dy < 2; ++dy) {
+    for (int dx = 0; dx < 2; ++dx) {
+      ivec2 sp = min(dst_pos * 2 + ivec2(dx, dy), src_size - 1);
+      vec3 c = texelFetch(src_tex, sp, 0).rgb;
+      if (push.params.z > 0.5) c = threshold_extract(c);
+      sum += c;
+    }
+  }
+  imageStore(dst_img, dst_pos, vec4(sum * 0.25, 1.0));
+}

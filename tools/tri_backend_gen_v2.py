@@ -1,0 +1,724 @@
+#!/usr/bin/env python3
+"""Tri-backend sea-view promo shader v2 (2026-12-25 owner corrections).
+
+v1 (6a191fa) rejected on foreground: flat orange sand plane, no rocks,
+lavender-pink sky, low blobby clouds. v2 keeps the accepted ocean /
+volumetric-cloud method and parameters family, and changes:
+  * Sand: per-grain jittered lattice -- every grain has its own dome
+    normal, tilt, palette (quartz/shell/amber/dark mineral), crevice
+    AO and microfacet glint, footprint-faded against moire; wet band
+    darkens + mirrors, dry band scatters, ripple normal, bubble foam.
+  * Rocks: 5 solid SDF raymarched boulders (noise-displaced ellipsoid,
+    strata, ridged cracks, mineral speckle, wet waterline, algae band,
+    soft sun shadow, ground contact AO + long cast shadow, foam ring).
+  * Composition (photo-real target): cloud slab raised (preset 300-620 m),
+    coverage restrained 0.48, sun below the clouds near the horizon
+    (elev 2.6 deg) almost straight into the lens (az -4 deg) so the
+    glitter path runs at the camera into the wet-sand streak; cloud
+    bases warm-lit, tops cool; natural sunset gradient, no lavender;
+    restrained lens flare ghosts; saturation 1.08.
+
+One restricted-GLSL source for the new code is mechanically translated
+to WGSL and MSL so the four dialects cannot drift in algorithm; the
+unchanged v1 body (clouds/ocean/sky base) is patched by exact-string
+replacement with assertions. Outputs go to the v2 evidence subdir with
+the same shader filenames so tools/tri_backend_render.cpp works as-is.
+Promo render, NOT a gameplay screenshot. Metal page needs re-copying
+to the owner Mac by the parent agent.
+"""
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tri_backend_gen as v1  # noqa: E402
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else \
+    "docs/reports/tri-backend-20261225/v2"
+
+# ---- v2 parameters (composition) -------------------------------------
+v1.P.update(
+    # Promo preset m8_sunset_promo_20261225 is the single
+    # source (tools/m8_preset_sync.py enforces, preset wins).
+    sun_elev_deg=2.6, sun_az_deg=-4.0,
+    coverage=0.48, slab_lo=300.0, slab_hi=620.0,
+    march_steps=64, light_steps=8,
+    field_offset=(-700.0, 0.0, 950.0),
+)
+import math  # noqa: E402
+_el = math.radians(v1.P["sun_elev_deg"])
+_az = math.radians(v1.P["sun_az_deg"])
+v1.P["sun"] = (math.sin(_az) * math.cos(_el), math.sin(_el),
+               -math.cos(_az) * math.cos(_el))
+
+# horizontal world footprint of one pixel at distance 1 (for grain LOD)
+FPX = 2.0 * v1.P["aspect"] * v1.P["fov_tan"] / v1.P["width"]
+
+# ---- new shader code, restricted GLSL subset -------------------------
+# Rules for the mechanical translator: no ternary, no arrays, no
+# const locals, declarations are `type name = expr;`, casts int()/float().
+NEW_GLSL = r"""
+float hash21(vec2 cell, float seed) {
+  return hashf(ivec3(int(cell.x), int(cell.y), int(seed)));
+}
+vec3 rock_center(int i) {
+  if (i == 0) return vec3(-10.5, -0.3, -22.0);
+  if (i == 1) return vec3(11.5, -0.35, -26.0);
+  if (i == 2) return vec3(-20.0, -0.55, -38.0);
+  if (i == 3) return vec3(21.0, -0.6, -44.0);
+  return vec3(-4.6, -0.18, -14.0);
+}
+vec3 rock_radii(int i) {
+  if (i == 0) return vec3(2.4, 1.6, 1.8);
+  if (i == 1) return vec3(2.8, 1.75, 2.1);
+  if (i == 2) return vec3(3.4, 1.48, 2.4);
+  if (i == 3) return vec3(4.0, 1.68, 2.8);
+  return vec3(0.8, 0.42, 0.7);
+}
+float rock_sdf_one(vec3 p, int i) {
+  vec3 c = rock_center(i);
+  vec3 r = rock_radii(i);
+  vec3 q = (p - c) / r;
+  float d = (length(q) - 1.0) * min(r.x, min(r.y, r.z));
+  float disp = (fbm(p * 0.55 + c * 0.31, 3) - 0.5) * 1.05;
+  disp = disp + (fbm(p * 1.8 + c * 0.17, 2) - 0.5) * 0.30;
+  disp = disp + 0.025 * sin(p.y * 7.0 + fbm(p * 0.8, 2) * 6.0);
+  return d + disp * smoothstep(-0.6, 0.35, p.y);
+}
+float rock_sdf(vec3 p) {
+  float d = 1e5;
+  for (int i = 0; i < 5; i++) {
+    vec3 c = rock_center(i);
+    vec3 r = rock_radii(i);
+    float bound = length(p - c) - max(r.x, max(r.y, r.z)) - 0.6;
+    float di = bound;
+    if (bound < 0.8) di = rock_sdf_one(p, i);
+    d = min(d, di);
+  }
+  return d;
+}
+vec3 rock_normal(vec3 p, float eps) {
+  vec2 e = vec2(1.0, -1.0) * eps;
+  float d1 = rock_sdf(p + vec3(e.x, e.y, e.y));
+  float d2 = rock_sdf(p + vec3(e.y, e.y, e.x));
+  float d3 = rock_sdf(p + vec3(e.y, e.x, e.y));
+  float d4 = rock_sdf(p + vec3(e.x, e.x, e.x));
+  vec3 g = vec3(e.x, e.y, e.y) * d1 + vec3(e.y, e.y, e.x) * d2;
+  g = g + vec3(e.y, e.x, e.y) * d3 + vec3(e.x, e.x, e.x) * d4;
+  return normalize(g);
+}
+float rock_soft_shadow(vec3 p) {
+  float res = 1.0;
+  float t = 0.08;
+  for (int k = 0; k < 10; k++) {
+    float h = rock_sdf(p + SUN_DIR * t);
+    res = min(res, 9.0 * h / t);
+    t = t + clamp(h, 0.05, 0.6);
+    if (res < 0.02) break;
+    if (t > 7.0) break;
+  }
+  return clamp(res, 0.0, 1.0);
+}
+float rock_xz_dist(vec2 p) {
+  float d = 1e5;
+  for (int i = 0; i < 5; i++) {
+    vec3 c = rock_center(i);
+    vec3 r = rock_radii(i);
+    vec2 q = (p - c.xz) / r.xz;
+    float di = (length(q) - 1.0) * min(r.x, r.z);
+    d = min(d, di);
+  }
+  return d;
+}
+float rock_ground_shadow(vec2 p) {
+  float shade = 1.0;
+  vec2 sdir = vec2(0.09, 0.996);
+  for (int i = 0; i < 5; i++) {
+    vec3 c = rock_center(i);
+    vec3 r = rock_radii(i);
+    float len = min(9.0, (c.y + r.y) * 5.0);
+    vec2 a = c.xz;
+    vec2 b = c.xz + sdir * len;
+    vec2 pa = p - a;
+    vec2 ba = b - a;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    float dist = length(pa - ba * h);
+    float rad = r.x * (0.85 - 0.45 * h);
+    float s = smoothstep(rad, rad * 0.35, dist) * (1.0 - h * 0.55);
+    shade = min(shade, 1.0 - 0.12 * s);
+  }
+  return shade;
+}
+vec3 shade_rock(vec3 p, vec3 dir, float t) {
+  float eps = clamp(t * 0.0012, 0.012, 0.05);
+  vec3 n = rock_normal(p, eps);
+  vec3 bump = vec3(fbm(p * 3.5, 2), fbm(p * 3.5 + vec3(9.0), 2),
+                   fbm(p * 3.5 + vec3(18.0), 2)) - 0.5;
+  n = normalize(n + bump * 0.5);
+  vec3 v = -dir;
+  float strata = 0.93 + 0.14 * sin(p.y * 3.1 + fbm(p * 0.7, 2) * 5.0);
+  float tone = fbm(p * 0.85 + vec3(3.0), 3);
+  vec3 albedo = mix(vec3(0.14, 0.125, 0.11), vec3(0.36, 0.30, 0.24), tone);
+  albedo = albedo * strata;
+  float crack = smoothstep(0.014, 0.0, abs(fbm(p * 1.35 + vec3(9.0), 3) - 0.5));
+  albedo = albedo * (1.0 - 0.38 * crack);
+  float speck = hash21(floor(p.xz * 26.0) + floor(p.y * 26.0), 41.0);
+  albedo = albedo * (0.9 + 0.25 * speck);
+  float wet = smoothstep(0.55, 0.05, p.y);
+  float algae = smoothstep(-0.15, 0.12, p.y) * smoothstep(0.45, 0.18, p.y);
+  albedo = mix(albedo, vec3(0.05, 0.10, 0.05), algae * 0.55);
+  albedo = albedo * (1.0 - 0.45 * wet);
+  float shadow = cloud_shadow(p) * rock_soft_shadow(p + n * 0.04);
+  float wrap = clamp((dot(n, SUN_DIR) + 0.35) / 1.35, 0.0, 1.0);
+  vec3 col = albedo * (SUN_COL * 2.1 * wrap * shadow +
+                       vec3(0.20, 0.27, 0.42) * (0.55 + 0.45 * max(n.y, 0.0)));
+  float rough = mix(0.88, 0.16, wet);
+  col = col + SUN_COL * 1.6 * ggx(n, v, SUN_DIR, rough) *
+        max(dot(n, SUN_DIR), 0.0) * shadow;
+  float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+  col = col + vec3(1.0, 0.55, 0.30) * fres * 0.35 * shadow;
+  float ao = 0.55 + 0.45 * clamp(p.y * 0.8 + 0.5, 0.0, 1.0);
+  return col * ao;
+}
+vec3 sand_shade(vec3 p, float d, float t, vec3 v, float shadow) {
+  float wet = 1.0 - smoothstep(2.0, 10.0, d);
+  float fp = t * __FPX__;
+  float scale = 0.052 * (0.72 + 0.75 * fbm(vec3(p.x * 0.07, 4.0, p.z * 0.07), 2));
+  vec2 gp = p.xz / scale;
+  vec2 cell = floor(gp);
+  float f1 = 1e5;
+  float f2 = 1e5;
+  vec2 feat = vec2(0.0);
+  vec2 idcell = vec2(0.0);
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 cc = cell + vec2(float(i), float(j));
+      vec2 jit = vec2(hash21(cc, 7.0), hash21(cc, 13.0));
+      vec2 pt = cc + 0.15 + 0.7 * jit;
+      float dist = length(gp - pt);
+      if (dist < f1) { f2 = f1; f1 = dist; feat = pt; idcell = cc; }
+      else if (dist < f2) { f2 = dist; }
+    }
+  }
+  float fade = clamp(0.05 / (fp * 2.4), 0.15, 1.0);
+  float r1 = hash21(idcell, 21.0);
+  float r2 = hash21(idcell, 27.0);
+  vec3 albedo = vec3(0.62, 0.50, 0.36);
+  if (r1 < 0.55) albedo = mix(vec3(0.57, 0.45, 0.31), vec3(0.69, 0.57, 0.41), r2);
+  else if (r1 < 0.75) albedo = mix(vec3(0.74, 0.62, 0.54), vec3(0.80, 0.71, 0.62), r2);
+  else if (r1 < 0.94) albedo = mix(vec3(0.55, 0.38, 0.22), vec3(0.68, 0.48, 0.28), r2);
+  else albedo = mix(vec3(0.16, 0.14, 0.13), vec3(0.28, 0.24, 0.20), r2);
+  float fine = hash21(floor(p.xz / 0.016), 33.0);
+  albedo = albedo * (0.88 + 0.24 * fine * fade + 0.10 * (1.0 - fade));
+  float edge = smoothstep(0.04, 0.34, f2 - f1);
+  float dome = exp(-f1 * f1 * 2.2);
+  albedo = albedo * mix(1.0, (0.58 + 0.42 * edge) * (0.82 + 0.30 * dome), fade);
+  vec2 off = gp - feat;
+  vec2 tilt = vec2(hash21(idcell, 37.0) - 0.5, hash21(idcell, 39.0) - 0.5) * 0.8;
+  vec3 gn = normalize(vec3(off.x * 1.15 + tilt.x, 1.05, off.y * 1.15 + tilt.y));
+  float ripple_ph = dot(p.xz, vec2(0.30, 2.4)) + fbm(vec3(p.x * 0.5, 2.0, p.z * 0.5), 2) * 4.0;
+  vec3 rn = vec3(cos(ripple_ph) * 0.05, 0.0, cos(ripple_ph) * 0.16) * (1.0 - wet);
+  vec3 n = normalize(mix(vec3(0.0, 1.0, 0.0), gn, fade * (1.0 - wet * 0.72)) + rn);
+  albedo = albedo * (1.0 - 0.48 * wet);
+  float wrap = clamp((dot(n, SUN_DIR) + 0.30) / 1.30, 0.0, 1.0);
+  vec3 col = albedo * (SUN_COL * 1.9 * wrap * shadow +
+                       vec3(0.20, 0.27, 0.42) * 0.50);
+  vec3 h = normalize(v + SUN_DIR);
+  float glint_id = step(0.90, hash21(idcell, 43.0));
+  float glint = pow(max(dot(gn, h), 0.0), 70.0) * glint_id * fade;
+  glint = glint * exp(-max(t - 11.0, 0.0) * 0.045);
+  col = col + SUN_COL * glint * 3.2 * shadow;
+  float micro = step(0.986, fine) * pow(max(dot(n, h), 0.0), 40.0) * fade;
+  col = col + SUN_COL * micro * 1.4 * shadow * exp(-max(t - 11.0, 0.0) * 0.08);
+  vec3 sn = normalize(mix(n, vec3(0.0, 1.0, 0.0), wet * 0.8));
+  float ndl = max(dot(sn, SUN_DIR), 0.0);
+  col = col + SUN_COL * 2.6 * ggx(sn, v, SUN_DIR, 0.09) * ndl * shadow * wet;
+  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(sn, v), 0.0), 5.0);
+  col = col + vec3(0.95, 0.50, 0.30) * fres * wet * 0.50 * shadow;
+  float lace = fbm(vec3(p.x * 1.6, 5.0, p.z * 1.6), 3);
+  float bubble = hash21(floor(p.xz * 13.0), 51.0);
+  float wash = (1.0 - smoothstep(0.0, 1.7, d)) *
+               smoothstep(0.32, 0.78, lace + 0.30 * bubble + 0.18 * sin(d * 3.2));
+  col = mix(col, vec3(0.93, 0.90, 0.87) * (0.35 + 0.65 * shadow), wash);
+  return col;
+}
+vec3 shade_ground_v2(vec3 ro, vec3 dir) {
+  float t = -ro.y / dir.y;
+  vec3 p = ro + dir * t;
+  float shore = SHORE_Z + 2.5 * sin(p.x * 0.045) + 1.2 * sin(p.x * 0.11 + 1.7);
+  if (p.z < shore) {
+    t = (wave_height(p.xz) - ro.y) / dir.y;
+    p = ro + dir * t;
+    shore = SHORE_Z + 2.5 * sin(p.x * 0.045) + 1.2 * sin(p.x * 0.11 + 1.7);
+  }
+  float d = p.z - shore;
+  float shadow = cloud_shadow(p) * rock_ground_shadow(p.xz);
+  vec3 v = -dir;
+  vec3 col = vec3(0.0);
+  if (d < 0.0) {
+    vec3 n = water_normal(p.xz, t);
+    float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+    vec3 refl = reflect(dir, n);
+    refl.y = abs(refl.y);
+    vec3 sky_refl = sky_color(refl);
+    float cloud_tint = fbm(vec3(p.x * 0.004 - 3.6, 1.0, p.z * 0.004 + 2.0), 2);
+    sky_refl = mix(sky_refl, vec3(0.80, 0.48, 0.36),
+                   clamp((cloud_tint - 0.42) * 1.6, 0.0, 0.50) * fres);
+    vec3 deep = vec3(0.006, 0.045, 0.075);
+    float crest = clamp(wave_height(p.xz) * 1.6 + 0.25, 0.0, 1.0);
+    vec3 sss = vec3(0.01, 0.11, 0.10) * crest *
+               pow(max(dot(dir, SUN_DIR), 0.0), 3.0) * shadow;
+    col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0)) + sss;
+    float rough = mix(0.028, 0.20, clamp(t / 900.0, 0.0, 1.0));
+    col = col + SUN_COL * 10.0 * ggx(n, v, SUN_DIR, rough) *
+          max(dot(n, SUN_DIR), 0.0) * shadow;
+    float lace = fbm(vec3(p.x * 1.7, 5.0, p.z * 1.7), 3);
+    float bubble = hash21(floor(p.xz * 11.0), 53.0);
+    float band = sin(d * 2.4 + lace * 5.0);
+    float shore_foam = smoothstep(-4.5, -0.4, d) *
+                       smoothstep(0.58, 1.08, band * 0.5 + lace * 0.55 + bubble * 0.38);
+    float crest_foam = smoothstep(0.72, 0.95, crest) *
+                       smoothstep(0.55, 0.85, lace + bubble * 0.25);
+    float rd = rock_xz_dist(p.xz);
+    float ring = smoothstep(1.5, 0.15, rd) * smoothstep(-0.4, 0.25, rd);
+    float ring_foam = ring * smoothstep(0.30, 0.75, lace + bubble * 0.35);
+    vec3 shallow = vec3(0.10, 0.23, 0.22) + SUN_COL * 0.10 * shadow;
+    col = mix(col, shallow, smoothstep(-8.0, -0.5, d) * 0.75);
+    float foam = clamp(shore_foam + crest_foam * 0.7 + ring_foam, 0.0, 1.0) * 0.82;
+    col = mix(col, vec3(0.93, 0.90, 0.87) * (0.35 + 0.65 * shadow), foam);
+  } else {
+    col = sand_shade(p, d, t, v, shadow);
+    float rd = rock_xz_dist(p.xz);
+    float ring = smoothstep(1.2, 0.1, rd) * smoothstep(-0.3, 0.2, rd);
+    float lace = fbm(vec3(p.x * 1.4, 5.0, p.z * 1.4), 3);
+    col = mix(col, vec3(0.93, 0.90, 0.87) * (0.35 + 0.65 * shadow),
+              ring * smoothstep(0.55, 0.9, lace) * 0.35);
+  }
+  float rd2 = rock_xz_dist(p.xz);
+  float contact_ao = mix(0.76, 1.0, smoothstep(-0.2, 0.75, rd2));
+  col = col * contact_ao;
+  float fog = 1.0 - exp(-t * 0.0014);
+  vec3 fog_col = mix(vec3(0.96, 0.52, 0.30), vec3(0.42, 0.38, 0.44),
+                     clamp(dir.y * 4.0 + 0.5, 0.0, 1.0));
+  return mix(col, fog_col, clamp(fog, 0.0, 1.0));
+}
+vec3 shade_scene(vec3 ro, vec3 dir) {
+  float t_ground = -ro.y / dir.y;
+  float t = 0.5;
+  float t_max = min(t_ground + 0.25, 90.0);
+  float hit_t = -1.0;
+  for (int k = 0; k < 72; k++) {
+    vec3 p = ro + dir * t;
+    float dist = rock_sdf(p);
+    if (dist < 0.012 && p.y > -0.08) { hit_t = t; break; }
+    t = t + max(dist * 0.42, 0.025);
+    if (t > t_max) break;
+  }
+  if (hit_t > 0.0) {
+    vec3 p = ro + dir * hit_t;
+    vec3 col = shade_rock(p, dir, hit_t);
+    float fog = 1.0 - exp(-hit_t * 0.0014);
+    vec3 fog_col = mix(vec3(0.96, 0.52, 0.30), vec3(0.42, 0.38, 0.44),
+                       clamp(dir.y * 4.0 + 0.5, 0.0, 1.0));
+    return mix(col, fog_col, clamp(fog, 0.0, 1.0));
+  }
+  return shade_ground_v2(ro, dir);
+}
+""".replace("__FPX__", f"{FPX:.8f}")
+
+# ---- mechanical translation ------------------------------------------
+def brace_wgsl(s):
+    """WGSL requires braces on every if/else/for/while body (GLSL does
+    not). Wrap single-statement braceless bodies: `if (c) stmt;` ->
+    `if (c) { stmt; }`, likewise else-if / else / for / while."""
+    out = []
+    for line in s.split("\n"):
+        stripped = line.strip()
+        indent = line[:len(line) - len(line.lstrip())]
+        m = re.match(r"(else\s+if|if|for|while)\s*\(", stripped)
+        if m and stripped.endswith(";"):
+            # find matching close paren of the header
+            i = stripped.index("(", m.start())
+            depth = 0
+            for j in range(i, len(stripped)):
+                if stripped[j] == "(":
+                    depth += 1
+                elif stripped[j] == ")":
+                    depth -= 1
+                    if depth == 0:
+                        break
+            head, rest = stripped[:j + 1], stripped[j + 1:].strip()
+            if rest and not rest.startswith("{"):
+                line = f"{indent}{head} {{ {rest} }}"
+        elif re.match(r"else\s+\S", stripped) and stripped.endswith(";") \
+                and not stripped.startswith("else {"):
+            rest = stripped[4:].strip()
+            line = f"{indent}else {{ {rest} }}"
+        out.append(line)
+    return "\n".join(out)
+
+
+def assert_wgsl_braced(s, label):
+    bad = [l.strip() for l in s.split("\n")
+           if re.search(r"\b(if|else|for|while)\b", l.split("//")[0])
+           and "{" not in l.split("//")[0]]
+    assert not bad, f"braceless control flow in {label}: {bad[:5]}"
+
+def to_wgsl(src):
+    s = src
+    # function signatures
+    def sig(m):
+        ret, name, args = m.group(1), m.group(2), m.group(3).strip()
+        tmap = {"float": "f32", "int": "i32", "vec2": "vec2<f32>",
+                "vec3": "vec3<f32>", "vec4": "vec4<f32>"}
+        params = []
+        if args:
+            for a in args.split(","):
+                ty, nm = a.strip().split()
+                params.append(f"{nm}: {tmap[ty]}")
+        return f"fn {name}({', '.join(params)}) -> {tmap[ret]} {{"
+    s = re.sub(r"^(float|int|vec2|vec3|vec4) (\w+)\(([^)]*)\) \{",
+               sig, s, flags=re.M)
+    # declarations `type name =` / `type name;`
+    s = re.sub(r"\b(float|int|vec2|vec3|vec4) (\w+) =",
+               lambda m: "var %s: %s =" % (m.group(2),
+               {"float": "f32", "int": "i32", "vec2": "vec2<f32>",
+                "vec3": "vec3<f32>", "vec4": "vec4<f32>"}[m.group(1)]), s)
+    s = re.sub(r"\bfor \(int (\w+) =", r"for (var \1: i32 =", s)
+    # constructors / casts
+    s = re.sub(r"\bvec2\(", "vec2<f32>(", s)
+    s = re.sub(r"\bvec3\(", "vec3<f32>(", s)
+    s = re.sub(r"\bvec4\(", "vec4<f32>(", s)
+    s = re.sub(r"\bivec3\(", "vec3<i32>(", s)
+    s = re.sub(r"\bint\(", "i32(", s)
+    s = re.sub(r"\bfloat\(", "f32(", s)
+    return brace_wgsl(s)
+
+
+def to_msl(src):
+    s = src
+    s = re.sub(r"^(float|int|vec2|vec3|vec4) (\w+)\(",
+               lambda m: "static %s %s(" % (
+                   {"vec2": "float2", "vec3": "float3",
+                    "vec4": "float4"}.get(m.group(1), m.group(1)),
+                   m.group(2)), s, flags=re.M)
+    s = re.sub(r"\bvec2\b", "float2", s)
+    s = re.sub(r"\bvec3\b", "float3", s)
+    s = re.sub(r"\bvec4\b", "float4", s)
+    s = re.sub(r"\bivec3\b", "int3", s)
+    return s
+
+
+# ---- exact-string patches to v1 bodies (composition / color) ---------
+# (old, new) numeric-string patches valid in all dialects.
+PATCHES = [
+    # sky: natural sunset gradient, no lavender
+    ("vec3(1.10, 0.38, 0.14), vec3(0.04, 0.10, 0.34)",
+     "vec3(1.15, 0.42, 0.16), vec3(0.05, 0.13, 0.36)"),
+    ("float3(1.10, 0.38, 0.14), float3(0.04, 0.10, 0.34)",
+     "float3(1.15, 0.42, 0.16), float3(0.05, 0.13, 0.36)"),
+    ("vec3<f32>(1.10, 0.38, 0.14), vec3<f32>(0.04, 0.10, 0.34)",
+     "vec3<f32>(1.15, 0.42, 0.16), vec3<f32>(0.05, 0.13, 0.36)"),
+    ("vec3(0.45, 0.22, 0.34), pow(1.0 - h, 6.0) * 0.30",
+     "vec3(0.55, 0.30, 0.30), pow(1.0 - h, 6.0) * 0.22"),
+    ("float3(0.45, 0.22, 0.34), pow(1.0 - h, 6.0) * 0.30",
+     "float3(0.55, 0.30, 0.30), pow(1.0 - h, 6.0) * 0.22"),
+    ("vec3<f32>(0.45, 0.22, 0.34), pow(1.0 - h, 6.0) * 0.30",
+     "vec3<f32>(0.55, 0.30, 0.30), pow(1.0 - h, 6.0) * 0.22"),
+    # cloud ambient: warm base -> cool top
+    ("vec3(0.16, 0.14, 0.26), vec3(0.50, 0.36, 0.44)",
+     "vec3(0.30, 0.19, 0.20), vec3(0.34, 0.38, 0.50)"),
+    ("float3(0.16, 0.14, 0.26),\n                           float3(0.50, 0.36, 0.44)",
+     "float3(0.30, 0.19, 0.20),\n                           float3(0.34, 0.38, 0.50)"),
+    ("vec3<f32>(0.16, 0.14, 0.26),\n                        vec3<f32>(0.50, 0.36, 0.44)",
+     "vec3<f32>(0.30, 0.19, 0.20),\n                        vec3<f32>(0.34, 0.38, 0.50)"),
+    # saturation 1.22 -> 1.08
+    ("col, 1.22)", "col, 1.08)"),
+    ("h += 0.03 * sin(dot(p, vec2(-1.4, 2.6)) + 2.3);",
+     "h += 0.03 * sin(dot(p, vec2(-1.4, 2.6)) + 2.3); h += 0.045 * sin(dot(p, vec2(0.83, -0.47)) + 0.9); h += 0.02 * sin(dot(p, vec2(-2.9, 1.1)) + 5.2);"),
+    ("h += 0.03 * sin(dot(p, vec2<f32>(-1.4, 2.6)) + 2.3);",
+     "h += 0.03 * sin(dot(p, vec2<f32>(-1.4, 2.6)) + 2.3); h += 0.045 * sin(dot(p, vec2<f32>(0.83, -0.47)) + 0.9); h += 0.02 * sin(dot(p, vec2<f32>(-2.9, 1.1)) + 5.2);"),
+    ("(n0 - nx) * 2.4", "(n0 - nx) * 3.3"),
+    ("(n0 - nz) * 2.4", "(n0 - nz) * 3.3"),
+    ("h += 0.03 * sin(dot(p, float2(-1.4, 2.6)) + 2.3);",
+     "h += 0.03 * sin(dot(p, float2(-1.4, 2.6)) + 2.3); h += 0.045 * sin(dot(p, float2(0.83, -0.47)) + 0.9); h += 0.02 * sin(dot(p, float2(-2.9, 1.1)) + 5.2);"),
+    ("float acc = 0.0; float dt = 26.0;", "float acc = 0.0; float dt = 17.0;"),
+    ("var acc = 0.0; var dt = 26.0;", "var acc = 0.0; var dt = 17.0;"),
+    ("return exp(-acc * 0.012);", "return exp(-acc * 0.017);"),
+]
+
+
+def patch(text, required_any):
+    hits = 0
+    for old, new in PATCHES:
+        if old in text:
+            text = text.replace(old, new)
+            hits += 1
+    assert hits >= required_any, f"only {hits} patches applied"
+    return text
+
+
+FLARE_GLSL = """
+  {
+    vec2 sun_ndc = vec2(-0.1056, 0.2346);
+    vec2 fp = ndc - sun_ndc;
+    float flare = exp(-dot(fp, fp) * 90.0) * 0.10;
+    vec2 ghost = ndc + sun_ndc * 0.9;
+    flare = flare + exp(-dot(ghost, ghost) * 160.0) * 0.035;
+    vec2 ghost2 = ndc + sun_ndc * 0.35;
+    flare = flare + exp(-dot(ghost2, ghost2) * 260.0) * 0.05;
+    col = col + vec3(1.0, 0.62, 0.38) * flare;
+  }
+"""
+
+
+# ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# Reference features (no photo pixels copied): flat dark grey-violet
+# bases, cauliflower billow tops, sharp silver lining toward the sun,
+# wispy eroded shade edges, strong internal self-shadow contrast,
+# orange-gold transmission near the sun / grey-violet far, cool blue
+# grey tops, horizon compression + aerial haze, high cirrus layer,
+# horizontal anisotropic stretch (no ball-cluster array).
+CLOUD_DENSITY_GLSL = r"""
+float worley3(vec3 p) {
+  vec3 cell = floor(p);
+  float f1 = 1e5;
+  for (int k = -1; k <= 1; k++) {
+    for (int j = -1; j <= 1; j++) {
+      for (int i = -1; i <= 1; i++) {
+        vec3 cc = cell + vec3(float(i), float(j), float(k));
+        vec3 jit = vec3(hashf(ivec3(int(cc.x), int(cc.y), int(cc.z)) + ivec3(101, 0, 0)),
+                        hashf(ivec3(int(cc.x), int(cc.y), int(cc.z)) + ivec3(0, 103, 0)),
+                        hashf(ivec3(int(cc.x), int(cc.y), int(cc.z)) + ivec3(0, 0, 107)));
+        float dist = length(p - (cc + jit));
+        f1 = min(f1, dist);
+      }
+    }
+  }
+  return clamp(1.0 - f1, 0.0, 1.0);
+}
+float cloud_base_shape(vec3 p) {
+  vec3 warp = vec3(fbm(p * 0.00045 + vec3(3.0), 2) - 0.5,
+                   fbm(p * 0.00045 + vec3(13.0), 2) - 0.5,
+                   fbm(p * 0.00045 + vec3(23.0), 2) - 0.5);
+  vec3 q = p + FIELD_OFF + warp * vec3(520.0, 80.0, 380.0);
+  vec3 aniso = vec3(q.x * 0.0016, q.y * 0.0038, q.z * 0.0016);
+  float s1 = 0.62 * fbm(aniso, 3) + 0.38 * fbm(aniso * 3.3 + vec3(7.0), 2);
+  float s2 = fbm(aniso * 0.62 + vec3(40.0), 2) * 0.96;
+  return max(s1, s2);
+}
+float cloud_density(vec3 p) {
+  float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
+  if (hf < -0.05 || hf > 1.05) return 0.0;
+  float shape = cloud_base_shape(p);
+  float thr = (1.14 - COVERAGE) + hf * hf * 0.30;
+  float dens = (shape - thr) * 7.0;
+  if (dens < -0.25) return 0.0;
+  vec3 bq = vec3(p.x * 0.0026, p.y * 0.0042, p.z * 0.0026);
+  float billow = worley3(bq + FIELD_OFF * 0.0026);
+  float billow2 = worley3(bq * 2.7 + vec3(5.0));
+  dens = dens + (billow - 0.30) * (0.35 + 1.75 * hf);
+  dens = dens + (billow2 - 0.40) * 0.55 * hf;
+  float ero = fbm(vec3(p.x * 0.016, p.y * 0.024, p.z * 0.016) + vec3(7.0), 2);
+  dens = dens - ero * (0.10 + 0.75 * hf);
+  dens = clamp(dens, 0.0, 1.3);
+  float base_flat = smoothstep(-0.02, 0.035, hf + (shape - 0.55) * 0.14);
+  float top_fade = 1.0 - smoothstep(0.82, 1.05, hf);
+  return dens * base_flat * top_fade * mix(0.5, 1.0, smoothstep(0.0, 0.20, hf)) * 1.45;
+}
+float cloud_density_cheap(vec3 p) {
+  float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
+  if (hf < 0.0 || hf > 1.0) return 0.0;
+  float shape = cloud_base_shape(p);
+  float thr = (1.14 - COVERAGE) + hf * hf * 0.30;
+  float dens = clamp((shape - thr) * 7.0, 0.0, 1.3);
+  float base_flat = smoothstep(-0.02, 0.045, hf);
+  return dens * base_flat * (1.0 - smoothstep(0.82, 1.05, hf)) * 1.45;
+}
+"""
+SKY_MARCH_GLSL = r"""
+vec3 sky_color(vec3 dir) {
+  float h = clamp(dir.y, 0.0, 1.0);
+  vec3 col = mix(vec3(1.30, 0.45, 0.20), vec3(0.36, 0.38, 0.56),
+                 smoothstep(0.0, 0.060, h));
+  col = mix(col, vec3(0.05, 0.14, 0.38), smoothstep(0.07, 0.38, h));
+  float haze_var = fbm(vec3(dir.x * 6.0, dir.y * 22.0, dir.z * 6.0), 2);
+  col = col * (0.92 + 0.16 * haze_var * (1.0 - smoothstep(0.0, 0.25, h)));
+  col = col + vec3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.30;
+  float sd = max(dot(dir, SUN_DIR), 0.0);
+  col = col + SUN_COL * (pow(sd, 6.0) * 0.14 + pow(sd, 24.0) * 0.30 + pow(sd, 110.0) * 1.5 + pow(sd, 420.0) * 2.8);
+  col = col + vec3(1.0, 0.70, 0.42) * 16.0 * smoothstep(0.99988, 0.99997, sd);
+  return col;
+}
+float hg_phase(float mu, float g) {
+  float den = 1.0 + g * g - 2.0 * g * mu;
+  return (1.0 - g * g) / (den * sqrt(max(den, 0.001)));
+}
+vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
+  if (dir.y < 0.006) return vec4(0.0);
+  float t0 = (SLAB_LO - ro.y) / dir.y;
+  float t1 = (SLAB_HI - ro.y) / dir.y;
+  t1 = min(t1, 3800.0);
+  if (t1 <= t0) return vec4(0.0);
+  float dt = (t1 - t0) / float(MARCH_STEPS);
+  float mu = dot(dir, SUN_DIR);
+  float phase = (0.72 * hg_phase(mu, 0.72) + 0.28 * hg_phase(mu, -0.32));
+  phase = phase / (4.0 * 3.14159265) * 3.4;
+  vec3 acc = vec3(0.0);
+  float trans = 1.0;
+  float t = t0 + dt * jitter;
+  for (int k = 0; k < MARCH_STEPS; k++) {
+    vec3 p = ro + dir * t;
+    float dens = cloud_density(p) * mix(1.0, 0.03, smoothstep(0.9992, 0.99995, mu));
+    if (dens > 0.004) {
+      float lt = light_transmittance(p);
+      float hf = clamp((p.y - SLAB_LO) / (SLAB_HI - SLAB_LO), 0.0, 1.0);
+      vec3 ambient = mix(vec3(0.25, 0.21, 0.27), vec3(0.46, 0.54, 0.70), hf);
+      float ao = exp(-dens * 1.05);
+      ambient = ambient * (0.32 + 0.68 * ao);
+      vec3 sun_tint = mix(vec3(1.0, 0.36, 0.11), vec3(1.0, 0.63, 0.40), hf);
+      float powder = 1.0 - exp(-dens * dt * 0.10);
+      vec3 direct = sun_tint * 3.6 * lt * phase * mix(0.35, 1.0, powder);
+      vec3 lit = direct + ambient * (0.25 + 0.75 * lt);
+      float haze = 1.0 - exp(-t * 0.00032);
+      lit = mix(lit, vec3(0.58, 0.42, 0.38), haze * 0.32);
+      float alpha = 1.0 - exp(-dens * dt * 0.007);
+      acc = acc + trans * alpha * lit;
+      trans = trans * (1.0 - alpha);
+      if (trans < 0.02) break;
+    }
+    t = t + dt;
+  }
+  float cum_alpha = 1.0 - trans;
+  vec3 cirrus_acc = vec3(0.0);
+  float cirrus_alpha = 0.0;
+  if (dir.y > 0.025) {
+    float ct0 = (1350.0 - ro.y) / dir.y;
+    float ct1 = (1650.0 - ro.y) / dir.y;
+    ct1 = min(ct1, ct0 + 6000.0);
+    float cdt = (ct1 - ct0) / 8.0;
+    float ctrans = 1.0;
+    float ct = ct0 + cdt * jitter;
+    for (int k = 0; k < 8; k++) {
+      vec3 p = ro + dir * ct;
+      vec3 cq = vec3(p.x * 0.00032, p.y * 0.004, p.z * 0.0021);
+      float wisp = fbm(cq + vec3(31.0), 3);
+      float dens = clamp((wisp - 0.58) * 2.6, 0.0, 1.0);
+      float alpha = 1.0 - exp(-dens * cdt * 0.00065);
+      vec3 lit = mix(vec3(0.42, 0.47, 0.62), vec3(0.98, 0.60, 0.44),
+                     pow(max(mu, 0.0), 3.0));
+      cirrus_acc = cirrus_acc + ctrans * alpha * lit;
+      ctrans = ctrans * (1.0 - alpha);
+      ct = ct + cdt;
+    }
+    cirrus_alpha = 1.0 - ctrans;
+  }
+  vec3 total = cirrus_acc * (1.0 - cum_alpha) + acc;
+  float alpha_total = cum_alpha + cirrus_alpha * (1.0 - cum_alpha);
+  float horizon_fade = smoothstep(0.006, 0.032, dir.y);
+  return vec4(total * horizon_fade, alpha_total * horizon_fade);
+}
+"""
+def span_replace(text, start, end, new):
+    i = text.index(start); j = text.index(end, i)
+    return text[:i] + new.strip() + "\n" + text[j:]
+
+def build():
+    os.makedirs(OUT, exist_ok=True)
+    glsl_body = patch(v1.GLSL_BODY, 3)
+    glsl_body = span_replace(glsl_body, "float cloud_density(vec3 p) {",
+                             "float light_transmittance", CLOUD_DENSITY_GLSL)
+    glsl_body = span_replace(glsl_body, "vec3 sky_color(vec3 dir) {",
+                             "float wave_height", SKY_MARCH_GLSL)
+    # insert new code before aces (after cloud_shadow/ggx helpers exist:
+    # shade_ground v1 sits before aces; new code uses ggx/cloud_shadow/
+    # water_normal/wave_height/sky_color -- all defined before aces)
+    marker = "vec3 aces(vec3 x) {"
+    assert marker in glsl_body
+    glsl_body = glsl_body.replace(marker, NEW_GLSL + "\n" + marker)
+    assert "col = shade_ground(ro, dir);" in glsl_body
+    glsl_body = glsl_body.replace("col = shade_ground(ro, dir);",
+                                  "col = shade_scene(ro, dir);")
+    # restrained lens flare before saturation mix
+    sat = "col = mix(vec3(dot(col,"
+    assert sat in glsl_body
+    glsl_body = glsl_body.replace(sat, FLARE_GLSL + "  " + sat)
+
+    def glsl_frag(flip, decl):
+        return f"const float FLIP = {flip};\n" + v1.fill(glsl_body) + \
+            f"\n{decl}\nvoid main() {{ o_color = vec4(render_scene(gl_FragCoord.xy), 1.0); }}\n"
+
+    wgsl = patch(v1.WGSL_TMPL, 3)
+    wgsl = span_replace(wgsl, "fn cloud_density(p: vec3<f32>) -> f32 {",
+                        "fn light_transmittance", to_wgsl(CLOUD_DENSITY_GLSL))
+    wgsl = span_replace(wgsl, "fn sky_color(dir: vec3<f32>) -> vec3<f32> {",
+                        "fn wave_height", to_wgsl(SKY_MARCH_GLSL))
+    wmarker = "fn aces(x: vec3<f32>) -> vec3<f32> {"
+    assert wmarker in wgsl
+    wgsl = wgsl.replace(wmarker, to_wgsl(NEW_GLSL) + "\n" + wmarker)
+    assert "col = shade_ground(ro, dir);" in wgsl
+    wgsl = wgsl.replace("col = shade_ground(ro, dir);",
+                        "col = shade_scene(ro, dir);")
+    wsat = "col = mix(vec3<f32>(dot(col,"
+    assert wsat in wgsl
+    wgsl = wgsl.replace(wsat, to_wgsl(FLARE_GLSL) + "  " + wsat)
+    wgsl = brace_wgsl(v1.fill(wgsl).strip()) + "\n"
+    assert_wgsl_braced(wgsl, "v2 wgsl")
+
+    msl = patch(v1.MSL_TMPL, 3)
+    msl = span_replace(msl, "static float cloud_density(float3 p) {",
+                       "static float light_transmittance", to_msl(CLOUD_DENSITY_GLSL))
+    msl = span_replace(msl, "static float3 sky_color(float3 dir) {",
+                       "static float wave_height", to_msl(SKY_MARCH_GLSL))
+    mmarker = "static float3 aces(float3 x) {"
+    assert mmarker in msl
+    msl = msl.replace(mmarker, to_msl(NEW_GLSL) + "\n" + mmarker)
+    assert "col = shade_ground(ro, dir);" in msl
+    msl = msl.replace("col = shade_ground(ro, dir);",
+                      "col = shade_scene(ro, dir);")
+    msat = "col = mix(float3(dot(col,"
+    assert msat in msl
+    msl = msl.replace(msat, to_msl(FLARE_GLSL) + "  " + msat)
+    msl = v1.fill(msl).strip() + "\n"
+
+    html = v1.HTML_TMPL.replace("__WGSL__", wgsl)
+    html = html.replace("tri_metal_1080.png", "tri_metal_v2_1080.png")
+    html = html.replace("tri_metal_4k.png", "tri_metal_v2_4k.png")
+    html = html.replace("tri_metal_8k.png", "tri_metal_v2_8k.png")
+    html = html.replace("观海场景 — Metal 后端",
+                        "观海场景 v2（逐粒沙+实心礁石）— Metal 后端")
+    html = html.replace("tri_scene.wgsl", "v2/tri_scene.wgsl")
+
+    files = {
+        "tri_scene_vulkan.vert": v1.GLSL_VERT_VK,
+        "tri_scene_vulkan.frag": "#version 450\n" + glsl_frag(
+            "-1.0", "layout(location = 0) out vec4 o_color;"),
+        "tri_scene_opengl.vert": v1.GLSL_VERT_GL,
+        "tri_scene_opengl.frag": "#version 330 core\n" + glsl_frag(
+            "1.0", "out vec4 o_color;"),
+        "tri_scene.wgsl": wgsl,
+        "tri_scene.metal": msl,
+        "tri_metal_webgpu_v2.html": html,
+    }
+    for name, text in files.items():
+        leftover = text
+        for ok in ("@vertex", "@fragment", "@builtin", "@location"):
+            leftover = leftover.replace(ok, "")
+        assert "@" not in leftover, f"unfilled placeholder in {name}"
+        for a, b in [("{", "}"), ("(", ")")]:
+            assert text.count(a) == text.count(b), f"unbalanced in {name}"
+        with open(os.path.join(OUT, name), "w") as fh:
+            fh.write(text)
+        print(f"wrote {name} {len(text)} bytes")
+    # dialect sanity: no GLSL types left in WGSL new code region
+    assert "vec3(" not in wgsl and "float " not in wgsl.split("fn hash21")[1]
+    assert "sand_shade" in wgsl and "rock_sdf" in msl
+    print("v2 params sun_dir=", tuple(round(x, 6) for x in v1.P["sun"]),
+          "elev", v1.P["sun_elev_deg"], "az", v1.P["sun_az_deg"],
+          "slab", v1.P["slab_lo"], v1.P["slab_hi"],
+          "coverage", v1.P["coverage"],
+          "res", v1.P["width"], "x", v1.P["height"], "fpx", FPX)
+
+
+if __name__ == "__main__":
+    build()
