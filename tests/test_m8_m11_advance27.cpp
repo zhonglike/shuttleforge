@@ -131,7 +131,7 @@ void test_m9_four_category() {
   CHECK(r.passed);
   CHECK(r.category_count == 4);
   CHECK(r.fresh_category_present);
-  CHECK(r.regression.ok() && r.regression.passed);
+  CHECK((r.regression.ok() && r.regression.passed));
   CHECK(r.regression.cases.size() == 4);
   CHECK(r.legacy_failure_window_bps == 3'031'632);
   CHECK(!r.legacy_held);
@@ -169,14 +169,14 @@ void test_m9_four_category() {
   CHECK(any_contains(r.lines, "legacy_retained=true"));
   const VbvFourCategoryRegression again =
       run_vbv_four_category_regression(cases);
-  CHECK(again.ok() && again.hash == r.hash &&
-        again.lines == r.lines);
+  CHECK((again.ok() && again.hash == r.hash &&
+        again.lines == r.lines));
   // The advance22 three-category set alone is not
   // the four-category set: fresh category missing.
   const VbvFourCategoryRegression three =
       run_vbv_four_category_regression(
           vbv_multi_content_regression_cases());
-  CHECK(!three.ok() && three.lines.empty());
+  CHECK((!three.ok() && three.lines.empty()));
   CHECK(contains(three.error,
                  "CATEGORY_MISSING:camera_fresh_rerender"));
 }
@@ -264,7 +264,7 @@ void test_m9_four_category_refusals() {
     cases[0].expected_band = "HIGH_MEASURED";
     const VbvFourCategoryRegression r =
         run_vbv_four_category_regression(cases);
-    CHECK(!r.ok() && r.lines.empty());
+    CHECK((!r.ok() && r.lines.empty()));
     CHECK(contains(r.error, "EXPECTATION_MISMATCH"));
     CHECK(contains(r.error, "case=synthetic_static_default"));
     CHECK(contains(r.error, "field=band"));
@@ -367,7 +367,7 @@ void test_m10_audit_json() {
   CHECK(audit.localized_index_position == 2);
   CHECK(audit.mismatched == 1);
   CHECK(audit.unaffected == 4);
-  CHECK(!audit.json.empty() && audit.json.back() == '\n');
+  CHECK((!audit.json.empty() && audit.json.back() == '\n'));
   std::printf("M10_AUDIT_JSON %s", audit.json.c_str());
   for (const std::string& line : audit.lines)
     std::printf("%s\n", line.c_str());
@@ -429,8 +429,8 @@ void test_m10_audit_json() {
   const AvOffsetSvgBatchTamperAuditJson again =
       render_av_offset_svg_batch_tamper_localization_audit_json(
           seq);
-  CHECK(again.ok() && again.json == audit.json &&
-        again.hash == audit.hash);
+  CHECK((again.ok() && again.json == audit.json &&
+        again.hash == audit.hash));
   CHECK(audit.hash != 0);
 }
 
@@ -576,7 +576,7 @@ void test_aicl_expansion_diff() {
   for (const AiclPanelExpansionChange& c :
        expanded.expansion_changes) {
     CHECK(c.fields == std::vector<std::string>{"expanded"});
-    CHECK(!c.before_expanded && c.after_expanded);
+    CHECK((!c.before_expanded && c.after_expanded));
     CHECK(c.cause == "ENTER_EXPAND");
     CHECK(contains(c.event, "ENTER_EXPAND:"));
   }
@@ -624,7 +624,7 @@ void test_aicl_expansion_diff() {
   CHECK(pruned.expansion_changes.size() == 2);
   for (const AiclPanelExpansionChange& c :
        pruned.expansion_changes) {
-    CHECK(c.before_expanded && !c.after_expanded);
+    CHECK((c.before_expanded && !c.after_expanded));
     CHECK(c.cause == "ENTER_TOGGLE_PRUNED");
     CHECK(contains(c.event, "reason=row_healed"));
   }
@@ -647,9 +647,9 @@ void test_aicl_expansion_diff() {
   if (!collapsed.ok())
     std::printf("collapse error: %s\n",
                 collapsed.error.c_str());
-  CHECK(collapsed.expansion_changes.size() == 1 &&
+  CHECK((collapsed.expansion_changes.size() == 1 &&
         collapsed.expansion_changes[0].cause ==
-            "ENTER_COLLAPSE");
+            "ENTER_COLLAPSE"));
 
   // No transition, no events: empty diff.
   AiclPanelExpansionDiffInput idle_in;
@@ -663,8 +663,8 @@ void test_aicl_expansion_diff() {
   CHECK(idle.expansion_changes.empty());
   const AiclPanelExpansionDiff again =
       diff_aicl_panel_expansion(expand_in);
-  CHECK(again.ok() && again.hash == expanded.hash &&
-        again.lines == expanded.lines);
+  CHECK((again.ok() && again.hash == expanded.hash &&
+        again.lines == expanded.lines));
 }
 
 void test_aicl_expansion_diff_refusals() {
