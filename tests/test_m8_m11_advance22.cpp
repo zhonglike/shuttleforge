@@ -230,7 +230,7 @@ void test_m9_regression_mismatch_and_refusals() {
   subset.pop_back();
   const VbvMultiContentRegression missing =
       run_vbv_multi_content_regression(subset);
-  CHECK(!missing.ok() && missing.lines.empty());
+  CHECK((!missing.ok() && missing.lines.empty()));
   CHECK(contains(missing.error,
                  "M9_REGRESSION_CATEGORY_MISSING:beach_v17"));
   // ...unless the caller explicitly waives the set rule.
@@ -274,7 +274,7 @@ void test_m9_regression_mismatch_and_refusals() {
   invalid[0].probe_peak = 0.5;  // peak below probe mean
   const VbvMultiContentRegression invalid_run =
       run_vbv_multi_content_regression(invalid);
-  CHECK(!invalid_run.ok() && invalid_run.lines.empty());
+  CHECK((!invalid_run.ok() && invalid_run.lines.empty()));
   CHECK(contains(invalid_run.error,
                  "M9_REGRESSION_CASE_REFUSED:"
                  "synthetic_static_default:"));
@@ -419,7 +419,7 @@ void test_m10_svg_batch_export() {
   CHECK(contains(r.index_json, "\"document_count\":3"));
   CHECK(contains(r.index_json,
                  "\"real_gpu\":\"NOT_VERIFIED\""));
-  CHECK(!r.index_json.empty() && r.index_json.back() == '\n');
+  CHECK((!r.index_json.empty() && r.index_json.back() == '\n'));
   CHECK(any_contains(r.lines, "M10_SVG_BATCH_DOCUMENT "
                               "id=drift_plus300"));
   CHECK(any_contains(r.lines, "M10_SVG_BATCH_EXPORT "
@@ -457,7 +457,7 @@ void test_m10_svg_batch_refusals_no_partial() {
   CHECK(!again.ok());
   CHECK(contains(again.error,
                  "M10_SVG_BATCH_TARGET_EXISTS:"));
-  CHECK(again.entries.empty() && again.index_json.empty());
+  CHECK((again.entries.empty() && again.index_json.empty()));
   CHECK(read_file(tmp.dir / "index.json") == first.index_json);
   CHECK(tmp.file_count() == 4);
 
@@ -583,7 +583,7 @@ void test_aicl_cursor_sequence() {
                       AiclPanelStatusClass::Ok,
                       "quest.aicl v2 active");
   const AiclPanelPollDiff diff_fixed = differ.poll(fixed);
-  CHECK(diff_fixed.ok() && diff_fixed.changed.size() == 1);
+  CHECK((diff_fixed.ok() && diff_fixed.changed.size() == 1));
   CHECK(nav.apply(diff_fixed, fixed).ok());
   snap("6-fixed-quest", fixed);
   // NextError now refuses by name; snapshot unchanged.
@@ -659,7 +659,7 @@ void test_aicl_cursor_sequence_refusals() {
   const AiclPanelCursorSequence dup =
       build_aicl_panel_cursor_sequence(
           {{"step", good}, {"step", good}});
-  CHECK(!dup.ok() && dup.steps.empty() && dup.lines.empty());
+  CHECK((!dup.ok() && dup.steps.empty() && dup.lines.empty()));
   CHECK(contains(dup.error,
                  "AICL_PANEL_CURSOR_SEQUENCE_DUPLICATE_"
                  "LABEL:step"));
@@ -676,7 +676,7 @@ void test_aicl_cursor_sequence_refusals() {
   const AiclPanelCursorSequence refused =
       build_aicl_panel_cursor_sequence(
           {{"1-good", good}, {"2-bad", refused_snap}});
-  CHECK(!refused.ok() && refused.steps.empty());
+  CHECK((!refused.ok() && refused.steps.empty()));
   CHECK(contains(refused.error,
                  "AICL_PANEL_CURSOR_SEQUENCE_SNAPSHOT_"
                  "REFUSED:2-bad:AICL_PANEL_CURSOR_EMPTY_"
@@ -738,7 +738,7 @@ void test_m11_determinism_console() {
   const ImportBatchWorkerDeterminism verdict =
       verify_import_batch_worker_determinism(
           {serial, serial, serial}, {1, 2, 4});
-  CHECK(verdict.ok() && verdict.deterministic);
+  CHECK((verdict.ok() && verdict.deterministic));
   const ImportBatchDeterminismConsoleText text =
       render_import_batch_determinism_console_text(verdict);
   CHECK(text.ok());
@@ -779,7 +779,7 @@ void test_m11_determinism_console() {
   const ImportBatchWorkerDeterminism mismatch =
       verify_import_batch_worker_determinism(
           {serial, mutated}, {1, 2});
-  CHECK(mismatch.ok() && !mismatch.deterministic);
+  CHECK((mismatch.ok() && !mismatch.deterministic));
   const ImportBatchDeterminismConsoleText false_text =
       render_import_batch_determinism_console_text(mismatch);
   CHECK(false_text.ok());
@@ -810,7 +810,7 @@ void test_m11_determinism_console_refusals() {
   const ImportBatchDeterminismConsoleText width_refused =
       render_import_batch_determinism_console_text(verdict,
                                                    bad_width);
-  CHECK(!width_refused.ok() && width_refused.text.empty());
+  CHECK((!width_refused.ok() && width_refused.text.empty()));
   CHECK(contains(width_refused.error,
                  "IMPORT_BATCH_DETERMINISM_CONSOLE_WIDTH_"
                  "INVALID:63"));
@@ -826,7 +826,7 @@ void test_m11_determinism_console_refusals() {
   formal.formal_assets_present = 1;
   const ImportBatchDeterminismConsoleText formal_text =
       render_import_batch_determinism_console_text(formal);
-  CHECK(!formal_text.ok() && formal_text.text.empty());
+  CHECK((!formal_text.ok() && formal_text.text.empty()));
   CHECK(contains(formal_text.error,
                  "IMPORT_BATCH_DETERMINISM_CONSOLE_FORMAL_"
                  "ASSETS_PRESENT:1:expected=0"));
@@ -854,7 +854,7 @@ void test_m11_determinism_console_refusals() {
   lying.deterministic = false;
   const ImportBatchDeterminismConsoleText lying_text =
       render_import_batch_determinism_console_text(lying);
-  CHECK(!lying_text.ok() && lying_text.text.empty());
+  CHECK((!lying_text.ok() && lying_text.text.empty()));
   CHECK(contains(lying_text.error,
                  "IMPORT_BATCH_DETERMINISM_CONSOLE_"
                  "INCONSISTENT:deterministic=false:"
