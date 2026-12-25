@@ -37,6 +37,14 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v7, checks the v7 look (eleventh cut:
+lavender rebound fix sky/cirrus/ambient-top/haze warmed,
+cloud interior billow detail new fields cloud_inner_freq/
+_freq_y/_coeff/_band_lo/_band_hi, edge erosion softened
+freq 0.050/0.070 coeff 1.25) in BOTH sources against
+docs/reports/m8-m11-advance11-20261225/
+m8_sunset_preset_v7.json. When checking v3-v6 the inner
+fields default to 0.0 (no such layer).
 With --preset-v6, checks the v6 look (tenth cut:
 high-frequency density-band-gated edge erosion, new
 fields cloud_edge_erosion_freq/_freq_y/_coeff/_center
@@ -171,14 +179,15 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 6 if "--preset-v6" in sys.argv else \
+    look_ver = 7 if "--preset-v7" in sys.argv else \
+        6 if "--preset-v6" in sys.argv else \
         5 if "--preset-v5" in sys.argv else \
         4 if "--preset-v4" in sys.argv else \
         3 if "--preset-v3" in sys.argv else \
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-20261225/"
                                f"m8_sunset_preset_v{look_ver}.json"
@@ -210,6 +219,11 @@ def main():
                        ("cloud_edge_band_rise_hi", 0.0),
                        ("cloud_edge_band_fall_lo", 0.0),
                        ("cloud_edge_band_fall_hi", 0.0),
+                       ("cloud_inner_freq", 0.0),
+                       ("cloud_inner_freq_y", 0.0),
+                       ("cloud_inner_coeff", 0.0),
+                       ("cloud_inner_band_lo", 0.0),
+                       ("cloud_inner_band_hi", 0.0),
                        ("aces_shoulder_coeff", 2.43),
                        ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
@@ -423,6 +437,24 @@ def main():
                      "cloud_edge_erosion_coeff"),
                     r"dens = dens - \(edge_n - ([\d.]+)\) \* "
                     r"([\d.]+) \* edge_band;", text)
+                # v7 interior billow detail (defaults above
+                # make v3-v6 checks name this drift by value)
+                check_all(
+                    source,
+                    ("cloud_inner_band_lo", "cloud_inner_band_hi"),
+                    r"inner_band = smoothstep\(([\d.]+), "
+                    r"([\d.]+), dens\);", text)
+                check_all(
+                    source,
+                    ("cloud_inner_freq", "cloud_inner_freq_y",
+                     "cloud_inner_freq"),
+                    rf"inner_n = fbm\({vec}\(p\.x \* ([\d.]+), "
+                    r"p\.y \* ([\d.]+), p\.z \* ([\d.]+)\)",
+                    text)
+                check_all(
+                    source, ("cloud_inner_coeff",),
+                    r"dens = dens \+ \(inner_n - 0\.50\) \* "
+                    r"([\d.]+) \* inner_band;", text)
                 if source == "tri_gen_v2":
                     # ACES body lives in v1; gen pins it via
                     # PATCHES replacement strings
