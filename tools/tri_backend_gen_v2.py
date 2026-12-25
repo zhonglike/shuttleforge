@@ -464,6 +464,16 @@ PATCHES = [
     ("h += 0.22 * sin(dot(p, float2(0.06, 0.34)));", "h += 0.22 * sin(dot(p, float2(0.06, 0.34)) - U_TIME * 0.9);"),
     ("h += 0.13 * sin(dot(p, float2(-0.21, 0.68)) + 1.7);", "h += 0.13 * sin(dot(p, float2(-0.21, 0.68)) + 1.7 - U_TIME * 1.3);"),
     ("h += 0.06 * sin(dot(p, float2(0.55, 1.35)) + 4.1);", "h += 0.06 * sin(dot(p, float2(0.55, 1.35)) + 4.1 - U_TIME * 1.9);"),
+    # camera motion from U_TIME (thirteenth cut, M9 camera-move
+    # capture): yaw pan +-0.06rad + lateral sway + dolly-in
+    # 2.2m, all zero at U_TIME=0 so the still is unchanged.
+    # WGSL/MSL text pins U_TIME=0.0 (NOT_VERIFIED there).
+    ("  vec3 ro = vec3(0.0, CAM_H, 0.0);\n  vec3 dir = normalize(vec3(ndc.x * @ASPECT@ * @FOV_TAN@,\n                            ndc.y * @FOV_TAN@ - @PITCH@, -1.0));",
+     "  float cam_yaw = 0.06 * sin(U_TIME * 0.45);\n  vec3 ro = vec3(0.8 * sin(U_TIME * 0.30), CAM_H + 0.15 * sin(U_TIME * 0.60), -2.2 * (0.5 - 0.5 * cos(U_TIME * 0.35)));\n  vec3 dir0 = normalize(vec3(ndc.x * @ASPECT@ * @FOV_TAN@,\n                            ndc.y * @FOV_TAN@ - @PITCH@, -1.0));\n  float cyaw = cos(cam_yaw); float syaw = sin(cam_yaw);\n  vec3 dir = vec3(cyaw * dir0.x + syaw * dir0.z, dir0.y, -syaw * dir0.x + cyaw * dir0.z);"),
+    ("  let ro = vec3<f32>(0.0, CAM_H, 0.0);\n  let dir = normalize(vec3<f32>(ndc.x * @ASPECT@ * @FOV_TAN@,\n                                ndc.y * @FOV_TAN@ - @PITCH@, -1.0));",
+     "  let cam_yaw = 0.06 * sin(U_TIME * 0.45);\n  let ro = vec3<f32>(0.8 * sin(U_TIME * 0.30), CAM_H + 0.15 * sin(U_TIME * 0.60), -2.2 * (0.5 - 0.5 * cos(U_TIME * 0.35)));\n  let dir0 = normalize(vec3<f32>(ndc.x * @ASPECT@ * @FOV_TAN@,\n                                ndc.y * @FOV_TAN@ - @PITCH@, -1.0));\n  let cyaw = cos(cam_yaw); let syaw = sin(cam_yaw);\n  let dir = vec3<f32>(cyaw * dir0.x + syaw * dir0.z, dir0.y, -syaw * dir0.x + cyaw * dir0.z);"),
+    ("  float3 ro = float3(0.0, CAM_H, 0.0);\n  float3 dir = normalize(float3(ndc.x * @ASPECT@ * @FOV_TAN@,\n                                ndc.y * @FOV_TAN@ - @PITCH@, -1.0));",
+     "  float cam_yaw = 0.06 * sin(U_TIME * 0.45);\n  float3 ro = float3(0.8 * sin(U_TIME * 0.30), CAM_H + 0.15 * sin(U_TIME * 0.60), -2.2 * (0.5 - 0.5 * cos(U_TIME * 0.35)));\n  float3 dir0 = normalize(float3(ndc.x * @ASPECT@ * @FOV_TAN@,\n                                ndc.y * @FOV_TAN@ - @PITCH@, -1.0));\n  float cyaw = cos(cam_yaw); float syaw = sin(cam_yaw);\n  float3 dir = float3(cyaw * dir0.x + syaw * dir0.z, dir0.y, -syaw * dir0.x + cyaw * dir0.z);"),
 ]
 
 
@@ -492,6 +502,22 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v11 look pass (2026-12-25 thirteenth cut, preset v9): cream-sky
+# governance -- cream share (full-frame lum601>170 and R>B+30)
+# was 41.71% at v10, concentrated in the cloud-lower-edge /
+# horizon band (rows 1-2 of 6 at 73-79% cream, lum~200).
+# Levers, all preset fields: sky_horizon (1.30,0.45,0.20)->
+# (0.94,0.38,0.20) final; first render
+# (1.02,0.40,0.20) reached cream 34.60% (-7.11pp, short of
+# target) so horizon/thr/direct strengthened once in-preset and sky_mid (0.54,0.34,0.28)->(0.44,0.31,0.27)
+# darkened/desaturated (zenith untouched, lavender guard);
+# cloud_shape_thr_offset 1.09->1.03 = effective coverage up
+# (coverage literal stays 0.48, composition unchanged) so dark
+# cloud bases cover more cream sky; cloud_ambient_top
+# (0.34,0.36,0.44)->(0.29,0.31,0.39), cloud_sun_tint_top
+# (0.96,0.62,0.40)->(0.88,0.55,0.36), cloud_direct_strength
+# 2.15->1.88, cirrus_lit (0.98,0.60,0.44)->(0.86,0.53,0.40).
+# Targets: cream -8pp or more, lavender <1%, gradient >= v10.
 # v10 look pass (2026-12-25 twelfth cut, preset v8): cloud
 # gradient recovery vs v9 -- inner billow coeff 0.90->1.55,
 # edge erosion freq 0.050/0.070->0.060/0.084 coeff
@@ -564,7 +590,7 @@ float cloud_density(vec3 p) {
   float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
   if (hf < -0.05 || hf > 1.05) return 0.0;
   float shape = cloud_base_shape(p);
-  float thr = (1.09 - COVERAGE) + hf * hf * 0.26;
+  float thr = (1.03 - COVERAGE) + hf * hf * 0.26;
   float dens = (shape - thr) * 8.0;
   if (dens < -0.35) return 0.0;
   vec3 bq = vec3(p.x * 0.0034, p.y * 0.0054, p.z * 0.0034);
@@ -590,7 +616,7 @@ float cloud_density_cheap(vec3 p) {
   float hf = (p.y - SLAB_LO) / (SLAB_HI - SLAB_LO);
   if (hf < 0.0 || hf > 1.0) return 0.0;
   float shape = cloud_base_shape(p);
-  float thr = (1.09 - COVERAGE) + hf * hf * 0.26;
+  float thr = (1.03 - COVERAGE) + hf * hf * 0.26;
   float dens = clamp((shape - thr) * 8.0, 0.0, 1.3);
   dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
   float base_flat = smoothstep(-0.01, 0.03, hf);
@@ -600,7 +626,7 @@ float cloud_density_cheap(vec3 p) {
 SKY_MARCH_GLSL = r"""
 vec3 sky_color(vec3 dir) {
   float h = clamp(dir.y, 0.0, 1.0);
-  vec3 col = mix(vec3(1.30, 0.45, 0.20), vec3(0.54, 0.34, 0.28),
+  vec3 col = mix(vec3(0.94, 0.38, 0.20), vec3(0.44, 0.31, 0.27),
                  smoothstep(0.0, 0.060, h));
   col = mix(col, vec3(0.16, 0.18, 0.30), smoothstep(0.07, 0.38, h));
   float haze_var = fbm(vec3(dir.x * 6.0, dir.y * 22.0, dir.z * 6.0), 2);
@@ -634,13 +660,13 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
     if (dens > 0.004) {
       float lt = light_transmittance(p);
       float hf = clamp((p.y - SLAB_LO) / (SLAB_HI - SLAB_LO), 0.0, 1.0);
-      vec3 ambient = mix(vec3(0.058, 0.052, 0.062), vec3(0.34, 0.36, 0.44), hf);
+      vec3 ambient = mix(vec3(0.058, 0.052, 0.062), vec3(0.29, 0.31, 0.39), hf);
       float ao = exp(-dens * 2.0);
       ambient = ambient * (0.18 + 0.82 * ao);
       ambient = ambient * mix(0.40, 1.0, smoothstep(0.0, 0.52, hf));
-      vec3 sun_tint = mix(vec3(0.65, 0.27, 0.15), vec3(0.96, 0.62, 0.40), hf);
+      vec3 sun_tint = mix(vec3(0.65, 0.27, 0.15), vec3(0.88, 0.55, 0.36), hf);
       float powder = 1.0 - exp(-dens * dt * 0.10);
-      vec3 direct = sun_tint * 2.15 * lt * phase * mix(0.35, 1.0, powder);
+      vec3 direct = sun_tint * 1.88 * lt * phase * mix(0.35, 1.0, powder);
       vec3 lit = direct + ambient * (0.25 + 0.75 * lt);
       float haze = 1.0 - exp(-t * 0.00032);
       lit = mix(lit, vec3(0.44, 0.37, 0.36), haze * 0.22);
@@ -667,7 +693,7 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       float wisp = fbm(cq + vec3(31.0), 3);
       float dens = clamp((wisp - 0.58) * 2.6, 0.0, 1.0);
       float alpha = 1.0 - exp(-dens * cdt * 0.00065);
-      vec3 lit = mix(vec3(0.42, 0.35, 0.34), vec3(0.98, 0.60, 0.44),
+      vec3 lit = mix(vec3(0.42, 0.35, 0.34), vec3(0.86, 0.53, 0.40),
                      pow(max(mu, 0.0), 3.0));
       cirrus_acc = cirrus_acc + ctrans * alpha * lit;
       ctrans = ctrans * (1.0 - alpha);
