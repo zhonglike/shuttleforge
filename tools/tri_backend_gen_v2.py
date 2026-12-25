@@ -630,6 +630,96 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v35 look pass (2026-12-26 thirty-seventh cut M8 part,
+# preset v33): (1) cloud-plate pale hole -- thin-sheet
+# density band fill/breakup + cheap-density shadow
+# fill. Diagnosis: the pale lens upper-left is thin
+# cloud whose full density is lifted by billow/tower
+# where base shape is below threshold, so cheap
+# density (shape only) says clear, light transmittance
+# ~1 and the sheet renders uniformly bright (cirrus
+# ruled out by a cirrus-off diagnostic render, lens
+# unchanged; positive-only fill t1 brightened it
+# further, lens frac lum>190 9.5->16.5%). NEW
+# hole_band=smoothstep(cloud_hole_band_rise_lo -0.30,
+# rise_hi 0.05,dens)*(1-smoothstep(fall_lo 0.30,
+# fall_hi 0.75,dens)), dens += hole_band*
+# cloud_hole_amp 1.30*(hole_n-cloud_hole_center
+# 0.42)*(cloud_hole_hf_floor 0.35+cloud_hole_hf_amp
+# 0.65*hf), hole_n=fbm(p*cloud_hole_freq 0.045,
+# seed 61) (noise-centred: net fill small, sheet
+# fragmented); cheap density NEW dens_raw=(shape-
+# thr)*8, cheap_hole=smoothstep(cloud_cheap_hole_
+# rise_lo -0.30,rise_hi -0.05,dens_raw)*(1-
+# smoothstep(fall_lo 0.05,fall_hi 0.30,dens_raw)),
+# dens += cheap_hole*cloud_cheap_hole_amp 0.17*
+# (cloud_cheap_hole_hf_floor 0.15+cloud_cheap_hole_
+# hf_amp 0.85*hf) so the filled sheet self-shadows
+# (t2 amp 0.85 wide band: cloud-top dark<90 87.06,
+# central dark 17.67 FAIL; t3 amp 0.30: dark<90
+# 43.53, dark 14.91 -- cheap fill must stay narrow/
+# weak/hf-gated or sea+sand shadow blows up).
+# Upper-left rows0-179 cols0-959 pale (lum>170 and
+# R-B<35) 18.01->16.60%, bright lum>185 15.76->
+# 14.65%, lens bbox rows60-169 cols340-619 frac
+# lum>190 9.5->9.6% p90 189.5->189.8 (shape still
+# visible as a smooth almond, dimmer/textured not
+# gone), cloud-top cream 8.29->7.58%, dark<90
+# 24.48->22.73%, mean lum 125.04->124.30.
+# (2) cumulus-tower readability -- tower contrast /
+# flank erosion: cloud_tower_amp 0.90->1.05,
+# tower_core smoothstep 0.58/0.76->0.60/0.74,
+# cloud_tower_lift_amp 0.65->0.76, NEW gap carve
+# dens -= (1-tower_core)*cloud_tower_gap_amp 0.42*
+# smoothstep(0.08,0.55,hf)*smoothstep(cloud_tower_
+# gap_dens_lo 0.10,dens_hi 0.60,dens), NEW flank
+# erosion tower_flank=4*core*(1-core), dens -=
+# tower_flank*max(flank_n-cloud_tower_flank_center
+# 0.42,0)*cloud_tower_flank_amp 1.20*smoothstep(
+# 0.08,0.55,hf), flank_n=fbm(p*cloud_tower_flank_
+# freq 0.017,seed 71); cloud_vert_grad_hi 0.74->
+# 0.71 compensates core darkening (t1 no comp:
+# dark<90 29.01; t8 tower freq 0.0038 dark<90
+# 27.37 and t9 0.0028 dark<90 29.62, both rejected
+# -- higher tower freq darkens the plate; t13
+# anisotropic flank freq no measured gain,
+# rejected). Gradient 2.850->2.990, rows0-179 grad
+# dx/dy 2.453/2.488 up, but detrended (241px)
+# column-mean lum std rows0-359 3.68->3.50: from
+# below, alpha saturation still hides columns --
+# towers NOT readable as cumulus towers, plate
+# still a dark slab on the right. Honest residual.
+# (3) horizon peach line soften/desaturate --
+# sky_horizon (0.88,0.42,0.27)->(0.79,0.43,0.32),
+# sky_haze_add_strength 0.14->0.09,
+# sky_band_desat_amp 0.085->0.14 (dark amp held).
+# Off-sun row-mean R-B max |dy| rows455-514
+# 25.87->13.17, row480 R-B 55.2->42.5, horizon
+# band cream 28.50->15.10%, sky cream 5.86->4.30;
+# thin faint peach line still runs the sea horizon.
+# Gates (1080 Vulkan llvmpipe vs v34): cream
+# 8.94->7.02 (<=12), lavender 0.00->0.08 (<0.5,
+# gap/flank erosion exposes zenith, disclosed),
+# gradient 2.990 (>=2.4), teal nearshore 0.02
+# central 0.01 (<1), dark<110 central 14.70->
+# 14.79 (<=15, cheap shadow fill cost, margin
+# 0.21 disclosed), flat-bright 0.33 held,
+# bright>=230 5.704->5.657, moat -0.27->-0.52,
+# ring-core -6.36->-6.96. Trials t1-t13 (t12
+# FINAL; failures above + t5 gap0.50/flank1.35
+# lavender 0.18, t7 cheap0.22/tower_amp1.20
+# dark<90 26.16, t10/t11 hole fall widened
+# dark<90 25.31/25.83 rejected). 22 new preset
+# fields, sync --preset-v33 zero drift tri+Metal,
+# older presets name drift by value, no
+# NOT_FOUND/None. glslangValidator vert+frag +
+# spirv-val pass, OpenGL vert+frag glslangValidator
+# pass not rendered. Still NOT photo-real; owner
+# judges v35, 4K not rendered. MSL/WGSL generated
+# text only NOT_VERIFIED, native Shader.metal
+# synced as text not compiled, real GPU
+# NOT_VERIFIED. Metrics advance37
+# m8_v35_metrics.json.
 # v34 look pass (2026-12-26 thirty-sixth cut M8 part,
 # preset v32): (1) nearshore mirror geometric patches
 # -- normal-field spatial frequency / ridge-direction
@@ -2007,12 +2097,19 @@ float cloud_density(vec3 p) {
   dens = dens + (billow - 0.45) * (0.40 + 2.0 * hf);
   dens = dens + (billow2 - 0.45) * 0.70 * hf;
   float tower = fbm(vec3(p.x * 0.0019, 43.0, p.z * 0.0019), 2);
-  dens = dens + (tower - 0.50) * 0.90 * smoothstep(0.08, 0.55, hf);
-  float tower_core = smoothstep(0.58, 0.76, tower);
-  dens = dens + tower_core * 0.65 * smoothstep(0.08, 0.55, hf);
-  dens = dens * mix(0.88, 0.74, hf);
+  dens = dens + (tower - 0.50) * 1.05 * smoothstep(0.08, 0.55, hf);
+  float tower_core = smoothstep(0.60, 0.74, tower);
+  dens = dens + tower_core * 0.76 * smoothstep(0.08, 0.55, hf);
+  dens = dens * mix(0.88, 0.71, hf);
   float top_ero = fbm(vec3(p.x * 0.009, p.y * 0.009, p.z * 0.009) + vec3(41.0), 2);
   dens = dens - max(top_ero - 0.40, 0.0) * 1.40 * smoothstep(0.45, 0.85, hf) * (1.0 - 0.65 * tower_core);
+  float hole_band = smoothstep(-0.30, 0.05, dens) * (1.0 - smoothstep(0.30, 0.75, dens));
+  float hole_n = fbm(vec3(p.x * 0.045, p.y * 0.045, p.z * 0.045) + vec3(61.0), 2);
+  dens = dens + hole_band * 1.30 * (hole_n - 0.42) * (0.35 + 0.65 * hf);
+  dens = dens - (1.0 - tower_core) * 0.42 * smoothstep(0.08, 0.55, hf) * smoothstep(0.10, 0.60, dens);
+  float tower_flank = 4.0 * tower_core * (1.0 - tower_core);
+  float flank_n = fbm(vec3(p.x * 0.017, p.y * 0.017, p.z * 0.017) + vec3(71.0), 2);
+  dens = dens - tower_flank * max(flank_n - 0.42, 0.0) * 1.20 * smoothstep(0.08, 0.55, hf);
   float ero = fbm(vec3(p.x * 0.021, p.y * 0.021, p.z * 0.021) + vec3(7.0), 2);
   dens = dens - (ero - 0.5) * (0.30 + 1.0 * hf);
   float edge_band = smoothstep(-0.22, 0.12, dens) * (1.0 - smoothstep(0.50, 1.05, dens));
@@ -2033,6 +2130,9 @@ float cloud_density_cheap(vec3 p) {
   float shape = cloud_base_shape(p);
   float thr = (1.05 - COVERAGE) + hf * hf * 0.26;
   float dens = clamp((shape - thr) * 8.0, 0.0, 1.3);
+  float dens_raw = (shape - thr) * 8.0;
+  float cheap_hole = smoothstep(-0.30, -0.05, dens_raw) * (1.0 - smoothstep(0.05, 0.30, dens_raw));
+  dens = dens + cheap_hole * 0.17 * (0.15 + 0.85 * hf);
   dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
   float base_flat = smoothstep(-0.01, 0.03, hf);
   return dens * base_flat * (1.0 - smoothstep(0.82, 1.05, hf)) * mix(1.15, 1.0, smoothstep(0.0, 0.35, hf)) * 1.5;
@@ -2041,18 +2141,18 @@ float cloud_density_cheap(vec3 p) {
 SKY_MARCH_GLSL = r"""
 vec3 sky_color(vec3 dir) {
   float h = clamp(dir.y, 0.0, 1.0);
-  vec3 col = mix(vec3(0.88, 0.42, 0.27), vec3(0.537, 0.368, 0.320),
+  vec3 col = mix(vec3(0.79, 0.43, 0.32), vec3(0.537, 0.368, 0.320),
                  smoothstep(0.0, 0.014, h));
   col = mix(col, vec3(0.488, 0.346, 0.312), smoothstep(0.034, 0.070, h));
   col = mix(col, vec3(0.215, 0.205, 0.280), smoothstep(0.065, 0.34, h));
   float haze_var = fbm(vec3(dir.x * 6.0, dir.y * 22.0, dir.z * 6.0), 2);
   col = col * (0.92 + 0.16 * haze_var * (1.0 - smoothstep(0.0, 0.25, h)));
-  col = col + vec3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.14;
+  col = col + vec3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.09;
   float sky_lum = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(sky_lum), col, mix(1.0, 0.87, smoothstep(0.010, 0.080, h)));
   float sky_band_w = smoothstep(0.0, 0.004, h) * (1.0 - smoothstep(0.055, 0.11, h));
   float sky_band_lum = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(sky_band_lum), col, 1.0 - 0.085 * sky_band_w);
+  col = mix(vec3(sky_band_lum), col, 1.0 - 0.14 * sky_band_w);
   col = col * (1.0 - 0.085 * sky_band_w);
   col = col * (1.0 - 0.12 * smoothstep(0.03, 0.30, h));
   float sd = max(dot(dir, SUN_DIR), 0.0);
