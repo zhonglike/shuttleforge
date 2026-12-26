@@ -675,9 +675,12 @@ void test_copy_atlas() {
   // Ripple counted honestly: merge was 351
   // glyphs at the 123rd cut; the Autosave
   // section zh rows add exactly one new glyph
-  // (352 total).
-  check(codepoints.merge_codepoints.size() == 352,
-        "atlas merge 352 one new glyph over 123");
+  // (352 total). 125th cut scoped update: the
+  // multidoc tab / confirmation zh copy adds
+  // four more glyphs (356 total); the 124th-cut
+  // historical record stands.
+  check(codepoints.merge_codepoints.size() == 356,
+        "atlas merge 356 multidoc zh over 124");
   std::printf(
       "EVIDENCE atlas merge=%zu authored_extra=%zu "
       "drawn_zh_cps=%zu\n",
