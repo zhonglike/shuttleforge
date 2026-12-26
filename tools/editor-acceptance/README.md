@@ -1,0 +1,39 @@
+# Editor real-machine acceptance package
+
+Eighty-eighth cut, B group (2026-12-26). Prepares the
+real-machine acceptance of the 65-panel editor
+(implemented 65/65, stubs 0 after the eighty-sixth cut;
+whole-window headless evidence in the eighty-seventh).
+**NOT_VERIFIED: none of this has run on a real machine
+yet** — the VM has no DISPLAY, and the Windows node /
+second machine were busy with other verification when
+this was prepared. Real-window GUI, real clicks and real
+GPU stay NOT_VERIFIED until CHECKLIST.md is filled in on
+the machine. carrier 0/4, template 0/7, READY NONE,
+formal 0; A3 unauthorized, AiPolicy not widened.
+
+| File | What |
+|---|---|
+| `CHECKLIST.md` | The acceptance checklist: launch, 65 panels 1:1 with `editor_registry73.h`, dock drag / tab merge / floating, 29 shortcuts 1:1 with `editor_shortcuts73.h`, layout ini persistence, View menu 14 categories, font AA / CJK gap, ≥1920x1080 screenshots, PASS/FAIL/BLOCKED record format. Known gaps pre-marked (macOS has no Cocoa window backend, layout ini not wired into the real window, real-window shortcuts are a subset, CJK glyphs not in the atlas). |
+| `build_run_windows.ps1` | Windows: VS2022/MSVC Release build (`WF_BUILD_EDITOR=ON`, `WF_ENABLE_AICL=ON`, `WF_WERROR=ON` → `/W4 /WX`, target `weftforge_editor_app`), then a visible `--win32` window at 1920x1080. Logs to `build-editor-acceptance-win/acceptance-logs/`, named exit codes. Run from a visible desktop PowerShell. |
+| `build_run_macos.sh` | macOS: Xcode CLT clang Release build, same WF options. No Cocoa backend exists, so the default run is a headless smoke + 1920x1080 screenshot with the visible-window rows BLOCKED by name (`MacCocoaWindowBackendMissing`); `WF_ACCEPT_MAC_X11=1` attempts an X11 window under XQuartz, labelled X11. |
+| `verify_checklist.py` | Static 1:1 check: checklist panels/shortcuts/View counts vs the real headers, script CMake alignment, no credential text. |
+| `test_editor_acceptance88.cpp` | Single-TU C++ self-check: registry/panels86/whole87/shortcuts73/window75 caliber (65/65, stubs 0, 29, 14) plus checklist row coverage. Build line in its header comment; `-O0`, zero warnings. |
+
+Static checks (run before handing to a real machine):
+
+```sh
+python3 tools/editor-acceptance/verify_checklist.py
+bash -n tools/editor-acceptance/build_run_macos.sh
+g++ -std=c++20 -O0 -Wall -Wextra -Wpedantic -Werror \
+  -Iinclude -Ithird_party/imgui \
+  tools/editor-acceptance/test_editor_acceptance88.cpp \
+  -o /tmp/test_editor_acceptance88
+/tmp/test_editor_acceptance88 tools/editor-acceptance/CHECKLIST.md
+```
+
+The PowerShell script could not be machine-checked in
+the preparation environment (no pwsh); it was reviewed
+by hand against the CMake target/options. Its first
+real run is part of the acceptance — record the named
+exit code and log either way.
