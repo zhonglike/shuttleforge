@@ -231,6 +231,23 @@ struct UiProbe {
   UiRect recovery_prompt_rect;
   std::size_t autosaves_written = 0;
   std::size_t autosave_write_refusals = 0;
+  // One-hundred-twenty-fifth cut: multi-document
+  // tabs (editor_multidoc125.h). Chrome plus a
+  // modal close-confirmation overlay, not a
+  // registered panel: the app registry stays at
+  // 68 panels. tab_bar mirrors the strip drawn
+  // last frame (above the dockspace);
+  // multidoc_dirty mirrors the dirty tab count;
+  // close_confirm mirrors the standing
+  // confirmation card. Real window / real click
+  // / GPU NOT_VERIFIED.
+  UiRect tab_bar;
+  std::size_t multidoc_count = 0;
+  std::size_t multidoc_dirty = 0;
+  std::size_t multidoc_tabs_drawn = 0;
+  std::uint64_t multidoc_active_id = 0;
+  bool close_confirm = false;
+  UiRect close_confirm_rect;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -699,6 +716,42 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::size_t autosaves_written123() const;
   const std::string& autosave_status123() const;
 
+  // Multi-document tabs (125th cut B group,
+  // editor_multidoc125.h) mounted as chrome + a
+  // modal close-confirmation overlay: no dock
+  // slot, no View toggle, no visibility state
+  // (the toast120 precedent), registry stays 68.
+  // Each tab stashes its own document, manifest,
+  // project info / root, 116 undo timeline and
+  // selection; switching swaps the stash with the
+  // live members. open_project registers /
+  // focuses tabs; open_document125 is the tab
+  // entry (already-open path focuses, never
+  // duplicates). Closing a dirty tab arms the
+  // confirmation overlay; resolve_close125 takes
+  // 0 save-and-close / 1 discard / 2 cancel (a
+  // save refusal keeps tab + confirmation). Each
+  // document has its own save point, but the
+  // autosave123 recovery file stays ONE slot per
+  // project root: only the active project is
+  // tracked, an inactive dirty tab has no
+  // recovery file (named gap). Session restore
+  // is the data-layer format only; the tab set
+  // is not persisted across restarts yet. Real
+  // window / real click / GPU NOT_VERIFIED.
+  // All return "" or a named refusal.
+  std::string open_document125(
+      const std::string& project_root);
+  std::string new_document125(const std::string& title);
+  std::string switch_document125(std::uint64_t id);
+  std::string request_close125(std::uint64_t id);
+  std::string resolve_close125(int action);
+  std::size_t multidoc_count125() const;
+  std::size_t multidoc_dirty_count125() const;
+  std::uint64_t multidoc_active_id125() const;
+  bool close_confirm_active125() const;
+  const std::string& multidoc_status125() const;
+
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
     return actions94_;
@@ -999,6 +1052,19 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::string perform_autosave123();
   void clear_recovery_file123(const char* reason);
   void sync_autosave_probe123();
+  // Multi-document tabs (125th cut): tab bar +
+  // confirmation overlay build (click requests
+  // resolve through the public wrappers), active
+  // tab save-point sync from the live history
+  // view, stash swap helpers, probe sync.
+  void build_tab_bar125();
+  void build_close_confirm125();
+  void sync_active_tab125();
+  void sync_multidoc_probe125();
+  void stash_tab125(std::uint64_t id);
+  std::string load_tab125(std::uint64_t id);
+  std::string ensure_untitled_tab125();
+  void retrack_autosave125();
   // Actions94 helpers (ninety-fourth cut B): write a
   // validated save-as plan atomically; locate the
   // current find match in Outliner/Content.
@@ -1208,6 +1274,14 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   struct AutosaveImpl123;
   std::unique_ptr<AutosaveImpl123> autosave_impl_;
   std::string autosave_status_;
+  // Multi-document tabs mount (125th cut B
+  // group). The tab state + per-tab stashes live
+  // in editor_multidoc125.h / editor_app.cpp,
+  // which include ImGui; this header stays
+  // ImGui-free behind a pimpl.
+  struct MultidocImpl125;
+  std::unique_ptr<MultidocImpl125> multidoc_impl_;
+  std::string multidoc_status_;
   // Ninety-fourth cut B group backend sessions.
   actions94::Actions94State actions94_{};
   std::string inspector_error_;
