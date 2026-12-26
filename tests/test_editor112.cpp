@@ -370,7 +370,10 @@ void test_ui_context() {
             ui.cjk_codepoint_total() ==
                 g_codepoints.merge_codepoints.size(),
         "ui context cjk counts full merge set");
-  check(contains(ui.cjk_atlas_status(), "Cjk112Merge") &&
+  // Status token superseded by cut 113 routing
+  // (Cjk113Merge route=...); the merge itself is
+  // still the cut-112 atlas core checked here.
+  check(contains(ui.cjk_atlas_status(), "Cjk113Merge") &&
             contains(ui.cjk_atlas_status(),
                      "real_window=NOT_VERIFIED") &&
             contains(ui.cjk_atlas_status(),
