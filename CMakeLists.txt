@@ -4040,6 +4040,26 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor110_tests)
   add_test(NAME weftforge_editor110_tests
     COMMAND weftforge_editor110_tests)
+  # one-hundred-eleventh cut B group: editor111
+  # settings panel mounted in EditorApp (app
+  # registry 65 -> 66, settings hidden by default,
+  # stubs 0) + language applied to menu/panel
+  # copy, shortcut rebinds dispatched, settings
+  # DPI applied to UiContext, layout visibility
+  # applied to the dock; headless whole-window
+  # zh/light frames, real window NOT_VERIFIED.
+  add_executable(weftforge_editor111_tests
+    tests/test_editor111.cpp
+    src/editor/ui_context.cpp)
+  target_include_directories(weftforge_editor111_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb)
+  target_link_libraries(weftforge_editor111_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor111_tests)
+  add_test(NAME weftforge_editor111_tests
+    COMMAND weftforge_editor111_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -4079,6 +4099,27 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance110_aicl_m11_tests)
   add_test(NAME weftforge_advance110_aicl_m11_tests
     COMMAND weftforge_advance110_aicl_m11_tests)
+  # one-hundred-eleventh cut C group: advance111
+  # tests (M9 eighteenth-round beach rotation70,
+  # M10 162 stages; real GPU NOT_VERIFIED).
+  add_executable(weftforge_advance111_m9m10_tests
+    tests/test_m8_m11_advance111_m9m10.cpp)
+  target_include_directories(weftforge_advance111_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance111_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance111_m9m10_tests)
+  add_test(NAME weftforge_advance111_m9m10_tests
+    COMMAND weftforge_advance111_m9m10_tests)
+  add_executable(weftforge_advance111_aicl_m11_tests
+    tests/test_m8_m11_advance111_aicl_m11.cpp)
+  target_include_directories(weftforge_advance111_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance111_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance111_aicl_m11_tests)
+  add_test(NAME weftforge_advance111_aicl_m11_tests
+    COMMAND weftforge_advance111_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
