@@ -345,7 +345,9 @@ struct CoverageEntry93 {
 
 // One entry per master-table action (29 historical
 // + the 115th cut Ctrl+P alias + the 128th cut
-// Ctrl+H / Ctrl+Shift+H pair = 32 rows). Notes
+// Ctrl+H / Ctrl+Shift+H pair + the 130th cut
+// Ctrl+digit / Ctrl+Shift+digit camera-bookmark
+// family = 50 rows). Notes
 // name the executing backend (ninety-fourth cut B
 // group: all execute -- real + panel + 1 native
 // ImGui; no-backend refusals are state-dependent and
@@ -399,6 +401,53 @@ inline constexpr CoverageEntry93 kCoverage93[] = {
     {"find_replace_global_alias",
      DispatchBackend::PanelAction,
      "Ctrl+Shift+H toggles global find/replace overlay"},
+    // One-hundred-thirtieth cut B group:
+    // Ctrl+1..9 / Ctrl+Shift+1..9 camera-bookmark
+    // jump/save registered in the app shortcut
+    // table (editor_camerabookmark130.h) on top of
+    // the historical 29 + Ctrl+P alias + H pair.
+    // All 18 rows are optional in
+    // validate_coverage93, like the alias/H rows:
+    // a table without them (historical default,
+    // pre-130 persisted settings, a chord held by
+    // a user rebind) still validates; a table with
+    // them must dispatch them here.
+    {"camera_bookmark_jump_1", DispatchBackend::RealAction,
+     "Ctrl+1 jumps viewport camera to bookmark slot 1"},
+    {"camera_bookmark_save_1", DispatchBackend::RealAction,
+     "Ctrl+Shift+1 saves viewport camera bookmark slot 1"},
+    {"camera_bookmark_jump_2", DispatchBackend::RealAction,
+     "Ctrl+2 jumps viewport camera to bookmark slot 2"},
+    {"camera_bookmark_save_2", DispatchBackend::RealAction,
+     "Ctrl+Shift+2 saves viewport camera bookmark slot 2"},
+    {"camera_bookmark_jump_3", DispatchBackend::RealAction,
+     "Ctrl+3 jumps viewport camera to bookmark slot 3"},
+    {"camera_bookmark_save_3", DispatchBackend::RealAction,
+     "Ctrl+Shift+3 saves viewport camera bookmark slot 3"},
+    {"camera_bookmark_jump_4", DispatchBackend::RealAction,
+     "Ctrl+4 jumps viewport camera to bookmark slot 4"},
+    {"camera_bookmark_save_4", DispatchBackend::RealAction,
+     "Ctrl+Shift+4 saves viewport camera bookmark slot 4"},
+    {"camera_bookmark_jump_5", DispatchBackend::RealAction,
+     "Ctrl+5 jumps viewport camera to bookmark slot 5"},
+    {"camera_bookmark_save_5", DispatchBackend::RealAction,
+     "Ctrl+Shift+5 saves viewport camera bookmark slot 5"},
+    {"camera_bookmark_jump_6", DispatchBackend::RealAction,
+     "Ctrl+6 jumps viewport camera to bookmark slot 6"},
+    {"camera_bookmark_save_6", DispatchBackend::RealAction,
+     "Ctrl+Shift+6 saves viewport camera bookmark slot 6"},
+    {"camera_bookmark_jump_7", DispatchBackend::RealAction,
+     "Ctrl+7 jumps viewport camera to bookmark slot 7"},
+    {"camera_bookmark_save_7", DispatchBackend::RealAction,
+     "Ctrl+Shift+7 saves viewport camera bookmark slot 7"},
+    {"camera_bookmark_jump_8", DispatchBackend::RealAction,
+     "Ctrl+8 jumps viewport camera to bookmark slot 8"},
+    {"camera_bookmark_save_8", DispatchBackend::RealAction,
+     "Ctrl+Shift+8 saves viewport camera bookmark slot 8"},
+    {"camera_bookmark_jump_9", DispatchBackend::RealAction,
+     "Ctrl+9 jumps viewport camera to bookmark slot 9"},
+    {"camera_bookmark_save_9", DispatchBackend::RealAction,
+     "Ctrl+Shift+9 saves viewport camera bookmark slot 9"},
     {"toggle_console", DispatchBackend::PanelAction,
      "toggles console_log panel visibility"},
     {"gizmo_move", DispatchBackend::RealAction,
@@ -457,6 +506,11 @@ struct CoverageReport93 {
   // rows are present (0 historical/pre-128, 1 a
   // chord held by a rebind, 2 app table 32).
   std::size_t findreplace_present = 0;
+  // 130th cut: how many of the 18 camera-bookmark
+  // rows are present (0 historical/pre-130, fewer
+  // than 18 when chords are held by rebinds, 18
+  // app table 50).
+  std::size_t camera_bookmark_present = 0;
   std::size_t real_action = 0;
   std::size_t panel_action = 0;
   std::size_t native_imgui = 0;
@@ -469,13 +523,15 @@ struct CoverageReport93 {
 
 // The coverage table must match the master table
 // exactly: every action covered once, no extras.
-// Named exceptions (115th/128th cuts): the
-// command_palette_alias and find_replace_global
-// / find_replace_global_alias coverage rows may
-// be absent from the table (historical 29-chord
-// default / pre-115 / pre-128 persisted settings
-// / a chord held by a user rebind); every other
-// extra or missing row still refuses.
+// Named exceptions (115th/128th/130th cuts): the
+// command_palette_alias, find_replace_global
+// / find_replace_global_alias and
+// camera_bookmark_jump_N / camera_bookmark_save_N
+// coverage rows may be absent from the table
+// (historical 29-chord default / pre-115 /
+// pre-128 / pre-130 persisted settings / a chord
+// held by a user rebind); every other extra or
+// missing row still refuses.
 inline CoverageReport93 validate_coverage93(
     const shortcuts73::ShortcutTable& table) {
   CoverageReport93 report;
@@ -517,6 +573,12 @@ inline CoverageReport93 validate_coverage93(
       if (in_table) ++report.findreplace_present;
       else ++optional_absent;
       continue;  // named optional rows (128th cut)
+    }
+    if (action.rfind("camera_bookmark_jump_", 0) == 0 ||
+        action.rfind("camera_bookmark_save_", 0) == 0) {
+      if (in_table) ++report.camera_bookmark_present;
+      else ++optional_absent;
+      continue;  // named optional rows (130th cut)
     }
     if (!in_table) {
       report.error = "ShortcutCoverageExtra:action=" +
@@ -759,7 +821,10 @@ inline constexpr KeyCode kDispatchMainKeys[] = {
     KeyCode::R,      KeyCode::F,      KeyCode::Z,      KeyCode::Y,
     KeyCode::X,      KeyCode::C,      KeyCode::V,      KeyCode::I,
     KeyCode::L,      KeyCode::N,      KeyCode::O,      KeyCode::P,
-    KeyCode::H,
+    KeyCode::H,      KeyCode::Digit1, KeyCode::Digit2,
+    KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5,
+    KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8,
+    KeyCode::Digit9,
     KeyCode::Delete, KeyCode::Enter,  KeyCode::Tab,    KeyCode::F2,
     KeyCode::F4,     KeyCode::F7,
 };
