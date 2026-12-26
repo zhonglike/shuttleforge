@@ -24,6 +24,7 @@
 #include "weftforge/editor/commands.h"
 #include "weftforge/editor/document.h"
 #include "weftforge/editor/document_io.h"
+#include "weftforge/editor/editor_actions94.h"
 #include "weftforge/editor/editor_dispatch93.h"
 #include "weftforge/editor/editor_registry73.h"
 #include "weftforge/editor/editor_window75.h"
@@ -151,11 +152,22 @@ class EditorApp : public dispatch93::ShortcutHost93 {
 
   // --- Shortcut dispatch (ninety-third cut B) ------------------------------
   // All 29 master-table chords (editor_shortcuts73.h)
-  // dispatch through dispatch93: real/panel actions
-  // execute here, no-backend actions refuse by name
-  // in the status bar, reserved chords and conflicts
-  // refuse by name before any action. Real key
-  // presses are NOT_VERIFIED headless.
+  // dispatch through dispatch93 and execute here;
+  // reserved chords and conflicts refuse by name
+  // before any action. Real key presses are
+  // NOT_VERIFIED headless.
+  //
+  // Ninety-fourth cut B group: the eight actions
+  // dispatch93 refused for lack of a backend
+  // (save-as/play/stop/import/add-node/keyframe/
+  // find/reset-details) execute through the
+  // editor_actions94.h backends held in actions94_.
+  // The programmatic API below is what a native file
+  // dialog / palette / find bar would drive; the
+  // native dialog itself is NOT_VERIFIED (does not
+  // exist yet) and PIE runtime simulation is
+  // NOT_VERIFIED -- play/stop drive the PlayMode
+  // state machine + sequencer transport only.
   dispatch93::DispatchResult93 execute_shortcut_action(
       const std::string& action_id) override;
   dispatch93::DispatchResult93 dispatch_shortcut_event(
@@ -167,6 +179,45 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   }
   dispatch93::ShortcutContext shortcut_context() const {
     return shortcut_context_;
+  }
+
+  // --- Actions94 backends (ninety-fourth cut B) ---------------------------
+  const actions94::Actions94State& actions94_state() const {
+    return actions94_;
+  }
+  shell::PlayMode play_mode() const { return actions94_.play.mode(); }
+  // Save-as: confirm a target path (overwrite gate
+  // inside actions94); on a validated plan the scene
+  // document is written atomically. Returns "" or a
+  // named refusal. confirm_save_as_overwrite() is the
+  // overwrite-confirmation step.
+  std::string save_scene_as_confirm(const std::string& path,
+                                    bool overwrite_confirmed);
+  std::string confirm_save_as_overwrite();
+  std::string cancel_save_as();
+  // Import: enqueue a validated pack manifest into the
+  // import55 queue / drain it with failure isolation.
+  import55::EnqueueResult enqueue_import(
+      const std::string& source_path,
+      const std::string& dest_folder,
+      import55::PackManifest manifest);
+  actions94::ImportDrainResult process_import_queue();
+  // Node palette selection the Tab shortcut adds.
+  void set_node_palette(blueprint56::NodeKind kind,
+                        const std::string& explicit_title) {
+    actions94_.palette.kind = kind;
+    actions94_.palette.explicit_title = explicit_title;
+  }
+  // Find: set the query (searches Outliner + Content)
+  // and locate the current match. Returns "" or a
+  // named refusal.
+  std::string set_find_query(const std::string& query);
+  // Details focus the Ctrl+R reset shortcut acts on
+  // (inspector item focus sets this too).
+  void set_details_focus(const std::string& component,
+                         const std::string& field) {
+    actions94_.details_focus.component = component;
+    actions94_.details_focus.field = field;
   }
 
   // --- Project lifecycle -------------------------------------------------
@@ -368,6 +419,11 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   void draw_physics_overlay();
   void build_status_bar();
   void handle_shortcuts(const InputState& input);
+  // Actions94 helpers (ninety-fourth cut B): write a
+  // validated save-as plan atomically; locate the
+  // current find match in Outliner/Content.
+  std::string write_save_as_plan(const actions94::SaveAsPlan& plan);
+  std::string locate_find_match();
   void apply_layout_visibility(const shell::DockLayout& layout);
   void capture_layout_visibility();
   void draw_hierarchy_node(ObjectId id);
@@ -495,6 +551,8 @@ class EditorApp : public dispatch93::ShortcutHost93 {
       dispatch93::ShortcutContext::Outliner;
   dispatch93::DispatchResult93 last_shortcut_dispatch_{};
   bool focus_asset_search_ = false;
+  // Ninety-fourth cut B group backend sessions.
+  actions94::Actions94State actions94_{};
   std::string inspector_error_;
   std::uint64_t frame_count_ = 0;
   bool frame_built_ = false;
