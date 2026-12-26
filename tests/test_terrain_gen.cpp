@@ -117,9 +117,10 @@ TEST_CASE("hydraulic erosion conservation account",
   std::vector<float> h(n * n, 0.0f);
   for (int z = 0; z < n; ++z)
     for (int x = 0; x < n; ++x)
-      h[z * n + x] = 30.0f - z * 0.35f +
-                     6.0f * std::exp(-std::pow(x - 48.0f, 2) /
-                                      200.0f);
+      h[z * n + x] = static_cast<float>(
+          30.0f - z * 0.35f +
+          6.0f * std::exp(-std::pow(x - 48.0f, 2) /
+                           200.0f));
   const HydraulicResult r = hydraulic_erode(
       h, n, n, 4.0f, -5.0f, 1234, 8000, 64);
   INFO("eroded " << r.eroded_m3 << " deposited "
