@@ -2458,6 +2458,14 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor61_tests)
   add_test(NAME weftforge_editor61_tests
     COMMAND weftforge_editor61_tests)
+  # sixty-second cut B group: editor step12 tests.
+  add_executable(weftforge_editor62_tests
+    tests/test_editor62.cpp)
+  target_include_directories(weftforge_editor62_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(weftforge_editor62_tests)
+  add_test(NAME weftforge_editor62_tests
+    COMMAND weftforge_editor62_tests)
   add_executable(weftforge_advance56_m9m10_tests
     tests/test_m8_m11_advance56_m9m10.cpp)
   target_include_directories(weftforge_advance56_m9m10_tests PRIVATE
@@ -2571,6 +2579,25 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance61_aicl_m11_tests)
   add_test(NAME weftforge_advance61_aicl_m11_tests
     COMMAND weftforge_advance61_aicl_m11_tests)
+  # sixty-second cut C group: advance62 tests.
+  add_executable(weftforge_advance62_m9m10_tests
+    tests/test_m8_m11_advance62_m9m10.cpp)
+  target_include_directories(weftforge_advance62_m9m10_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance62_m9m10_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance62_m9m10_tests)
+  add_test(NAME weftforge_advance62_m9m10_tests
+    COMMAND weftforge_advance62_m9m10_tests)
+  add_executable(weftforge_advance62_aicl_m11_tests
+    tests/test_m8_m11_advance62_aicl_m11.cpp)
+  target_include_directories(weftforge_advance62_aicl_m11_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance62_aicl_m11_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance62_aicl_m11_tests)
+  add_test(NAME weftforge_advance62_aicl_m11_tests
+    COMMAND weftforge_advance62_aicl_m11_tests)
   add_executable(adnl_ecs_snapshot_demo
     tools/adnl_ecs_snapshot_demo.cpp)
   target_include_directories(adnl_ecs_snapshot_demo PRIVATE
