@@ -256,6 +256,20 @@ inline constexpr CocoaKeyMapping kCocoaKeyMap[] = {
     {124, KeyCode::ArrowRight},
     {125, KeyCode::ArrowDown},
     {126, KeyCode::ArrowUp},
+    // Ninety-third cut B group: shortcut-table keys
+    // (kVK_ANSI_I/L/N/O/P, kVK_F2/F4/F7). Command
+    // stays Control (see above), so no Super entry:
+    // Super+L cannot be formed on macOS through this
+    // map and stays a named refusal at the chord
+    // layer only.
+    {34, KeyCode::I},    // kVK_ANSI_I
+    {37, KeyCode::L},    // kVK_ANSI_L
+    {45, KeyCode::N},    // kVK_ANSI_N
+    {31, KeyCode::O},    // kVK_ANSI_O
+    {35, KeyCode::P},    // kVK_ANSI_P
+    {120, KeyCode::F2},  // kVK_F2
+    {118, KeyCode::F4},  // kVK_F4
+    {98, KeyCode::F7},   // kVK_F7
 };
 
 inline KeyCode map_cocoa_keycode(std::uint16_t keycode) {
