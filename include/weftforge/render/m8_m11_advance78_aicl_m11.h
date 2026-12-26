@@ -102,7 +102,8 @@ inline Advance78AiclResult cross_check_aicl_advance78_digest(
   Advance78AiclResult out;
   auto refuse = [&out](const std::string& error) {
     out.error = error;
-    out.base = Advance77AiclResult{};
+    Advance77AiclResult fresh_base;
+    out.base = std::move(fresh_base);
     out.step_count = 0;
     out.event_count = 0;
     out.detail_blocks = 0;
@@ -275,7 +276,8 @@ inline Advance78M11Result render_m11_advance78_merge_digest(
   Advance78M11Result out;
   auto refuse = [&out](const std::string& error) {
     out.error = error;
-    out.base = Advance77M11Result{};
+    Advance77M11Result fresh_base;
+    out.base = std::move(fresh_base);
     out.text.clear();
     out.line_count = 0;
     out.base_line_count = 0;
