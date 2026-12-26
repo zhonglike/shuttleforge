@@ -374,12 +374,12 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     col = mix(col, face_col, clamp(face_lift, 0.0, 1.0)) + sss;
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w);
     rough = rough * mix(1.0, mix(1.0 - 0.22, 1.0 + 0.55, near_patch), sea_near_w);
-    rough = max(rough, 0.33);
+    rough = max(rough, 0.35);
     float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.72;
     float sea_spec_wide_norm = pow(0.16 / max(rough, 0.16), 1.0);
-    col = col + SUN_COL * 2.9 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
+    col = col + SUN_COL * 2.75 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
-    col = col + SUN_COL * 0.86 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4) *
+    col = col + SUN_COL * 0.82 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
     float lace = fbm(vec3(p.x * 1.7, 5.0, p.z * 1.7), 3);
     float bubble = fbm(vec3(p.x * 6.0, 5.0, p.z * 6.0), 2);
@@ -632,6 +632,35 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v49 look pass (2026-12-26 fifty-first cut M8 part,
+# preset v47): bright fringe fragments + mirror press
+# only, cloud-base modulation HELD at v48 (trials t1/t2
+# base centre down/amp up worsened topdark/band; t3-t5
+# centre up improved topdark 9.51->9.12/band 1.09->1.06
+# but cr-edge within3 62.93->70.69% much straighter,
+# REJECTED on the same criterion as v48 t2). Fringe:
+# cloud_thin_center 0.745->0.755, cloud_lens_lit_center
+# 0.78->0.79 amp 1.80->1.72, wing lo 0.54->0.55 span
+# 0.92->0.90. Mirror: sea_rough_floor 0.33->0.35,
+# sea_glitter_strength 2.9->2.75, wide 0.86->0.82.
+# Gates (1080 Vulkan llvmpipe vs v48): cream 6.38 held
+# (<=12), lavender 0.0 (<0.5), gradient 3.584->3.575
+# worse disclosed (>=2.4), teal 0.0/0.0 (<1), dark
+# central 12.05 held (<=15). Diag: UL pale 6.05->6.00,
+# bright>185 2.06->2.03, lens 0.31->0.29, ll210
+# 0.490->0.474, nearshore bright>=230 4.760->4.587,
+# >=210 7.740->7.714, central >=210 8.230->8.169;
+# cloud-top dark<90 9.51->9.61 worse disclosed;
+# centre-band/cr-edge/base-edge held exact. Detached
+# centre band, right dark block, dark slab/towers,
+# bright fringe fragments and mirror slabs remain.
+# Trials base/t1..t6 (t6 FINAL). 0 new preset fields,
+# 8 changed values, sync --preset-v47 zero drift
+# tri+Metal. Still NOT photo-real; owner judges v49,
+# 4K not rendered. MSL/WGSL text only NOT_VERIFIED,
+# native Shader.metal synced as text not compiled,
+# real GPU NOT_VERIFIED. Metrics advance51
+# m8_v49_metrics.json.
 # v48 look pass (2026-12-26 fiftieth cut M8 part,
 # preset v46): (1) centre suspended detached dark
 # band -- base heightfield spatial modulation
@@ -2756,7 +2785,7 @@ float cloud_density(vec3 p) {
   dens = dens + lens_band * (lens_n - 0.55) * 1.10 * (1.0 - smoothstep(0.40, 0.75, hf));
   float wing_band = smoothstep(-0.05, 0.08, dens) * (1.0 - smoothstep(0.30, 0.58, dens));
   float wing_n = fbm(vec3(p.x * 0.052, p.y * 0.034 + 163.0, p.z * 0.006), 2);
-  dens = dens * mix(1.0, 0.54 + 0.92 * wing_n, wing_band * (1.0 - smoothstep(0.35, 0.70, hf)));
+  dens = dens * mix(1.0, 0.55 + 0.90 * wing_n, wing_band * (1.0 - smoothstep(0.35, 0.70, hf)));
   dens = max(dens - 0.05, 0.0) * 1.06;
   dens = clamp(dens, 0.0, 1.3);
   float base_n = fbm(vec3(p.x * 0.006, 127.0, p.z * 0.006), 2);
@@ -2874,10 +2903,10 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       lit = lit * (1.0 + (cloud_col - 0.50) * 0.80 * cloud_inner_w);
       float thin_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.30, 0.65, dens));
       float thin_n = fbm(vec3(p.x * 0.028, p.y * 0.028, p.z * 0.028) + vec3(103.0), 2);
-      lit = lit * (1.0 + (thin_n - 0.745) * 2.00 * thin_w);
+      lit = lit * (1.0 + (thin_n - 0.755) * 2.00 * thin_w);
       float lens_lit_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.55, 1.05, dens));
       float lens_lit_n = fbm(vec3(p.x * 0.048, p.y * 0.007, 137.0), 2);
-      lit = lit * (1.0 + (lens_lit_n - 0.78) * 1.80 * lens_lit_w);
+      lit = lit * (1.0 + (lens_lit_n - 0.79) * 1.72 * lens_lit_w);
       lit = lit * (1.0 + 0.34 * (cloud_vert_w - 0.32) * cloud_inner_w * (0.35 + 0.65 * cloud_lt_sharp));
       vec3 cloud_temp_tint = mix(vec3(0.995, 1.00, 1.008), vec3(1.010, 1.00, 0.990), lt);
       lit = lit * cloud_temp_tint;
