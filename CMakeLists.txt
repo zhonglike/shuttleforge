@@ -561,6 +561,26 @@ add_library(weftforge_editor STATIC
 # never links the editor library, so isolation is unaffected.
 target_link_libraries(weftforge_editor PUBLIC weftforge_editor_core weftforge_imgui weftforge_world weftforge_physics)
 wf_apply_warnings(weftforge_editor)
+# One-hundred-seventh cut B group: Windows reverify4
+# (2026-12-27) died in src/editor/
+# editor_app.cpp with fatal error C1128 (COFF section
+# count over the format limit) after the editor panel
+# headers grew that TU; MSVC itself names /bigobj as
+# the remedy. Applied MSVC-only and editor-target-only:
+# every TU in this library includes the same panel
+# header family, so the next TU would hit the same
+# limit one reverify cycle later, while /bigobj
+# changes no codegen semantics (only the object-file
+# section-count format). Linux/GNU/Clang builds are
+# untouched. Splitting editor_app.cpp was rejected for
+# this debt fix: it is a large refactor of a 4k-line TU
+# with its own regression surface, whereas the limit
+# is a file-format ceiling, not a code defect.
+# Windows remains NOT_VERIFIED until the fifth
+# Windows reverify runs this configuration.
+if(MSVC)
+  target_compile_options(weftforge_editor PRIVATE /bigobj)
+endif()
 # Eighty-ninth cut B group: Mac Cocoa window backend
 # first step. The Objective-C++ NSWindow +
 # CAMetalLayer source registers only on APPLE and is
@@ -3930,6 +3950,27 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance106_aicl_m11_tests)
   add_test(NAME weftforge_advance106_aicl_m11_tests
     COMMAND weftforge_advance106_aicl_m11_tests)
+  # one-hundred-seventh cut: advance107 tests
+  # (M9 seventeenth-round fresh, M10 154 stages;
+  # real GPU and hardware encode NOT_VERIFIED).
+  add_executable(weftforge_advance107_m9m10_tests
+    tests/test_m8_m11_advance107_m9m10.cpp)
+  target_include_directories(weftforge_advance107_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance107_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance107_m9m10_tests)
+  add_test(NAME weftforge_advance107_m9m10_tests
+    COMMAND weftforge_advance107_m9m10_tests)
+  add_executable(weftforge_advance107_aicl_m11_tests
+    tests/test_m8_m11_advance107_aicl_m11.cpp)
+  target_include_directories(weftforge_advance107_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance107_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance107_aicl_m11_tests)
+  add_test(NAME weftforge_advance107_aicl_m11_tests
+    COMMAND weftforge_advance107_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
