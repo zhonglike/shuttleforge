@@ -65,6 +65,7 @@ KeyCode map_keysym(KeySym sym) {
     case XK_n: case XK_N: return KeyCode::N;
     case XK_o: case XK_O: return KeyCode::O;
     case XK_p: case XK_P: return KeyCode::P;
+    case XK_h: case XK_H: return KeyCode::H;
     case XK_F2: return KeyCode::F2;
     case XK_F4: return KeyCode::F4;
     case XK_F7: return KeyCode::F7;
