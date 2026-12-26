@@ -149,7 +149,8 @@ cross_check_aicl_nav_detail_event_text(
   AiclNavDetailEventText out;
   auto refuse = [&out](const std::string& error) {
     out.error = error;
-    out.base = AiclEventMergeNavDetail{};
+    AiclEventMergeNavDetail fresh_base;
+    out.base = std::move(fresh_base);
     out.step_count = 0;
     out.event_count = 0;
     out.detail_steps = 0;
@@ -796,7 +797,8 @@ render_import_batch_deterministic_merge_console_tail(
   ImportBatchDeterministicMergeConsoleTail out;
   auto refuse = [&out](const std::string& error) {
     out.error = error;
-    out.base = ImportBatchHashChainTailDeterministicMerge{};
+    ImportBatchHashChainTailDeterministicMerge fresh_base;
+    out.base = std::move(fresh_base);
     out.segments.clear();
     out.text.clear();
     out.segment_lines.clear();
