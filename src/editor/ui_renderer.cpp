@@ -125,6 +125,22 @@ Result<rhi::ImageHandle> UiRenderer::upload_font_texture(rhi::Device& device,
   return font_texture_;
 }
 
+Result<rhi::ImageHandle> UiRenderer::replace_font_texture(rhi::Device& device,
+                                                          const std::uint8_t* rgba,
+                                                          std::uint32_t width,
+                                                          std::uint32_t height) {
+  auto image = upload_image(device, rgba, width, height, rhi::Format::R8G8B8A8_UNORM);
+  if (!image.ok()) {
+    return image.error();
+  }
+  if (font_texture_ != rhi::kInvalidHandle) {
+    forget_texture(device, font_texture_);
+    device.destroy_image(font_texture_);
+  }
+  font_texture_ = image.value();
+  return font_texture_;
+}
+
 Result<rhi::DescriptorSetHandle> UiRenderer::descriptor_for(rhi::Device& device,
                                                              rhi::ImageHandle image) {
   const auto it = descriptor_cache_.find(image);
