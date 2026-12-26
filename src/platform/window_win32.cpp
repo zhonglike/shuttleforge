@@ -104,6 +104,7 @@ KeyCode map_vk(WPARAM vk) {
     case 'N': return KeyCode::N;
     case 'O': return KeyCode::O;
     case 'P': return KeyCode::P;
+    case 'H': return KeyCode::H;
     case VK_F2: return KeyCode::F2;
     case VK_F4: return KeyCode::F4;
     case VK_F7: return KeyCode::F7;
