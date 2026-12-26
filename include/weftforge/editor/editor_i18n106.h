@@ -1739,4 +1739,31 @@ authored_palette_zh_copy106() {
   return copy;
 }
 
+// ---- Undo history authored zh copy ----------------
+// One-hundred-seventeenth cut B group: the undo
+// history panel (data layer cut 116, registered
+// and mounted cut 117) carries zh body copy
+// authored outside the validated table above
+// (its panel title 撤销历史 is a table entry in
+// the 117 app table; these are the body labels).
+// Same contract as the palette list: the CJK
+// atlas merge (editor_cjk112.h
+// app_codepoints112) adds these codepoints on
+// top of the table set, so every authored glyph
+// is in the UiContext atlas instead of rendering
+// as a missing glyph. Keep this list in lockstep
+// with the strings editor_undohistory117.h
+// actually draws; test_editor117 asserts
+// coverage of every drawn zh string.
+inline const std::vector<std::string>&
+authored_undohistory_zh_copy106() {
+  static const std::vector<std::string> copy = {
+      "未保存的修改", "初始状态", "保存点已被分支取代",
+      "保留的分支",   "个",       "条",
+      "不可跳转",     "分支",     "保留",
+      "状态",         "暂无编辑", "已保存",
+  };
+  return copy;
+}
+
 }  // namespace wf::editor::i18n106
