@@ -37,6 +37,27 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v38, checks the v38 look (forty-second
+cut M8 part, preview v40: deep-blue spot artifact
+killed by lit=max(lit,0) clamp after cloud_temp_tint
+in march_clouds (stacked thin/lens/mottle multipliers
+could go negative; blue-spot px rows0-400 152->0;
+t1/t2 warm cirrus/cool-tint/ambient edits worse
+562/168 reverted); pale wing further fragmentation
+-- cloud_thin_freq 0.026->0.028, center 0.60->0.615,
+amp 1.50->1.58, cloud_lens_lit_freq_x 0.045->0.048,
+center 0.69->0.705, amp 2.40->2.50 (UL pale 8.21->
+7.49%, lens frac>190 6.1->5.7%, wing still visible);
+dark wave band mirror press -- sea_rough_floor
+0.15->0.17, sea_glitter_strength 8.5->7.6,
+sea_glitter_wide_strength 2.6->2.3 (bright>=230
+5.544->5.389%, flat 0.33 held, dark 12.02% held,
+mirror slabs still visible); cream 7.64->7.58%,
+lavender 0.03->0.0%, gradient 3.683->3.662 and
+cloud-top/UR dark<90 worse disclosed; 0 new fields,
+9 changed values + 1 clamp code line tri+Metal)
+in BOTH sources against docs/reports/
+m8-m11-advance42-20261226/m8_sunset_preset_v38.json.
 With --preset-v37, checks the v37 look (forty-first
 cut M8 part, preview v39: UL pale thin wing carve --
 cloud_thin_center 0.52->0.60, cloud_thin_amp 1.15->
@@ -1022,7 +1043,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 37 if "--preset-v37" in sys.argv else \
+    look_ver = 38 if "--preset-v38" in sys.argv else \
+        37 if "--preset-v37" in sys.argv else \
         36 if "--preset-v36" in sys.argv else \
         35 if "--preset-v35" in sys.argv else \
         34 if "--preset-v34" in sys.argv else \
@@ -1060,7 +1082,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
