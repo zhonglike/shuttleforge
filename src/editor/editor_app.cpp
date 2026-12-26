@@ -9,6 +9,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"  // DockBuilder (docking branch)
 #include "weftforge/assets/gltf_loader.h"
+#include "weftforge/editor/editor_panels76.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
 #include "weftforge/editor/scene_builder.h"
@@ -20,6 +21,32 @@ namespace {
 
 constexpr float kClearColor[4] = {0.10f, 0.11f, 0.13f, 1.0f};
 constexpr float kViewportClear[4] = {0.08f, 0.09f, 0.11f, 1.0f};
+
+// View state for the five panels rendered by
+// editor_panels76 (seventy-sixth cut): filters,
+// folder, console ring and the sequencer panel.
+// Document, selection and assets stay EditorApp-owned
+// and are passed in every frame; nothing here invents
+// rows. The console ring is fed from real editor
+// status/error changes (see build_registry_stub_panels)
+// and the sequencer starts empty -- no sequence is
+// loaded until one is attached by a future cut.
+struct Panels76State {
+  panels76::OutlinerState outliner;
+  panels76::ContentState content;
+  panels76::ConsoleState console;
+  panels76::SequencerState sequencer;
+  console58::ConsoleLog console_log;
+  sequencer56::SequencerPanel sequencer_panel;
+  bool console_attached = false;
+  std::string last_status;
+  std::string last_error;
+};
+
+Panels76State& panels76_state() {
+  static Panels76State state;
+  return state;
+}
 
 bool finite3(const Vec3& v) {
   return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
@@ -907,6 +934,12 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
     probe_.asset_rows.clear();
     probe_.content_entries_shown = 0;
   }
+  // Sequencer transport clock: caller-driven advance
+  // with the frame delta, only while playing (paused
+  // advance is a named refusal in sequencer56).
+  if (panels76_state().sequencer_panel.playing()) {
+    (void)panels76_state().sequencer_panel.advance(delta_seconds);
+  }
   build_registry_stub_panels();
   probe_.aicl_visible = show_aicl_;
   if (show_aicl_) {
@@ -1145,12 +1178,15 @@ void EditorApp::build_aicl_panel() {
 }
 
 // ---------------------------------------------------------------------------
-// Registry panels (seventy-fifth cut): View menu over
-// the 65-panel registry, docking seed from the same
-// model, data-layer stub windows for panels without a
-// real window implementation yet. Real-window GUI
-// rendering is NOT_VERIFIED (no DISPLAY on the VM);
-// nothing here claims otherwise.
+// Registry panels (seventy-fifth cut, extended by the
+// seventy-sixth): View menu over the 65-panel
+// registry, docking seed from the same model, five
+// panels rendered for real by editor_panels76
+// (Outliner/Details/Content Browser/Console/
+// Sequencer over their data layers) and labelled
+// data-layer stub windows for the remaining 55.
+// Real-window GUI rendering is NOT_VERIFIED (no
+// DISPLAY on the VM); nothing here claims otherwise.
 // ---------------------------------------------------------------------------
 
 void EditorApp::sync_visibility_from_bools() {
@@ -1189,10 +1225,97 @@ void EditorApp::build_registry_stub_panels() {
   probe_.registry_panels_total = panel_registry_.panels.size();
   probe_.registry_panels_visible = window75::visible_count(panel_visibility_);
   probe_.registry_stub_panels_submitted = 0;
+  Panels76State& state = panels76_state();
+  // Console ring feed: real editor status/error
+  // changes only, each pushed once when it changes.
+  if (!state.console_attached) {
+    state.console_attached = true;
+    (void)state.console_log.push(LogLevel::Info, "editor",
+                                 "console panel attached");
+    state.last_status = status_message_;
+    state.last_error = last_error_;
+  }
+  if (status_message_ != state.last_status) {
+    state.last_status = status_message_;
+    (void)state.console_log.push(LogLevel::Info, "editor",
+                                 status_message_);
+  }
+  if (!last_error_.empty() && last_error_ != state.last_error) {
+    state.last_error = last_error_;
+    (void)state.console_log.push(LogLevel::Error, "editor",
+                                 last_error_);
+  }
   for (const registry73::PanelEntry& entry :
        window75::stub_panels(panel_registry_, panel_visibility_)) {
-    bool open = true;
     const std::string title = window75::window_title(entry);
+    // Seventy-sixth cut: five panels render for real
+    // from their data layers; the rest stay labelled
+    // stubs and are the only ones counted as such.
+    if (panels76::is_rendered76(entry.panel_id)) {
+      bool open = true;
+      if (entry.panel_id == "selection_details") {
+        std::set<std::uint64_t> selected;
+        for (ObjectId id : selection_) {
+          selected.insert(panels::encode_object(id));
+        }
+        const panels76::OutlinerResult result = panels76::draw_outliner(
+            title.c_str(), &state.outliner,
+            panels::outliner_from_document(document_), selected);
+        open = result.draw.open;
+        if (result.clicked_id != 0) {
+          for (ObjectId id : document_.traversal_order()) {
+            if (panels::encode_object(id) == result.clicked_id) {
+              select(id, false);
+              break;
+            }
+          }
+        }
+      } else if (entry.panel_id == "details_writeback") {
+        selection54::SelectionState selection;
+        std::vector<ObjectId> ids;
+        for (ObjectId id : document_.traversal_order()) {
+          if (selection_.count(id) > 0) ids.push_back(id);
+        }
+        (void)selection54::set_selection(selection, ids);
+        selection54::SelectionDetailsLink link;
+        const selection54::DetailsRefresh refresh =
+            link.refresh(selection, document_.objects(), document_revision_);
+        open = panels76::draw_details(title.c_str(), refresh, can_undo(),
+                                      can_redo())
+                   .open;
+      } else if (entry.panel_id == "content_import") {
+        if (asset_scan_dirty_) {
+          scan_assets();
+        }
+        const panels76::ContentResult result = panels76::draw_content_browser(
+            title.c_str(), &state.content,
+            panels::content_merged(asset_scan_cache_, manifest_));
+        open = result.draw.open;
+        if (!result.clicked_path.empty()) {
+          for (const AssetFileInfo& info : asset_scan_cache_) {
+            if (info.relative_path == result.clicked_path &&
+                info.registered) {
+              selected_asset_ = info.asset_id;
+              break;
+            }
+          }
+          status_message_ = "Content: " + result.clicked_path;
+        }
+      } else if (entry.panel_id == "console_log") {
+        open = panels76::draw_console(title.c_str(), &state.console,
+                                      &state.console_log)
+                   .open;
+      } else if (entry.panel_id == "sequencer") {
+        open = panels76::draw_sequencer(title.c_str(), &state.sequencer,
+                                        &state.sequencer_panel)
+                   .open;
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
+    bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
       ImGui::Text("Category: %s", window75::category_display_name(entry.category));
@@ -1274,8 +1397,9 @@ void EditorApp::build_menu_bar() {
       ImGui::Separator();
       // All 65 registry panels, grouped by their 14
       // categories. The check mark is the visibility
-      // state; implemented windows follow it directly,
-      // other panels open as labelled data-layer stubs.
+      // state; implemented windows (five window75 plus
+      // five panels76) follow it directly, the other
+      // 55 open as labelled data-layer stubs.
       ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
       for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
         char group_label[96];
@@ -1286,7 +1410,11 @@ void EditorApp::build_menu_bar() {
             ImGui::PushID(item.panel_id.c_str());
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
-            if (ImGui::MenuItem(item.title.c_str(), cut_label, item.visible)) {
+            const bool rendered = item.implemented ||
+                                  panels76::is_rendered76(item.panel_id);
+            const std::string item_label =
+                rendered ? item.title : item.title + " (stub)";
+            if (ImGui::MenuItem(item_label.c_str(), cut_label, item.visible)) {
               (void)window75::toggle_visible(panel_registry_, &panel_visibility_,
                                              item.panel_id);
             }
