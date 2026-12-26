@@ -119,7 +119,9 @@ using wf::editor::UiContext;
 
 // Atlas merge size: 352 at the 124th cut, the
 // multidoc zh copy adds exactly four new glyphs.
-constexpr std::size_t kExpectedMerge125 = 356;
+// 126th cut: session zh copy adds three glyphs
+// (356 -> 359); historical record stands.
+constexpr std::size_t kExpectedMerge125 = 359;
 
 // Documents / active / pending identity, ignoring
 // counters and last_status (refusals count).
@@ -138,9 +140,9 @@ void test_flags_registry() {
             !md::kRealWindowVerified &&
             !md::kRealClickVerified &&
             !md::kGpuUploadVerified &&
-            !md::kAutosaveMultiSlot && !md::kA3Authorized &&
+            md::kAutosaveMultiSlot && !md::kA3Authorized &&
             !md::kBeyondUeClaimed,
-        "125 flags overlay not panel autosave single slot");
+        "125 flags overlay not panel autosave multi slot 126");
   check(rc::app_registry118().panels.size() == 68 &&
             rc::stub_remaining118(rc::app_registry118()) == 0,
         "registry stays 68 stubs 0");
@@ -153,11 +155,11 @@ void test_flags_registry() {
             contains(described, "overlay=true") &&
             contains(described, "docs=0") &&
             contains(described,
-                     "autosave_single_slot=true") &&
+                     "autosave_multi_slot=true") &&
             contains(described, "real_window=NOT_VERIFIED") &&
             contains(described,
                      "a3_online_authorized=false"),
-        "describe panels 68 overlay single slot");
+        "describe panels 68 overlay multi slot 126");
   check(md::validate_state125(state).empty() &&
             state.active() == nullptr &&
             state.capacity == md::kDefaultCapacity125,
