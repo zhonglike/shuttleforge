@@ -25,6 +25,7 @@
 #include "weftforge/editor/editor_cmdpalette115.h"
 #include "weftforge/editor/editor_settings111.h"
 #include "weftforge/editor/editor_theme109.h"
+#include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
 #include "weftforge/assets/image_io.h"
 #include "weftforge/core/filesystem.h"
@@ -564,10 +565,19 @@ struct EditorApp::PaletteImpl115 {
   actions54::ActionRegistry actions;
 };
 
+// Undo history timeline (117th cut B group): the
+// 116 model is this app's live command timeline.
+// Defined here so editor_app.h stays ImGui-free.
+struct EditorApp::HistoryImpl117 {
+  undohistory116::History116 history{
+      undohistory117::kAppHistoryCapacity};
+};
+
 EditorApp::EditorApp()
-    : panel_registry_(settings111::app_registry111()),
+    : panel_registry_(undohistory117::app_registry117()),
       settings_impl_(std::make_unique<SettingsImpl111>()),
       palette_impl_(std::make_unique<PaletteImpl115>()) {
+  history_impl_ = std::make_unique<HistoryImpl117>();
   refresh_localized_copy();
   // Ctrl+P alias registered in the app shortcut
   // table (115th cut): historical default 29 +
@@ -656,6 +666,7 @@ void EditorApp::refresh_localized_copy() {
   if (impl.copy_valid && impl.copy_language == tag) return;
   settings111::LocalizedCopy111 copy =
       settings111::build_localized_copy111(
+          undohistory117::app_i18n_table117(),
           &impl.settings.language);
   if (!copy.ok()) {
     // Keep the previous copy standing; name the
@@ -893,7 +904,8 @@ std::string EditorApp::open_command_palette() {
   sync_settings_visibility();
   const std::string error = cmdpalette115::open_mount115(
       &palette_impl_->mount, settings_impl_->settings,
-      panel_registry_);
+      panel_registry_,
+      undohistory117::app_i18n_table117());
   palette_status_ = error;
   if (!error.empty()) {
     last_error_ = error;
@@ -1146,7 +1158,7 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
   // decision. Same opt-in host config/directory;
   // the file is the fourth versioned sibling
   // shuttleforge_editor_settings.v1.ini, parsed
-  // against the 66-panel app registry. On a clean
+  // against the 67-panel app registry. On a clean
   // load the unified model wins (its theme
   // overrides the theme ini, its visibility is
   // applied after the layout decision below); on
@@ -1420,7 +1432,7 @@ void EditorApp::shutdown(rhi::Device& device) {
   // from the running app first. Disabled/refused
   // startups write nothing, so a malformed file
   // stays byte-identical. The save preparation
-  // re-parses its own text against the 66-panel
+  // re-parses its own text against the 67-panel
   // registry before it may land on disk.
   if (settings_impl_->startup.persistence_active()) {
     SettingsImpl111& impl = *settings_impl_;
@@ -1561,7 +1573,11 @@ Status EditorApp::open_project(const std::string& project_root) {
   document_ = std::move(opened.value().document);
   interrupted_save_found_ = opened.value().interrupted_save_found;
   has_project_ = true;
-  stack_.clear();
+  // New document, new timeline (117th cut): the
+  // explicit reset confirm reports what it
+  // discarded; nothing carries over silently.
+  (void)history_impl_->history.reset_for_new_document116(
+      "discard_all_history");
   selection_.clear();
   primary_selection_ = kInvalidObjectId;
   document_revision_ += 1;
@@ -1593,12 +1609,11 @@ Status EditorApp::save_project() {
 }
 
 void EditorApp::mark_saved() {
-  saved_undo_depth_ = stack_.undo_depth();
-  save_point_valid_ = true;
+  history_impl_->history.mark_saved();
 }
 
 bool EditorApp::dirty() const {
-  return !save_point_valid_ || stack_.undo_depth() != saved_undo_depth_;
+  return history_impl_->history.dirty();
 }
 
 // ---------------------------------------------------------------------------
@@ -1606,13 +1621,20 @@ bool EditorApp::dirty() const {
 // ---------------------------------------------------------------------------
 
 Status EditorApp::execute(std::unique_ptr<Command> command) {
-  const std::size_t depth_before = stack_.undo_depth();
-  if (Status status = stack_.execute(std::move(command), document_); !status.ok()) {
-    last_error_ = status.error().message;
-    return status;
-  }
-  if (depth_before < saved_undo_depth_) {
-    save_point_valid_ = false;  // new branch cut the path back to the save point
+  // Live timeline is the 116 history model (117th
+  // cut): the real Command applies through the
+  // adapter over the real document; a new edit
+  // after undo retains the redo suffix as a marked
+  // branch (save point superseded when it sat in
+  // the suffix) instead of clearing it.
+  const undohistory116::Result116 result =
+      undohistory116::execute_command116(
+          &history_impl_->history, std::move(command),
+          &document_);
+  if (!result.ok()) {
+    last_error_ = result.error;
+    return make_error(ErrorCode::InvalidArgument,
+                      last_error_);
   }
   document_revision_ += 1;
   // Prune selection entries that no longer exist.
@@ -1682,16 +1704,24 @@ Status EditorApp::delete_selected() {
       roots.push_back(id);
     }
   }
-  if (Status status = stack_.begin_transaction("Delete selection"); !status.ok()) {
-    return status;
-  }
+  // One timeline entry for the whole selection
+  // (117th cut): pre-check every root, then a
+  // single TransactionCommand through execute();
+  // its apply rolls back on failure, so a partial
+  // delete never lands as a half entry.
   for (const ObjectId id : roots) {
-    if (Status status = delete_object(id); !status.ok()) {
-      stack_.end_transaction(document_);
+    if (Status status = check_editable(document_, id);
+        !status.ok()) {
+      last_error_ = status.error().message;
       return status;
     }
   }
-  return stack_.end_transaction(document_);
+  auto transaction =
+      std::make_unique<TransactionCommand>("Delete selection");
+  for (const ObjectId id : roots) {
+    transaction->add(std::make_unique<DeleteObjectCommand>(id));
+  }
+  return execute(std::move(transaction));
 }
 
 Status EditorApp::rename_object(ObjectId id, const std::string& name) {
@@ -1751,34 +1781,133 @@ Status EditorApp::set_lights(const DirectionalLightData& directional, const Poin
   return execute(std::make_unique<SetLightsCommand>(directional, point));
 }
 
-Status EditorApp::undo() {
-  if (Status status = stack_.undo(document_); !status.ok()) {
-    last_error_ = status.error().message;
-    return status;
-  }
-  document_revision_ += 1;
-  for (auto it = selection_.begin(); it != selection_.end();) {
-    if (!document_.contains(*it)) {
-      it = selection_.erase(it);
+bool EditorApp::can_undo() const {
+  return history_impl_->history.can_undo();
+}
+
+bool EditorApp::can_redo() const {
+  return history_impl_->history.can_redo();
+}
+
+namespace {
+// Shared post-jump bookkeeping: document changed,
+// selection pruned to what still exists.
+void prune_selection_after_jump(
+    const EditorDocument& document,
+    std::set<ObjectId>* selection, ObjectId* primary) {
+  for (auto it = selection->begin(); it != selection->end();) {
+    if (!document.contains(*it)) {
+      it = selection->erase(it);
     } else {
       ++it;
     }
   }
-  if (!document_.contains(primary_selection_)) {
-    primary_selection_ = selection_.empty() ? kInvalidObjectId : *selection_.rbegin();
+  if (!document.contains(*primary)) {
+    *primary = selection->empty() ? kInvalidObjectId
+                                  : *selection->rbegin();
   }
+}
+}  // namespace
+
+Status EditorApp::undo() {
+  if (!can_undo()) {
+    last_error_ = "nothing to undo";
+    return make_error(ErrorCode::NotFound, last_error_);
+  }
+  const undohistory116::Result116 result =
+      history_impl_->history.undo();
+  if (!result.ok()) {
+    last_error_ = result.error;
+    return make_error(ErrorCode::InvalidArgument,
+                      last_error_);
+  }
+  document_revision_ += 1;
+  prune_selection_after_jump(document_, &selection_,
+                             &primary_selection_);
   last_error_.clear();
   return ok_status();
 }
 
 Status EditorApp::redo() {
-  if (Status status = stack_.redo(document_); !status.ok()) {
-    last_error_ = status.error().message;
-    return status;
+  if (!can_redo()) {
+    last_error_ = "nothing to redo";
+    return make_error(ErrorCode::NotFound, last_error_);
+  }
+  const undohistory116::Result116 result =
+      history_impl_->history.redo();
+  if (!result.ok()) {
+    last_error_ = result.error;
+    return make_error(ErrorCode::InvalidArgument,
+                      last_error_);
   }
   document_revision_ += 1;
+  prune_selection_after_jump(document_, &selection_,
+                             &primary_selection_);
   last_error_.clear();
   return ok_status();
+}
+
+// ---- Undo history panel (117th cut B group) -----
+std::size_t EditorApp::undo_history_cursor() const {
+  return history_impl_->history.cursor();
+}
+
+std::size_t EditorApp::undo_history_total() const {
+  return history_impl_->history.total();
+}
+
+std::size_t EditorApp::undo_history_branch_count() const {
+  return history_impl_->history.branch_count();
+}
+
+std::size_t EditorApp::undo_history_retained_count() const {
+  return history_impl_->history.retained_count();
+}
+
+const std::string& EditorApp::undo_history_status() const {
+  return history_impl_->history.last_status();
+}
+
+std::string EditorApp::jump_to_history(std::size_t target) {
+  const undohistory116::Result116 result =
+      history_impl_->history.jump_to(target);
+  if (!result.ok()) {
+    last_error_ = result.error;
+    status_message_ = result.error;
+    return result.error;
+  }
+  if (result.steps > 0) {
+    document_revision_ += 1;
+    prune_selection_after_jump(document_, &selection_,
+                               &primary_selection_);
+  }
+  last_error_.clear();
+  status_message_ = history_impl_->history.last_status();
+  return "";
+}
+
+std::vector<std::string> EditorApp::undo_labels() const {
+  std::vector<std::string> labels;
+  const undohistory116::View116 view =
+      history_impl_->history.view();
+  for (const undohistory116::Row116& row : view.rows) {
+    if (row.state ==
+        undohistory116::EntryState116::Applied)
+      labels.push_back(row.label);
+  }
+  return labels;
+}
+
+std::vector<std::string> EditorApp::redo_labels() const {
+  std::vector<std::string> labels;
+  const undohistory116::View116 view =
+      history_impl_->history.view();
+  for (const undohistory116::Row116& row : view.rows) {
+    if (row.state ==
+        undohistory116::EntryState116::RedoAvailable)
+      labels.push_back(row.label);
+  }
+  return labels;
 }
 
 void EditorApp::select(ObjectId id, bool additive) {
@@ -3031,8 +3160,8 @@ dispatch93::DispatchResult93 EditorApp::execute_shortcut_action(
 // pixel sizes at dpi=1; window-to-zone assignment is
 // seeded from the panel registry model
 // (editor_window75: default visible set = the five
-// implemented windows, all 66 app-registry panels
-// pre-docked, settings included);
+// implemented windows, all 67 app-registry panels
+// pre-docked, settings and undo history included);
 // afterwards panels drag/dock/tab-merge freely. The seed is
 // rebuilt only on first frame or DPI change. Ninety-third
 // cut B group: when the host enabled ini persistence and
@@ -3212,7 +3341,7 @@ void EditorApp::build_aicl_panel() {
 // seventy-ninth, eightieth, eighty-first,
 // eighty-second, eighty-third, eighty-fourth,
 // eighty-fifth and eighty-sixth):
-// View menu over the 66-panel app registry, docking seed
+// View menu over the 67-panel app registry, docking seed
 // from the same model, sixty panels rendered
 // for real by
 // editor_panels76 (Outliner/Details/Content Browser/
@@ -3242,8 +3371,11 @@ void EditorApp::build_aicl_panel() {
 // scene wiring/Viewport camera/Multi viewport
 // layout) over their data layers, plus the
 // settings panel (111th cut, editor_settings111)
-// over the unified settings model. With the five
-// window75 windows that is all 66 app-registry
+// over the unified settings model and the undo
+// history panel (117th cut,
+// editor_undohistory117) over the live command
+// timeline. With the five
+// window75 windows that is all 67 app-registry
 // panels rendered for real; no labelled data-layer
 // stub remains (the fallback below is defensive
 // only and submits nothing).
@@ -3302,6 +3434,15 @@ void EditorApp::build_registry_stub_panels() {
   probe_.registry_panels_visible = window75::visible_count(panel_visibility_);
   probe_.registry_stub_panels_submitted = 0;
   probe_.settings_panel_rows = 0;
+  probe_.undo_history_visible = undo_history_panel_visible();
+  probe_.undo_history_cursor = undo_history_cursor();
+  probe_.undo_history_total = undo_history_total();
+  probe_.undo_history_rows = 0;
+  probe_.undo_history_branch_rows = 0;
+  probe_.undo_history_branches =
+      undo_history_branch_count();
+  probe_.undo_history_retained =
+      undo_history_retained_count();
   Panels76State& state = panels76_state();
   // Console ring feed: real editor status/error
   // changes only, each pushed once when it changes.
@@ -3849,6 +3990,43 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // One-hundred-seventeenth cut: the undo history
+    // panel renders the 116 body over the live
+    // command timeline; row clicks jump
+    // transactionally, retained branch rows are
+    // marked and not jumpable.
+    if (undohistory117::is_undo_history_panel117(
+            entry.panel_id)) {
+      refresh_localized_copy();
+      const std::size_t cursor_before =
+          undo_history_cursor();
+      undohistory116::Probe116 history_probe;
+      bool open = true;
+      const std::string error =
+          undohistory117::render_history_window117(
+              &history_impl_->history, &history_probe,
+              settings_impl_->copy.panel_title(
+                  entry.panel_id),
+              settings_impl_->settings.language.current,
+              &open);
+      probe_.undo_history_rows =
+          static_cast<std::size_t>(history_probe.rows_drawn);
+      probe_.undo_history_branch_rows =
+          static_cast<std::size_t>(
+              history_probe.branch_rows_drawn);
+      if (!error.empty()) {
+        last_error_ = error;
+        status_message_ = error;
+      } else if (undo_history_cursor() != cursor_before) {
+        document_revision_ += 1;
+        prune_selection_after_jump(document_, &selection_,
+                                   &primary_selection_);
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -4053,13 +4231,14 @@ void EditorApp::build_menu_bar() {
         ImGui::EndMenu();
       }
       ImGui::Separator();
-      // All 66 app-registry panels (65 historical
-      // plus settings), grouped by their 14
-      // categories with localized titles. The check
-      // mark is the visibility state; every panel
-      // renders for real (window75 five, panels76-86
-      // sixty, settings), so no item carries a
-      // (stub) suffix.
+      // All 67 app-registry panels (65 historical
+      // plus settings plus undo history), grouped
+      // by their 14 categories with localized
+      // titles. The check mark is the visibility
+      // state; every panel renders for real
+      // (window75 five, panels76-86 sixty, settings,
+      // undo history), so no item carries a (stub)
+      // suffix.
       ImGui::TextDisabled("%s (%zu)",
                           label("menu_item.panels", "Panels")
                               .c_str(),
@@ -4079,7 +4258,7 @@ void EditorApp::build_menu_bar() {
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
             const bool rendered =
-                settings111::is_rendered111(item.panel_id);
+                undohistory117::is_rendered117(item.panel_id);
             std::string item_label = copy.panel_title(item.panel_id);
             if (item_label.empty()) item_label = item.title;
             if (!rendered) item_label += " (stub)";
@@ -5144,37 +5323,31 @@ void EditorApp::build_asset_panel(rhi::Device& device) {
 }
 
 void EditorApp::build_history_panel() {
+  // Shell History window (117th cut): same 116
+  // body over the same live timeline as the
+  // registered undo_history panel, so the two
+  // windows can never disagree. Row clicks jump
+  // transactionally; a jump that moved the cursor
+  // bumps the document revision.
   ImGui::SetNextWindowSize(ImVec2(320.0f * last_dpi_, 300.0f * last_dpi_), ImGuiCond_FirstUseEver);
   if (ImGui::Begin("History", &show_history_)) {
     const ImVec2 pos = ImGui::GetWindowPos();
     probe_.history_panel = UiRect{pos.x, pos.y, ImGui::GetWindowWidth(), ImGui::GetWindowHeight(), true};
-    if (ImGui::Button("Undo") && can_undo()) {
-      undo();
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Redo") && can_redo()) {
-      redo();
-    }
-    ImGui::Separator();
-    const std::vector<std::string> undo_labels = stack_.undo_labels();
-    for (std::size_t i = 0; i < undo_labels.size(); ++i) {
-      ImGui::Text("%zu. %s", i + 1, undo_labels[i].c_str());
-      if (save_point_valid_ && i + 1 == saved_undo_depth_) {
-        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "--- saved ---");
-      }
-    }
-    if (save_point_valid_ && saved_undo_depth_ == 0) {
-      ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "--- saved (initial) ---");
-    }
-    if (!save_point_valid_) {
-      ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "(save point superseded)");
-    }
-    const std::vector<std::string> redo_labels = stack_.redo_labels();
-    for (const std::string& label : redo_labels) {
-      ImGui::TextDisabled("(redo) %s", label.c_str());
-    }
-    if (undo_labels.empty() && redo_labels.empty()) {
-      ImGui::TextDisabled("(no edits yet)");
+    refresh_localized_copy();
+    const std::size_t cursor_before = undo_history_cursor();
+    undohistory116::Probe116 history_probe;
+    const std::string error =
+        undohistory116::render_history_body116(
+            &history_impl_->history, &history_probe,
+            undohistory117::copy117(
+                settings_impl_->settings.language.current));
+    if (!error.empty()) {
+      last_error_ = error;
+      status_message_ = error;
+    } else if (undo_history_cursor() != cursor_before) {
+      document_revision_ += 1;
+      prune_selection_after_jump(document_, &selection_,
+                                 &primary_selection_);
     }
   }
   ImGui::End();
