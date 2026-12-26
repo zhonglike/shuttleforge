@@ -1,6 +1,9 @@
 #include "weftforge/editor/ui_context.h"
 
+#include <cmath>
+
 #include "imgui.h"
+#include "weftforge/editor/editor_theme109.h"
 
 namespace wf::editor {
 namespace {
@@ -94,7 +97,19 @@ Status UiContext::init() {
   io.IniFilename = nullptr;
   io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
   io.BackendRendererName = "weftforge_rhi";
-  ImGui::StyleColorsDark();
+  // Theme wiring (109th cut B group): apply the
+  // current theme (dark default, or the persisted
+  // theme EditorApp restored before init) instead
+  // of ImGui::StyleColorsDark. A refusal here can
+  // only mean corrupted internal state (the name
+  // is validated on every set/restore), so it is a
+  // named init failure, never a silent default.
+  if (const std::string error = apply_current_theme_style();
+      !error.empty()) {
+    shutdown();
+    return make_error(ErrorCode::Internal,
+                      "editor theme apply failed: " + error);
+  }
   if (!rebuild_font_atlas(1.0f)) {
     shutdown();
     return make_error(ErrorCode::Internal, "ImGui font atlas build failed");
@@ -134,6 +149,57 @@ void UiContext::set_ini_filename(const std::string& path) {
   }
 }
 
+std::string UiContext::apply_current_theme_style() {
+  theme108::ThemeState state;
+  std::string error = theme109::make_state(
+      theme_name_, theme_switch_count_, &state);
+  if (!error.empty()) return error;
+  theme108::Theme theme;
+  error = theme108::current_theme(state, &theme);
+  if (!error.empty()) return error;
+  ImGuiStyle style;
+  error = theme109::apply_theme_scaled(theme, dpi_scale_,
+                                       &style);
+  if (!error.empty()) return error;
+  ImGui::GetStyle() = style;
+  return "";
+}
+
+std::string UiContext::set_theme(const std::string& name) {
+  theme108::ThemeState state;
+  std::string error = theme109::make_state(
+      theme_name_, theme_switch_count_, &state);
+  if (!error.empty()) return error;
+  // Illegal names refuse by name here, before any
+  // state or style is touched.
+  error = theme109::switch_theme_by_name(&state, name);
+  if (!error.empty()) return error;
+  theme_name_ = theme108::theme_id_name(state.current);
+  theme_switch_count_ = state.switch_count;
+  if (context_ != nullptr) {
+    // Live switch at the current DPI. The next
+    // begin_frame does not re-reset (style_scaled_
+    // and dpi are unchanged), so this apply is the
+    // one the next frame renders with.
+    return apply_current_theme_style();
+  }
+  return "";
+}
+
+std::string UiContext::restore_theme(
+    const std::string& name, std::uint64_t switch_count) {
+  theme108::ThemeState state;
+  const std::string error =
+      theme109::make_state(name, switch_count, &state);
+  if (!error.empty()) return error;
+  theme_name_ = theme108::theme_id_name(state.current);
+  theme_switch_count_ = state.switch_count;
+  if (context_ != nullptr) {
+    return apply_current_theme_style();
+  }
+  return "";
+}
+
 void UiContext::shutdown() {
   if (context_ != nullptr) {
     ImGui::DestroyContext(static_cast<ImGuiContext*>(context_));
@@ -168,21 +234,37 @@ void UiContext::begin_frame(const std::vector<WindowEvent>& events, std::uint32_
   ImGuiIO& io = ImGui::GetIO();
   io.DisplaySize = ImVec2(static_cast<float>(display_width), static_cast<float>(display_height));
   io.DeltaTime = delta_seconds > 0.0f ? delta_seconds : (1.0f / 60.0f);
-  if (dpi_scale != dpi_scale_ || !style_scaled_) {
-    const bool dpi_changed = dpi_scale != dpi_scale_;
-    dpi_scale_ = dpi_scale;
+  // An invalid DPI (non-finite / out of the theme
+  // layer's supported range) keeps the previous
+  // scale instead of resetting the style to garbage
+  // sizes; the theme and the atlas stay as they are.
+  const float effective_dpi =
+      (std::isfinite(dpi_scale) && dpi_scale >= 0.25f &&
+       dpi_scale <= 8.0f)
+          ? dpi_scale
+          : dpi_scale_;
+  if (effective_dpi != dpi_scale_ || !style_scaled_) {
+    const bool dpi_changed = effective_dpi != dpi_scale_;
+    dpi_scale_ = effective_dpi;
     style_scaled_ = true;
     if (dpi_changed) {
       // Re-rasterize at the new DPI (marks atlas dirty for
       // re-upload) instead of bitmap-scaling glyphs, which is
       // what made screenshot text blocky at dpi != 1.
-      rebuild_font_atlas(dpi_scale);
+      rebuild_font_atlas(effective_dpi);
     }
     io.FontGlobalScale = 1.0f / kFontRasterScale;
-    ImGuiStyle style;
-    ImGui::StyleColorsDark(&style);
-    style.ScaleAllSizes(dpi_scale);
-    ImGui::GetStyle() = style;
+    // Theme-aware reset (109th cut B group): the
+    // style is rebuilt from the CURRENT theme
+    // scaled by the new DPI. The pre-109 code built
+    // it from ImGui::StyleColorsDark, which would
+    // have stomped light / high-contrast back to a
+    // hard-coded dark default on every DPI change.
+    // apply_current_theme_style can only refuse on
+    // corrupted internal state (name and DPI are
+    // validated above); on refusal the previous
+    // style stays in place rather than a default.
+    (void)apply_current_theme_style();
   }
   for (const WindowEvent& event : events) {
     switch (event.type) {
