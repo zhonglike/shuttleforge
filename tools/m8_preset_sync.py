@@ -37,6 +37,27 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v40, checks the v40 look (forty-fourth
+cut M8 part, preview v42: pale-wing fin de-extrusion
+-- wing_n was x/z-only noise extruded vertically;
+NEW cloud_wing_freq_y 0.034, wing_n=fbm(p.x*0.052,
+p.y*0.034+163,p.z*0.006); cloud_thin_center
+0.66->0.675, amp 1.80->1.88 (UL pale 7.62->7.25%,
+bright>185 5.87->5.60%, lens frac>190 5.7->5.5%,
+fin still visible; t1 stronger wing contrast pale
+8.17, t2 softer lens 6.0, t4 freq_y alone dark
+25.17, t5 freq_y 0.027 pale 7.53, t7 thin 0.69/1.95
+pale 7.01 but dark 24.75 all rejected); cloud-plate
+dark callback -- cloud_ao_floor 0.46->0.53,
+cloud_top_lit_amp 0.34->0.44 (cloud-top dark<90
+24.62->23.39%, UR 37.48->36.54%); mirror press --
+sea_rough_floor 0.18->0.21, sea_glitter_strength
+6.4->5.0, wide 1.9->1.55 (bright>=230 5.203->
+5.144%, bright>=210 8.33->7.96%, flat 0.33 held,
+slabs still visible); cream 7.51->7.36%, lavender
+0.0, gradient 3.816; 1 new field, 7 changed values)
+in BOTH sources against docs/reports/
+m8-m11-advance44-20261226/m8_sunset_preset_v40.json.
 With --preset-v39, checks the v39 look (forty-third
 cut M8 part, preview v41: pale-wing density-field
 restructure -- NEW wing density contrast in
@@ -1068,7 +1089,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 39 if "--preset-v39" in sys.argv else \
+    look_ver = 40 if "--preset-v40" in sys.argv else \
+        39 if "--preset-v39" in sys.argv else \
         38 if "--preset-v38" in sys.argv else \
         37 if "--preset-v37" in sys.argv else \
         36 if "--preset-v36" in sys.argv else \
@@ -1108,7 +1130,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42, 39: 43}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42, 39: 43, 40: 44}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -1623,6 +1645,9 @@ def main():
                        ("cloud_wing_band_fall_lo", 0.0),
                        ("cloud_wing_band_fall_hi", 0.0),
                        ("cloud_wing_freq_x", 0.0),
+                       # pre-v40: wing noise
+                       # y-extruded (freq_y 0)
+                       ("cloud_wing_freq_y", 0.0),
                        ("cloud_wing_freq_z", 0.0),
                        ("cloud_wing_lo", 0.0),
                        ("cloud_wing_span", 0.0),
@@ -3510,9 +3535,11 @@ def main():
                     check_all(
                         source,
                         ("cloud_wing_freq_x",
+                         "cloud_wing_freq_y",
                          "cloud_wing_freq_z"),
                         rf"wing_n = fbm\({vec}\(p\.x "
-                        r"\* ([\d.]+), 163\.0, p\.z "
+                        r"\* ([\d.]+), p\.y \* "
+                        r"([\d.]+) \+ 163\.0, p\.z "
                         r"\* ([\d.]+)\)", text)
                     check_all(
                         source,
