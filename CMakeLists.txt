@@ -2765,6 +2765,19 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor_cocoa90_tests)
   add_test(NAME weftforge_editor_cocoa90_tests
     COMMAND weftforge_editor_cocoa90_tests)
+  # ninety-third cut B group: editor ini real-window
+  # wiring (versioned layout/ImGui ini siblings,
+  # startup refusal preserves files) + shortcut
+  # dispatch completion (29 chords: 21 executed,
+  # 8 no-backend named refusals) tests, single TU;
+  # real-window GUI/clicks/key presses NOT_VERIFIED.
+  add_executable(weftforge_editor93_tests
+    tests/test_editor93.cpp)
+  target_include_directories(weftforge_editor93_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(weftforge_editor93_tests)
+  add_test(NAME weftforge_editor93_tests
+    COMMAND weftforge_editor93_tests)
   add_executable(weftforge_advance56_m9m10_tests
     tests/test_m8_m11_advance56_m9m10.cpp)
   target_include_directories(weftforge_advance56_m9m10_tests PRIVATE
@@ -3467,6 +3480,25 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance92_aicl_m11_tests)
   add_test(NAME weftforge_advance92_aicl_m11_tests
     COMMAND weftforge_advance92_aicl_m11_tests)
+  # ninety-third cut C group: advance93 tests.
+  add_executable(weftforge_advance93_m9m10_tests
+    tests/test_m8_m11_advance93_m9m10.cpp)
+  target_include_directories(weftforge_advance93_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance93_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance93_m9m10_tests)
+  add_test(NAME weftforge_advance93_m9m10_tests
+    COMMAND weftforge_advance93_m9m10_tests)
+  add_executable(weftforge_advance93_aicl_m11_tests
+    tests/test_m8_m11_advance93_aicl_m11.cpp)
+  target_include_directories(weftforge_advance93_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance93_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance93_aicl_m11_tests)
+  add_test(NAME weftforge_advance93_aicl_m11_tests
+    COMMAND weftforge_advance93_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
