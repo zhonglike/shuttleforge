@@ -73,6 +73,24 @@ enum class KeyCode {
   Backspace,
   Enter,
   Tab,
+  // Ninety-third cut B group: keys the editor shortcut
+  // master table (editor_shortcuts73.h, 29 chords)
+  // needs that the set above could not even receive:
+  // I/L/N/O/P letters, F2 (rename), F7 (compile
+  // graph), F4 + Super so the reserved Alt+F4 /
+  // Super+L chords are recognised and refused by
+  // name instead of silently ignored. Appended at
+  // the end so existing ordinals (and the 64-entry
+  // InputState table) are unchanged.
+  I,
+  L,
+  N,
+  O,
+  P,
+  F2,
+  F4,
+  F7,
+  Super,
 };
 
 enum class MouseButton { Left, Right, Middle };
@@ -127,6 +145,7 @@ struct InputState {
   bool ctrl_down() const { return key_down(KeyCode::Control); }
   bool shift_down() const { return key_down(KeyCode::Shift); }
   bool alt_down() const { return key_down(KeyCode::Alt); }
+  bool super_down() const { return key_down(KeyCode::Super); }
   void begin_frame() {
     mouse_dx = 0.0f;
     mouse_dy = 0.0f;
