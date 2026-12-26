@@ -172,10 +172,13 @@ inline constexpr bool kRegisteredAsPanel = false;
 inline constexpr std::size_t kAppPanelCount125 = 68;
 inline constexpr bool kA3Authorized = false;
 inline constexpr bool kBeyondUeClaimed = false;
-// Autosave recovery stays one slot per project
-// root (header gap note); only the active
-// document is tracked by autosave123.
-inline constexpr bool kAutosaveMultiSlot = false;
+// Autosave recovery was one slot per project
+// root in this cut (header gap note); the
+// 126th cut (editor_session126.h) gives every
+// tab its own slot, inactive dirty tabs
+// included, so the flag now reads true. The
+// 125th cut's historical record stands.
+inline constexpr bool kAutosaveMultiSlot = true;
 
 inline constexpr std::size_t kDefaultCapacity125 = 16;
 inline constexpr std::size_t kMinCapacity125 = 1;
@@ -1402,7 +1405,7 @@ inline std::string describe125(
          std::to_string(state.confirm_cancelled) +
          " refusals=" +
          std::to_string(state.refusals_total) +
-         " autosave_single_slot=true"
+         " autosave_multi_slot=true"
          " real_window=NOT_VERIFIED"
          " real_click=NOT_VERIFIED"
          " gpu_upload=NOT_VERIFIED"
