@@ -1,6 +1,7 @@
 #include "weftforge/editor/editor_app.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <ctime>
 #include <filesystem>
@@ -31,6 +32,7 @@
 #include "weftforge/editor/editor_recent119.h"
 #include "weftforge/editor/editor_dragdrop121.h"
 #include "weftforge/editor/editor_dragsource122.h"
+#include "weftforge/editor/editor_autosave123.h"
 #include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
@@ -625,6 +627,17 @@ struct EditorApp::DragDropImpl121 {
   dragsource122::PlatformDragAdapter122 adapter;
 };
 
+// Autosave / crash recovery (123rd cut B group):
+// the autosave123 scheduler + prompt state plus
+// the pending recovery record whose payload the
+// recover action re-adopts. Defined here so
+// editor_app.h stays ImGui-free.
+struct EditorApp::AutosaveImpl123 {
+  autosave123::State123 state;
+  autosave123::RecoveryRecord123 pending;
+  bool has_pending = false;
+};
+
 EditorApp::EditorApp()
     : panel_registry_(recent118::app_registry118()),
       settings_impl_(std::make_unique<SettingsImpl111>()),
@@ -633,6 +646,7 @@ EditorApp::EditorApp()
   recent_impl_ = std::make_unique<RecentImpl118>();
   toast_impl_ = std::make_unique<ToastImpl120>();
   dragdrop_impl_ = std::make_unique<DragDropImpl121>();
+  autosave_impl_ = std::make_unique<AutosaveImpl123>();
   refresh_localized_copy();
   // Ctrl+P alias registered in the app shortcut
   // table (115th cut): historical default 29 +
@@ -1245,6 +1259,10 @@ std::string EditorApp::invoke_toast_action120(
               return set_recent_panel_visible(true);
             if (toast.action_id == "open_settings")
               return set_settings_panel_visible(true);
+            if (toast.action_id == "retry_autosave123")
+              return perform_autosave123();
+            if (toast.action_id == "autosave_recover123")
+              return resolve_recovery123(0);
             return "Toast120:UnknownActionRefused:action_id=" +
                    toast.action_id;
           });
@@ -1635,6 +1653,453 @@ void EditorApp::build_dragdrop_overlay121() {
       settings_impl_->settings.language.current, &overlay);
   if (!error.empty()) drop_status_ = error;
   sync_drop_probe121();
+}
+
+
+// ---- Autosave / crash recovery (123rd cut B) ----
+// The autosave123 scheduler + prompt model
+// mounted as a behaviour plus a transient prompt
+// overlay (not a registered panel; registry
+// stays 68). The frame clock (toast_clock_s_) is
+// the scheduler's monotonic time source; wall
+// time only stamps the recovery record. Events
+// announce through toast120 (written / failed
+// with retry / prompt found with recover /
+// recovered / discarded / deferred).
+namespace {
+// Scene file mtime as unix seconds, -1 when the
+// host cannot stat it (comparison disk_unknown).
+std::int64_t scene_mtime_unix123(const std::string& path) {
+  std::error_code ec;
+  const std::filesystem::file_time_type written =
+      std::filesystem::last_write_time(path, ec);
+  if (ec) return -1;
+  const std::filesystem::file_time_type now =
+      std::filesystem::file_time_type::clock::now();
+  const long long delta = static_cast<long long>(
+      std::chrono::duration_cast<std::chrono::seconds>(
+          written - now)
+          .count());
+  return static_cast<std::int64_t>(std::time(nullptr)) +
+         static_cast<std::int64_t>(delta);
+}
+}  // namespace
+
+std::string EditorApp::set_autosave_config123(
+    bool enabled, double interval_s) {
+  autosave123::Config123 config =
+      autosave_impl_->state.config;
+  config.enabled = enabled;
+  config.interval_s = interval_s;
+  const std::string error =
+      autosave123::set_config123(&autosave_impl_->state,
+                                 config);
+  if (!error.empty()) {
+    autosave_status_ = error;
+    last_error_ = error;
+    status_message_ = error;
+    return error;
+  }
+  autosave_status_ = autosave123::describe123(
+      autosave_impl_->state, panel_registry_);
+  sync_autosave_probe123();
+  return "";
+}
+
+bool EditorApp::autosave_enabled123() const {
+  return autosave_impl_->state.config.enabled;
+}
+
+double EditorApp::autosave_interval123() const {
+  return autosave_impl_->state.config.interval_s;
+}
+
+bool EditorApp::autosave_dirty123() const {
+  return autosave_impl_->state.dirty();
+}
+
+bool EditorApp::recovery_prompt_active123() const {
+  return autosave_impl_->state.prompt.active;
+}
+
+std::size_t EditorApp::autosaves_written123() const {
+  return autosave_impl_->state.autosaves_written;
+}
+
+const std::string& EditorApp::autosave_status123() const {
+  return autosave_status_;
+}
+
+void EditorApp::sync_autosave_probe123() {
+  const autosave123::State123& state =
+      autosave_impl_->state;
+  probe_.autosave_enabled = state.config.enabled;
+  probe_.autosave_dirty = state.dirty();
+  probe_.recovery_prompt = state.prompt.active;
+  if (!state.prompt.active)
+    probe_.recovery_prompt_rect = UiRect{};
+  probe_.autosaves_written = state.autosaves_written;
+  probe_.autosave_write_refusals =
+      state.autosave_refusals;
+}
+
+// Remove the recovery file (manual save / clean
+// transition / clean shutdown / discard). A
+// missing file is the normal case; a removal
+// failure is named in the status, never silent,
+// and never blocks the caller.
+void EditorApp::clear_recovery_file123(const char* reason) {
+  if (!has_project_) return;
+  const autosave123::RecoveryPath123 path =
+      autosave123::recovery_path123(project_root_);
+  if (!path.ok()) {
+    autosave_status_ = path.error;
+    return;
+  }
+  if (!fs::file_exists(path.path)) return;
+  if (Status status = fs::remove_file(path.path);
+      !status.ok()) {
+    autosave_status_ =
+        "Autosave123:RecoveryRemoveFailed:reason=" +
+        std::string(reason) + ":path=" + path.path + ":" +
+        status.error().message;
+    last_error_ = autosave_status_;
+    status_message_ = autosave_status_;
+    return;
+  }
+  autosave_impl_->has_pending = false;
+  autosave_impl_->pending = autosave123::RecoveryRecord123();
+}
+
+// Write the recovery file now (scheduler due or
+// the retry toast action). Refusals are named,
+// counted with backoff, and announced as a
+// sticky error toast with a retry action.
+std::string EditorApp::perform_autosave123() {
+  AutosaveImpl123& impl = *autosave_impl_;
+  const auto refuse = [this, &impl](
+                          const std::string& refusal) {
+    const std::string named =
+        autosave123::note_autosave_refused123(
+            &impl.state, toast_clock_s_, refusal);
+    autosave_status_ = named;
+    last_error_ = named;
+    status_message_ = named;
+    const toast120::PushSpec120 spec =
+        autosave123::toast_spec123(
+            autosave123::ToastEvent123::WriteFailed,
+            settings_impl_->settings.language.current,
+            toast_clip120(named, 512));
+    (void)push_toast120(
+        static_cast<int>(spec.level), spec.title,
+        spec.message, spec.dedup_key, spec.ttl_s,
+        spec.action_id, spec.action_label);
+    sync_autosave_probe123();
+    return named;
+  };
+  if (!has_project_)
+    return refuse(
+        "Autosave123:NoProjectRefused:perform_autosave123");
+  if (!impl.state.config.enabled)
+    return refuse(
+        "Autosave123:DisabledRefused:perform_autosave123");
+  if (impl.state.prompt.active)
+    return refuse("Autosave123:PromptPendingRefused:"
+                  "recovery_file_not_overwritten");
+  if (!dirty())
+    return refuse(
+        "Autosave123:NotDirtyRefused:perform_autosave123");
+  const undohistory116::View116 view =
+      history_impl_->history.view();
+  autosave123::RecoveryRecord123 record;
+  record.project_name = project_info_.name;
+  record.scene_file = project_info_.default_scene;
+  record.saved_unix =
+      static_cast<std::int64_t>(std::time(nullptr));
+  record.cursor = static_cast<std::uint64_t>(view.cursor);
+  record.saved_cursor = view.saved_cursor;
+  record.save_superseded = view.save_superseded;
+  record.dirty = true;
+  record.payload = document_to_json(document_);
+  record.payload_hash = document_content_hash(document_);
+  const autosave123::RecoveryWrite123 write =
+      autosave123::prepare_recovery_write123(
+          project_root_, record,
+          impl.state.config.max_payload_bytes);
+  if (!write.ok()) return refuse(write.error);
+  if (Status status =
+          fs::write_text_file_atomic(write.path, write.text);
+      !status.ok())
+    return refuse("Autosave123:RecoveryWriteFailed:path=" +
+                  write.path + ":" +
+                  status.error().message);
+  const std::string noted =
+      autosave123::note_autosave_written123(
+          &impl.state, toast_clock_s_);
+  if (!noted.empty()) {
+    autosave_status_ = noted;
+    return noted;
+  }
+  autosave_status_ =
+      autosave123::describe123(impl.state, panel_registry_);
+  const toast120::PushSpec120 spec =
+      autosave123::toast_spec123(
+          autosave123::ToastEvent123::Written,
+          settings_impl_->settings.language.current,
+          project_info_.name);
+  (void)push_toast120(static_cast<int>(spec.level),
+                      spec.title, spec.message,
+                      spec.dedup_key, spec.ttl_s,
+                      spec.action_id, spec.action_label);
+  sync_autosave_probe123();
+  return "";
+}
+
+// Frame tick: observe the live history view,
+// clear the recovery file on a clean transition,
+// write when the scheduler says due.
+void EditorApp::tick_autosave123() {
+  if (!has_project_) return;
+  AutosaveImpl123& impl = *autosave_impl_;
+  if (!impl.state.tracking)
+    (void)autosave123::begin_tracking123(&impl.state);
+  const autosave123::DirtySample123 sample =
+      autosave123::sample_from_view123(
+          history_impl_->history.view(),
+          document_revision_);
+  const autosave123::TickResult123 tick =
+      autosave123::tick123(&impl.state, sample,
+                           toast_clock_s_);
+  if (!tick.ok()) {
+    autosave_status_ = tick.error;
+    sync_autosave_probe123();
+    return;
+  }
+  if (tick.became_clean && !impl.state.prompt.active)
+    clear_recovery_file123("clean");
+  if (tick.due) (void)perform_autosave123();
+  sync_autosave_probe123();
+}
+
+// Project open: a recovery file's presence means
+// the last session ended dirty (save / clean /
+// shutdown all remove it). Parse strictly,
+// compare against the saved scene, raise the
+// prompt. A malformed file is a named refusal,
+// preserved byte-identical, never adopted.
+void EditorApp::check_recovery123() {
+  AutosaveImpl123& impl = *autosave_impl_;
+  const autosave123::RecoveryPath123 path =
+      autosave123::recovery_path123(project_root_);
+  if (!path.ok()) {
+    autosave_status_ = path.error;
+    return;
+  }
+  if (!fs::file_exists(path.path)) return;
+  const auto refuse = [this](const std::string& refusal) {
+    autosave_status_ = refusal +
+                       ":recovery_file_preserved";
+    last_error_ = autosave_status_;
+    status_message_ = autosave_status_;
+    const autosave123::Copy123 copy =
+        autosave123::copy123(
+            settings_impl_->settings.language.current);
+    note_toast_event120(
+        2, copy.title,
+        toast_clip120(autosave_status_, 512),
+        "autosave123.malformed", 0.0, "", "");
+    sync_autosave_probe123();
+  };
+  auto text = fs::read_text_file(path.path);
+  if (!text.ok()) {
+    refuse("Autosave123:RecoveryReadFailed:path=" +
+           path.path + ":" + text.error().message);
+    return;
+  }
+  autosave123::RecoveryRecord123 record;
+  const std::string parse_error =
+      autosave123::parse_recovery123(
+          text.value(), &record,
+          impl.state.config.max_payload_bytes);
+  if (!parse_error.empty()) {
+    refuse(parse_error);
+    return;
+  }
+  const std::int64_t disk_unix = scene_mtime_unix123(
+      fs::join_path(fs::join_path(project_root_, "scenes"),
+                    project_info_.default_scene));
+  const autosave123::Comparison123 comparison =
+      autosave123::compare_recovery123(
+          autosave123::meta_of123(record), disk_unix,
+          document_content_hash(document_));
+  const std::string begin_error =
+      autosave123::begin_prompt123(
+          &impl.state, autosave123::meta_of123(record),
+          comparison);
+  if (!begin_error.empty()) {
+    refuse(begin_error);
+    return;
+  }
+  impl.pending = record;
+  impl.has_pending = true;
+  autosave_status_ =
+      autosave123::describe123(impl.state, panel_registry_);
+  const autosave123::Copy123 copy = autosave123::copy123(
+      settings_impl_->settings.language.current);
+  const toast120::PushSpec120 spec =
+      autosave123::toast_spec123(
+          autosave123::ToastEvent123::PromptFound,
+          settings_impl_->settings.language.current,
+          copy.detail_for(comparison.relation));
+  (void)push_toast120(static_cast<int>(spec.level),
+                      spec.title, spec.message,
+                      spec.dedup_key, spec.ttl_s,
+                      spec.action_id, spec.action_label);
+  sync_autosave_probe123();
+}
+
+// Resolve the prompt: 0 recover / 1 discard /
+// 2 later. Transactional through the data layer:
+// a host refusal (payload not a valid document,
+// asset verification, file removal) keeps the
+// prompt standing and names itself.
+std::string EditorApp::resolve_recovery123(int action) {
+  AutosaveImpl123& impl = *autosave_impl_;
+  const autosave123::PromptAction123 prompt_action =
+      static_cast<autosave123::PromptAction123>(action);
+  const autosave123::ResolveResult123 result =
+      autosave123::resolve_prompt123(
+          &impl.state, prompt_action,
+          [this, &impl](
+              autosave123::PromptAction123 act,
+              const autosave123::RecoveryMeta123& meta)
+              -> std::string {
+            (void)meta;
+            if (act == autosave123::PromptAction123::Later)
+              return "";
+            if (act ==
+                autosave123::PromptAction123::Discard) {
+              const autosave123::RecoveryPath123 path =
+                  autosave123::recovery_path123(
+                      project_root_);
+              if (!path.ok()) return path.error;
+              if (fs::file_exists(path.path)) {
+                if (Status status =
+                        fs::remove_file(path.path);
+                    !status.ok())
+                  return "Autosave123:"
+                         "RecoveryRemoveFailed:path=" +
+                         path.path + ":" +
+                         status.error().message;
+              }
+              impl.has_pending = false;
+              impl.pending =
+                  autosave123::RecoveryRecord123();
+              return "";
+            }
+            // Recover: re-adopt the payload document
+            // over the saved scene as one undoable
+            // timeline entry, so the recovered state
+            // is dirty against the save point and
+            // undo returns to the saved document.
+            if (!impl.has_pending)
+              return "Autosave123:NoPendingRecoveryRefused:"
+                     "resolve_recovery123";
+            auto recovered =
+                document_from_json(impl.pending.payload);
+            if (!recovered.ok())
+              return "Autosave123:RecoveryPayloadRefused:" +
+                     recovered.error().message;
+            if (Status verified = verify_document_assets(
+                    recovered.value(), manifest_,
+                    project_root_);
+                !verified.ok())
+              return "Autosave123:RecoveryPayloadRefused:" +
+                     verified.error().message;
+            const EditorDocument saved = document_;
+            const EditorDocument adopted = recovered.value();
+            (void)history_impl_->history
+                .reset_for_new_document116(
+                    "discard_all_history");
+            const undohistory116::Result116 executed =
+                history_impl_->history.execute(
+                    "Recovered autosave",
+                    impl.pending.scene_file,
+                    [this, adopted]() -> std::string {
+                      document_ = adopted;
+                      document_revision_ += 1;
+                      return "";
+                    },
+                    [this, saved]() -> std::string {
+                      document_ = saved;
+                      document_revision_ += 1;
+                      return "";
+                    });
+            if (!executed.ok()) return executed.error;
+            selection_.clear();
+            primary_selection_ = kInvalidObjectId;
+            asset_scan_dirty_ = true;
+            return "";
+          });
+  if (!result.ok()) {
+    autosave_status_ = result.error;
+    last_error_ = result.error;
+    status_message_ = result.error;
+    sync_autosave_probe123();
+    return result.error;
+  }
+  autosave_status_ =
+      autosave123::describe123(impl.state, panel_registry_);
+  autosave123::ToastEvent123 event =
+      autosave123::ToastEvent123::Deferred;
+  if (prompt_action == autosave123::PromptAction123::Recover)
+    event = autosave123::ToastEvent123::Recovered;
+  else if (prompt_action ==
+           autosave123::PromptAction123::Discard)
+    event = autosave123::ToastEvent123::Discarded;
+  const toast120::PushSpec120 spec =
+      autosave123::toast_spec123(
+          event, settings_impl_->settings.language.current,
+          project_info_.name);
+  (void)push_toast120(static_cast<int>(spec.level),
+                      spec.title, spec.message,
+                      spec.dedup_key, spec.ttl_s,
+                      spec.action_id, spec.action_label);
+  sync_autosave_probe123();
+  return "";
+}
+
+// Prompt overlay above the toast stack, under
+// the command palette; click requests resolve
+// through resolve_recovery123.
+void EditorApp::build_autosave_overlay123() {
+  theme108::Theme theme = theme108::dark_theme();
+  theme108::ThemeState theme_state;
+  if (theme109::make_state(ui_.theme_name(),
+                           ui_.theme_switch_count(),
+                           &theme_state)
+          .empty()) {
+    (void)theme108::current_theme(theme_state, &theme);
+  }
+  autosave123::PromptProbe123 overlay;
+  const std::string error = autosave123::render_prompt123(
+      autosave_impl_->state, theme,
+      settings_impl_->settings.language.current, &overlay);
+  probe_.recovery_prompt_rect =
+      overlay.drawn
+          ? UiRect{overlay.x0, overlay.y0,
+                   overlay.x1 - overlay.x0,
+                   overlay.y1 - overlay.y0, true}
+          : UiRect{};
+  if (!error.empty()) {
+    autosave_status_ = error;
+    sync_autosave_probe123();
+    return;
+  }
+  if (overlay.clicked)
+    (void)resolve_recovery123(
+        static_cast<int>(overlay.clicked_action));
+  sync_autosave_probe123();
 }
 
 Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
@@ -2107,6 +2572,13 @@ void EditorApp::shutdown(rhi::Device& device) {
   // malformed file stays byte-identical. The save
   // preparation re-parses its own text before it
   // may land on disk; the write itself is atomic.
+  // Autosave recovery (123rd cut B group): a
+  // clean shutdown removes the recovery file so
+  // the next open does not prompt for an
+  // intentional close; an undecided prompt keeps
+  // its file standing for the next session.
+  if (!autosave_impl_->state.prompt.active)
+    clear_recovery_file123("shutdown");
   persist_recent119("shutdown");
   release_viewport(device);
   release_thumbnails(device);
@@ -2270,6 +2742,17 @@ Status EditorApp::open_project(const std::string& project_root) {
           "project.open.interrupted_save", 0.0, "", "");
     }
   }
+  // Autosave tracking + crash-recovery check
+  // (123rd cut B group): a recovery file left by
+  // a dirty-ended session raises the prompt over
+  // the just-opened saved scene.
+  if (autosave_impl_->state.tracking)
+    (void)autosave123::end_tracking123(
+        &autosave_impl_->state);
+  (void)autosave123::begin_tracking123(
+      &autosave_impl_->state);
+  check_recovery123();
+  sync_autosave_probe123();
   return ok_status();
 }
 
@@ -2296,6 +2779,7 @@ Status EditorApp::save_project() {
     return status;
   }
   mark_saved();
+  clear_recovery_file123("save");
   note_recent_project118();
   status_message_ = "Saved";
   last_error_.clear();
@@ -3280,6 +3764,13 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
   // drag_enter121 / drag_over121 /
   // drag_leave121 / drop_files121).
   build_dragdrop_overlay121();
+  // Autosave tick + recovery prompt overlay
+  // (123rd cut) above the toast stack: observe
+  // the live history view, write when due, draw
+  // the prompt card when a recovery decision is
+  // standing.
+  tick_autosave123();
+  build_autosave_overlay123();
   // Command palette overlay last (115th cut) so
   // it floats over the dock, status bar and
   // toasts.
