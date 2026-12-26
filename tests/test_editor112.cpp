@@ -686,7 +686,9 @@ void test_whole_window_zh(const std::string& dir) {
   check(probe.menu_labels == 5 && probe.panel_titles == 66 &&
             probe.view_menu_items == 66,
         "zh menus and all 66 panel titles drawn");
-  check(probe.settings.sections == 4 &&
+  // Scoped update (124th cut): five sections
+  // with the Autosave rows (was four at 112).
+  check(probe.settings.sections == 5 &&
             probe.settings.panel_rows == 66 &&
             probe.settings.shortcut_rows == 29,
         "settings body open with 66 layout rows");
