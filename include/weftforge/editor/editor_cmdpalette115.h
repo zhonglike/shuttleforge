@@ -337,16 +337,22 @@ inline void sync_buffer115(Mount115* mount) {
 // Open: catalog rebuilt from the live settings
 // (rebound chords, visibility, current markers),
 // query cleared, search focus requested. A
-// catalog refusal keeps the palette closed.
+// catalog refusal keeps the palette closed. The
+// i18n table defaults to the 111 app table; the
+// 117th cut passes the 67-panel app table so the
+// undo history panel command carries its zh
+// title (打开面板：撤销历史).
 inline std::string open_mount115(
     Mount115* mount,
     const settings110::EditorSettings110& settings,
     const registry73::PanelRegistry& registry =
-        settings111::app_registry111()) {
+        settings111::app_registry111(),
+    const i18n106::Table& table =
+        settings111::app_i18n_table111()) {
   if (mount == nullptr)
     return detail::err("NullTarget", "open_mount115");
-  cp114::Catalog114 catalog = cp114::build_catalog114(
-      registry, settings, settings111::app_i18n_table111());
+  cp114::Catalog114 catalog =
+      cp114::build_catalog114(registry, settings, table);
   if (!catalog.ok()) {
     mount->status = catalog.error;
     return catalog.error;
@@ -382,7 +388,9 @@ inline RouteResult115 toggle_mount115(
     Mount115* mount,
     const settings110::EditorSettings110& settings,
     const registry73::PanelRegistry& registry =
-        settings111::app_registry111()) {
+        settings111::app_registry111(),
+    const i18n106::Table& table =
+        settings111::app_i18n_table111()) {
   RouteResult115 out;
   if (mount == nullptr) {
     out.error = detail::err("NullTarget", "toggle_mount115");
@@ -393,7 +401,7 @@ inline RouteResult115 toggle_mount115(
     out.action = "closed";
     return out;
   }
-  out.error = open_mount115(mount, settings, registry);
+  out.error = open_mount115(mount, settings, registry, table);
   out.action = out.error.empty() ? "opened" : "refused_closed";
   return out;
 }
