@@ -4,16 +4,25 @@
 // EditorApp -> swapchain present path and can capture PNG screenshots.
 // --x11 uses a real X11 window when a display is available (runtime
 // NOT VERIFIED in the headless development environment).
+// --cocoa (ninetieth cut B group) uses the real Cocoa NSWindow +
+// CAMetalLayer backend on macOS/APPLE only; on other platforms it is
+// refused by name (CocoaBackendRequiresApple) before any device or
+// window work, never a silent headless fallback. Mac compilation,
+// real window/clicks, CAMetalLayer drawable present and real GPU are
+// NOT_VERIFIED; the acceptance gap MacCocoaWindowBackendMissing
+// stays open until a real Mac run passes. --help prints usage.
 
 #include <chrono>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "weftforge/assets/image_io.h"
 #include "weftforge/build_info.h"
 #include "weftforge/core/filesystem.h"
 #include "weftforge/core/log.h"
 #include "weftforge/editor/editor_app.h"
+#include "weftforge/editor/editor_cocoa_wiring90.h"
 #include "weftforge/editor/script_runner.h"
 #include "weftforge/platform/window.h"
 #include "weftforge/rhi/rhi.h"
@@ -33,6 +42,8 @@ struct Args {
   std::uint32_t height = 720;
   bool use_x11 = false;
   bool use_win32 = false;
+  bool use_cocoa = false;
+  bool help = false;
   bool validation = true;
   float dpi_override = 0.0f;  // >0 overrides window dpi_scale (scripted DPI evidence)
 };
@@ -54,6 +65,8 @@ Args parse_args(int argc, char** argv) {
     else if (arg == "--height") args.height = static_cast<std::uint32_t>(std::stoi(next("720")));
     else if (arg == "--x11") args.use_x11 = true;
     else if (arg == "--win32") args.use_win32 = true;
+    else if (arg == "--cocoa") args.use_cocoa = true;
+    else if (arg == "--help" || arg == "-h") args.help = true;
     else if (arg == "--dpi") args.dpi_override = std::stof(next("0"));
     else if (arg == "--no-validation") args.validation = false;
   }
@@ -153,7 +166,42 @@ void pump_callback(void* context, int frames) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  const Args args = parse_args(argc, argv);
+  Args args = parse_args(argc, argv);
+  // Backend flags + --help come from the testable
+  // cocoa90 data layer (single source of truth).
+  const std::vector<std::string> argv_strings(argv + 1, argv + argc);
+  const wf::editor::cocoa90::EditorBackendArgs backend_args =
+      wf::editor::cocoa90::parse_editor_backend_args(argv_strings);
+  args.use_win32 = backend_args.flags.win32;
+  args.use_x11 = backend_args.flags.x11;
+  args.use_cocoa = backend_args.flags.cocoa;
+  args.help = backend_args.help;
+  if (args.help) {
+    std::printf("%s", wf::editor::cocoa90::editor_usage_text());
+    return 0;
+  }
+  // Backend selection before any device/window work:
+  // --cocoa off APPLE (or combined with --win32/--x11)
+  // is a named refusal here, never a silent fallback.
+  const wf::WindowBackendSelection backend_selection =
+      wf::editor::cocoa90::select_editor_backend(backend_args.flags);
+  if (!backend_selection.error.empty()) {
+    std::printf("EDITOR_FAIL backend: %s\n", backend_selection.error.c_str());
+    return 1;
+  }
+#if defined(__APPLE__)
+  if (backend_selection.backend == wf::WindowBackend::Cocoa) {
+    // Register the cocoa_window.mm bridge factory with
+    // the platform create_window (ADR-0007: platform
+    // code never links editor code directly).
+    const std::string register_error =
+        wf::editor::cocoa90::register_cocoa_window_bridge();
+    if (!register_error.empty()) {
+      std::printf("EDITOR_FAIL backend: %s\n", register_error.c_str());
+      return 1;
+    }
+  }
+#endif
   wf::Logger::instance().set_level(wf::LogLevel::Info);
   std::printf("WEFTFORGE_EDITOR version=%s revision=%s\n", wf::build_info::kVersion,
               wf::build_info::kGitRevision);
@@ -170,9 +218,7 @@ int main(int argc, char** argv) {
   window_desc.title = "WEFTFORGE Editor";
   window_desc.width = args.width;
   window_desc.height = args.height;
-  window_desc.backend = args.use_win32 ? wf::WindowBackend::Win32
-                          : args.use_x11 ? wf::WindowBackend::X11
-                                         : wf::WindowBackend::Headless;
+  window_desc.backend = backend_selection.backend;
   auto window = wf::create_window(window_desc);
   if (!window.ok()) {
     std::printf("EDITOR_FAIL window: %s\n", window.error().message.c_str());
