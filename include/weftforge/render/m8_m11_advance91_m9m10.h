@@ -1,0 +1,624 @@
+// Shuttleforge M8-M11 advance, ninety-first cut,
+// C group (M9+M10 only; AICL/M11 live in their own
+// advance91 header) (2026-12-26, based on
+// advance90). Wiring pieces only; M8 v89/preset
+// v87 is the tools/native guardrail part:
+//
+//  M9+: rotating spot-check encode, fourteenth
+//      round, beach_v17 class at
+//      rotation_index=54 (advance89 opened the
+//      fourteenth round at index 52
+//      synthetic_static, advance90 index 53
+//      camera_motion) with default_2m pinned
+//      (bitrate 2000000, maxrate 2400000, bufsize
+//      600000): the VBV bound 3000000 equals the
+//      3000000 window cap, so
+//      guarantees_window_cap=true, written out
+//      explicitly and dual-checked against both
+//      the bound and the dry category summary
+//      (advance29); a guarantees=false downgrade
+//      claim or any other profile (tight_2p5m
+//      included) refuses by name, never
+//      downgraded. Frame source is synthetic +
+//      derived pan-crop, disclosed verbatim:
+//      derived from one synthetic CPU canvas
+//      (1024x576 sky/sun/clouds/sea/sand/rocks
+//      evaluated once, fourteenth-round phase
+//      offset +147 in the canvas cloud/sea terms,
+//      grain included) by a deterministic
+//      pan-crop window (x 0->384, y = 128 +
+//      20*sin(2*pi*f/95), i.e. 108..148), never
+//      an original / beach capture, never the
+//      original beach_v17 frames and never a
+//      fresh per-frame re-render; capture / fresh
+//      claims and an undisclosed source refuse by
+//      name, as does either replay impersonation.
+//      real_encode is explicit (true requires
+//      ffmpeg+libx264 strict VBV, false requires
+//      observation_replay; this cut's real ffmpeg
+//      strict-VBV encode (-b:v 2000k -maxrate
+//      2400k -bufsize 600k -x264-params
+//      vbv-maxrate=2400:vbv-bufsize=600:
+//      nal-hrd=vbr) over synthetic derived
+//      pan-crop frames measured worst sliding-1s
+//      (24-packet) window 1440416 bps, avg
+//      1075204 bps, PSNR 50.22 dB (ffmpeg psnr
+//      average) at 640x360/96f/24fps, complexity
+//      (mean |delta luma| between consecutive
+//      frames) mean 7.1063 peak 9.0643 min
+//      6.0264 pairs 95, held=true -- the unit
+//      test replays that observation and says so,
+//      real_encode=false). held = measured worst
+//      sliding-1s window <= cap && PSNR >= floor;
+//      a measured miss is held=false, not a
+//      refusal. Legacy red 3031632 stays retained
+//      held=false on every result, refusals
+//      included. Hardware encode / real GPU
+//      NOT_VERIFIED.
+//
+//  M10+: advance90 one-hundred-twenty-stage chain
+//      joined to a summary-audit digest chain
+//      read-back layer (one-hundred-twenty-two
+//      stages) --
+//      cross_check_advance91_m10_digest_export()
+//      takes the held advance90 result plus handed
+//      manifest bytes and crosses them: base
+//      stages pinned to the advance90 list, base
+//      manifest byte-equal to the one-hundred-
+//      twenty-stage manifest rebuilt from the held
+//      advance89 base, mismatched=3 /
+//      unaffected=documents-3, then the handed
+//      bytes byte-equal to the one-hundred-
+//      twenty-two-stage manifest rebuilt from the
+//      held result alone. The export overload
+//      writes the manifest to its own directory
+//      (never clobbering), reads it back and
+//      crosses; a refusing cross-check removes
+//      the file it just wrote. Any forged
+//      base/manifest refuses by name with no
+//      lines, no stages and no JSON (no half
+//      product). Pure file/data; real vsync /
+//      GPU / audio NOT_VERIFIED.
+//
+// Calibers unchanged: carrier 0/4, template 0/7,
+// READY NONE, real GPU NOT_VERIFIED, formal_assets=0.
+#pragma once
+
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "weftforge/render/m8_m11_advance90_m9m10.h"
+
+namespace wf::milestone {
+
+// ============================ M9+ ===========================
+// Rotating spot-check encode, fourteenth round,
+// beach_v17 class, default_2m pinned,
+// guarantees=true (bound 3000000 == cap 3000000).
+inline constexpr std::int64_t kVbvRotate14BeachIndex = 54;
+inline constexpr std::int64_t kVbvRotate14BeachRound = 14;
+inline constexpr std::int64_t
+    kVbvRotate14BeachBitrateBps = 2'000'000;
+inline constexpr std::int64_t
+    kVbvRotate14BeachMaxrateBps = 2'400'000;
+inline constexpr std::int64_t
+    kVbvRotate14BeachBufsizeBits = 600'000;
+// maxrate + bufsize = 3000000 == window cap.
+inline constexpr std::int64_t kVbvRotate14BeachBoundBps =
+    kVbvRotate14BeachMaxrateBps +
+    kVbvRotate14BeachBufsizeBits;
+inline constexpr const char* kVbvRotate14BeachProfile =
+    "default_2m";
+inline constexpr const char*
+    kVbvRotate14BeachNotCaptureToken =
+        "not_original_capture";
+inline constexpr const char*
+    kVbvRotate14BeachNotFreshToken =
+        "not_fresh_per_frame_rerender";
+
+struct VbvRotate14BeachEncode {
+  std::string error;  // "" when judged (held or not)
+  VbvDryBatchRotateEncode rotate;  // advance29, index 54
+  std::string profile_name = kVbvRotate14BeachProfile;
+  std::int64_t rotation_index = kVbvRotate14BeachIndex;
+  std::int64_t rotation_round = kVbvRotate14BeachRound;
+  bool real_encode = false;
+  bool held = false;
+  bool window_within_cap = false;
+  bool psnr_above_floor = false;
+  // Always true on a judged result: bound == cap.
+  // False only on refusal (no verdict at all).
+  bool guarantees_window_cap = false;
+  std::int64_t vbv_bound_bps = kVbvRotate14BeachBoundBps;
+  std::int64_t window_cap_bps = kVbvRotateWindowCapBps;
+  // Legacy red record, retained on every result.
+  std::int64_t legacy_failure_window_bps =
+      kVbvPeakAnchorLegacyFailureWindowBps;
+  bool legacy_held = false;  // 3031632 > 3000000 cap
+  bool legacy_retained = true;
+  std::vector<std::string> lines;  // empty on refusal
+  std::uint64_t hash = 0;
+  bool ok() const { return error.empty(); }
+};
+
+// Dry batch + beach_v17 spot-check
+// observation at rotation index 54 (fourteenth round)
+// and default_2m. Profile/guarantees-downgrade/
+// disclosure/replay shape refuses by name here;
+// everything else (dry batch, category, encoder
+// honesty, guarantees dual check against bound AND
+// dry summary, held verdict) is the advance29
+// layer at rotation index 54, wrapped by name.
+inline VbvRotate14BeachEncode
+run_vbv_rotate14_beach_encode(
+    const std::vector<VbvFourCategoryDryBatchInput>&
+        dry_inputs,
+    const VbvRotateEncodeObservation& obs) {
+  using namespace advance17_detail;
+  using advance20_detail::bool_name;
+  using advance20_detail::fmt_fixed;
+  VbvRotate14BeachEncode out;
+  out.real_encode = obs.real_encode;
+  auto refuse = [&out](const std::string& error) {
+    out.error = error;
+    out.rotate = VbvDryBatchRotateEncode{};
+    out.held = false;
+    out.window_within_cap = false;
+    out.psnr_above_floor = false;
+    out.guarantees_window_cap = false;
+    out.lines.clear();
+    out.hash = 0;
+    // Legacy red stays retained even on refusal.
+    out.legacy_failure_window_bps = 3'031'632;
+    out.legacy_held = false;
+    out.legacy_retained = true;
+    return out;
+  };
+  const std::string prefix = "M9_ROTATE14_BEACH_ENCODE_";
+  if (vbv_rotate_category(54) != "beach_v17")
+    return refuse(prefix + "ROTATION_DRIFT:index=54:selected=" +
+                  vbv_rotate_category(54) +
+                  ":expected=beach_v17");
+  if (obs.category != "beach_v17")
+    return refuse(prefix + "CATEGORY_MISMATCH:rotation_"
+                           "index=54:selected=beach_v17"
+                           ":observation=" +
+                  obs.category);
+  if (obs.bitrate_bps != kVbvRotate14BeachBitrateBps ||
+      obs.maxrate_bps != kVbvRotate14BeachMaxrateBps ||
+      obs.bufsize_bits != kVbvRotate14BeachBufsizeBits ||
+      obs.window_cap_bps != kVbvRotateWindowCapBps)
+    return refuse(prefix + "PROFILE_MISMATCH:profile=" +
+                  std::string(kVbvRotate14BeachProfile) +
+                  ":bitrate_bps=" +
+                  std::to_string(obs.bitrate_bps) +
+                  ":maxrate_bps=" +
+                  std::to_string(obs.maxrate_bps) +
+                  ":bufsize_bits=" +
+                  std::to_string(obs.bufsize_bits) +
+                  ":window_cap_bps=" +
+                  std::to_string(obs.window_cap_bps) +
+                  ":expected=2000000/2400000/600000/3000000"
+                  ":tight_2p5m_refused=true");
+  if (!obs.guarantees_window_cap)
+    return refuse(prefix + "GUARANTEES_MUST_BE_TRUE:"
+                           "category=beach_v17"
+                           ":profile=default_2m"
+                           ":vbv_bound_bps=3000000"
+                           ":window_cap_bps=3000000"
+                           ":bound_equals_cap=true"
+                           ":guarantees_window_cap=true"
+                           ":guarantees_dual_checked="
+                           "bound+dry_summary"
+                           ":never_downgraded=true");
+  // Replay impersonation, both directions, named
+  // before the advance29 encoder check wraps it.
+  if (obs.real_encode && obs.encoder == "observation_replay")
+    return refuse(prefix + "REPLAY_POSES_AS_REAL:"
+                           "real_encode=true"
+                           ":encoder=observation_replay"
+                           ":a replayed observation never "
+                           "poses as a real ffmpeg encode");
+  if (!obs.real_encode &&
+      (obs.encoder.find("ffmpeg") != std::string::npos ||
+       obs.encoder.find("libx264") != std::string::npos))
+    return refuse(prefix + "REAL_ENCODER_WITHOUT_REAL_"
+                           "ENCODE:real_encode=false"
+                           ":encoder=" +
+                  obs.encoder +
+                  ":expected=observation_replay");
+  // Frame disclosure: synthetic + derived +
+  // pan_crop + not_original_capture + not_fresh
+  // token, never a capture claim, never a
+  // fresh-rerender claim, never the original
+  // beach_v17 frames. Impersonation (capture/fresh
+  // claim) is named before a merely missing token.
+  // The negated tokens themselves are not claims.
+  const std::string& src = obs.frame_source;
+  const bool has_not_capture =
+      src.find(kVbvRotate14BeachNotCaptureToken) !=
+      std::string::npos;
+  const bool has_not_fresh =
+      src.find(kVbvRotate14BeachNotFreshToken) !=
+      std::string::npos;
+  const bool capture_claim =
+      (src.find("original_capture") != std::string::npos &&
+       !has_not_capture) ||
+      (src.find("camera_capture") != std::string::npos &&
+       src.find("not_camera_capture") ==
+           std::string::npos) ||
+      src.find("real_capture") != std::string::npos ||
+      src.find("original_frames") != std::string::npos ||
+      src.find("original_beach") != std::string::npos;
+  if (capture_claim)
+    return refuse(prefix + "FRAME_SOURCE_CAPTURE_CLAIM:"
+                           "frame_source=" +
+                  src +
+                  ":synthetic derived pan-crop frames "
+                  "never pose as an original capture or "
+                  "the original beach_v17 frames");
+  if (src.find("per_frame_rerender") != std::string::npos &&
+      !has_not_fresh)
+    return refuse(prefix + "FRAME_SOURCE_FRESH_CLAIM:frame_"
+                           "source=" +
+                  src +
+                  ":this cut is a synthetic derived "
+                  "pan-crop, never a fresh per-frame "
+                  "re-render");
+  if (src.find("synthetic") == std::string::npos ||
+      src.find("derived") == std::string::npos ||
+      (src.find("pan_crop") == std::string::npos &&
+       src.find("pan-crop") == std::string::npos) ||
+      !has_not_capture || !has_not_fresh)
+    return refuse(prefix + "FRAME_SOURCE_UNDISCLOSED:frame_"
+                           "source=" +
+                  src +
+                  ":must carry synthetic+derived+pan_crop+" +
+                  kVbvRotate14BeachNotCaptureToken + "+" +
+                  kVbvRotate14BeachNotFreshToken);
+
+  VbvDryBatchRotateEncode rotate =
+      run_vbv_dry_batch_rotate_encode(dry_inputs, 54, obs);
+  if (!rotate.ok())
+    return refuse(prefix + "ROTATE_REFUSED:" + rotate.error);
+  if (rotate.selected_category != "beach_v17" ||
+      rotate.rotation_index != 54 ||
+      rotate.vbv_bound_bps != kVbvRotate14BeachBoundBps ||
+      !rotate.guarantees_window_cap ||
+      rotate.legacy_failure_window_bps != 3'031'632 ||
+      rotate.legacy_held || !rotate.legacy_retained)
+    return refuse(prefix + "ROTATE_SHAPE:selected=" +
+                  rotate.selected_category +
+                  ":vbv_bound_bps=" +
+                  std::to_string(rotate.vbv_bound_bps) +
+                  ":guarantees_window_cap=" +
+                  bool_name(rotate.guarantees_window_cap) +
+                  ":expected=beach_v17/3000000/true");
+
+  out.held = rotate.held;
+  out.window_within_cap = rotate.window_within_cap;
+  out.psnr_above_floor = rotate.psnr_above_floor;
+  out.guarantees_window_cap = true;
+  out.lines = rotate.lines;
+  out.rotate = std::move(rotate);
+  out.lines.push_back(
+      "M9_ROTATE14_BEACH_ENCODE rotation_index=54"
+      " rotation_round=14"
+      " selected_category=beach_v17"
+      " profile=default_2m frame_source=" +
+      obs.frame_source +
+      " synthetic=true derived=true pan_crop=true"
+      " original_capture=false camera_capture=false"
+      " original_beach_v17_frames=false"
+      " fresh_per_frame_rerender=false"
+      " real_encode=" + bool_name(obs.real_encode) +
+      " encoder=" + obs.encoder +
+      " bitrate_bps=2000000 maxrate_bps=2400000"
+      " bufsize_bits=600000 vbv_bound_bps=3000000"
+      " window_cap_bps=3000000 bound_equals_cap=true"
+      " guarantees_window_cap=true"
+      " guarantees_dual_checked=bound+dry_summary"
+      " never_downgraded=true"
+      " measured_window_bps=" +
+      std::to_string(obs.measured_window_bps) +
+      " window_within_cap=" +
+      bool_name(out.window_within_cap) +
+      " measured_psnr_db=" +
+      fmt_fixed(obs.measured_psnr_db, 2) +
+      " psnr_floor_db=" + fmt_fixed(obs.psnr_floor_db, 2) +
+      " psnr_above_floor=" +
+      bool_name(out.psnr_above_floor) +
+      " measured_avg_bps=" +
+      std::to_string(obs.measured_avg_bps) +
+      " frames=" + std::to_string(obs.frames) + " size=" +
+      std::to_string(obs.width) + "x" +
+      std::to_string(obs.height) +
+      " fps=" + std::to_string(obs.fps) +
+      " held=" + bool_name(out.held) +
+      " legacy_failure_window_bps=3031632"
+      " legacy_held=false legacy_retained=true"
+      " hardware_encode=NOT_VERIFIED"
+      " real_gpu=NOT_VERIFIED");
+  std::uint64_t h = kHashSeed;
+  h = hash_mix(h, out.rotate.hash);
+  h = hash_str(h, out.profile_name);
+  h = hash_mix(h, 54u);  // rotation_index, fourteenth round
+  h = hash_mix(h, out.held ? 1u : 2u);
+  h = hash_mix(h, 3u);  // guarantees_window_cap=true
+  for (const std::string& l : out.lines) h = hash_str(h, l);
+  out.hash = h;
+  return out;
+}
+
+
+
+// ============================ M10+ ==========================
+// Advance91: advance90 one-hundred-twenty stages + summary-audit-digest
+// chain read-back / cross-check = one-hundred-twenty-two
+// stages. Clean short names (advance76 on).
+
+inline constexpr const char* kAdvance91M10Schema =
+    "wf_av_offset_svg_batch_batch_index_audit_export_full_"
+    "summary_audit_digest_chain_advance91_v1";
+
+struct Advance91M10Result {
+  std::string error;  // "" when chain + digest held
+  Advance90M10Result base;  // one-hundred-twenty stages
+  std::string manifest_json;       // 122-stage
+  std::string prev_manifest_json;  // advance90
+  std::vector<std::string> stages;  // 122 on success
+  std::int64_t document_count = 0;
+  std::int64_t mismatched = 0;   // 3 on success
+  std::int64_t unaffected = 0;   // documents - 3
+  std::uint64_t chain_hash = 0;
+  std::uint64_t prev_chain_hash = 0;
+  std::vector<std::string> lines;  // empty on refusal
+  std::uint64_t hash = 0;
+  bool ok() const { return error.empty(); }
+};
+
+inline const std::vector<std::string>&
+advance91_m10_stages() {
+  static const std::vector<std::string> kStages = [] {
+    std::vector<std::string> stages =
+        advance90_m10_stages();
+    stages.push_back(
+        "batch_index_audit_export_full_summary_audit_"
+        "digest_chain_advance91_readback");
+    stages.push_back(
+        "batch_index_audit_export_full_summary_audit_"
+        "digest_chain_advance91_cross_check");
+    return stages;
+  }();
+  return kStages;
+}
+
+// One-hundred-fourteen-stage manifest rebuilt from the
+// held advance90 result alone. localized_ids and
+// total_bytes are carried verbatim from the held
+// one-hundred-twenty-stage manifest bytes (which the
+// cross-check byte-verifies against a rebuild
+// before trusting them); an unparseable held
+// manifest yields "" and refuses downstream.
+inline std::string build_advance91_m10_manifest(
+    const Advance90M10Result& base) {
+  const std::string& prev = base.manifest_json;
+  const std::string ids_key = "\"localized_ids\": [";
+  const std::size_t ids_at = prev.find(ids_key);
+  const std::size_t ids_end =
+      ids_at == std::string::npos
+          ? std::string::npos
+          : prev.find(']', ids_at + ids_key.size());
+  const std::string bytes_key = "\"total_bytes\": ";
+  const std::size_t bytes_at = prev.find(bytes_key);
+  if (ids_at == std::string::npos ||
+      ids_end == std::string::npos ||
+      bytes_at == std::string::npos)
+    return "";
+  const std::string ids = prev.substr(
+      ids_at + ids_key.size(),
+      ids_end - ids_at - ids_key.size());
+  std::size_t bytes_end = bytes_at + bytes_key.size();
+  while (bytes_end < prev.size() &&
+         prev[bytes_end] >= '0' && prev[bytes_end] <= '9')
+    ++bytes_end;
+  const std::string total_bytes = prev.substr(
+      bytes_at + bytes_key.size(),
+      bytes_end - bytes_at - bytes_key.size());
+  if (total_bytes.empty()) return "";
+  std::string json = "{\n  \"schema\": \"";
+  json += kAdvance91M10Schema;
+  json += "\",\n  \"stage_count\": 122,\n  \"stages\": [";
+  const std::vector<std::string>& stages =
+      advance91_m10_stages();
+  for (std::size_t i = 0; i < stages.size(); ++i) {
+    if (i > 0) json += ", ";
+    json += "\"" + stages[i] + "\"";
+  }
+  json += "],\n  \"document_count\": " +
+          std::to_string(base.document_count) +
+          ",\n  \"localized_ids\": [" + ids +
+          "],\n  \"mismatched\": " +
+          std::to_string(base.mismatched) +
+          ",\n  \"unaffected\": " +
+          std::to_string(base.unaffected) +
+          ",\n  \"total_bytes\": " + total_bytes +
+          ",\n  \"prev_chain_hash\": \"" +
+          advance21_detail::hex64(base.chain_hash) +
+          "\"\n}\n";
+  return json;
+}
+
+inline Advance91M10Result
+cross_check_advance91_m10_digest_export(
+    Advance90M10Result base,
+    const std::string& manifest_json) {
+  using namespace advance17_detail;
+  Advance91M10Result out;
+  auto refuse = [&out](const std::string& error) {
+    out.error = error;
+    out.manifest_json.clear();
+    out.prev_manifest_json.clear();
+    out.stages.clear();
+    out.document_count = 0;
+    out.mismatched = 0;
+    out.unaffected = 0;
+    out.chain_hash = 0;
+    out.prev_chain_hash = 0;
+    out.lines.clear();
+    out.hash = 0;
+    return out;
+  };
+  const std::string prefix =
+      "M10_ADVANCE91_SUMMARY_AUDIT_DIGEST_EXPORT_";
+  if (!base.ok()) {
+    out.base = std::move(base);
+    return refuse(prefix + "BASE_REFUSED:" + out.base.error);
+  }
+  out.base = std::move(base);
+  if (out.base.stages != advance90_m10_stages() ||
+      out.base.mismatched != 3 ||
+      out.base.document_count < 4 ||
+      out.base.unaffected != out.base.document_count - 3)
+    return refuse(prefix + "BASE_SHAPE:stages=" +
+                  std::to_string(out.base.stages.size()) +
+                  ":documents=" +
+                  std::to_string(out.base.document_count) +
+                  ":mismatched=" +
+                  std::to_string(out.base.mismatched) +
+                  ":unaffected=" +
+                  std::to_string(out.base.unaffected) +
+                  ":expected=120 stages,documents>=4,"
+                  "mismatched=3,unaffected=documents-3");
+  // Held advance90 manifest byte-matches the
+  // manifest rebuilt from its held advance88
+  // base: a tampered held result refuses here,
+  // before the summary-audit cross.
+  const std::string rebuilt_prev =
+      build_advance90_m10_manifest(out.base.base);
+  if (out.base.manifest_json != rebuilt_prev) {
+    std::size_t diff = 0;
+    while (diff < out.base.manifest_json.size() &&
+           diff < rebuilt_prev.size() &&
+           out.base.manifest_json[diff] ==
+               rebuilt_prev[diff])
+      ++diff;
+    return refuse(
+        prefix +
+        "PREV_MANIFEST_BYTES_DISAGREE:held_bytes=" +
+        std::to_string(out.base.manifest_json.size()) +
+        ":rebuilt_bytes=" +
+        std::to_string(rebuilt_prev.size()) +
+        ":first_diff_offset=" + std::to_string(diff));
+  }
+  if (manifest_json.empty())
+    return refuse(prefix + "MANIFEST_EMPTY");
+  const std::string manifest =
+      build_advance91_m10_manifest(out.base);
+  if (manifest.empty() || manifest_json != manifest) {
+    std::size_t diff = 0;
+    while (diff < manifest_json.size() &&
+           diff < manifest.size() &&
+           manifest_json[diff] == manifest[diff])
+      ++diff;
+    return refuse(
+        prefix +
+        "MANIFEST_BYTES_DISAGREE:handed_bytes=" +
+        std::to_string(manifest_json.size()) +
+        ":manifest_bytes=" +
+        std::to_string(manifest.size()) +
+        ":first_diff_offset=" + std::to_string(diff));
+  }
+  out.manifest_json = manifest;
+  out.prev_manifest_json = out.base.manifest_json;
+  out.stages = advance91_m10_stages();
+  out.document_count = out.base.document_count;
+  out.mismatched = out.base.mismatched;
+  out.unaffected = out.base.unaffected;
+  out.prev_chain_hash = out.base.chain_hash;
+  out.chain_hash = advance20_detail::fnv1a(manifest);
+  out.lines.push_back(
+      "M10_ADVANCE91_SUMMARY_AUDIT_DIGEST_EXPORT"
+      " stages=122 documents=" +
+      std::to_string(out.document_count) +
+      " mismatched=3 unaffected=" +
+      std::to_string(out.unaffected) + " chain_hash=" +
+      advance21_detail::hex64(out.chain_hash) +
+      " prev_chain_hash=" +
+      advance21_detail::hex64(out.prev_chain_hash) +
+      " summary_audit_digest_readback=true"
+      " summary_audit_digest_cross_check=true"
+      " artifacts_trusted_structs=false"
+      " real_vsync=NOT_VERIFIED real_audio=NOT_VERIFIED"
+      " real_gpu=NOT_VERIFIED");
+  std::uint64_t h = kHashSeed;
+  h = hash_mix(h, out.base.hash);
+  h = hash_mix(h, out.chain_hash);
+  h = hash_mix(h, out.prev_chain_hash);
+  for (const std::string& s : out.stages) h = hash_str(h, s);
+  for (const std::string& l : out.lines) h = hash_str(h, l);
+  out.hash = h;
+  return out;
+}
+
+// Export overload: one-hundred-twenty-two-stage manifest into
+// its own directory (never clobbering), read
+// back, crossed. A refusing cross-check removes
+// the file just written.
+inline Advance91M10Result export_advance91_m10_digest(
+    Advance90M10Result base,
+    const std::filesystem::path& dir) {
+  const std::string prefix =
+      "M10_ADVANCE91_SUMMARY_AUDIT_DIGEST_EXPORT_";
+  Advance91M10Result out;
+  if (!base.ok()) {
+    out.error = prefix + "BASE_REFUSED:" + base.error;
+    out.base = std::move(base);
+    return out;
+  }
+  const std::filesystem::path path =
+      dir / "batch_index_audit_export_full_summary_"
+            "audit_digest_chain_advance91.json";
+  std::error_code ec;
+  if (std::filesystem::exists(path, ec)) {
+    out.error = prefix + "TARGET_EXISTS:path=" + path.string();
+    out.base = std::move(base);
+    return out;
+  }
+  std::filesystem::create_directories(dir, ec);
+  {
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    if (file) file << build_advance91_m10_manifest(base);
+    if (!file) {
+      std::filesystem::remove(path, ec);
+      out.error = prefix + "WRITE_FAILED:path=" + path.string();
+      out.base = std::move(base);
+      return out;
+    }
+  }
+  std::string on_disk;
+  {
+    std::ifstream in(path, std::ios::binary);
+    if (in)
+      on_disk.assign(std::istreambuf_iterator<char>(in),
+                     std::istreambuf_iterator<char>());
+    if (!in || on_disk.empty()) {
+      std::filesystem::remove(path, ec);
+      out.error = prefix + "READ_FAILED:path=" + path.string();
+      out.base = std::move(base);
+      return out;
+    }
+  }
+  out = cross_check_advance91_m10_digest_export(
+      std::move(base), on_disk);
+  if (!out.ok()) std::filesystem::remove(path, ec);
+  return out;
+}
+
+
+}  // namespace wf::milestone
