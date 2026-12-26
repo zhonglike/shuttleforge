@@ -294,13 +294,17 @@ std::vector<std::uint8_t> render_material_swatch(const fw::UiMaterial& m,
                 ++count;
               }
             const float blurred = sum / float(count);
-            const float edge = std::pow(std::abs(u - 0.5f) * 2, 3) * 0.25f;
+            const float edge =
+                static_cast<float>(
+                    std::pow(std::abs(u - 0.5f) * 2, 3)) *
+                0.25f;
             shade = blurred * (1 - m.opacity) + tint * m.opacity + edge;
             break;
           }
           case fw::UiMaterialKind::Metal: {
             const float sheen =
-                std::exp(-std::pow((u + v * 0.35f - 0.65f) * 4, 2)) *
+                static_cast<float>(std::exp(
+                    -std::pow((u + v * 0.35f - 0.65f) * 4, 2))) *
                 (1.0f - m.roughness);
             shade = tint * (0.55f + 0.45f * v) + sheen * 0.6f;
             break;
