@@ -37,6 +37,31 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v39, checks the v39 look (forty-third
+cut M8 part, preview v41: pale-wing density-field
+restructure -- NEW wing density contrast in
+cloud_density wing_band=smoothstep(-0.05,0.08,dens)*
+(1-smoothstep(0.30,0.58,dens)), wing_n=fbm(p.x*
+0.052,163,p.z*0.006), dens*=mix(1.0,0.30+1.40*
+wing_n,wing_band*(1-smoothstep(0.35,0.70,hf)));
+cloud_thin_center 0.615->0.66, amp 1.58->1.80
+(UL pale 7.49->7.62% slightly worse disclosed,
+bright>185/lens frac>190 held, wing still visible;
+t1 carve pale 9.24, t2 fill UR dark 49.88, t5
+lens_lit carve dark 27.7, t6 top-gate, t7 low-freq
+wing, t9/t10 haze/top-lift pale 7.99-8.22 all
+rejected); cloud-top dark callback --
+cloud_ao_floor 0.38->0.46, cloud_top_ambient_lift
+0.55->0.75, cloud_haze_color (0.410,0.408,0.412)->
+(0.395,0.395,0.398) (cloud-top dark<90 24.97->
+24.62%, UR 38.07->37.48%); mirror press --
+sea_rough_floor 0.17->0.18, sea_glitter_strength
+7.6->6.4, wide 2.3->1.9 (bright>=230 5.389->
+5.203%, flat 0.33 held, slabs still visible);
+cream 7.58->7.51%, lavender 0.0, gradient 3.788;
+10 new fields, 8 changed values) in BOTH sources
+against docs/reports/m8-m11-advance43-20261226/
+m8_sunset_preset_v39.json.
 With --preset-v38, checks the v38 look (forty-second
 cut M8 part, preview v40: deep-blue spot artifact
 killed by lit=max(lit,0) clamp after cloud_temp_tint
@@ -1043,7 +1068,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 38 if "--preset-v38" in sys.argv else \
+    look_ver = 39 if "--preset-v39" in sys.argv else \
+        38 if "--preset-v38" in sys.argv else \
         37 if "--preset-v37" in sys.argv else \
         36 if "--preset-v36" in sys.argv else \
         35 if "--preset-v35" in sys.argv else \
@@ -1082,7 +1108,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42, 39: 43}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -1589,6 +1615,19 @@ def main():
                        ("sand_ripple_env_lo", 1.0),
                        ("sand_ripple_env_hi", 1.0),
                        ("sand_wind_env_floor", 1.0),
+                       # pre-v39: no wing density
+                       # contrast (band/freq/lo/span/
+                       # hf 0 held, drift named)
+                       ("cloud_wing_band_rise_lo", 0.0),
+                       ("cloud_wing_band_rise_hi", 0.0),
+                       ("cloud_wing_band_fall_lo", 0.0),
+                       ("cloud_wing_band_fall_hi", 0.0),
+                       ("cloud_wing_freq_x", 0.0),
+                       ("cloud_wing_freq_z", 0.0),
+                       ("cloud_wing_lo", 0.0),
+                       ("cloud_wing_span", 0.0),
+                       ("cloud_wing_hf_lo", 0.0),
+                       ("cloud_wing_hf_hi", 0.0),
                        ("aces_shoulder_coeff", 2.43),
                        ("aces_exposure", 1.02)):
             look.setdefault(_f, _d)
@@ -3454,6 +3493,38 @@ def main():
                         r"\(lens_lit_n - ([\d.]+)\) "
                         r"\* ([\d.]+) \* lens_lit_w\);",
                         text)
+                    # v39 wing density contrast
+                    # (defaults above name pre-v39
+                    # drift by value)
+                    check_all(
+                        source,
+                        ("cloud_wing_band_rise_lo",
+                         "cloud_wing_band_rise_hi",
+                         "cloud_wing_band_fall_lo",
+                         "cloud_wing_band_fall_hi"),
+                        r"wing_band = smoothstep\("
+                        r"(-?[\d.]+), ([\d.]+), dens\) "
+                        r"\* \(1\.0 - smoothstep\("
+                        r"([\d.]+), ([\d.]+), dens\)\);",
+                        text)
+                    check_all(
+                        source,
+                        ("cloud_wing_freq_x",
+                         "cloud_wing_freq_z"),
+                        rf"wing_n = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), 163\.0, p\.z "
+                        r"\* ([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("cloud_wing_lo",
+                         "cloud_wing_span",
+                         "cloud_wing_hf_lo",
+                         "cloud_wing_hf_hi"),
+                        r"dens = dens \* mix\(1\.0, "
+                        r"([\d.]+) \+ ([\d.]+) \* "
+                        r"wing_n, wing_band \* \(1\.0 - "
+                        r"smoothstep\(([\d.]+), "
+                        r"([\d.]+), hf\)\)\);", text)
                     check_lit(
                         source, "sea_sss_near_scale",
                         r"sss = sss \* mix\(1\.0, "
