@@ -1060,6 +1060,9 @@ TEST_CASE("p3 snapshot lock copy cost is measured and bounded", "[observatory][p
       arena0 = static_cast<long>(mallinfo2().uordblks);
     }
 #endif
+    (void)ctx_invol0;  // read only on Linux (below)
+    (void)minor0;
+    (void)arena0;
     const double cpu0 = thread_cpu_ms();
     auto snapshot = scene.world->observatory_snapshot();
     const double cpu_ms = thread_cpu_ms() - cpu0;
