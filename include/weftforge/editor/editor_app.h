@@ -151,6 +151,20 @@ struct UiProbe {
   std::size_t undo_history_branch_rows = 0;
   std::size_t undo_history_branches = 0;
   std::size_t undo_history_retained = 0;
+  // One-hundred-eighteenth cut: recent files /
+  // project browser panel registered as the 68th
+  // app-registry panel (editor_recent118.h).
+  // Real window / click / GPU NOT_VERIFIED.
+  bool recent_visible = false;
+  std::size_t recent_count = 0;
+  std::size_t recent_pinned = 0;
+  std::size_t recent_missing = 0;
+  std::size_t recent_rows = 0;
+  std::size_t browser_files = 0;
+  std::size_t browser_scenes = 0;
+  std::size_t browser_scripts = 0;
+  std::size_t browser_assets = 0;
+  bool browser_marker_found = false;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -395,6 +409,36 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::vector<std::string> undo_labels() const;
   std::vector<std::string> redo_labels() const;
 
+  // --- Recent files / project browser (118th cut B) ----------------------
+  // The recent118 data layer registered as the
+  // 68th app-registry panel (recent_projects,
+  // Content, hidden by default) and mounted:
+  // opening / creating / saving a project records
+  // its root (de-duplicated, capacity-bounded,
+  // pinned entries protected) and rescans the
+  // browser over the real project directory
+  // (marker probe + scene/script/asset counts);
+  // clicking a project row reopens it through
+  // open_project, pin buttons toggle pins, and
+  // vanished paths are marked missing, never
+  // silently deleted. Session state only: the
+  // list is not persisted to disk yet. Display
+  // paths are desensitized (home masked). Real
+  // window / click / GPU NOT_VERIFIED.
+  bool recent_panel_visible() const {
+    return registry_panel_visible("recent_projects");
+  }
+  std::string set_recent_panel_visible(bool visible) {
+    return set_registry_panel_visible("recent_projects",
+                                      visible);
+  }
+  std::size_t recent_count() const;
+  std::size_t recent_pinned_count() const;
+  std::size_t recent_missing_count() const;
+  std::size_t browser_file_count() const;
+  bool browser_marker_found() const;
+  const std::string& recent_status() const;
+
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
     return actions94_;
@@ -499,17 +543,19 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   bool aicl_panel_visible() const { return show_aicl_; }
   // Registry panels (seventy-fifth cut; 111th cut
   // adds the settings panel, 117th the undo
-  // history panel): the View menu lists all 67
-  // app-registry panels (the 65 historical
-  // registry73 panels plus settings plus undo
-  // history) under 14 categories and toggles this
+  // history panel, 118th the recent files panel):
+  // the View menu lists all 68 app-registry panels
+  // (the 65 historical registry73 panels plus
+  // settings plus undo history plus recent files)
+  // under 14 categories and toggles this
   // visibility state, which is the settings
   // model's visibility. The five implemented
   // windows (Hierarchy/Inspector/Viewport/Asset
   // Browser/AICL) follow the same state; every
   // other visible panel renders for real from its
-  // data layer (panels76-86 plus the settings and
-  // undo history panels), so no labelled stub
+  // data layer (panels76-86 plus the settings, undo
+  // history and recent files panels), so no
+  // labelled stub
   // remains.
   // Returns an empty string on success, a named
   // refusal otherwise.
@@ -697,6 +743,12 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // includes ImGui; this header stays ImGui-free).
   struct HistoryImpl117;
   std::unique_ptr<HistoryImpl117> history_impl_;
+  // Recent files / project browser (118th cut):
+  // the recent118 model behind a pimpl (its header
+  // includes ImGui; this header stays ImGui-free).
+  struct RecentImpl118;
+  std::unique_ptr<RecentImpl118> recent_impl_;
+  void note_recent_project118();
   std::set<ObjectId> selection_;
   ObjectId primary_selection_ = kInvalidObjectId;
 
@@ -736,9 +788,9 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   bool show_hierarchy_ = true;
   bool show_inspector_ = true;
   bool show_asset_browser_ = true;
-  // 67-panel app registry (117th cut): historical
-  // 65 + settings (111th) + undo history, built in
-  // the constructor.
+  // 68-panel app registry (118th cut): historical
+  // 65 + settings (111th) + undo history (117th) +
+  // recent files, built in the constructor.
   registry73::PanelRegistry panel_registry_;
   window75::PanelVisibility panel_visibility_ = window75::default_visibility();
   aicl_host::AiclConsoleModel* aicl_console_ = nullptr;
