@@ -318,6 +318,22 @@ struct UiProbe {
   std::string camerabookmark_selected;
   std::string camerabookmark_ini_decision = "disabled";
   std::size_t camerabookmark_ini_writes = 0;
+  // One-hundred-thirty-first cut: measure tool
+  // section + overlay inside the Viewport panel
+  // (editor_measure131.h). Not a registered
+  // panel: registry stays 68. measure_count
+  // mirrors the measurement list, measure_drawn
+  // the list buttons drawn last frame,
+  // measure_pending the pending point count,
+  // measure_segments the overlay segments drawn.
+  // Real window / click / GPU NOT_VERIFIED.
+  UiRect measure_add;
+  UiRect measure_first;
+  std::size_t measure_count = 0;
+  std::size_t measure_drawn = 0;
+  std::size_t measure_pending = 0;
+  int measure_segments = 0;
+  std::uint64_t measure_selected_id = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -958,6 +974,25 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   const std::string& camerabookmark_ini_status130() const;
   std::string camerabookmark_describe130() const;
 
+  // --- Measure tool (131st cut B) --------------
+  // Distance / angle / polygon-area measurements
+  // over world points, section + overlay inside
+  // the Viewport panel. The point source is the
+  // live camera target snapped to document
+  // entities / grid as configured; viewport click
+  // picking is NOT_VERIFIED and not wired.
+  // Session-only, not persisted. Not a registered
+  // panel (registry stays 68). Real window /
+  // real click / GPU NOT_VERIFIED. All return ""
+  // or a named refusal.
+  std::string add_measure_point131();
+  std::string finish_measure131();
+  std::string remove_measure131(std::uint64_t id);
+  std::string select_measure131(std::uint64_t id);
+  std::size_t measure_count131() const;
+  const std::string& measure_status131() const;
+  std::string measure_describe131() const;
+
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
     return actions94_;
@@ -1301,6 +1336,11 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   void ensure_camerabookmark_chords130();
   void persist_camerabookmark130(const char* reason);
   void sync_camerabookmark_probe130();
+  // Measure tool (131st cut): Viewport-panel
+  // section build, overlay draw, probe sync.
+  void build_measure_section131();
+  void draw_measure_overlay131();
+  void sync_measure_probe131();
   std::string jump_findreplace128(int source,
                                   std::size_t item_index,
                                   const std::string& label);
@@ -1573,6 +1613,11 @@ class EditorApp : public dispatch93::ShortcutHost93 {
       camerabookmark_impl_;
   std::string camerabookmark_status_;
   std::string camerabookmark_ini_status_;
+  // Measure tool mount (131st cut B group), same
+  // pimpl pattern; session state only.
+  struct MeasureImpl131;
+  std::unique_ptr<MeasureImpl131> measure_impl_;
+  std::string measure_status_;
   std::string findreplace_status_;
   std::uint64_t findreplace_collected_revision_ = 0;
   std::uint64_t findreplace_collected_tab_ = 0;
