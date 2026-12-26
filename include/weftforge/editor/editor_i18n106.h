@@ -1943,4 +1943,25 @@ authored_multidoc_zh_copy106() {
   return copy;
 }
 
+// ---- Session / multi-slot authored zh copy ------
+// One-hundred-twenty-sixth cut B group: the
+// multi-slot recovery prompt-queue card and
+// session-restore copy (session126::copy126) is
+// bilingual chrome outside the validated table;
+// its zh strings merge into the CJK atlas the
+// same way. Keep in lockstep with
+// session126::drawn_zh_copy126; test_editor126
+// asserts coverage.
+inline const std::vector<std::string>&
+authored_session_zh_copy106() {
+  static const std::vector<std::string> copy = {
+      "恢复队列",
+      "文档",
+      "未命名文档",
+      "会话已恢复",
+      "待决定恢复",
+  };
+  return copy;
+}
+
 }  // namespace wf::editor::i18n106
