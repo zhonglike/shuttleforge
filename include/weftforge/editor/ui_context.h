@@ -18,6 +18,19 @@ struct ImDrawData;
 
 namespace wf::editor {
 
+// Font atlas governance (fifty-second cut): the embedded
+// ProggyClean default at 13px rasterized 1:1 renders hard-edged
+// blocky text in screenshots. The atlas is rasterized at
+// kFontRasterScale x the logical size and drawn downscaled
+// (FontGlobalScale = 1/kFontRasterScale), giving anti-aliased
+// glyphs at identical layout metrics. DPI changes rebuild the
+// atlas at 13 * dpi * kFontRasterScale px; the caller re-uploads
+// the texture when font_atlas_dirty() is set. No CJK glyphs are
+// vendored (default ranges only) -- Chinese UI text remains a
+// named gap, not silently claimed.
+inline constexpr float kFontBaseSizePx = 13.0f;
+inline constexpr float kFontRasterScale = 2.0f;
+
 class UiContext {
  public:
   UiContext() = default;
@@ -33,6 +46,10 @@ class UiContext {
   // init(); the renderer calls set_font_texture_id() once uploaded.
   const std::uint8_t* font_pixels(std::uint32_t& width, std::uint32_t& height) const;
   void set_font_texture_id(std::uint64_t texture_id);
+  // True after a DPI-driven atlas rebuild until the caller has
+  // re-uploaded font_pixels() and called clear_font_atlas_dirty().
+  bool font_atlas_dirty() const { return font_atlas_dirty_; }
+  void clear_font_atlas_dirty() { font_atlas_dirty_ = false; }
 
   // Starts an ImGui frame: applies display size/DPI and replays the
   // frame's window events (mouse, buttons, wheel, keys, text) into
@@ -50,9 +67,11 @@ class UiContext {
   bool wants_text_input() const;
 
  private:
+  bool rebuild_font_atlas(float dpi_scale);
   void* context_ = nullptr;  // ImGuiContext*
   float dpi_scale_ = 1.0f;
   bool style_scaled_ = false;
+  bool font_atlas_dirty_ = false;
 };
 
 }  // namespace wf::editor
