@@ -134,6 +134,21 @@ KhronosGroup/MoltenVK 钉版 v1.2.11 登记进
 （X3 验收：点头获取+回填 SHA+surface 一帧回数）；
 MoltenVK 是短期过渡，长期原生 Metal 后端（X4）。
 
+## .app 打包（X5，第九十九刀已落地脚本层）
+
+入口：[`package/README.md`](package/README.md)。
+`package/package_app.sh` 把已构建 editor/game `.app` 或裸
+可执行文件组装为标准 bundle（Info.plist 由本目录共用模板
+展开、bundle id 与 CMake 一致、deployment 13.0、Resources
+资源清单逐项核对、无正式图标明标 placeholder
+formal_assets=0），ad-hoc 签名 + `codesign --verify` +
+`spctl` 评估（ad-hoc 过不了 Gatekeeper 公证，右键打开/
+所有者自用），`--notarize-plan` 只打印 Developer ID +
+notarytool 公证清单、凭据归所有者绝不索取。静态校验
+`python3 tools/mac-xcode/package/verify_package_x5.py`。
+Mac 真机组装/签名/双击打开 NOT_VERIFIED（X5 验收：打包
+editor.app 回 codesign verify 输出 + 打开截图）。
+
 ## 红线
 
 - `.xcodeproj` 是生成物：**不入库、不手改**。
