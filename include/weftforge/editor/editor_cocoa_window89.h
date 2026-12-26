@@ -267,6 +267,7 @@ inline constexpr CocoaKeyMapping kCocoaKeyMap[] = {
     {45, KeyCode::N},    // kVK_ANSI_N
     {31, KeyCode::O},    // kVK_ANSI_O
     {35, KeyCode::P},    // kVK_ANSI_P
+    {4, KeyCode::H},     // kVK_ANSI_H (128th cut)
     {120, KeyCode::F2},  // kVK_F2
     {118, KeyCode::F4},  // kVK_F4
     {98, KeyCode::F7},   // kVK_F7
