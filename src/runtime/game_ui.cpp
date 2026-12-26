@@ -79,6 +79,15 @@ std::string key_name(KeyCode key) {
     case KeyCode::Backspace: return "Backspace";
     case KeyCode::Enter: return "Enter";
     case KeyCode::Tab: return "Tab";
+    case KeyCode::I: return "I";
+    case KeyCode::L: return "L";
+    case KeyCode::N: return "N";
+    case KeyCode::O: return "O";
+    case KeyCode::P: return "P";
+    case KeyCode::F2: return "F2";
+    case KeyCode::F4: return "F4";
+    case KeyCode::F7: return "F7";
+    case KeyCode::Super: return "Super";
   }
   return "Unknown";
 }
