@@ -520,6 +520,58 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
   if (Status status = ui_.init(); !status.ok()) {
     return status;
   }
+  // ini layout persistence (ninety-third cut B group):
+  // decide before the first frame so io.IniFilename is
+  // set (or deliberately left nullptr on a named
+  // refusal) before ImGui loads any settings. A read
+  // error on an existing layout file is a refusal,
+  // never a seed-overwrite.
+  {
+    std::optional<std::string> existing;
+    std::string read_refusal;
+    if (ini_config_.enabled) {
+      const dispatch93::IniPaths93 paths =
+          dispatch93::ini_paths93(ini_config_);
+      if (paths.ok() && fs::file_exists(paths.layout_path)) {
+        auto text = fs::read_text_file(paths.layout_path);
+        if (text.ok()) {
+          existing = text.value();
+        } else {
+          read_refusal = "LayoutIniReadFailed:path=" +
+                         paths.layout_path + ":" +
+                         text.error().message +
+                         ":ini_persistence_disabled"
+                         ":file_preserved";
+        }
+      }
+    }
+    ini_startup_ =
+        dispatch93::decide_ini_startup(ini_config_, existing);
+    if (!read_refusal.empty()) {
+      ini_startup_.decision =
+          dispatch93::IniStartupDecision::RefusedNamed;
+      ini_startup_.status = read_refusal;
+      ini_startup_.imgui_ini_path.clear();
+      ini_startup_.layout.reset();
+    }
+    if (ini_startup_.persistence_active() &&
+        ini_startup_.layout.has_value()) {
+      current_layout_ = *ini_startup_.layout;
+      apply_layout_visibility(current_layout_);
+      ui_.set_ini_filename(ini_startup_.imgui_ini_path);
+      status_message_ = ini_startup_.status;
+    } else if (ini_startup_.decision ==
+               dispatch93::IniStartupDecision::RefusedNamed) {
+      // Named refusal, shown in the status bar; the
+      // editor still runs on the seeded layout and
+      // neither ini file is touched.
+      ui_.set_ini_filename("");
+      status_message_ = ini_startup_.status;
+      last_error_ = ini_startup_.status;
+    } else {
+      ui_.set_ini_filename("");
+    }
+  }
   if (Status status = ui_renderer_.init(device, color_format); !status.ok()) {
     return status;
   }
@@ -551,12 +603,63 @@ void EditorApp::shutdown(rhi::Device& device) {
   if (!initialized_) {
     return;
   }
+  // ini layout persistence (ninety-third cut B group):
+  // write the layout ini only on a clean seed/load
+  // startup. Disabled/refused startups write nothing,
+  // so a version-mismatched or corrupt file stays
+  // byte-identical (no silent overwrite/upgrade).
+  // ImGui writes its own ini sibling when ui_.shutdown
+  // destroys the context below.
+  if (ini_startup_.persistence_active()) {
+    capture_layout_visibility();
+    const dispatch93::IniSave93 save =
+        dispatch93::prepare_ini_save(ini_startup_, current_layout_);
+    if (!save.ok()) {
+      last_error_ = save.error;
+      status_message_ = save.error;
+    } else if (Status status =
+                   fs::write_text_file_atomic(save.path, save.text);
+               !status.ok()) {
+      last_error_ = "LayoutIniWriteFailed:path=" + save.path +
+                    ":" + status.error().message;
+      status_message_ = last_error_;
+    }
+  }
   release_viewport(device);
   release_thumbnails(device);
   ui_renderer_.shutdown(device);
   scene_renderer_.shutdown(device);
   ui_.shutdown();
   initialized_ = false;
+}
+
+void EditorApp::apply_layout_visibility(
+    const shell::DockLayout& layout) {
+  const auto visible = [&layout](shell::PanelId id, bool fallback) {
+    const shell::PanelDesc* desc = layout.find(id);
+    return desc != nullptr ? desc->visible : fallback;
+  };
+  show_hierarchy_ = visible(shell::PanelId::Outliner, show_hierarchy_);
+  show_inspector_ = visible(shell::PanelId::Details, show_inspector_);
+  show_asset_browser_ =
+      visible(shell::PanelId::ContentBrowser, show_asset_browser_);
+  show_aicl_ = visible(shell::PanelId::AiclPanel, show_aicl_);
+  show_history_ = visible(shell::PanelId::History, show_history_);
+  minimap_visible_ = visible(shell::PanelId::Minimap, minimap_visible_);
+  physics_visible_ = visible(shell::PanelId::Physics, physics_visible_);
+  viewport_open_ = visible(shell::PanelId::Viewport, viewport_open_);
+}
+
+void EditorApp::capture_layout_visibility() {
+  current_layout_.set_visible(shell::PanelId::Outliner, show_hierarchy_);
+  current_layout_.set_visible(shell::PanelId::Details, show_inspector_);
+  current_layout_.set_visible(shell::PanelId::ContentBrowser,
+                              show_asset_browser_);
+  current_layout_.set_visible(shell::PanelId::AiclPanel, show_aicl_);
+  current_layout_.set_visible(shell::PanelId::History, show_history_);
+  current_layout_.set_visible(shell::PanelId::Minimap, minimap_visible_);
+  current_layout_.set_visible(shell::PanelId::Physics, physics_visible_);
+  current_layout_.set_visible(shell::PanelId::Viewport, viewport_open_);
 }
 
 void EditorApp::release_viewport(rhi::Device& device) {
@@ -1324,6 +1427,23 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
     build_physics_panel();
   }
   build_status_bar();
+  // Shortcut context for the next frame's dispatch
+  // (ninety-third cut B group): the focused ImGui
+  // window decides which context chords bind.
+  // NavWindow is ImGui's focused-window record. Only
+  // shortcut-relevant panels replace the context;
+  // focusing e.g. the console or dockspace host
+  // keeps the last relevant panel's context (global
+  // chords bind in every context regardless).
+  if (ImGuiContext* ctx = ImGui::GetCurrentContext();
+      ctx != nullptr && ctx->NavWindow != nullptr &&
+      ctx->NavWindow->Name != nullptr) {
+    const dispatch93::ShortcutContext mapped =
+        dispatch93::context_for_window_name(ctx->NavWindow->Name);
+    if (mapped != dispatch93::ShortcutContext::Global) {
+      shortcut_context_ = mapped;
+    }
+  }
   last_draw_data_ = ui_.end_frame();
   frame_built_ = true;
   frame_count_ += 1;
@@ -1358,41 +1478,258 @@ bool pressed_edge(const InputState& now, const InputState& before, KeyCode key) 
 
 }  // namespace
 
+// Shortcut dispatch (ninety-third cut B group): every
+// pressed-edge main key becomes a dispatch93 key event
+// in the current context (text field > viewport hover
+// focus > last focused window, tracked in frame()).
+// All 29 master-table chords route through
+// dispatch93::dispatch_shortcut93; bound results and
+// named refusals land in the status bar, unbound
+// chords stay silent. Real key presses are
+// NOT_VERIFIED headless (no DISPLAY).
 void EditorApp::handle_shortcuts(const InputState& input) {
-  const bool typing = ui_.wants_text_input();
-  if (input.ctrl_down() && pressed_edge(input, previous_input_, KeyCode::S)) {
-    save_project();
-    return;
-  }
-  if (typing) {
-    return;  // text fields own undo/delete while editing
-  }
-  if (input.ctrl_down() && pressed_edge(input, previous_input_, KeyCode::Z)) {
-    if (input.shift_down()) {
-      redo();
-    } else {
-      undo();
-    }
-  } else if (input.ctrl_down() && pressed_edge(input, previous_input_, KeyCode::Y)) {
-    redo();
-  } else if (pressed_edge(input, previous_input_, KeyCode::Delete)) {
-    if (!selection_.empty()) {
-      delete_selected();
-    }
-  }
+  dispatch93::ShortcutContext context = shortcut_context_;
   if (viewport_focused_) {
-    if (pressed_edge(input, previous_input_, KeyCode::W)) {
-      gizmo_mode_ = GizmoMode::Translate;
-    } else if (pressed_edge(input, previous_input_, KeyCode::E)) {
-      gizmo_mode_ = GizmoMode::Rotate;
-    } else if (pressed_edge(input, previous_input_, KeyCode::R)) {
-      gizmo_mode_ = GizmoMode::Scale;
-    } else if (pressed_edge(input, previous_input_, KeyCode::F)) {
-      if (viewport_scene_ != nullptr) {
-        camera_.frame_bounds(viewport_scene_->bounds_min, viewport_scene_->bounds_max);
-      }
+    context = dispatch93::ShortcutContext::Viewport;
+  }
+  if (ui_.wants_text_input()) {
+    context = dispatch93::ShortcutContext::TextEdit;
+  }
+  for (KeyCode key : dispatch93::kDispatchMainKeys) {
+    if (!pressed_edge(input, previous_input_, key)) {
+      continue;
+    }
+    dispatch93::KeyEvent93 event;
+    event.ctrl = input.ctrl_down();
+    event.alt = input.alt_down();
+    event.shift = input.shift_down();
+    event.super = input.super_down();
+    event.main_key = dispatch93::main_key_name(key);
+    if (event.main_key.empty()) {
+      continue;
+    }
+    (void)dispatch_shortcut_event(event, context);
+  }
+}
+
+dispatch93::DispatchResult93 EditorApp::dispatch_shortcut_event(
+    const dispatch93::KeyEvent93& event,
+    dispatch93::ShortcutContext context) {
+  const dispatch93::DispatchResult93 result =
+      dispatch93::dispatch_shortcut93(
+          shortcuts73::default_table(), event, context, this);
+  last_shortcut_dispatch_ = result;
+  if (result.outcome != dispatch93::DispatchOutcome::NotBound &&
+      !result.message.empty()) {
+    status_message_ = result.message;
+    if (!result.executed()) {
+      last_error_ = result.message;
     }
   }
+  return result;
+}
+
+namespace {
+
+dispatch93::DispatchResult93 shortcut_executed(
+    const std::string& action_id, const std::string& message) {
+  dispatch93::DispatchResult93 result;
+  result.outcome = dispatch93::DispatchOutcome::Executed;
+  result.action_id = action_id;
+  result.message = message;
+  return result;
+}
+
+dispatch93::DispatchResult93 shortcut_refused(
+    const std::string& action_id, const std::string& message) {
+  dispatch93::DispatchResult93 result;
+  result.outcome = dispatch93::DispatchOutcome::RefusedNamed;
+  result.action_id = action_id;
+  result.message = message;
+  return result;
+}
+
+}  // namespace
+
+// Host side of dispatch93: real/panel actions execute
+// through the same paths as the menus and panels;
+// state-dependent impossibilities refuse by name.
+// No-backend actions are normally refused inside
+// dispatch93 before reaching here; they refuse here
+// too so a direct call can never fake execution.
+dispatch93::DispatchResult93 EditorApp::execute_shortcut_action(
+    const std::string& action_id) {
+  const auto refused = [&action_id](const std::string& why) {
+    return shortcut_refused(
+        action_id,
+        "ShortcutRefused:action=" + action_id + ":" + why);
+  };
+  if (action_id == "save_scene") {
+    if (!has_project_) return refused("no_project_open");
+    if (Status status = save_project(); !status.ok())
+      return refused(status.error().message);
+    return shortcut_executed(action_id, "Saved");
+  }
+  if (action_id == "open_scene") {
+    if (!has_project_)
+      return refused("no_project_open:no_file_dialog_backend");
+    if (dirty())
+      return refused("unsaved_changes_would_be_lost");
+    if (Status status = open_project(project_root_); !status.ok())
+      return refused(status.error().message);
+    return shortcut_executed(
+        action_id, "Reopened project '" + project_info_.name +
+                       "' (no file dialog backend)");
+  }
+  if (action_id == "new_scene") {
+    if (has_project_) return refused("project_already_open");
+    if (Status status =
+            new_project("weftforge_project", "Untitled Project");
+        !status.ok())
+      return refused(status.error().message);
+    return shortcut_executed(action_id, "New project created");
+  }
+  if (action_id == "undo") {
+    if (!can_undo()) return refused("nothing_to_undo");
+    if (Status status = undo(); !status.ok())
+      return refused(status.error().message);
+    return shortcut_executed(action_id, "Undo");
+  }
+  if (action_id == "redo" || action_id == "redo_alt") {
+    if (!can_redo()) return refused("nothing_to_redo");
+    if (Status status = redo(); !status.ok())
+      return refused(status.error().message);
+    return shortcut_executed(action_id, "Redo");
+  }
+  if (action_id == "command_palette") {
+    const std::string error = set_registry_panel_visible("actions", true);
+    if (!error.empty()) return refused(error);
+    return shortcut_executed(
+        action_id,
+        "Actions panel opened (no palette overlay backend)");
+  }
+  if (action_id == "toggle_console") {
+    const bool next = !registry_panel_visible("console_log");
+    const std::string error =
+        set_registry_panel_visible("console_log", next);
+    if (!error.empty()) return refused(error);
+    return shortcut_executed(
+        action_id, next ? "Console log shown" : "Console log hidden");
+  }
+  if (action_id == "gizmo_move") {
+    gizmo_mode_ = GizmoMode::Translate;
+    return shortcut_executed(action_id, "Gizmo: Translate");
+  }
+  if (action_id == "gizmo_rotate") {
+    gizmo_mode_ = GizmoMode::Rotate;
+    return shortcut_executed(action_id, "Gizmo: Rotate");
+  }
+  if (action_id == "gizmo_scale") {
+    gizmo_mode_ = GizmoMode::Scale;
+    return shortcut_executed(action_id, "Gizmo: Scale");
+  }
+  if (action_id == "focus_selection") {
+    const SceneObject* object = document_.find(primary_selection_);
+    if (object != nullptr) {
+      camera_.target = object_world_position(primary_selection_);
+      return shortcut_executed(action_id,
+                               "Focused '" + object->name + "'");
+    }
+    if (viewport_scene_ != nullptr) {
+      camera_.frame_bounds(viewport_scene_->bounds_min,
+                           viewport_scene_->bounds_max);
+      return shortcut_executed(action_id, "Framed viewport bounds");
+    }
+    return refused("no_selection_and_no_viewport_scene");
+  }
+  if (action_id == "delete_actor" ||
+      action_id == "delete_outliner") {
+    if (selection_.empty()) return refused("empty_selection");
+    if (Status status = delete_selected(); !status.ok())
+      return refused(status.error().message);
+    return shortcut_executed(action_id, "Deleted selection");
+  }
+  if (action_id == "duplicate_actor") {
+    const SceneObject* object = document_.find(primary_selection_);
+    if (object == nullptr) return refused("empty_selection");
+    const SceneObject copy = *object;
+    auto created = create_object(copy.name + " Copy", copy.parent);
+    if (!created.ok()) return refused(created.error().message);
+    if (Status status = set_transform(created.value(), copy.transform);
+        !status.ok())
+      return refused(status.error().message);
+    if (Status status =
+            set_components(created.value(), copy.components);
+        !status.ok())
+      return refused(status.error().message);
+    if (Status status =
+            set_visibility(created.value(), copy.hidden, copy.locked);
+        !status.ok())
+      return refused(status.error().message);
+    select(created.value(), false);
+    return shortcut_executed(action_id,
+                             "Duplicated '" + copy.name + "'");
+  }
+  if (action_id == "select_all_actors") {
+    selection_.clear();
+    const std::vector<ObjectId> order = document_.traversal_order();
+    for (ObjectId id : order) {
+      selection_.insert(id);
+    }
+    primary_selection_ =
+        order.empty() ? kInvalidObjectId : order.back();
+    return shortcut_executed(
+        action_id,
+        "Selected " + std::to_string(selection_.size()) + " object(s)");
+  }
+  if (action_id == "rename_actor") {
+    const SceneObject* object = document_.find(primary_selection_);
+    if (object == nullptr) return refused("empty_selection");
+    show_hierarchy_ = true;
+    renaming_id_ = primary_selection_;
+    std::snprintf(rename_buffer_, sizeof(rename_buffer_), "%s",
+                  object->name.c_str());
+    return shortcut_executed(action_id,
+                             "Renaming '" + object->name + "'");
+  }
+  if (action_id == "search_content") {
+    show_asset_browser_ = true;
+    focus_asset_search_ = true;
+    return shortcut_executed(action_id, "Content search focused");
+  }
+  if (action_id == "compile_graph") {
+    Panels77State& state77 = panels77_state();
+    const std::string validation = state77.blueprint_graph.validate();
+    if (!validation.empty()) return refused(validation);
+    const blueprint56::OrderResult order =
+        state77.blueprint_graph.execution_order();
+    if (!order.ok()) return refused(order.error);
+    return shortcut_executed(
+        action_id,
+        "Graph validated: " + std::to_string(order.order.size()) +
+            " node(s) in execution order (no codegen backend)");
+  }
+  if (action_id == "sequencer_play") {
+    Panels76State& state76 = panels76_state();
+    const std::string error = state76.sequencer_panel.playing()
+                                  ? state76.sequencer_panel.pause()
+                                  : state76.sequencer_panel.play();
+    if (!error.empty()) return refused(error);
+    return shortcut_executed(
+        action_id, state76.sequencer_panel.playing()
+                       ? "Sequencer playing"
+                       : "Sequencer paused");
+  }
+  const dispatch93::CoverageEntry93* coverage =
+      dispatch93::coverage_for(action_id);
+  if (coverage != nullptr &&
+      coverage->backend ==
+          dispatch93::DispatchBackend::NoBackendRefused) {
+    return shortcut_refused(
+        action_id, "ShortcutNoBackendRefused:action=" + action_id +
+                       ":" + coverage->note);
+  }
+  return refused("unknown_action");
 }
 
 // ---------------------------------------------------------------------------
@@ -1407,8 +1744,14 @@ void EditorApp::handle_shortcuts(const InputState& input) {
 // (editor_window75: default visible set = the five
 // implemented windows, all 65 panels pre-docked);
 // afterwards panels drag/dock/tab-merge freely. The seed is
-// rebuilt only on first frame or DPI change (ini persistence is
-// disabled, so layout does not survive restarts -- named limit).
+// rebuilt only on first frame or DPI change. Ninety-third
+// cut B group: when the host enabled ini persistence and
+// ImGui restored a dock tree from its versioned ini, the
+// restored tree wins over the seed on the first frame;
+// a loaded layout's ratios (scaled by DPI) drive reseeds.
+// A DPI-change reseed still replaces user dock
+// arrangement with the layout ratios -- named limit.
+// Headless/scripted runs keep the deterministic seed.
 void EditorApp::build_dockspace() {
   const ImVec2 display = ImGui::GetIO().DisplaySize;
   const float menu_height = ImGui::GetFrameHeight();
@@ -1428,29 +1771,59 @@ void EditorApp::build_dockspace() {
   ImGui::Begin("##wf_dockspace_host", nullptr, flags);
   const ImGuiID dock_id = ImGui::GetID("wf_editor_dockspace");
   if (!dock_layout_built_ || dock_layout_dpi_ != last_dpi_) {
+    const bool first_build = !dock_layout_built_;
     dock_layout_built_ = true;
     dock_layout_dpi_ = last_dpi_;
-    const shell::DockLayout layout = shell::shuttleforge_current_layout();
-    (void)layout;  // zone assignment documented above; ratios below
+    // ini-restored dock tree (ninety-third cut B
+    // group): keep the user's arrangement instead of
+    // reseeding over it.
+    ImGuiDockNode* restored =
+        first_build && ini_startup_.persistence_active()
+            ? ImGui::DockBuilderGetNode(dock_id)
+            : nullptr;
+    if (restored != nullptr && restored->ChildNodes[0] != nullptr) {
+      ImGui::DockBuilderSetNodeSize(dock_id, size);
+      ImGui::DockBuilderFinish(dock_id);
+    } else {
     ImGui::DockBuilderRemoveNode(dock_id);
     ImGui::DockBuilderAddNode(dock_id, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dock_id, size);
-    const float bottom_ratio =
-        std::clamp(220.0f * last_dpi_ / size.y, 0.05f, 0.8f);
+    // Loaded layout ratios (DPI-scaled) when ini
+    // persistence is active; the established pixel
+    // seed otherwise. seeded_layout93's params make
+    // the two agree at 1280x720, dpi=1.
+    const bool use_layout_ratios =
+        ini_startup_.persistence_active();
+    const shell::LayoutParams& params = current_layout_.params;
+    const float bottom_ratio = std::clamp(
+        use_layout_ratios ? params.bottom_ratio * last_dpi_
+                          : 220.0f * last_dpi_ / size.y,
+        0.05f, 0.8f);
     ImGuiID center = dock_id;
     ImGuiID bottom = 0;
     ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, bottom_ratio, &bottom, &center);
-    const float left_ratio = std::clamp(300.0f * last_dpi_ / size.x, 0.05f, 0.8f);
+    const float left_ratio = std::clamp(
+        use_layout_ratios ? params.left_ratio * last_dpi_
+                          : 300.0f * last_dpi_ / size.x,
+        0.05f, 0.8f);
     ImGuiID left = 0;
     ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, left_ratio, &left, &center);
-    const float right_ratio =
-        std::clamp(340.0f * last_dpi_ / std::max(size.x - 300.0f * last_dpi_, 1.0f), 0.05f, 0.8f);
+    const float right_ratio = std::clamp(
+        use_layout_ratios
+            ? params.right_ratio * last_dpi_
+            : 340.0f * last_dpi_ /
+                  std::max(size.x - 300.0f * last_dpi_, 1.0f),
+        0.05f, 0.8f);
     ImGuiID right = 0;
     ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, right_ratio, &right, &center);
-    // Bottom row: Content Browser 72% / AICL 28% (shell bottom_split).
+    // Bottom row: Content Browser / AICL split
+    // (layout bottom_split; 72% in the seed).
+    const float bottom_right_ratio = std::clamp(
+        use_layout_ratios ? 1.0f - params.bottom_split : 0.28f,
+        0.05f, 0.95f);
     ImGuiID bottom_right = 0;
     ImGuiID bottom_left = bottom;
-    ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Right, 0.28f, &bottom_right, &bottom_left);
+    ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Right, bottom_right_ratio, &bottom_right, &bottom_left);
     // Seed from the registry model (seventy-fifth
     // cut): the default visible set is the five
     // implemented windows in their established zones
@@ -1474,6 +1847,7 @@ void EditorApp::build_dockspace() {
       ImGui::DockBuilderDockWindow(entry.window_title.c_str(), node);
     }
     ImGui::DockBuilderFinish(dock_id);
+    }
   }
   ImGui::DockSpace(dock_id, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_None);
   ImGui::End();
@@ -3117,6 +3491,12 @@ void EditorApp::build_asset_panel(rhi::Device& device) {
       scan_assets();
     }
     ImGui::SetNextItemWidth(220.0f);
+    if (focus_asset_search_) {
+      // Ctrl+F search_content dispatch (ninety-third
+      // cut B group).
+      ImGui::SetKeyboardFocusHere();
+      focus_asset_search_ = false;
+    }
     ImGui::InputText("Search", asset_search_, sizeof(asset_search_));
     ImGui::SameLine();
     const char* kinds[] = {"All",  "Mesh",  "Texture", "Material",
