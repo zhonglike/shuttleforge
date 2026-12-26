@@ -1,0 +1,787 @@
+// M8-M11 advance seventy-sixth-cut C-group tests
+// (2026-12-26): AICL advance75 four-way
+// summary-audit digest chain joined to one more
+// digest layer (real .aicl three-package profile
+// steps=22/events=6/detail_blocks=17 pinned,
+// AiPolicy offline asserted for real,
+// a3_online_authorized=false always, A3 online
+// unauthorized and refused by name, tamper
+// refuses with no text), M11 advance75
+// console/deterministic merge summary-audit
+// digest chain joined to one more merge digest
+// layer (five segments, workers={1,4} hashes
+// equal nonzero, formal_assets_present=0 toy
+// fixture not formal, tamper refuses by name
+// with no text).
+// Held-result fixtures are shape fixtures joined
+// through the real advance53..75 layers.
+// Self-contained main (single TU, no Catch).
+// CPU software layer only; real GPU / GUI
+// NOT_VERIFIED, carrier 0/4, template 0/7,
+// READY NONE, formal_assets=0,
+// a3_online_authorized=false.
+//
+// Build: g++ -std=c++20 -Iinclude -O0 -Wall -Wextra
+//   tests/test_m8_m11_advance76_aicl_m11.cpp
+//   -pthread -o /tmp/t76aicl
+#include <cstdint>
+#include <cstdio>
+#include <string>
+
+#include "weftforge/render/m8_m11_advance76_aicl_m11.h"
+
+using namespace wf::milestone;
+
+namespace {
+int g_checks = 0;
+int g_failures = 0;
+void check(bool cond, const char* expr, int line) {
+  ++g_checks;
+  if (!cond) {
+    ++g_failures;
+    std::printf("FAIL line %d: %s\n", line, expr);
+  }
+}
+#define CHECK(cond) check(static_cast<bool>(cond), #cond, __LINE__)
+
+bool contains(const std::string& hay, const char* needle) {
+  return hay.find(needle) != std::string::npos;
+}
+std::int64_t count_newlines(const std::string& s) {
+  std::int64_t n = 0;
+  for (char c : s)
+    if (c == '\n') ++n;
+  return n;
+}
+
+AiclDetailMergeNavExpand aicl52_fixture() {
+  AiclDetailMergeNavExpand base;
+  base.step_count = 22;
+  base.event_count = 6;
+  base.detail_steps = 22;
+  base.detail_blocks = 17;
+  base.max_expanded = 3;
+  base.final_expanded = 1;
+  base.expand_events = 3;
+  base.collapse_events = 2;
+  base.prune_events = 1;
+  base.detail_text_lines = 22;
+  base.detail_text_blocks = 17;
+  base.event_text_steps = 22;
+  base.event_text_lines = 22;
+  base.transitions_checked = 6;
+  base.expand_set_steps = 22;
+  base.four_way_steps = 22;
+  base.silent_changes = 0;
+  base.text =
+      "aicl step text\n"
+      "detail_merge_nav_expand steps=22\n"
+      "detail_merge_nav_expand_one_to_one "
+      "a3_online_authorized=false gui=false\n";
+  base.line_count = count_newlines(base.text);
+  base.base_line_count = 1;
+  base.hash = advance20_detail::fnv1a(base.text);
+  base.ai_policy_widened = false;
+  base.a3_online_authorized = false;
+  return base;
+}
+
+AiclFourWaySummary aicl53_fixture() {
+  auto out = cross_check_aicl_four_way_summary(aicl52_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.event_count == 6);
+  return out;
+}
+
+void test_ai_policy_offline_real() {
+  // Real AiPolicy, not a shape claim.
+  const wf::aicl_host::AiPolicy policy;
+  CHECK(!policy.online_allowed);
+  CHECK(policy.authorize("ASK") ==
+        wf::aicl_host::AiclError::AiOnlineDenied);
+  CHECK(policy.authorize("THINK") ==
+        wf::aicl_host::AiclError::AiOnlineDenied);
+  CHECK(policy.authorize("AIAPI") ==
+        wf::aicl_host::AiclError::AiOnlineDenied);
+  CHECK(std::string(wf::aicl_host::aicl_error_name(
+            wf::aicl_host::AiclError::AiOnlineDenied)) ==
+        "AICL_AI_ONLINE_DENIED");
+}
+
+AiclFourWaySummaryAudit aicl54_fixture() {
+  auto out = cross_check_aicl_four_way_summary_audit(aicl53_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+AiclFourWaySummaryAuditDigest aicl55_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest(aicl54_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+AiclFourWaySummaryAuditDigestAudit aicl56_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit(
+          aicl55_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+
+AiclFourWaySummaryAuditDigestAuditDigest aicl57_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest(
+          aicl56_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+
+AiclFourWaySummaryAuditDigestAuditDigestAudit aicl58_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit(
+          aicl57_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigest aicl59_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest(
+          aicl58_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAudit aicl60_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit(
+          aicl59_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigest aicl61_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest(
+          aicl60_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl62_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_audit(
+          aicl61_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl63_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(
+          aicl62_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl64_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(
+          aicl63_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl65_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(
+          aicl64_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl66_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(
+          aicl65_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.event_count == 6);
+  return out;
+}
+
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl67_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(
+          aicl66_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.event_count == 6);
+  return out;
+}
+
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl68_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(aicl67_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.event_count == 6);
+  return out;
+}
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl69_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(aicl68_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.event_count == 6);
+  return out;
+}
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl70_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(aicl69_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.event_count == 6);
+  return out;
+}
+
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl71_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest(aicl70_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.event_count == 6);
+  return out;
+}
+
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl72_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit(aicl71_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl73_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest(aicl72_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+
+AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl74_fixture() {
+  auto out =
+      cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest(aicl73_fixture());
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.detail_blocks == 17);
+  return out;
+}
+
+
+
+Advance75AiclResult aicl75_fixture() {
+  auto out = cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest(aicl74_fixture());
+  CHECK(out.ok());
+  return out;
+}
+
+void test_aicl_advance76_digest() {
+  const auto base = aicl75_fixture();
+  const auto out = cross_check_aicl_advance76_digest(base);
+  CHECK(out.ok());
+  CHECK(out.step_count == 22);
+  CHECK(out.event_count == 6);
+  CHECK(out.detail_blocks == 17);
+  CHECK(out.four_way_steps == 22);
+  CHECK(out.silent_changes == 0);
+  CHECK(!out.ai_policy_online_allowed);
+  CHECK(out.ai_policy_authorize_denied);
+  CHECK(!out.ai_policy_widened);
+  CHECK(!out.a3_online_authorized);
+  CHECK(out.line_count == base.line_count + 2);
+  CHECK(out.base_line_count == base.line_count);
+  CHECK(out.text.rfind(base.text, 0) == 0);
+  CHECK(contains(out.text, "a3_online_authorized=false"));
+  CHECK(out.hash == advance20_detail::fnv1a(out.text));
+  CHECK(out.lines.size() == 1);
+  CHECK(contains(out.lines[0], "steps=22"));
+  CHECK(contains(out.lines[0],
+                 "a3_online_authorized=false"));
+  CHECK(contains(out.lines[0], "AiOnlineDenied"));
+}
+
+void test_aicl_advance76_refusals() {
+  const auto base = aicl75_fixture();
+  Advance76AiclConfig cfg;
+  cfg.a3_online_authorized = true;
+  const auto denied =
+      cross_check_aicl_advance76_digest(base, cfg);
+  CHECK(!denied.ok());
+  CHECK(contains(denied.error, "A3_ONLINE_DENIED"));
+  CHECK(denied.text.empty() && denied.lines.empty());
+  CHECK(!denied.a3_online_authorized);
+  cfg = Advance76AiclConfig{};
+  cfg.ai_policy_widened = true;
+  CHECK(contains(
+      cross_check_aicl_advance76_digest(base, cfg).error,
+      "AI_POLICY_WIDENED"));
+  cfg = Advance76AiclConfig{};
+  cfg.width = 10;
+  CHECK(contains(
+      cross_check_aicl_advance76_digest(base, cfg).error,
+      "WIDTH_TOO_SMALL"));
+  auto bad = base;
+  bad.a3_online_authorized = true;
+  CHECK(contains(
+      cross_check_aicl_advance76_digest(bad).error,
+      "BASE_POLICY_DRIFT"));
+  bad = base;
+  bad.step_count = 21;
+  CHECK(contains(
+      cross_check_aicl_advance76_digest(bad).error,
+      "PROFILE_DRIFT"));
+  bad = base;
+  bad.four_way_steps = 21;
+  CHECK(contains(
+      cross_check_aicl_advance76_digest(bad).error,
+      "STEP_COUNT_MISMATCH"));
+  bad = base;
+  bad.silent_changes = 1;
+  CHECK(contains(
+      cross_check_aicl_advance76_digest(bad).error,
+      "SILENT_CHANGES"));
+  bad = base;
+  bad.text += "tamper\n";
+  CHECK(contains(
+      cross_check_aicl_advance76_digest(bad).error,
+      "TEXT_HASH_MISMATCH"));
+  bad = base;
+  bad.line_count += 1;
+  CHECK(contains(
+      cross_check_aicl_advance76_digest(bad).error,
+      "LINE_COUNT_MISMATCH"));
+  bad = base;
+  bad.text = "no footer here\n";
+  bad.line_count = 1;
+  bad.hash = advance20_detail::fnv1a(bad.text);
+  CHECK(contains(
+      cross_check_aicl_advance76_digest(bad).error,
+      "A3_FOOTER_MISSING"));
+  bad = base;
+  bad.error = "AICL_X_REFUSED";
+  CHECK(contains(
+      cross_check_aicl_advance76_digest(bad).error,
+      "BASE_REFUSED"));
+}
+
+// Held advance52 M11 merge result shape fixture,
+// workers={1,4} per-run hashes equal.
+ImportBatchHashChainFullVerifyConsoleMerge m11_52_fixture() {
+  ImportBatchHashChainFullVerifyConsoleMerge base;
+  base.text =
+      "import batch text\n"
+      "console_merge_summary formal_assets_present=0\n";
+  base.line_count = count_newlines(base.text);
+  base.base_line_count = 1;
+  base.segment_count = 5;
+  base.segments_reverified = 5;
+  base.deterministic_console_lines.assign(5, "row");
+  base.chain_hash = 0x1111;
+  base.console_hash = 0x2222;
+  base.deterministic_hash = 0x3333;
+  base.per_run_deterministic_hashes = {0x4444, 0x4444};
+  base.deterministic_verdict = true;
+  base.per_run_hashes_equal = true;
+  base.toy_fixture_not_formal = true;
+  base.formal_assets_present = 0;
+  base.footer_line =
+      "formal_assets_present=0 toy_fixture_not_formal=true";
+  base.hash = advance20_detail::fnv1a(base.text);
+  return base;
+}
+
+ImportBatchConsoleMergeSummary m11_53_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary(m11_52_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  return out;
+}
+
+ImportBatchConsoleMergeSummaryAudit m11_54_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit(m11_53_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.workers_hashes_equal);
+  return out;
+}
+
+ImportBatchConsoleMergeSummaryAuditDigest m11_55_fixture() {
+  auto out = render_import_batch_console_merge_summary_audit_digest(
+      m11_54_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.workers_hashes_equal);
+  return out;
+}
+
+ImportBatchConsoleMergeSummaryAuditDigestAudit
+m11_56_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit(
+          m11_55_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.workers_hashes_equal);
+  return out;
+}
+
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigest m11_57_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest(
+          m11_56_fixture());
+  CHECK(out.ok());
+  return out;
+}
+
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAudit m11_58_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit(
+          m11_57_fixture());
+  CHECK(out.ok());
+  return out;
+}
+
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigest m11_59_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest(
+          m11_58_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.workers_hashes_equal);
+  return out;
+}
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAudit m11_60_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit(
+          m11_59_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.workers_hashes_equal);
+  return out;
+}
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigest
+m11_61_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest(
+          m11_60_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.workers_hashes_equal);
+  return out;
+}
+
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAudit
+m11_62_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_audit(
+          m11_61_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.workers_hashes_equal);
+  return out;
+}
+
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
+m11_63_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(
+          m11_62_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.workers_hashes_equal);
+  return out;
+}
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit
+m11_64_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(
+          m11_63_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.workers_hashes_equal);
+  return out;
+}
+
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
+m11_65_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(
+          m11_64_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.workers_hashes_equal);
+  return out;
+}
+
+
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit
+m11_66_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(
+          m11_65_fixture());
+  CHECK(out.ok());
+  return out;
+}
+
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
+m11_67_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(
+          m11_66_fixture());
+  CHECK(out.ok());
+  return out;
+}
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit
+m11_68_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(m11_67_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.formal_assets_present == 0);
+  return out;
+}
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
+m11_69_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(m11_68_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.formal_assets_present == 0);
+  return out;
+}
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit
+m11_70_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(m11_69_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.formal_assets_present == 0);
+  return out;
+}
+
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
+m11_71_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest(m11_70_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.formal_assets_present == 0);
+  return out;
+}
+
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit
+m11_72_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit(m11_71_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.formal_assets_present == 0);
+  return out;
+}
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
+m11_73_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest(m11_72_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.formal_assets_present == 0);
+  return out;
+}
+
+
+ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
+m11_74_fixture() {
+  auto out =
+      render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest(m11_73_fixture());
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.formal_assets_present == 0);
+  return out;
+}
+
+
+
+Advance75M11Result m11_75_fixture() {
+  auto out = render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest(m11_74_fixture());
+  CHECK(out.ok());
+  return out;
+}
+
+void test_m11_advance76_digest() {
+  const auto base = m11_75_fixture();
+  const auto out = render_m11_advance76_merge_digest(base);
+  CHECK(out.ok());
+  CHECK(out.segment_count == 5);
+  CHECK(out.deterministic_verdict);
+  CHECK(out.workers1_hash != 0);
+  CHECK(out.workers1_hash == out.workers4_hash);
+  CHECK(out.workers_hashes_equal);
+  CHECK(out.formal_assets_present == 0);
+  CHECK(out.toy_fixture_not_formal);
+  CHECK(out.line_count == base.line_count + 2);
+  CHECK(out.base_line_count == base.line_count);
+  CHECK(out.text.rfind(base.text, 0) == 0);
+  CHECK(contains(out.text, "formal_assets_present=0"));
+  CHECK(out.hash == advance20_detail::fnv1a(out.text));
+  CHECK(out.lines.size() == 1);
+  CHECK(contains(out.lines[0], "segments=5"));
+  CHECK(contains(out.lines[0], "workers=1/4"));
+  CHECK(contains(out.lines[0],
+                 "formal_assets_present=0"));
+  CHECK(contains(out.lines[0], "real_gpu=NOT_VERIFIED"));
+}
+
+void test_m11_advance76_refusals() {
+  const auto base = m11_75_fixture();
+  Advance76M11Config cfg;
+  cfg.formal_assets_present = 1;
+  const auto formal =
+      render_m11_advance76_merge_digest(base, cfg);
+  CHECK(!formal.ok());
+  CHECK(contains(formal.error, "FORMAL_ASSETS_REFUSED"));
+  CHECK(formal.text.empty() && formal.lines.empty());
+  CHECK(formal.formal_assets_present == 0);
+  cfg = Advance76M11Config{};
+  cfg.toy_fixture_not_formal = false;
+  CHECK(contains(
+      render_m11_advance76_merge_digest(base, cfg).error,
+      "TOY_FIXTURE_CLAIM_REQUIRED"));
+  cfg = Advance76M11Config{};
+  cfg.width = 10;
+  CHECK(contains(
+      render_m11_advance76_merge_digest(base, cfg).error,
+      "WIDTH_TOO_SMALL"));
+  auto bad = base;
+  bad.formal_assets_present = 1;
+  CHECK(contains(
+      render_m11_advance76_merge_digest(bad).error,
+      "BASE_FORMAL_DRIFT"));
+  bad = base;
+  bad.segment_count = 4;
+  CHECK(contains(
+      render_m11_advance76_merge_digest(bad).error,
+      "SEGMENT_COUNT"));
+  bad = base;
+  bad.deterministic_verdict = false;
+  CHECK(contains(
+      render_m11_advance76_merge_digest(bad).error,
+      "DETERMINISTIC_VERDICT_FALSE"));
+  bad = base;
+  bad.workers4_hash ^= 1;
+  CHECK(contains(
+      render_m11_advance76_merge_digest(bad).error,
+      "WORKERS_HASHES_DISAGREE"));
+  bad = base;
+  bad.text += "tamper\n";
+  CHECK(contains(
+      render_m11_advance76_merge_digest(bad).error,
+      "TEXT_HASH_MISMATCH"));
+  bad = base;
+  bad.line_count += 1;
+  CHECK(contains(
+      render_m11_advance76_merge_digest(bad).error,
+      "LINE_COUNT_MISMATCH"));
+  bad = base;
+  bad.text = "no formal count\n";
+  bad.line_count = 1;
+  bad.hash = advance20_detail::fnv1a(bad.text);
+  CHECK(contains(
+      render_m11_advance76_merge_digest(bad).error,
+      "FORMAL_FOOTER_MISSING"));
+  bad = base;
+  bad.error = "M11_X_REFUSED";
+  CHECK(contains(
+      render_m11_advance76_merge_digest(bad).error,
+      "BASE_REFUSED"));
+}
+
+}  // namespace
+
+int main() {
+  test_ai_policy_offline_real();
+  test_aicl_advance76_digest();
+  test_aicl_advance76_refusals();
+  test_m11_advance76_digest();
+  test_m11_advance76_refusals();
+  std::printf(
+      "advance76_aicl_m11 checks=%d failures=%d "
+      "carrier=0/4 template=0/7 READY=NONE "
+      "real_gpu=NOT_VERIFIED formal_assets=0 "
+      "a3_online_authorized=false\n",
+      g_checks, g_failures);
+  return g_failures == 0 ? 0 : 1;
+}
