@@ -38,6 +38,7 @@
 #include "weftforge/editor/editor_multidoc125.h"
 #include "weftforge/editor/editor_session126.h"
 #include "weftforge/editor/editor_findreplace128.h"
+#include "weftforge/editor/editor_outlinemap129.h"
 #include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
@@ -661,6 +662,14 @@ struct EditorApp::FindReplaceImpl128 {
   findreplace128::Mount128 mount;
 };
 
+// Scene outline minimap mount (129th cut B
+// group): the outlinemap129 state behind a
+// pimpl so editor_app.h stays ImGui-free.
+// Session state only, not persisted.
+struct EditorApp::OutlineMapImpl129 {
+  outlinemap129::State129 state;
+};
+
 struct EditorApp::MultidocImpl125 {
   struct Stash125 {
     EditorDocument document;
@@ -690,6 +699,8 @@ EditorApp::EditorApp()
   multidoc_impl_ = std::make_unique<MultidocImpl125>();
   findreplace_impl_ =
       std::make_unique<FindReplaceImpl128>();
+  outlinemap_impl_ =
+      std::make_unique<OutlineMapImpl129>();
   // The editor starts on one pristine untitled
   // tab (125th cut); the first project open
   // reuses it instead of leaving a stray tab.
@@ -1490,6 +1501,94 @@ void EditorApp::build_findreplace_overlay128() {
     last_error_ = error;
     status_message_ = error;
     findreplace_status_ = error;
+  }
+}
+
+
+// --- Scene outline minimap (129th cut B) -------
+void EditorApp::set_outlinemap_follow129(bool follow) {
+  outlinemap_impl_->state.follow_selection = follow;
+}
+
+bool EditorApp::outlinemap_follow129() const {
+  return outlinemap_impl_->state.follow_selection;
+}
+
+void EditorApp::fit_outlinemap129() {
+  outlinemap_impl_->state.fitted = false;
+}
+
+std::string EditorApp::outlinemap_describe129() const {
+  const outlinemap129::Snapshot129 snap =
+      outlinemap129::collect129(document_, selection_,
+                                primary_selection_);
+  if (!snap.ok()) return snap.error;
+  return outlinemap129::describe129(
+      outlinemap_impl_->state, snap);
+}
+
+void EditorApp::build_outlinemap_section129() {
+  const outlinemap129::Snapshot129 snap =
+      outlinemap129::collect129(document_, selection_,
+                                primary_selection_);
+  theme108::Theme theme = theme108::dark_theme();
+  theme108::ThemeState theme_state;
+  if (theme109::make_state(ui_.theme_name(),
+                           ui_.theme_switch_count(),
+                           &theme_state)
+          .empty()) {
+    (void)theme108::current_theme(theme_state, &theme);
+  }
+  outlinemap129::ViewportBox129 viewport;
+  const float aspect =
+      viewport_height_ > 0
+          ? static_cast<float>(viewport_width_) /
+                static_cast<float>(viewport_height_)
+          : 1.0f;
+  (void)outlinemap129::make_viewport_box129(
+      camera_.target, camera_.distance, camera_.fov_y,
+      aspect, &viewport);
+  outlinemap129::Host129 host;
+  host.pick_locate = [this](ObjectId id) {
+    if (!document_.contains(id)) {
+      return std::string(
+          "OutlineMap129:PickTargetGoneRefused:id=") +
+          id.to_string();
+    }
+    // Click-to-locate: select in the outline
+    // (same selection set the rows highlight
+    // from) and move the viewport camera target
+    // onto the entity, the focus_selection path.
+    select(id, false);
+    camera_.target = object_world_position(id);
+    const SceneObject* object = document_.find(id);
+    status_message_ =
+        "Outline map: " +
+        (object != nullptr ? object->name : id.to_string());
+    return std::string();
+  };
+  outlinemap129::Probe129 map_probe;
+  const std::string error = outlinemap129::render129(
+      &outlinemap_impl_->state, snap, viewport, theme,
+      settings_impl_->settings.language.current, host,
+      170.0f * last_dpi_, &map_probe);
+  probe_.outlinemap_canvas = UiRect{
+      map_probe.canvas_x0, map_probe.canvas_y0,
+      map_probe.canvas_x1 - map_probe.canvas_x0,
+      map_probe.canvas_y1 - map_probe.canvas_y0,
+      map_probe.drawn};
+  probe_.outlinemap_entities =
+      static_cast<std::size_t>(map_probe.entities_drawn);
+  probe_.outlinemap_selected_drawn =
+      static_cast<std::size_t>(map_probe.selected_drawn);
+  probe_.outlinemap_viewport_drawn =
+      map_probe.viewport_drawn;
+  probe_.outlinemap_ppm_milli = static_cast<int>(
+      map_probe.pixels_per_meter * 1000.0);
+  if (!error.empty() &&
+      error.find("PickNoHit") == std::string::npos) {
+    last_error_ = error;
+    status_message_ = error;
   }
 }
 
@@ -7925,6 +8024,19 @@ void EditorApp::build_hierarchy_panel() {
     ImGui::InputTextWithHint("##hierarchy_filter", "Filter (Outliner search)",
                              hierarchy_filter_, sizeof(hierarchy_filter_));
     ImGui::Separator();
+    // Scene outline minimap section (129th cut):
+    // top-down entity map linked with the rows
+    // below; a section of this panel, not a
+    // registered panel (registry stays 68).
+    if (outlinemap_visible_) {
+      build_outlinemap_section129();
+      ImGui::Separator();
+    } else {
+      probe_.outlinemap_canvas = UiRect{};
+      probe_.outlinemap_entities = 0;
+      probe_.outlinemap_selected_drawn = 0;
+      probe_.outlinemap_viewport_drawn = false;
+    }
     if (hierarchy_filter_[0] != '\0') {
       // Filtered view renders through the shell Outliner model
       // fed by the document adapter (matches keep ancestors).
