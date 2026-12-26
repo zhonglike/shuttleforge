@@ -17,6 +17,7 @@
 #include "weftforge/editor/editor_panels81.h"
 #include "weftforge/editor/editor_panels82.h"
 #include "weftforge/editor/editor_panels83.h"
+#include "weftforge/editor/editor_panels84.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
 #include "weftforge/editor/scene_builder.h"
@@ -280,6 +281,48 @@ struct Panels83State {
 
 Panels83State& panels83_state() {
   static Panels83State state;
+  return state;
+}
+
+// View state and documents for the seven panels
+// rendered by editor_panels84 (eighty-fourth cut,
+// the first seven remaining stubs in registry sorted
+// order): the AI assistant catalog is fed from the
+// real document each frame and its plan starts
+// unparsed, navmesh/prefab/action documents start
+// empty (builtin action descriptors register only
+// on explicit user action, unbound), the shell and
+// layout-persist documents start at
+// shuttleforge_current_layout with the layout53
+// config defaults, and the panel-data adapters are
+// fed the real document/content/AICL rows each
+// frame. AI executed=false
+// a3_online_authorized=false, navmesh
+// registered=false baked=false, prefab
+// instantiated=false, shell applied=false, adapters
+// executed=false, layout written=false
+// loaded=false, actions executed=false; A3 stays
+// unauthorized and no AiPolicy is widened.
+// Implemented goes 46 -> 53 of 65 and stubs 19 -> 12
+// (none of the seven was already implemented).
+struct Panels84State {
+  panels84::AiAssistState ai_assist;
+  panels84::NavmeshState navmesh;
+  navmesh63::NavmeshPanel navmesh_panel;
+  panels84::PrefabState prefab;
+  panels84::PrefabDocument prefab_document;
+  panels84::ShellState shell;
+  shell::DockLayout shell_layout =
+      shell::shuttleforge_current_layout();
+  panels84::PanelsDataState panels_data;
+  panels84::LayoutPersistState layout_persist;
+  panels84::LayoutPersistDocument layout_document;
+  panels84::ActionsState actions;
+  actions54::ActionRegistry action_registry;
+};
+
+Panels84State& panels84_state() {
+  static Panels84State state;
   return state;
 }
 
@@ -1424,10 +1467,10 @@ void EditorApp::build_aicl_panel() {
 // Registry panels (seventy-fifth cut, extended by the
 // seventy-sixth, seventy-seventh, seventy-eighth,
 // seventy-ninth, eightieth, eighty-first,
-// eighty-second and eighty-third): View
-// menu over the 65-panel registry, docking seed from
-// the same model, forty-one panels rendered for
-// real by
+// eighty-second, eighty-third and eighty-fourth):
+// View menu over the 65-panel registry, docking seed
+// from the same model, forty-eight panels rendered
+// for real by
 // editor_panels76 (Outliner/Details/Content Browser/
 // Console/Sequencer), editor_panels77 (Blueprint/
 // Material Editor/Niagara System/Landscape/Animation
@@ -1444,9 +1487,12 @@ void EditorApp::build_aicl_panel() {
 // Layout/XR Comfort / Display/Cloud Save/Telemetry /
 // Crash) and editor_panels83 (Hot Update Packages/
 // Mod Manifests/ADNL Character/Character Assets
-// (VRM)/Behaviour Tree/UI Editor) over their data
-// layers, and labelled data-layer stub windows for
-// the remaining 19.
+// (VRM)/Behaviour Tree/UI Editor) and
+// editor_panels84 (AI Assistant/Navmesh Bake/
+// Prefab/Editor Shell Layout/Panel Data Adapters/
+// Layout Persistence/Menu Toolbar Actions) over
+// their data layers, and labelled data-layer stub
+// windows for the remaining 12.
 // Real-window GUI rendering is NOT_VERIFIED (no
 // DISPLAY on the VM); nothing here claims otherwise.
 // ---------------------------------------------------------------------------
@@ -1842,6 +1888,86 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // Eighty-fourth cut: seven more panels render for
+    // real from their data layers; the rest stay
+    // labelled stubs and are the only ones counted.
+    if (panels84::is_rendered84(entry.panel_id)) {
+      Panels84State& state84 = panels84_state();
+      bool open = true;
+      if (entry.panel_id == "ai_assist") {
+        std::vector<ai62::SceneObjectRef> catalog;
+        for (ObjectId id : document_.traversal_order()) {
+          const SceneObject* object = document_.find(id);
+          if (object == nullptr) continue;
+          ai62::SceneObjectRef ref;
+          ref.id = object->id.to_string();
+          ref.name = object->name;
+          ref.type = object->components.camera ? "camera"
+                     : object->components.mesh ? "mesh"
+                                               : "actor";
+          catalog.push_back(ref);
+        }
+        open = panels84::draw_ai_assistant(
+                   title.c_str(), &state84.ai_assist, catalog)
+                   .draw.open;
+      } else if (entry.panel_id == "navmesh") {
+        open = panels84::draw_navmesh_bake(
+                   title.c_str(), &state84.navmesh,
+                   &state84.navmesh_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "prefab") {
+        open = panels84::draw_prefab(
+                   title.c_str(), &state84.prefab,
+                   &state84.prefab_document)
+                   .draw.open;
+      } else if (entry.panel_id == "shell") {
+        open = panels84::draw_shell_layout(
+                   title.c_str(), &state84.shell,
+                   &state84.shell_layout)
+                   .draw.open;
+      } else if (entry.panel_id == "panels_data") {
+        if (asset_scan_dirty_) {
+          scan_assets();
+        }
+        panels84::PanelsDataInput input;
+        input.outliner_nodes =
+            panels::outliner_from_document(document_);
+        input.content_entries =
+            panels::content_merged(asset_scan_cache_,
+                                   manifest_);
+        input.aicl_console_attached =
+            aicl_console_ != nullptr;
+        if (aicl_console_ != nullptr)
+          input.aicl_rows = panels::aicl_rows_from_console(
+              aicl_console_->rows());
+        open = panels84::draw_panels_data(
+                   title.c_str(), &state84.panels_data, input)
+                   .draw.open;
+      } else if (entry.panel_id == "layout_persist") {
+        open = panels84::draw_layout_persistence(
+                   title.c_str(), &state84.layout_persist,
+                   &state84.layout_document)
+                   .draw.open;
+      } else if (entry.panel_id == "actions") {
+        actions54::ActionContext context;
+        context.play = shell::PlayMode::Edit;
+        context.has_document = true;
+        context.has_selection = !selection_.empty();
+        const SceneObject* primary =
+            document_.find(primary_selection_);
+        context.selection_locked =
+            primary != nullptr && primary->locked;
+        context.document_dirty = dirty();
+        open = panels84::draw_menu_toolbar_actions(
+                   title.c_str(), &state84.actions,
+                   &state84.action_registry, context)
+                   .draw.open;
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -1928,9 +2054,9 @@ void EditorApp::build_menu_bar() {
       // five panels76 plus five panels77 plus five
       // panels78 plus five panels79 plus five
       // panels80 plus four panels81 plus six
-      // panels82 plus six panels83) follow it
-      // directly, the other 19 open as labelled
-      // data-layer stubs.
+      // panels82 plus six panels83 plus seven
+      // panels84) follow it directly, the other 12
+      // open as labelled data-layer stubs.
       ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
       for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
         char group_label[96];
@@ -1942,7 +2068,7 @@ void EditorApp::build_menu_bar() {
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
             const bool rendered =
-                panels83::is_rendered_any(item.panel_id);
+                panels84::is_rendered_any(item.panel_id);
             const std::string item_label =
                 rendered ? item.title : item.title + " (stub)";
             if (ImGui::MenuItem(item_label.c_str(), cut_label, item.visible)) {
