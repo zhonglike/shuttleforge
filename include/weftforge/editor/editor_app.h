@@ -334,6 +334,17 @@ struct UiProbe {
   std::size_t measure_pending = 0;
   int measure_segments = 0;
   std::uint64_t measure_selected_id = 0;
+  // One-hundred-thirty-second cut: viewport
+  // click placement for the measure tool
+  // (editor_measure132.h). measure_click_toggle
+  // is the arming checkbox in the measure
+  // section, measure_click_armed mirrors the
+  // armed state, measure_click_placed the points
+  // placed by clicks this session. Real window /
+  // real click / GPU NOT_VERIFIED.
+  UiRect measure_click_toggle;
+  bool measure_click_armed = false;
+  std::size_t measure_click_placed = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -980,7 +991,7 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // the Viewport panel. The point source is the
   // live camera target snapped to document
   // entities / grid as configured; viewport click
-  // picking is NOT_VERIFIED and not wired.
+  // placement is wired by the 132nd cut below.
   // Session-only, not persisted. Not a registered
   // panel (registry stays 68). Real window /
   // real click / GPU NOT_VERIFIED. All return ""
@@ -992,6 +1003,34 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::size_t measure_count131() const;
   const std::string& measure_status131() const;
   std::string measure_describe131() const;
+
+  // --- Measure click placement (132nd cut B) ---
+  // Armed viewport clicks place measurement
+  // points: screen -> ray through the live
+  // camera and viewport rectangle -> nearest
+  // entity-box / ground-plane hit -> 131 snap
+  // (entity over grid) -> pending list, with
+  // Distance/Angle auto-finish, right-press /
+  // Escape cancel-or-disarm and Enter finish.
+  // While armed and hovered the route owns the
+  // left button (gizmo drag start and orbit drag
+  // suppressed; a gizmo drag in progress keeps
+  // the mouse). Entity pick volumes are
+  // transform-scaled unit-cube proxies (the
+  // document has no per-entity mesh bounds;
+  // mesh-accurate picking NOT_VERIFIED). Hidden
+  // objects are excluded. Session-only. Real
+  // window / real click / GPU NOT_VERIFIED. All
+  // return "" or a named refusal; refusals leave
+  // the measurement list, pending points and
+  // selection untouched.
+  std::string set_measure_click_armed132(bool armed);
+  bool measure_click_armed132() const;
+  std::string place_measure_click132(float screen_x,
+                                     float screen_y);
+  std::string cancel_measure_click132();
+  std::string finish_measure_click132();
+  std::string measure_click_describe132() const;
 
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
