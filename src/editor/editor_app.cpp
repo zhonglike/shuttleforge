@@ -40,6 +40,7 @@
 #include "weftforge/editor/editor_findreplace128.h"
 #include "weftforge/editor/editor_outlinemap129.h"
 #include "weftforge/editor/editor_camerabookmark130.h"
+#include "weftforge/editor/editor_measure131.h"
 #include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
@@ -681,6 +682,14 @@ struct EditorApp::CameraBookmarkImpl130 {
   std::size_t writes = 0;
 };
 
+// Measure tool mount (131st cut B group): the
+// measure131 state behind a pimpl so
+// editor_app.h stays ImGui-free. Session state
+// only, not persisted.
+struct EditorApp::MeasureImpl131 {
+  measure131::State131 state;
+};
+
 struct EditorApp::MultidocImpl125 {
   struct Stash125 {
     EditorDocument document;
@@ -714,6 +723,7 @@ EditorApp::EditorApp()
       std::make_unique<OutlineMapImpl129>();
   camerabookmark_impl_ =
       std::make_unique<CameraBookmarkImpl130>();
+  measure_impl_ = std::make_unique<MeasureImpl131>();
   // The editor starts on one pristine untitled
   // tab (125th cut); the first project open
   // reuses it instead of leaving a stray tab.
@@ -1923,6 +1933,154 @@ void EditorApp::build_camerabookmark_section130() {
     last_error_ = error;
     status_message_ = error;
   }
+}
+
+
+// --- Measure tool (131st cut B) ------------------
+// Section + overlay inside the Viewport panel.
+// Point source: the live camera target, snapped
+// to document entity world positions / grid as
+// configured in the section. Viewport click
+// picking is NOT_VERIFIED and not wired.
+void EditorApp::sync_measure_probe131() {
+  probe_.measure_count = measure_impl_->state.items.size();
+  probe_.measure_pending =
+      measure_impl_->state.pending.size();
+  probe_.measure_selected_id =
+      measure_impl_->state.selected_id;
+}
+
+std::string EditorApp::add_measure_point131() {
+  std::vector<measure131::SnapTarget131> targets;
+  for (const auto& entry : document_.objects()) {
+    measure131::SnapTarget131 target;
+    target.pos = object_world_position(entry.first);
+    target.label = entry.second.name;
+    targets.push_back(target);
+  }
+  const measure131::OpResult131 result =
+      measure131::add_pending_point131(
+          &measure_impl_->state, camera_.target, targets);
+  measure_status_ = result.error;
+  if (!result.ok()) {
+    last_error_ = result.error;
+    status_message_ = result.error;
+  }
+  sync_measure_probe131();
+  return result.error;
+}
+
+std::string EditorApp::finish_measure131() {
+  const measure131::OpResult131 result =
+      measure131::finish_pending131(&measure_impl_->state);
+  measure_status_ = result.error;
+  if (!result.ok()) {
+    last_error_ = result.error;
+    status_message_ = result.error;
+  }
+  sync_measure_probe131();
+  return result.error;
+}
+
+std::string EditorApp::remove_measure131(std::uint64_t id) {
+  const measure131::OpResult131 result =
+      measure131::remove131(&measure_impl_->state, id);
+  measure_status_ = result.error;
+  if (!result.ok()) {
+    last_error_ = result.error;
+    status_message_ = result.error;
+  }
+  sync_measure_probe131();
+  return result.error;
+}
+
+std::string EditorApp::select_measure131(std::uint64_t id) {
+  measure_status_ =
+      measure131::select131(&measure_impl_->state, id);
+  if (!measure_status_.empty()) {
+    last_error_ = measure_status_;
+    status_message_ = measure_status_;
+  }
+  sync_measure_probe131();
+  return measure_status_;
+}
+
+std::size_t EditorApp::measure_count131() const {
+  return measure_impl_->state.items.size();
+}
+
+const std::string& EditorApp::measure_status131() const {
+  return measure_status_;
+}
+
+std::string EditorApp::measure_describe131() const {
+  return measure131::describe131(measure_impl_->state);
+}
+
+void EditorApp::build_measure_section131() {
+  theme108::Theme theme = theme108::dark_theme();
+  theme108::ThemeState theme_state;
+  if (theme109::make_state(ui_.theme_name(),
+                           ui_.theme_switch_count(),
+                           &theme_state)
+          .empty()) {
+    (void)theme108::current_theme(theme_state, &theme);
+  }
+  measure131::Host131 host;
+  host.current_point = [this]() { return camera_.target; };
+  host.targets = [this]() {
+    std::vector<measure131::SnapTarget131> targets;
+    for (const auto& entry : document_.objects()) {
+      measure131::SnapTarget131 target;
+      target.pos = object_world_position(entry.first);
+      target.label = entry.second.name;
+      targets.push_back(target);
+    }
+    return targets;
+  };
+  measure131::Probe131 measure_probe;
+  const std::string error = measure131::render131(
+      &measure_impl_->state, theme,
+      settings_impl_->settings.language.current, host,
+      &measure_probe);
+  probe_.measure_add = UiRect{
+      measure_probe.add_x0, measure_probe.add_y0,
+      measure_probe.add_x1 - measure_probe.add_x0,
+      measure_probe.add_y1 - measure_probe.add_y0,
+      measure_probe.drawn};
+  probe_.measure_first = UiRect{
+      measure_probe.first_x0, measure_probe.first_y0,
+      measure_probe.first_x1 - measure_probe.first_x0,
+      measure_probe.first_y1 - measure_probe.first_y0,
+      measure_probe.items_drawn > 0};
+  probe_.measure_drawn =
+      static_cast<std::size_t>(measure_probe.items_drawn);
+  sync_measure_probe131();
+  if (!error.empty()) {
+    measure_status_ = error;
+    last_error_ = error;
+    status_message_ = error;
+  }
+}
+
+void EditorApp::draw_measure_overlay131() {
+  if (!probe_.viewport.valid) {
+    probe_.measure_segments = 0;
+    return;
+  }
+  theme108::Theme theme = theme108::dark_theme();
+  theme108::ThemeState theme_state;
+  if (theme109::make_state(ui_.theme_name(),
+                           ui_.theme_switch_count(),
+                           &theme_state)
+          .empty()) {
+    (void)theme108::current_theme(theme_state, &theme);
+  }
+  probe_.measure_segments = measure131::draw_overlay131(
+      measure_impl_->state, theme,
+      [this](const Vec3& world, float* sx, float* sy) {
+        return project_to_viewport(world, *sx, *sy);
+      });
 }
 
 // Fold a palette execution outcome into the
@@ -9001,6 +9159,11 @@ void EditorApp::build_viewport_panel(rhi::Device& device) {
     // live camera, under the toolbar. Not a
     // registered panel (registry stays 68).
     build_camerabookmark_section130();
+    // Measure tool section + overlay (131st cut
+    // B group): distance/angle/area over world
+    // points, under the bookmark section. Not a
+    // registered panel (registry stays 68).
+    build_measure_section131();
     const ImVec2 content = ImGui::GetContentRegionAvail();
     if (content.x > 16.0f && content.y > 16.0f) {
       viewport_requested_width_ = static_cast<std::uint32_t>(content.x);
@@ -9019,6 +9182,7 @@ void EditorApp::build_viewport_panel(rhi::Device& device) {
     // Gizmo geometry first: mouse picking reads probe_.gizmo_* from this
     // frame's projection.
     draw_gizmo();
+    draw_measure_overlay131();
     draw_physics_overlay();
     handle_viewport_mouse(last_input_);
   }
