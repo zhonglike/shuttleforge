@@ -344,7 +344,8 @@ struct CoverageEntry93 {
 };
 
 // One entry per master-table action (29 historical
-// + the 115th cut Ctrl+P alias = 30 rows). Notes
+// + the 115th cut Ctrl+P alias + the 128th cut
+// Ctrl+H / Ctrl+Shift+H pair = 32 rows). Notes
 // name the executing backend (ninety-fourth cut B
 // group: all execute -- real + panel + 1 native
 // ImGui; no-backend refusals are state-dependent and
@@ -383,6 +384,21 @@ inline constexpr CoverageEntry93 kCoverage93[] = {
     // must dispatch it here.
     {"command_palette_alias", DispatchBackend::PanelAction,
      "Ctrl+P alias toggles command palette overlay"},
+    // One-hundred-twenty-eighth cut B group:
+    // Ctrl+H / Ctrl+Shift+H registered in the app
+    // shortcut table (editor_findreplace128.h) on
+    // top of the historical 29 + Ctrl+P alias.
+    // Both rows are optional in
+    // validate_coverage93, like the alias row: a
+    // table without them (historical default,
+    // pre-128 persisted settings, a chord held by
+    // a user rebind) still validates; a table with
+    // them must dispatch them here.
+    {"find_replace_global", DispatchBackend::PanelAction,
+     "Ctrl+H toggles global find/replace overlay (128th cut)"},
+    {"find_replace_global_alias",
+     DispatchBackend::PanelAction,
+     "Ctrl+Shift+H toggles global find/replace overlay"},
     {"toggle_console", DispatchBackend::PanelAction,
      "toggles console_log panel visibility"},
     {"gizmo_move", DispatchBackend::RealAction,
@@ -437,6 +453,10 @@ struct CoverageReport93 {
   // the validated table (app table 30) or absent
   // (historical default 29, still valid).
   bool alias_present = false;
+  // 128th cut: how many of the two find/replace
+  // rows are present (0 historical/pre-128, 1 a
+  // chord held by a rebind, 2 app table 32).
+  std::size_t findreplace_present = 0;
   std::size_t real_action = 0;
   std::size_t panel_action = 0;
   std::size_t native_imgui = 0;
@@ -449,11 +469,13 @@ struct CoverageReport93 {
 
 // The coverage table must match the master table
 // exactly: every action covered once, no extras.
-// Sole named exception (115th cut): the
-// command_palette_alias coverage row may be
-// absent from the table (historical 29-chord
-// default / pre-115 persisted settings); every
-// other extra or missing row still refuses.
+// Named exceptions (115th/128th cuts): the
+// command_palette_alias and find_replace_global
+// / find_replace_global_alias coverage rows may
+// be absent from the table (historical 29-chord
+// default / pre-115 / pre-128 persisted settings
+// / a chord held by a user rebind); every other
+// extra or missing row still refuses.
 inline CoverageReport93 validate_coverage93(
     const shortcuts73::ShortcutTable& table) {
   CoverageReport93 report;
@@ -478,15 +500,23 @@ inline CoverageReport93 validate_coverage93(
     }
   }
   std::size_t coverage_count = 0;
+  std::size_t optional_absent = 0;
   for (const CoverageEntry93& entry : kCoverage93) {
     ++coverage_count;
     bool in_table = false;
     for (const shortcuts73::ShortcutEntry& e : table.shortcuts)
       if (e.action_id == entry.action_id) in_table = true;
-    if (std::string(entry.action_id) ==
-        "command_palette_alias") {
+    const std::string action = entry.action_id;
+    if (action == "command_palette_alias") {
       report.alias_present = in_table;
-      if (!in_table) continue;  // named optional row
+      if (!in_table) ++optional_absent;
+      continue;  // named optional row
+    }
+    if (action == "find_replace_global" ||
+        action == "find_replace_global_alias") {
+      if (in_table) ++report.findreplace_present;
+      else ++optional_absent;
+      continue;  // named optional rows (128th cut)
     }
     if (!in_table) {
       report.error = "ShortcutCoverageExtra:action=" +
@@ -495,7 +525,7 @@ inline CoverageReport93 validate_coverage93(
     }
   }
   const std::size_t expected =
-      coverage_count - (report.alias_present ? 0 : 1);
+      coverage_count - optional_absent;
   if (expected != report.total) {
     report.error = "ShortcutCoverageCountMismatch:coverage=" +
                    std::to_string(coverage_count) + ":table=" +
@@ -708,6 +738,7 @@ inline const char* main_key_name(KeyCode key) {
     case KeyCode::N: return "N";
     case KeyCode::O: return "O";
     case KeyCode::P: return "P";
+    case KeyCode::H: return "H";
     case KeyCode::F2: return "F2";
     case KeyCode::F4: return "F4";
     case KeyCode::F7: return "F7";
@@ -728,6 +759,7 @@ inline constexpr KeyCode kDispatchMainKeys[] = {
     KeyCode::R,      KeyCode::F,      KeyCode::Z,      KeyCode::Y,
     KeyCode::X,      KeyCode::C,      KeyCode::V,      KeyCode::I,
     KeyCode::L,      KeyCode::N,      KeyCode::O,      KeyCode::P,
+    KeyCode::H,
     KeyCode::Delete, KeyCode::Enter,  KeyCode::Tab,    KeyCode::F2,
     KeyCode::F4,     KeyCode::F7,
 };
