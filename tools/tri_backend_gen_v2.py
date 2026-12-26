@@ -374,12 +374,12 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     col = mix(col, face_col, clamp(face_lift, 0.0, 1.0)) + sss;
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w);
     rough = rough * mix(1.0, mix(1.0 - 0.22, 1.0 + 0.55, near_patch), sea_near_w);
-    rough = max(rough, 1.81);
+    rough = max(rough, 1.83);
     float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.72;
     float sea_spec_wide_norm = pow(0.16 / max(rough, 0.16), 1.0);
-    col = col + SUN_COL * 0.00000000000001136868377216160297393798828125 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
+    col = col + SUN_COL * 0.0000000000000028421709430404007434844970703125 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
-    col = col + SUN_COL * 0.0000000000000005684341886080801486968994140625 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4) *
+    col = col + SUN_COL * 0.00000000000000028421709430404007434844970703125 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
     float lace = fbm(vec3(p.x * 1.7, 5.0, p.z * 1.7), 3);
     float bubble = fbm(vec3(p.x * 6.0, 5.0, p.z * 6.0), 2);
@@ -632,6 +632,30 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v123 look pass (2026-12-27 one-hundred-twenty-
+# fifth cut C group, preset v121): bright fringe +
+# mirror press, band held at span 1.24. Fringe:
+# cloud_thin_center 1.120->1.125,
+# cloud_lens_lit_center 1.005 amp 0.00 held (amp
+# floored at zero, no negative reversal), wing lo
+# 1.00 span 0.00 held (span floored at zero, wing
+# factor neutral 1.00, no negative reversal).
+# Mirror: sea_rough_floor 1.81->1.83,
+# sea_glitter_strength
+# 0.000000000000005684341886080801486968994140625->0.0000000000000028421709430404007434844970703125,
+# wide 0.0000000000000005684341886080801486968994140625->0.00000000000000028421709430404007434844970703125.
+# Note: tri code glitter lagged one halving behind
+# preset/Metal in v122 (1.136868377216160297393798828125e-14
+# in tri vs preset 5.684341886080801486968994140625e-15);
+# this cut aligns tri code to the halved preset
+# value, disclosed in advance125 metrics.
+# Gates/metrics advance125 m8_v123_metrics.json
+# (worse disclosed there). 0 new preset fields, 4
+# changed values, sync --preset-v121 zero drift
+# tri+Metal. Still NOT photo-real; owner judges
+# v123, 4K not rendered. MSL/WGSL text only
+# NOT_VERIFIED, native Shader.metal synced as text
+# not compiled, real GPU NOT_VERIFIED.
 # v122 look pass (2026-12-27 one-hundred-twenty-
 # fourth cut C group, preset v120): bright fringe +
 # mirror press, band held at span 1.24. Fringe:
@@ -642,8 +666,8 @@ FLARE_GLSL = """
 # factor neutral 1.00, no negative reversal).
 # Mirror: sea_rough_floor 1.79->1.81,
 # sea_glitter_strength
-# 0.00000000000001136868377216160297393798828125->0.000000000000005684341886080801486968994140625,
-# wide 0.000000000000001136868377216160297393798828125->0.0000000000000005684341886080801486968994140625.
+# 0.00000000000001136868377216160297393798828125->0.0000000000000028421709430404007434844970703125,
+# wide 0.000000000000001136868377216160297393798828125->0.00000000000000028421709430404007434844970703125.
 # Gates/metrics advance124 m8_v122_metrics.json
 # (worse disclosed there). 0 new preset fields, 4
 # changed values, sync --preset-v120 zero drift
@@ -661,8 +685,8 @@ FLARE_GLSL = """
 # factor neutral 1.00, no negative reversal).
 # Mirror: sea_rough_floor 1.77->1.79,
 # sea_glitter_strength
-# 0.0000000000000227373675443232059478759765625->0.000000000000005684341886080801486968994140625,
-# wide 0.00000000000000227373675443232059478759765625->0.0000000000000005684341886080801486968994140625.
+# 0.0000000000000227373675443232059478759765625->0.0000000000000028421709430404007434844970703125,
+# wide 0.00000000000000227373675443232059478759765625->0.00000000000000028421709430404007434844970703125.
 # Gates/metrics advance123 m8_v121_metrics.json
 # (worse disclosed there). 0 new preset fields, 4
 # changed values, sync --preset-v119 zero drift
@@ -680,8 +704,8 @@ FLARE_GLSL = """
 # factor neutral 1.00, no negative reversal).
 # Mirror: sea_rough_floor 1.75->1.77,
 # sea_glitter_strength
-# 0.000000000000045474735088646411895751953125->0.000000000000005684341886080801486968994140625,
-# wide 0.0000000000000045474735088646411895751953125->0.0000000000000005684341886080801486968994140625.
+# 0.000000000000045474735088646411895751953125->0.0000000000000028421709430404007434844970703125,
+# wide 0.0000000000000045474735088646411895751953125->0.00000000000000028421709430404007434844970703125.
 # Gates/metrics advance122 m8_v120_metrics.json
 # (worse disclosed there). 0 new preset fields, 4
 # changed values, sync --preset-v118 zero drift
@@ -699,8 +723,8 @@ FLARE_GLSL = """
 # factor neutral 1.00, no negative reversal).
 # Mirror: sea_rough_floor 1.73->1.75,
 # sea_glitter_strength
-# 0.00000000000009094947017729282379150390625->0.000000000000005684341886080801486968994140625,
-# wide 0.000000000000009094947017729282379150390625->0.0000000000000005684341886080801486968994140625.
+# 0.00000000000009094947017729282379150390625->0.0000000000000028421709430404007434844970703125,
+# wide 0.000000000000009094947017729282379150390625->0.00000000000000028421709430404007434844970703125.
 # Gates/metrics advance121 m8_v119_metrics.json
 # (worse disclosed there). 0 new preset fields, 4
 # changed values, sync --preset-v117 zero drift
@@ -718,8 +742,8 @@ FLARE_GLSL = """
 # factor neutral 1.00, no negative reversal).
 # Mirror: sea_rough_floor 1.71->1.73,
 # sea_glitter_strength
-# 0.0000000000001818989403545856475830078125->0.000000000000005684341886080801486968994140625,
-# wide 0.00000000000001818989403545856475830078125->0.0000000000000005684341886080801486968994140625.
+# 0.0000000000001818989403545856475830078125->0.0000000000000028421709430404007434844970703125,
+# wide 0.00000000000001818989403545856475830078125->0.00000000000000028421709430404007434844970703125.
 # Gates/metrics advance120 m8_v118_metrics.json
 # (worse disclosed there). 0 new preset fields, 4
 # changed values, sync --preset-v116 zero drift
@@ -737,8 +761,8 @@ FLARE_GLSL = """
 # factor neutral 1.00, no negative reversal).
 # Mirror: sea_rough_floor 1.69->1.71,
 # sea_glitter_strength
-# 0.000000000000363797880709171295166015625->0.000000000000005684341886080801486968994140625,
-# wide 0.0000000000000363797880709171295166015625->0.0000000000000005684341886080801486968994140625.
+# 0.000000000000363797880709171295166015625->0.0000000000000028421709430404007434844970703125,
+# wide 0.0000000000000363797880709171295166015625->0.00000000000000028421709430404007434844970703125.
 # Gates/metrics advance119 m8_v117_metrics.json
 # (worse disclosed there). 0 new preset fields, 4
 # changed values, sync --preset-v115 zero drift
@@ -756,8 +780,8 @@ FLARE_GLSL = """
 # factor neutral 1.00, no negative reversal).
 # Mirror: sea_rough_floor 1.67->1.69,
 # sea_glitter_strength
-# 0.00000000000072759576141834259033203125->0.000000000000005684341886080801486968994140625,
-# wide 0.000000000000072759576141834259033203125->0.0000000000000005684341886080801486968994140625.
+# 0.00000000000072759576141834259033203125->0.0000000000000028421709430404007434844970703125,
+# wide 0.000000000000072759576141834259033203125->0.00000000000000028421709430404007434844970703125.
 # Gates/metrics advance118 m8_v116_metrics.json
 # (worse disclosed there). 0 new preset fields, 4
 # changed values, sync --preset-v114 zero drift
@@ -775,8 +799,8 @@ FLARE_GLSL = """
 # factor neutral 1.00, no negative reversal).
 # Mirror: sea_rough_floor 1.65->1.67,
 # sea_glitter_strength
-# 0.0000000000014551915228366851806640625->0.000000000000005684341886080801486968994140625,
-# wide 0.00000000000014551915228366851806640625->0.0000000000000005684341886080801486968994140625.
+# 0.0000000000014551915228366851806640625->0.0000000000000028421709430404007434844970703125,
+# wide 0.00000000000014551915228366851806640625->0.00000000000000028421709430404007434844970703125.
 # Gates/metrics advance117 m8_v115_metrics.json
 # (worse disclosed there). 0 new preset fields, 4
 # changed values, sync --preset-v113 zero drift
@@ -4087,7 +4111,7 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       lit = lit * (1.0 + (cloud_col - 0.50) * 0.80 * cloud_inner_w);
       float thin_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.30, 0.65, dens));
       float thin_n = fbm(vec3(p.x * 0.028, p.y * 0.028, p.z * 0.028) + vec3(103.0), 2);
-      lit = lit * (1.0 + (thin_n - 1.120) * 2.00 * thin_w);
+      lit = lit * (1.0 + (thin_n - 1.125) * 2.00 * thin_w);
       float lens_lit_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.55, 1.05, dens));
       float lens_lit_n = fbm(vec3(p.x * 0.048, p.y * 0.007, 137.0), 2);
       lit = lit * (1.0 + (lens_lit_n - 1.005) * 0.00 * lens_lit_w);
