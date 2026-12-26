@@ -167,6 +167,13 @@ struct AppCodepoints112 {
   std::size_t ascii_count = 0;
   std::size_t cjk_count = 0;
   std::size_t other_count = 0;
+  // One-hundred-fifteenth cut B group: authored
+  // command-palette zh codepoints
+  // (i18n106::authored_palette_zh_copy106) that
+  // were not already in the table set. The merge
+  // set is table non-ASCII plus these, so palette
+  // setting/overlay copy renders real glyphs.
+  std::size_t authored_extra_count = 0;
   std::vector<std::uint32_t> merge_codepoints;
   bool ok() const { return error.empty(); }
 };
@@ -187,6 +194,29 @@ inline AppCodepoints112 app_codepoints112(
   out.other_count = set.other_count;
   for (std::uint32_t cp : set.codepoints)
     if (cp >= 0x80) out.merge_codepoints.push_back(cp);
+  const std::size_t table_merge_count =
+      out.merge_codepoints.size();
+  for (const std::string& text :
+       i18n106::authored_palette_zh_copy106()) {
+    std::vector<std::uint32_t> cps;
+    const std::string decode_error =
+        i18n106::decode_utf8(text, &cps);
+    if (!decode_error.empty()) {
+      out.error = decode_error;
+      out.merge_codepoints.clear();
+      return out;
+    }
+    for (std::uint32_t cp : cps)
+      if (cp >= 0x80) out.merge_codepoints.push_back(cp);
+  }
+  std::sort(out.merge_codepoints.begin(),
+            out.merge_codepoints.end());
+  out.merge_codepoints.erase(
+      std::unique(out.merge_codepoints.begin(),
+                  out.merge_codepoints.end()),
+      out.merge_codepoints.end());
+  out.authored_extra_count =
+      out.merge_codepoints.size() - table_merge_count;
   if (out.merge_codepoints.empty()) {
     out.error = detail::err("MergeSetEmptyRefused",
                             "non_ascii=0");
