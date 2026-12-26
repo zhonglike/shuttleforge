@@ -733,7 +733,8 @@ Advance88M10Result base88_fixture() {
 
 Advance89M10Result base89_fixture() {
   const auto base88 = base88_fixture();
-  auto out = cross_check_advance89_m10_digest_export(
+  Advance89M10Result out;
+  out = cross_check_advance89_m10_digest_export(
       base88, build_advance89_m10_manifest(base88));
   CHECK(out.ok());
   CHECK(out.stages.size() == 118);
@@ -742,8 +743,10 @@ Advance89M10Result base89_fixture() {
 
 
 Advance90M10Result base90_fixture() {
-  const auto base89 = base89_fixture();
-  auto out = cross_check_advance90_m10_digest_export(
+  Advance89M10Result base89;
+  base89 = base89_fixture();
+  Advance90M10Result out;
+  out = cross_check_advance90_m10_digest_export(
       base89, build_advance90_m10_manifest(base89));
   CHECK(out.ok());
   CHECK(out.stages.size() == 120);
@@ -751,8 +754,10 @@ Advance90M10Result base90_fixture() {
 }
 
 Advance91M10Result base91_fixture() {
-  const auto base90 = base90_fixture();
-  auto out = cross_check_advance91_m10_digest_export(
+  Advance90M10Result base90;
+  base90 = base90_fixture();
+  Advance91M10Result out;
+  out = cross_check_advance91_m10_digest_export(
       base90, build_advance91_m10_manifest(base90));
   CHECK(out.ok());
   CHECK(out.stages.size() == 122);
@@ -760,8 +765,10 @@ Advance91M10Result base91_fixture() {
 }
 
 Advance92M10Result base92_fixture() {
-  const auto base91 = base91_fixture();
-  auto out = cross_check_advance92_m10_digest_export(
+  Advance91M10Result base91;
+  base91 = base91_fixture();
+  Advance92M10Result out;
+  out = cross_check_advance92_m10_digest_export(
       base91, build_advance92_m10_manifest(base91));
   CHECK(out.ok());
   CHECK(out.stages.size() == 124);
@@ -769,8 +776,10 @@ Advance92M10Result base92_fixture() {
 }
 
 Advance93M10Result base93_fixture() {
-  const auto base92 = base92_fixture();
-  auto out = cross_check_advance93_m10_digest_export(
+  Advance92M10Result base92;
+  base92 = base92_fixture();
+  Advance93M10Result out;
+  out = cross_check_advance93_m10_digest_export(
       base92, build_advance93_m10_manifest(base92));
   CHECK(out.ok());
   CHECK(out.stages.size() == 126);
@@ -778,8 +787,10 @@ Advance93M10Result base93_fixture() {
 }
 
 Advance94M10Result base94_fixture() {
-  const auto base93 = base93_fixture();
-  auto out = cross_check_advance94_m10_digest_export(
+  Advance93M10Result base93;
+  base93 = base93_fixture();
+  Advance94M10Result out;
+  out = cross_check_advance94_m10_digest_export(
       base93, build_advance94_m10_manifest(base93));
   CHECK(out.ok());
   CHECK(out.stages.size() == 128);
@@ -787,13 +798,15 @@ Advance94M10Result base94_fixture() {
 }
 
 void test_m10_advance95_digest() {
-  const auto base = base94_fixture();
+  Advance94M10Result base;
+  base = base94_fixture();
   const std::string manifest =
       build_advance95_m10_manifest(base);
   CHECK(contains(manifest, "\"stage_count\": 130"));
   CHECK(contains(manifest, "advance95_readback"));
   CHECK(contains(manifest, "advance95_cross_check"));
-  const auto out =
+  Advance95M10Result out;
+  out =
       cross_check_advance95_m10_digest_export(base, manifest);
   CHECK(out.ok());
   CHECK(out.stages.size() == 130);
@@ -825,8 +838,10 @@ void test_m10_advance95_export_and_refusals() {
       "wf_advance95_m10_digest";
   std::error_code ec;
   fs::remove_all(dir, ec);
-  const auto base = base94_fixture();
-  const auto out = export_advance95_m10_digest(base, dir);
+  Advance94M10Result base;
+  base = base94_fixture();
+  Advance95M10Result out;
+  out = export_advance95_m10_digest(base, dir);
   CHECK(out.ok());
   CHECK(out.stages.size() == 130);
   const fs::path path = dir /
@@ -834,7 +849,8 @@ void test_m10_advance95_export_and_refusals() {
       "digest_chain_advance95.json";
   CHECK(fs::exists(path));
   // Existing target refuses by name, never clobbers.
-  const auto again = export_advance95_m10_digest(base, dir);
+  Advance95M10Result again;
+  again = export_advance95_m10_digest(base, dir);
   CHECK(!again.ok());
   CHECK(contains(again.error, "TARGET_EXISTS"));
   CHECK(again.lines.empty() && again.stages.empty());
@@ -844,7 +860,8 @@ void test_m10_advance95_export_and_refusals() {
   // Forged handed manifest refuses by name.
   std::string forged = manifest;
   forged[forged.size() / 2] ^= 1;
-  const auto bad_forged =
+  Advance95M10Result bad_forged;
+  bad_forged =
       cross_check_advance95_m10_digest_export(base, forged);
   CHECK(!bad_forged.ok());
   CHECK(contains(bad_forged.error,
@@ -853,36 +870,45 @@ void test_m10_advance95_export_and_refusals() {
         bad_forged.stages.empty() &&
         bad_forged.manifest_json.empty());
   // Empty manifest refuses by name.
-  const auto bad_empty =
+  Advance95M10Result bad_empty;
+  bad_empty =
       cross_check_advance95_m10_digest_export(base, "");
   CHECK(!bad_empty.ok());
   CHECK(contains(bad_empty.error, "MANIFEST_EMPTY"));
   // Tampered held prev manifest refuses by name.
-  auto tampered = base;
+  Advance94M10Result tampered;
+  tampered = base;
   tampered.manifest_json += " ";
-  const auto bad_prev = cross_check_advance95_m10_digest_export(
+  Advance95M10Result bad_prev;
+  bad_prev = cross_check_advance95_m10_digest_export(
       tampered, build_advance95_m10_manifest(tampered));
   CHECK(!bad_prev.ok());
   CHECK(contains(bad_prev.error,
                  "PREV_MANIFEST_BYTES_DISAGREE"));
   CHECK(bad_prev.lines.empty() && bad_prev.stages.empty());
   // Shape drift refuses by name.
-  auto drift = base;
+  Advance94M10Result drift;
+  drift = base;
   drift.mismatched = 2;
-  const auto bad_shape =
+  Advance95M10Result bad_shape;
+  bad_shape =
       cross_check_advance95_m10_digest_export(drift, manifest);
   CHECK(!bad_shape.ok());
   CHECK(contains(bad_shape.error, "BASE_SHAPE"));
-  auto drift2 = base;
+  Advance94M10Result drift2;
+  drift2 = base;
   drift2.stages.pop_back();
-  const auto bad_shape2 =
+  Advance95M10Result bad_shape2;
+  bad_shape2 =
       cross_check_advance95_m10_digest_export(drift2, manifest);
   CHECK(!bad_shape2.ok() &&
         contains(bad_shape2.error, "BASE_SHAPE"));
   // Refused base.
-  auto refused = base;
+  Advance94M10Result refused;
+  refused = base;
   refused.error = "M10_X_REFUSED";
-  const auto bad_base =
+  Advance95M10Result bad_base;
+  bad_base =
       cross_check_advance95_m10_digest_export(refused, manifest);
   CHECK(!bad_base.ok() &&
         contains(bad_base.error, "BASE_REFUSED"));
@@ -890,7 +916,8 @@ void test_m10_advance95_export_and_refusals() {
   const fs::path dir2 = fs::temp_directory_path() /
       "wf_advance95_m10_tamper";
   fs::remove_all(dir2, ec);
-  const auto bad_export =
+  Advance95M10Result bad_export;
+  bad_export =
       export_advance95_m10_digest(tampered, dir2);
   CHECK(!bad_export.ok());
   CHECK(!fs::exists(dir2 /
