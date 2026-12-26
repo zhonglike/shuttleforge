@@ -19,6 +19,7 @@
 #include "weftforge/editor/editor_panels83.h"
 #include "weftforge/editor/editor_panels84.h"
 #include "weftforge/editor/editor_panels85.h"
+#include "weftforge/editor/editor_panels86.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
 #include "weftforge/editor/scene_builder.h"
@@ -365,6 +366,42 @@ struct Panels85State {
 
 Panels85State& panels85_state() {
   static Panels85State state;
+  return state;
+}
+
+// View state and documents for the five panels
+// rendered by editor_panels86 (eighty-sixth cut,
+// the whole remaining stub set in registry sorted
+// order): the viewport wiring starts unwired (no
+// scene, no camera, zero rect), the camera starts at
+// its data layer defaults with gizmo mode none and
+// no selection, the multi-viewport layout starts
+// with no slots, and the profiler/VCS documents
+// start empty (VCS detached). Viewport
+// real_gpu_claimed=false real_gpu_presented=false
+// texture_sampled=false, camera
+// real_mouse_captured=false, multi
+// real_mouse_drag=false, profiler captured=false
+// sampled_process=false, vcs git_executed=false
+// committed=false pushed=false; A3 stays
+// unauthorized and no AiPolicy is widened.
+// Implemented goes 60 -> 65 of 65 and stubs 5 -> 0
+// (none of the five was already implemented); the
+// labelled-stub fallback below is now unreachable
+// and the View menu carries no (stub) suffix.
+struct Panels86State {
+  panels86::ViewportSceneState viewport_scene;
+  panels86::ViewportCameraState viewport_camera;
+  panels86::MultiViewportState multi_viewport;
+  viewport58::MultiViewportLayout multi_layout;
+  panels86::ProfilerState profiler;
+  profiler61::ProfilerPanel profiler_panel;
+  panels86::VcsState vcs;
+  vcs61::VcsPanel vcs_panel;
+};
+
+Panels86State& panels86_state() {
+  static Panels86State state;
   return state;
 }
 
@@ -1509,10 +1546,10 @@ void EditorApp::build_aicl_panel() {
 // Registry panels (seventy-fifth cut, extended by the
 // seventy-sixth, seventy-seventh, seventy-eighth,
 // seventy-ninth, eightieth, eighty-first,
-// eighty-second, eighty-third, eighty-fourth and
-// eighty-fifth):
+// eighty-second, eighty-third, eighty-fourth,
+// eighty-fifth and eighty-sixth):
 // View menu over the 65-panel registry, docking seed
-// from the same model, fifty-five panels rendered
+// from the same model, sixty panels rendered
 // for real by
 // editor_panels76 (Outliner/Details/Content Browser/
 // Console/Sequencer), editor_panels77 (Blueprint/
@@ -1536,9 +1573,14 @@ void EditorApp::build_aicl_panel() {
 // Layout Persistence/Menu Toolbar Actions) and
 // editor_panels85 (CJK font gap plan/Localization/
 // Build packaging/Network session/Scene document/
-// Save slots/Plugin manifests) over
-// their data layers, and labelled data-layer stub
-// windows for the remaining 5.
+// Save slots/Plugin manifests) and
+// editor_panels86 (Profiler/Version control/Viewport
+// scene wiring/Viewport camera/Multi viewport
+// layout) over their data layers. With the five
+// window75 windows that is all 65 registry panels
+// rendered for real; no labelled data-layer stub
+// remains (the fallback below is defensive only and
+// submits nothing).
 // Real-window GUI rendering is NOT_VERIFIED (no
 // DISPLAY on the VM); nothing here claims otherwise.
 // ---------------------------------------------------------------------------
@@ -2060,6 +2102,41 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // Eighty-sixth cut: the last five panels render
+    // for real from their data layers; no labelled
+    // stub remains after this batch.
+    if (panels86::is_rendered86(entry.panel_id)) {
+      Panels86State& state86 = panels86_state();
+      bool open = true;
+      if (entry.panel_id == "profiler") {
+        open = panels86::draw_profiler(
+                   title.c_str(), &state86.profiler,
+                   &state86.profiler_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "vcs") {
+        open = panels86::draw_version_control(
+                   title.c_str(), &state86.vcs,
+                   &state86.vcs_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "viewport_scene") {
+        open = panels86::draw_viewport_scene_wiring(
+                   title.c_str(), &state86.viewport_scene)
+                   .draw.open;
+      } else if (entry.panel_id == "viewport_camera") {
+        open = panels86::draw_viewport_camera(
+                   title.c_str(), &state86.viewport_camera)
+                   .draw.open;
+      } else if (entry.panel_id == "multi_viewport") {
+        open = panels86::draw_multi_viewport(
+                   title.c_str(), &state86.multi_viewport,
+                   &state86.multi_layout)
+                   .draw.open;
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -2147,9 +2224,10 @@ void EditorApp::build_menu_bar() {
       // panels78 plus five panels79 plus five
       // panels80 plus four panels81 plus six
       // panels82 plus six panels83 plus seven
-      // panels84 plus seven panels85) follow it
-      // directly, the other 5
-      // open as labelled data-layer stubs.
+      // panels84 plus seven panels85 plus five
+      // panels86) follow it directly; that is all 65
+      // registry panels, so no item carries a (stub)
+      // suffix any more.
       ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
       for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
         char group_label[96];
@@ -2161,7 +2239,7 @@ void EditorApp::build_menu_bar() {
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
             const bool rendered =
-                panels85::is_rendered_any(item.panel_id);
+                panels86::is_rendered_any(item.panel_id);
             const std::string item_label =
                 rendered ? item.title : item.title + " (stub)";
             if (ImGui::MenuItem(item_label.c_str(), cut_label, item.visible)) {
