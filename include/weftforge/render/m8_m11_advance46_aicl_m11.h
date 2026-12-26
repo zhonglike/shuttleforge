@@ -403,7 +403,8 @@ cross_check_aicl_detail_verify_nav_event_merge(
   AiclEventTextDetailExpandVerifyConfig base_cfg;
   base_cfg.width = cfg.width;
   base_cfg.ai_policy_widened = cfg.ai_policy_widened;
-  const AiclEventTextDetailExpandVerify expected =
+  AiclEventTextDetailExpandVerify expected;
+  expected =
       build_aicl_event_text_detail_expand_verify(inputs,
                                                  base_cfg);
   if (!expected.ok())
@@ -531,7 +532,8 @@ build_aicl_detail_verify_nav_event_merge(
   AiclEventTextDetailExpandVerifyConfig base_cfg;
   base_cfg.width = cfg.width;
   base_cfg.ai_policy_widened = cfg.ai_policy_widened;
-  const AiclEventTextDetailExpandVerify base =
+  AiclEventTextDetailExpandVerify base;
+  base =
       build_aicl_event_text_detail_expand_verify(inputs,
                                                  base_cfg);
   if (!base.ok()) return refuse("BASE_REFUSED:" + base.error);
@@ -774,7 +776,8 @@ render_import_batch_hash_chain_full_deterministic_tail(
   base_cfg.formal_assets_present = cfg.formal_assets_present;
   base_cfg.toy_fixture_not_formal =
       cfg.toy_fixture_not_formal;
-  const ImportBatchConsoleTailHashChainFull expected =
+  ImportBatchConsoleTailHashChainFull expected;
+  expected =
       render_import_batch_console_tail_hash_chain_full(
           base.base, segments, base_cfg);
   if (!expected.ok())
@@ -881,7 +884,8 @@ verify_import_batch_hash_chain_full_deterministic_tail_text(
         cfg = {}) {
   const std::string prefix =
       "IMPORT_BATCH_HASH_CHAIN_FULL_DETERMINISTIC_TAIL_";
-  ImportBatchHashChainFullDeterministicTail expected =
+  ImportBatchHashChainFullDeterministicTail expected;
+  expected =
       render_import_batch_hash_chain_full_deterministic_tail(
           base, segments, cfg);
   if (!expected.ok()) return expected;
@@ -971,7 +975,8 @@ render_import_batch_hash_chain_full_deterministic_tail(
   base_cfg.formal_assets_present = cfg.formal_assets_present;
   base_cfg.toy_fixture_not_formal =
       cfg.toy_fixture_not_formal;
-  const ImportBatchConsoleTailHashChainFull base =
+  ImportBatchConsoleTailHashChainFull base;
+  base =
       render_import_batch_console_tail_hash_chain_full(
           reports, worker_counts, base_cfg);
   if (!base.ok()) return refuse("BASE_REFUSED:" + base.error);
