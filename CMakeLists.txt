@@ -3714,6 +3714,25 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_metal_rhi98_tests)
   add_test(NAME weftforge_metal_rhi98_tests
     COMMAND weftforge_metal_rhi98_tests)
+  # ninety-ninth cut C group: advance99 tests.
+  add_executable(weftforge_advance99_m9m10_tests
+    tests/test_m8_m11_advance99_m9m10.cpp)
+  target_include_directories(weftforge_advance99_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance99_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance99_m9m10_tests)
+  add_test(NAME weftforge_advance99_m9m10_tests
+    COMMAND weftforge_advance99_m9m10_tests)
+  add_executable(weftforge_advance99_aicl_m11_tests
+    tests/test_m8_m11_advance99_aicl_m11.cpp)
+  target_include_directories(weftforge_advance99_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance99_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance99_aicl_m11_tests)
+  add_test(NAME weftforge_advance99_aicl_m11_tests
+    COMMAND weftforge_advance99_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
