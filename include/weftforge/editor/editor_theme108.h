@@ -72,12 +72,13 @@
 //      theme between frames changes the style and
 //      the vertex color set.
 //
-// Honest limits: this theme layer is NOT wired
-// into EditorApp / UiContext yet (ui_context.cpp
-// still calls ImGui::StyleColorsDark, and its
-// begin_frame resets the style on DPI change, so
-// wiring needs that reset taught about themes --
-// deliberately not done in this cut). Real
+// Wiring: the 109th cut B group wired this layer
+// into EditorApp / UiContext (editor_theme109.h):
+// UiContext owns the current theme, its DPI reset
+// rebuilds from that theme instead of
+// ImGui::StyleColorsDark, the View menu switches
+// themes, and the choice persists in a versioned
+// ini sibling. Honest limits: real
 // window GUI is NOT_VERIFIED (no DISPLAY), real
 // mouse clicking / hover / focus interaction is
 // NOT_VERIFIED, and no GPU upload is claimed
@@ -108,7 +109,7 @@ namespace wf::editor::theme108 {
 inline constexpr bool kRealWindowVerified = false;
 inline constexpr bool kRealClickVerified = false;
 inline constexpr bool kGpuUploadVerified = false;
-inline constexpr bool kEditorAppWired = false;
+inline constexpr bool kEditorAppWired = true;  // 109th cut
 inline constexpr bool kA3Authorized = false;
 inline constexpr bool kBeyondUeClaimed = false;
 
@@ -1300,9 +1301,10 @@ inline std::string apply_theme_to_style(const Theme& theme,
 }
 
 // Apply to the current context's style. Refused
-// by name when no ImGui context exists; this is
-// the entry point EditorApp wiring would call,
-// and it is not wired there yet (see header note).
+// by name when no ImGui context exists. (The
+// 109th cut wiring applies through
+// theme109::apply_theme_scaled so DPI scaling is
+// part of the same reset.)
 inline std::string apply_theme_current(const Theme& theme) {
   if (ImGui::GetCurrentContext() == nullptr)
     return detail::err("NoImGuiContextRefused",
@@ -1491,7 +1493,8 @@ inline std::string describe_frame(const ThemeFrame& frame) {
          " real_window=NOT_VERIFIED"
          " real_click=NOT_VERIFIED"
          " gpu_upload=NOT_VERIFIED"
-         " editor_app_wired=false";
+         " editor_app_wired=" +
+         (kEditorAppWired ? "true" : "false");
 }
 
 }  // namespace wf::editor::theme108
