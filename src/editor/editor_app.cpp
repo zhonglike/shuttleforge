@@ -14,6 +14,7 @@
 #include "weftforge/editor/editor_panels78.h"
 #include "weftforge/editor/editor_panels79.h"
 #include "weftforge/editor/editor_panels80.h"
+#include "weftforge/editor/editor_panels81.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
 #include "weftforge/editor/scene_builder.h"
@@ -161,6 +162,38 @@ struct Panels80State {
 
 Panels80State& panels80_state() {
   static Panels80State state;
+  return state;
+}
+
+// View state and documents for the panels rendered
+// by editor_panels81 (eighty-first cut): terrain /
+// water / postfx documents start empty (settings at
+// their data layers' own defaults), text starts at
+// text69::default_panel (Basic Latin covered, CJK
+// required but not covered -- the gap is named in
+// the window), and the script VM document starts
+// empty inside the already-implemented AICL window
+// (script_vm was never a stub, so implemented goes
+// 30 -> 34 and stubs 35 -> 31). Script executed=
+// false a3_online_authorized=false, terrain
+// applied=false, water simulated=false, postfx
+// applied=false, text applied=false; A3 stays
+// unauthorized and no AiPolicy is widened.
+struct Panels81State {
+  panels81::ScriptVmState script_vm;
+  scriptvm67::ScriptVmPanel script_vm_panel;
+  panels81::TerrainState terrain;
+  terrain68::TerrainPanel terrain_panel;
+  panels81::WaterState water;
+  water68::WaterPanel water_panel;
+  panels81::PostFxState postfx;
+  postfx68::PostFxPanel postfx_panel;
+  panels81::TextState text;
+  text69::TextPanel text_panel = text69::default_panel();
+};
+
+Panels81State& panels81_state() {
+  static Panels81State state;
   return state;
 }
 
@@ -1289,6 +1322,14 @@ void EditorApp::build_aicl_panel() {
     ImGui::Separator();
     ImGui::TextDisabled("Online AI: %s (A3 not authorized)",
                         shell::AiclPanelModel{}.authorize_online().c_str());
+    // Eighty-first cut: the scriptvm67 document drawn
+    // as a section of this already-implemented AICL
+    // window (script_vm is not double-submitted as a
+    // second window and not counted again).
+    ImGui::Separator();
+    Panels81State& state81 = panels81_state();
+    (void)panels81::draw_script_vm_section(
+        &state81.script_vm, &state81.script_vm_panel);
   }
   ImGui::End();
 }
@@ -1296,9 +1337,10 @@ void EditorApp::build_aicl_panel() {
 // ---------------------------------------------------------------------------
 // Registry panels (seventy-fifth cut, extended by the
 // seventy-sixth, seventy-seventh, seventy-eighth,
-// seventy-ninth and eightieth): View menu over the
-// 65-panel registry, docking seed from the same
-// model, twenty-five panels rendered for real by
+// seventy-ninth, eightieth and eighty-first): View
+// menu over the 65-panel registry, docking seed from
+// the same model, twenty-nine panels rendered for
+// real by
 // editor_panels76 (Outliner/Details/Content Browser/
 // Console/Sequencer), editor_panels77 (Blueprint/
 // Material Editor/Niagara System/Landscape/Animation
@@ -1307,9 +1349,12 @@ void EditorApp::build_aicl_panel() {
 // (Vehicle/Quest / Dialogue/Ecology / Foliage/
 // Building/Replay / Photo Mode) and editor_panels80
 // (Character Skeleton/Cloth / Rope/Destruction/World
-// Streaming/PCG Scatter) over their data layers, and
+// Streaming/PCG Scatter) and editor_panels81
+// (Terrain Erosion/Water Bodies/Post Processing/Font
+// Text, plus the Script VM document as a section of
+// the AICL window) over their data layers, and
 // labelled data-layer stub windows for the remaining
-// 35.
+// 31.
 // Real-window GUI rendering is NOT_VERIFIED (no
 // DISPLAY on the VM); nothing here claims otherwise.
 // ---------------------------------------------------------------------------
@@ -1588,6 +1633,40 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // Eighty-first cut: four more panels render for
+    // real from their data layers (script_vm's data
+    // layer rides the AICL window, see
+    // build_aicl_panel); the rest stay labelled stubs
+    // and are the only ones counted.
+    if (panels81::is_rendered81(entry.panel_id)) {
+      Panels81State& state81 = panels81_state();
+      bool open = true;
+      if (entry.panel_id == "terrain") {
+        open = panels81::draw_terrain_erosion(
+                   title.c_str(), &state81.terrain,
+                   &state81.terrain_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "water") {
+        open = panels81::draw_water_bodies(
+                   title.c_str(), &state81.water,
+                   &state81.water_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "postfx") {
+        open = panels81::draw_post_processing(
+                   title.c_str(), &state81.postfx,
+                   &state81.postfx_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "text_font") {
+        open = panels81::draw_font_text(
+                   title.c_str(), &state81.text,
+                   &state81.text_panel)
+                   .draw.open;
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -1673,8 +1752,9 @@ void EditorApp::build_menu_bar() {
       // state; implemented windows (five window75 plus
       // five panels76 plus five panels77 plus five
       // panels78 plus five panels79 plus five
-      // panels80) follow it directly, the other 35
-      // open as labelled data-layer stubs.
+      // panels80 plus four panels81) follow it
+      // directly, the other 31 open as labelled
+      // data-layer stubs.
       ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
       for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
         char group_label[96];
@@ -1686,7 +1766,7 @@ void EditorApp::build_menu_bar() {
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
             const bool rendered =
-                panels80::is_rendered_any(item.panel_id);
+                panels81::is_rendered_any(item.panel_id);
             const std::string item_label =
                 rendered ? item.title : item.title + " (stub)";
             if (ImGui::MenuItem(item_label.c_str(), cut_label, item.visible)) {
