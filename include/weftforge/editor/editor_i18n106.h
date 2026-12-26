@@ -1919,4 +1919,28 @@ authored_autosave_settings_zh_copy106() {
   return copy;
 }
 
+// ---- Multidoc tabs authored zh copy --------------
+// One-hundred-twenty-fifth cut B group: the
+// multi-document tab bar + close-confirmation
+// card copy (multidoc125::copy125) is bilingual
+// chrome outside the validated table; its zh
+// strings merge into the CJK atlas the same way.
+// Keep in lockstep with
+// multidoc125::drawn_zh_copy125; test_editor125
+// asserts coverage.
+inline const std::vector<std::string>&
+authored_multidoc_zh_copy106() {
+  static const std::vector<std::string> copy = {
+      "文档",
+      "未命名",
+      "关闭文档？",
+      "有未保存的修改。",
+      "未保存",
+      "保存并关闭",
+      "放弃修改",
+      "取消",
+  };
+  return copy;
+}
+
 }  // namespace wf::editor::i18n106
