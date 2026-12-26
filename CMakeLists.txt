@@ -3531,6 +3531,25 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance94_aicl_m11_tests)
   add_test(NAME weftforge_advance94_aicl_m11_tests
     COMMAND weftforge_advance94_aicl_m11_tests)
+  # ninety-fifth cut C group: advance95 tests.
+  add_executable(weftforge_advance95_m9m10_tests
+    tests/test_m8_m11_advance95_m9m10.cpp)
+  target_include_directories(weftforge_advance95_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance95_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance95_m9m10_tests)
+  add_test(NAME weftforge_advance95_m9m10_tests
+    COMMAND weftforge_advance95_m9m10_tests)
+  add_executable(weftforge_advance95_aicl_m11_tests
+    tests/test_m8_m11_advance95_aicl_m11.cpp)
+  target_include_directories(weftforge_advance95_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance95_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance95_aicl_m11_tests)
+  add_test(NAME weftforge_advance95_aicl_m11_tests
+    COMMAND weftforge_advance95_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
@@ -3756,6 +3775,85 @@ if(WF_CALLSITE_GUARD)
     message(WARNING
       "WF_CALLSITE_GUARD: compiler ${CMAKE_CXX_COMPILER_ID} not "
       "GNU/Clang; call-site guard NOT_VERIFIED for this configuration")
+  endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# X1 (ninety-fifth cut B group): macOS / Xcode project generation
+# adaptation. APPLE-only; Linux/Windows builds are untouched.
+# Entry point: tools/mac-xcode/gen_xcode_project.sh (cmake -G Xcode
+# into build-xcode/, deployment target pinned to macOS 13.0 to match
+# native/macos-beach-loop, arm64 by default). The .xcodeproj is a
+# generated artifact: never committed, never hand-edited; CMake
+# stays the single source of truth. Everything below is
+# NOT_VERIFIED until generated and built on a real Mac (the
+# preparation VM has no Mac/Xcode/Metal toolchain).
+# Plan: docs/design/MAC_XCODE_METAL_PLAN.md (X1; X2 debug linkage,
+# X3 MoltenVK, X4 native Metal, X5 packaging/notarization follow).
+# ---------------------------------------------------------------------------
+if(APPLE)
+  # Deployment target default for direct cmake -G Xcode runs that
+  # bypass the script (the script passes it explicitly, which is
+  # the reliable pin: CMAKE_OSX_DEPLOYMENT_TARGET should ideally be
+  # set before project()). An explicitly configured value wins.
+  if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING
+      "Minimum macOS version (X1 pin, matches native/macos-beach-loop)")
+  endif()
+
+  # Shared schemes for editor/game/tests only, opted in per target.
+  # CMAKE_XCODE_GENERATE_SCHEME stays OFF globally (script passes
+  # it explicitly): hundreds of demo/test targets would otherwise
+  # each grow a scheme and flood Xcode. CMake names a generated
+  # scheme after its target, hence scheme names are
+  # weftforge_editor_app / weftforge_game / weftforge_tests.
+  # Working directory is the repo root so relative asset paths and
+  # the editor --work-dir convention resolve as on other hosts
+  # (launch arguments themselves are X2, not prefilled here).
+  # Signing is ad-hoc only (identity "-"): local builds run
+  # without any credential; real signing/notarization (X5) needs
+  # the owner's Apple ID and is never handled here.
+  foreach(wf_x1_target IN ITEMS
+      weftforge_editor_app weftforge_game weftforge_tests)
+    if(TARGET ${wf_x1_target})
+      set_target_properties(${wf_x1_target} PROPERTIES
+        XCODE_GENERATE_SCHEME ON
+        XCODE_SCHEME_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        XCODE_ATTRIBUTE_MACOSX_DEPLOYMENT_TARGET
+          "${CMAKE_OSX_DEPLOYMENT_TARGET}"
+        XCODE_ATTRIBUTE_CODE_SIGN_STYLE "Manual"
+        XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "YES"
+        XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "-"
+        XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "")
+    endif()
+  endforeach()
+
+  # App bundles for the two GUI executables (tests stay a plain
+  # console executable). Info.plist expands from the shared
+  # template in tools/mac-xcode/; the expanded plist inside each
+  # .app is generated output. Note $<TARGET_FILE:...> then points
+  # inside the bundle, so shipping_package on macOS is X5 scope.
+  if(TARGET weftforge_editor_app)
+    set_target_properties(weftforge_editor_app PROPERTIES
+      MACOSX_BUNDLE ON
+      MACOSX_BUNDLE_INFO_PLIST
+        "${CMAKE_SOURCE_DIR}/tools/mac-xcode/Info.plist.in"
+      MACOSX_BUNDLE_BUNDLE_NAME "Shuttleforge Editor"
+      MACOSX_BUNDLE_GUI_IDENTIFIER
+        "tech.zhonglike.shuttleforge.editor"
+      MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+      MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
+  endif()
+  if(TARGET weftforge_game)
+    set_target_properties(weftforge_game PROPERTIES
+      MACOSX_BUNDLE ON
+      MACOSX_BUNDLE_INFO_PLIST
+        "${CMAKE_SOURCE_DIR}/tools/mac-xcode/Info.plist.in"
+      MACOSX_BUNDLE_BUNDLE_NAME "Shuttleforge Game"
+      MACOSX_BUNDLE_GUI_IDENTIFIER
+        "tech.zhonglike.shuttleforge.game"
+      MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+      MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
   endif()
 endif()
 
