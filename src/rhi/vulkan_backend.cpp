@@ -2059,6 +2059,20 @@ Result<SwapchainHandle> VulkanDevice::create_swapchain(Window& window, std::uint
 #else
     return make_error(ErrorCode::Unavailable, "Win32 surface support not compiled in");
 #endif
+  } else if (window.backend() == WindowBackend::Cocoa) {
+    // Ninetieth cut B group: the Cocoa NSWindow +
+    // CAMetalLayer backend is wired into create_window
+    // and the editor --cocoa flag, but the Vulkan
+    // surface over that layer (VK_EXT_metal_surface,
+    // MoltenVK) is a later step. Refuse by name here
+    // instead of falling into the X11 surface branch
+    // below with a CAMetalLayer pointer. CAMetalLayer
+    // drawable present and real GPU NOT_VERIFIED.
+    return make_error(ErrorCode::Unavailable,
+                      std::string(kCocoaMetalSurfaceNotWired) +
+                          ": VK_EXT_metal_surface over CAMetalLayer not wired yet; "
+                          "Cocoa window creation is wired, swapchain/Metal "
+                          "drawable/real GPU NOT_VERIFIED");
   } else {
 #if defined(WF_HAVE_X11)
     VkXlibSurfaceCreateInfoKHR info{};
