@@ -2,8 +2,12 @@
 // this file; upper layers see only rhi/rhi.h (ADR-0002).
 
 #if defined(_WIN32)
+#ifndef VK_USE_PLATFORM_WIN32_KHR
 #define VK_USE_PLATFORM_WIN32_KHR
+#endif
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #endif
 #include <vulkan/vulkan.h>
 #if defined(_WIN32)
