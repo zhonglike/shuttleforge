@@ -2,7 +2,7 @@
 
 // Windows portability shim for the POSIX measurement helpers used
 // by the framework batch tests (Windows-host verify
-// 2026-12-26, docs/reports/TONGYONG_WINDOWS_VERIFY_20261226.md).
+// 2026-12-26, internal Windows verify report).
 //
 // On Linux this header is a no-op: the real <sys/resource.h>,
 // <sched.h> and clock_gettime are used exactly as before. On
@@ -34,15 +34,22 @@
 #include <cstdint>
 #include <time.h>
 
+// ru_utime/ru_stime must be the real winsock2 timeval: batch
+// tests pass them to lambdas taking const timeval&, and an
+// anonymous look-alike struct does not convert (Windows-host
+// reverify 2026-12-26, batch58/59 C2664). This mirrors the
+// minimal patch proven on the Windows-host copy.
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+
 struct rusage {
-  struct {
-    long tv_sec = 0;
-    long tv_usec = 0;
-  } ru_utime{};
-  struct {
-    long tv_sec = 0;
-    long tv_usec = 0;
-  } ru_stime{};
+  timeval ru_utime{};
+  timeval ru_stime{};
   long ru_maxrss = 0;
   long ru_ixrss = 0;
   long ru_idrss = 0;
