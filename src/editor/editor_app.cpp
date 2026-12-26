@@ -22,6 +22,7 @@
 #include "weftforge/editor/editor_panels86.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
+#include "weftforge/editor/editor_theme109.h"
 #include "weftforge/editor/scene_builder.h"
 #include "weftforge/assets/image_io.h"
 #include "weftforge/core/filesystem.h"
@@ -31,6 +32,24 @@ namespace {
 
 constexpr float kClearColor[4] = {0.10f, 0.11f, 0.13f, 1.0f};
 constexpr float kViewportClear[4] = {0.08f, 0.09f, 0.11f, 1.0f};
+
+// Theme wiring (109th cut B group): the UI clear
+// color is the current theme's background token,
+// so panel gaps match light / high-contrast
+// instead of a hard-coded dark blue-gray. The
+// fallback only fires on corrupted internal state
+// (the theme name is validated on every switch).
+void theme_clear_color(const UiContext& ui, float out[4]) {
+  theme108::ThemeState state;
+  if (theme109::make_state(ui.theme_name(),
+                           ui.theme_switch_count(), &state)
+          .empty() &&
+      theme109::background_clear_color(state, out)
+          .empty()) {
+    return;
+  }
+  for (int i = 0; i < 4; ++i) out[i] = kClearColor[i];
+}
 
 // View state for the five panels rendered by
 // editor_panels76 (seventy-sixth cut): filters,
@@ -517,6 +536,76 @@ EditorApp::~EditorApp() = default;
 
 Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
   color_format_ = color_format;
+  // Theme persistence (109th cut B group): decide
+  // before ui_.init() so the restored theme is the
+  // one init applies. Same opt-in host config and
+  // directory as the layout ini; the theme file is
+  // the versioned sibling
+  // shuttleforge_editor_theme.v1.ini. An illegal
+  // persisted value is a named refusal (surfaced
+  // after the layout decision below): the editor
+  // runs on the dark default, the file is
+  // preserved, and shutdown writes nothing for it.
+  // A read error on an existing file is likewise a
+  // refusal, never a seed-overwrite.
+  {
+    std::optional<std::string> existing;
+    std::string read_refusal;
+    if (ini_config_.enabled) {
+      const theme109::ThemeIniPath109 path =
+          theme109::theme_ini_path(ini_config_.directory);
+      if (path.ok() && fs::file_exists(path.path)) {
+        auto text = fs::read_text_file(path.path);
+        if (text.ok()) {
+          existing = text.value();
+        } else {
+          read_refusal = "ThemeIniReadFailed:path=" +
+                         path.path + ":" +
+                         text.error().message +
+                         ":theme_persistence_disabled"
+                         ":file_preserved";
+        }
+      }
+    }
+    theme109::ThemeStartup109 startup =
+        theme109::decide_theme_startup(
+            ini_config_.enabled, ini_config_.directory,
+            existing);
+    if (!read_refusal.empty()) {
+      startup.decision =
+          theme109::ThemeStartupDecision109::RefusedNamed;
+      startup.status = read_refusal;
+      startup.state = theme108::ThemeState{};
+    }
+    theme_status_ = startup.status;
+    theme_ini_path_ = startup.path;
+    theme_startup_decision_ =
+        static_cast<int>(startup.decision);
+    theme_persistence_active_ =
+        startup.persistence_active();
+    // Only a persistence startup installs its state:
+    // with persistence disabled, a theme the host
+    // set programmatically before init stands.
+    if (ini_config_.enabled) {
+      if (const std::string error = ui_.restore_theme(
+              theme108::theme_id_name(
+                  startup.state.current),
+              startup.state.switch_count);
+          !error.empty()) {
+        // Only corrupted internal state can land
+        // here (the startup state is already
+        // validated); name it and disable
+        // persistence rather than silently running
+        // an unrecorded theme.
+        theme_status_ = error +
+                        ":theme_persistence_disabled";
+        theme_persistence_active_ = false;
+        theme_startup_decision_ = static_cast<int>(
+            theme109::ThemeStartupDecision109::
+                RefusedNamed);
+      }
+    }
+  }
   if (Status status = ui_.init(); !status.ok()) {
     return status;
   }
@@ -572,6 +661,21 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
       ui_.set_ini_filename("");
     }
   }
+  // A refused theme startup is named in the status
+  // bar next to the layout status, never silent:
+  // the illegal persisted value stays in its file
+  // for the user to fix, and shutdown will not
+  // overwrite it.
+  if (theme_startup_decision_ ==
+      static_cast<int>(
+          theme109::ThemeStartupDecision109::RefusedNamed)) {
+    status_message_ += " | " + theme_status_;
+    if (last_error_.empty()) {
+      last_error_ = theme_status_;
+    } else {
+      last_error_ += " | " + theme_status_;
+    }
+  }
   if (Status status = ui_renderer_.init(device, color_format); !status.ok()) {
     return status;
   }
@@ -625,12 +729,61 @@ void EditorApp::shutdown(rhi::Device& device) {
       status_message_ = last_error_;
     }
   }
+  // Theme persistence (109th cut B group): write
+  // the theme ini only on a clean seed/load
+  // startup. Disabled/refused startups write
+  // nothing, so an illegal persisted value stays
+  // byte-identical (no silent overwrite). The
+  // save preparation re-parses its own text before
+  // it may land on disk.
+  if (theme_persistence_active_) {
+    theme109::ThemeStartup109 startup;
+    startup.decision =
+        static_cast<theme109::ThemeStartupDecision109>(
+            theme_startup_decision_);
+    startup.path = theme_ini_path_;
+    theme108::ThemeState state;
+    const std::string state_error = theme109::make_state(
+        ui_.theme_name(), ui_.theme_switch_count(), &state);
+    const theme109::ThemeSave109 save =
+        state_error.empty()
+            ? theme109::prepare_theme_save(startup, state)
+            : theme109::ThemeSave109{state_error, "", ""};
+    if (!save.ok()) {
+      last_error_ = save.error;
+      status_message_ = save.error;
+    } else if (Status status =
+                   fs::write_text_file_atomic(save.path,
+                                              save.text);
+               !status.ok()) {
+      last_error_ = "ThemeIniWriteFailed:path=" + save.path +
+                    ":" + status.error().message;
+      status_message_ = last_error_;
+    }
+  }
   release_viewport(device);
   release_thumbnails(device);
   ui_renderer_.shutdown(device);
   scene_renderer_.shutdown(device);
   ui_.shutdown();
   initialized_ = false;
+}
+
+std::string EditorApp::set_theme(const std::string& name) {
+  // The View > Theme submenu and programmatic
+  // callers share this path. UiContext validates
+  // the name and applies the theme live at the
+  // current DPI; an illegal name refuses by name
+  // with the theme untouched, surfaced in the
+  // status bar instead of silently defaulting.
+  const std::string error = ui_.set_theme(name);
+  if (!error.empty()) {
+    last_error_ = error;
+    status_message_ = error;
+    return error;
+  }
+  status_message_ = "Theme: " + ui_.theme_name();
+  return "";
 }
 
 void EditorApp::apply_layout_visibility(
@@ -1456,8 +1609,10 @@ Status EditorApp::render_ui(rhi::Device& device, rhi::CommandBuffer& cmd, rhi::I
   if (!frame_built_) {
     return make_error(ErrorCode::NotInitialized, "render_ui called before frame()");
   }
+  float clear_color[4];
+  theme_clear_color(ui_, clear_color);
   return ui_renderer_.render(device, cmd, static_cast<ImDrawData*>(last_draw_data_), target, width,
-                             height, frame_slot, kClearColor);
+                             height, frame_slot, clear_color);
 }
 
 Result<RenderedImage> EditorApp::screenshot(rhi::Device& device, std::uint32_t width,
@@ -1466,8 +1621,10 @@ Result<RenderedImage> EditorApp::screenshot(rhi::Device& device, std::uint32_t w
       !status.ok()) {
     return status.error();
   }
+  float clear_color[4];
+  theme_clear_color(ui_, clear_color);
   return ui_renderer_.render_offscreen(device, static_cast<ImDrawData*>(last_draw_data_), width,
-                                       height, kClearColor);
+                                       height, clear_color);
 }
 
 namespace {
@@ -2848,6 +3005,19 @@ void EditorApp::build_menu_bar() {
   probe_.view_menu_items = view_menu_model.item_count;
   probe_.registry_panels_total = panel_registry_.panels.size();
   probe_.registry_panels_visible = view_menu_model.visible_count;
+  // Theme submenu model (109th cut B group),
+  // rebuilt every frame so probe state stays
+  // current even while the menu is closed.
+  theme108::ThemeState theme_state;
+  if (theme109::make_state(ui_.theme_name(),
+                           ui_.theme_switch_count(),
+                           &theme_state)
+          .empty()) {
+    probe_.theme_menu_items =
+        theme109::theme_menu_items(theme_state).size();
+  }
+  probe_.theme_name = ui_.theme_name();
+  probe_.theme_switch_count = ui_.theme_switch_count();
   if (ImGui::BeginMainMenuBar()) {
     probe_.menu_bar = UiRect{0.0f, 0.0f, ImGui::GetIO().DisplaySize.x,
                              ImGui::GetFrameHeight(), true};
@@ -2898,6 +3068,29 @@ void EditorApp::build_menu_bar() {
       if (ImGui::MenuItem("Viewport", nullptr,
                           window75::is_visible(panel_visibility_, "viewport_panel"))) {
         (void)window75::toggle_visible(panel_registry_, &panel_visibility_, "viewport_panel");
+      }
+      ImGui::Separator();
+      // Theme submenu (109th cut B group): Dark /
+      // Light / High Contrast with the check mark on
+      // the current theme. Rendered by the shared
+      // theme109 helper the headless evidence frame
+      // clicks through injected events; the switch
+      // itself goes through set_theme(), which
+      // applies live at the current DPI and refuses
+      // illegal names by name.
+      {
+        theme108::ThemeState current_theme_state;
+        if (theme109::make_state(ui_.theme_name(),
+                                 ui_.theme_switch_count(),
+                                 &current_theme_state)
+                .empty()) {
+          const std::string clicked_theme =
+              theme109::render_theme_submenu(
+                  current_theme_state, nullptr);
+          if (!clicked_theme.empty()) {
+            (void)set_theme(clicked_theme);
+          }
+        }
       }
       ImGui::Separator();
       // All 65 registry panels, grouped by their 14
@@ -4021,10 +4214,25 @@ void EditorApp::build_status_bar() {
     ImGui::SameLine();
     ImGui::Text("| Objects: %zu", document_.object_count());
     ImGui::SameLine();
+    ImGui::Text("| Theme: %s", ui_.theme_name().c_str());
+    ImGui::SameLine();
     ImGui::Text("| %s", status_message_.c_str());
     if (!last_error_.empty()) {
       ImGui::SameLine();
-      ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.3f, 1.0f), "| %s", last_error_.c_str());
+      // Error copy in the theme's error token (the
+      // caller-pushed duty from the 108th cut),
+      // not a hard-coded red that ignores the theme.
+      ImVec4 error_color(1.0f, 0.35f, 0.3f, 1.0f);
+      theme108::ThemeState theme_state;
+      if (theme109::make_state(ui_.theme_name(),
+                               ui_.theme_switch_count(),
+                               &theme_state)
+              .empty()) {
+        (void)theme109::token_imvec4(
+            theme_state, theme108::Token::Error,
+            &error_color);
+      }
+      ImGui::TextColored(error_color, "| %s", last_error_.c_str());
     }
   }
   ImGui::End();
