@@ -194,7 +194,8 @@ int main(int argc, char** argv) {
   for (const char* needle :
        {"implemented 65/65", "stubs 0", "NOT_VERIFIED",
         "carrier 0/4", "template 0/7", "READY NONE",
-        "1920x1080", "MacCocoaWindowBackendMissing"}) {
+        "1920x1080", "MacCocoaWindowBackendMissing",
+        "--cocoa", "CocoaMetalSurfaceNotWired"}) {
     check(count_occurrences(checklist, needle) >= 1,
           std::string("checklist_contains_") + needle);
   }
