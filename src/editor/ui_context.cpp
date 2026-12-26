@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "imgui.h"
+#include "weftforge/editor/editor_cjk112.h"
 #include "weftforge/editor/editor_theme109.h"
 
 namespace wf::editor {
@@ -70,6 +71,8 @@ int map_button(MouseButton button) {
 
 }  // namespace
 
+UiContext::UiContext() = default;
+
 UiContext::~UiContext() { shutdown(); }
 
 Status UiContext::init() {
@@ -120,23 +123,113 @@ Status UiContext::init() {
 
 bool UiContext::rebuild_font_atlas(float dpi_scale) {
   ImGuiIO& io = ImGui::GetIO();
-  io.Fonts->Clear();
-  ImFontConfig config;
-  config.SizePixels = kFontBaseSizePx * dpi_scale * kFontRasterScale;
-  config.OversampleH = 2;
-  config.OversampleV = 1;
-  config.PixelSnapH = false;
-  if (io.Fonts->AddFontDefault(&config) == nullptr) {
-    return false;
+  const float size_pixels =
+      kFontBaseSizePx * dpi_scale * kFontRasterScale;
+  const auto add_default_font = [&io, size_pixels]() {
+    ImFontConfig config;
+    config.SizePixels = size_pixels;
+    config.OversampleH = 2;
+    config.OversampleV = 1;
+    config.PixelSnapH = false;
+    return io.Fonts->AddFontDefault(&config);
+  };
+  const auto finish_plain = [this, &io, add_default_font]() {
+    // Default-font-only atlas. Used when the CJK
+    // merge cannot run; cjk_atlas_status_ already
+    // names why, so the gap is never silent.
+    io.Fonts->Clear();
+    if (add_default_font() == nullptr) return false;
+    io.FontGlobalScale = 1.0f / kFontRasterScale;
+    unsigned char* pixels = nullptr;
+    int width = 0;
+    int height = 0;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+    if (pixels == nullptr || width <= 0 || height <= 0) {
+      return false;
+    }
+    font_atlas_dirty_ = true;
+    return true;
+  };
+
+  // CJK merge (112th cut B group): open the system
+  // CJK font once, read-only in place, and cache
+  // the parsed face across DPI rebuilds.
+  cjk_merged_ = false;
+  cjk_glyph_entries_.clear();
+  if (!cjk_font_tried_) {
+    cjk_font_tried_ = true;
+    cjk_font_ = std::make_unique<cjk112::SystemCjkFont112>(
+        cjk112::open_system_cjk_font112());
   }
+  const cjk112::AppCodepoints112 codepoints =
+      cjk112::app_codepoints112();
+  cjk_codepoint_total_ = codepoints.merge_codepoints.size();
+  if (!codepoints.ok()) {
+    cjk_atlas_status_ =
+        "Cjk112Merge error=" + codepoints.error +
+        " fallback=default_font_only"
+        " real_window=NOT_VERIFIED"
+        " gpu_upload=NOT_VERIFIED font_copied=false";
+    return finish_plain();
+  }
+  if (cjk_font_ == nullptr || !cjk_font_->ok()) {
+    cjk_atlas_status_ =
+        "Cjk112Merge error=" +
+        (cjk_font_ != nullptr
+             ? cjk_font_->error
+             : std::string("Cjk112:FontCacheMissing")) +
+        " fallback=default_font_only"
+        " real_window=NOT_VERIFIED"
+        " gpu_upload=NOT_VERIFIED font_copied=false";
+    return finish_plain();
+  }
+
+  io.Fonts->Clear();
+  ImFont* font = add_default_font();
+  if (font == nullptr) return false;
   io.FontGlobalScale = 1.0f / kFontRasterScale;
+  const cjk112::MergeReport112 report =
+      cjk112::merge_cjk_into_font112(
+          io.Fonts, font, cjk_font_->font,
+          codepoints.merge_codepoints, size_pixels);
+  if (!report.ok()) {
+    cjk_atlas_status_ =
+        "Cjk112Merge error=" + report.error +
+        " fallback=default_font_only"
+        " real_window=NOT_VERIFIED"
+        " gpu_upload=NOT_VERIFIED font_copied=false";
+    return finish_plain();
+  }
+  // The merge built the atlas and verified the
+  // RGBA32 alpha channel; font_pixels() returns
+  // those same pixels for the renderer upload.
   unsigned char* pixels = nullptr;
   int width = 0;
   int height = 0;
   io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
-  if (pixels == nullptr || width <= 0 || height <= 0) {
-    return false;
+  if (pixels == nullptr || width != report.tex_width ||
+      height != report.tex_height) {
+    cjk_atlas_status_ =
+        "Cjk112Merge error=Cjk112:AtlasPixelsUnavailable"
+        " fallback=default_font_only"
+        " real_window=NOT_VERIFIED"
+        " gpu_upload=NOT_VERIFIED font_copied=false";
+    return finish_plain();
   }
+  cjk_glyph_entries_.reserve(report.entries.size());
+  for (const cjk112::MergeEntry112& entry : report.entries) {
+    CjkGlyphEntry out;
+    out.codepoint = entry.codepoint;
+    out.uv_min_x = entry.uv_min_x;
+    out.uv_min_y = entry.uv_min_y;
+    out.uv_max_x = entry.uv_max_x;
+    out.uv_max_y = entry.uv_max_y;
+    out.advance_px = entry.advance_px;
+    cjk_glyph_entries_.push_back(out);
+  }
+  cjk_merged_ = true;
+  cjk_atlas_status_ =
+      cjk112::describe_merge112(report, cjk_font_->path);
   font_atlas_dirty_ = true;
   return true;
 }
