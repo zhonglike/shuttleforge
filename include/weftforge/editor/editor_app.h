@@ -209,6 +209,21 @@ struct UiProbe {
   std::size_t drop_ready = 0;
   std::size_t drop_failed = 0;
   std::size_t drop_cancelled = 0;
+  // One-hundred-twenty-third cut: autosave /
+  // crash recovery (editor_autosave123.h). A
+  // behaviour plus a transient prompt overlay,
+  // not a registered panel: the app registry
+  // stays at 68 panels. recovery_prompt mirrors
+  // the prompt card drawn last frame;
+  // autosave_dirty mirrors the scheduler's dirty
+  // observation. Real window / real click / GPU
+  // / real crash-recovery flow NOT_VERIFIED.
+  bool autosave_enabled = true;
+  bool autosave_dirty = false;
+  bool recovery_prompt = false;
+  UiRect recovery_prompt_rect;
+  std::size_t autosaves_written = 0;
+  std::size_t autosave_write_refusals = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -603,6 +618,47 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // / window / GPU NOT_VERIFIED.
   std::string drag_platform_status122() const;
 
+  // --- Autosave / crash recovery (123rd cut B) -------------------------
+  // The autosave123 data layer mounted as a
+  // behaviour plus a transient prompt overlay.
+  // It is not a registered panel (no dock slot /
+  // View toggle / visibility state, the toast120
+  // precedent), so the app registry stays at 68
+  // panels and the View menu / dock seed /
+  // settings rows / i18n table / palette catalog
+  // do not ripple; only the authored zh copy
+  // merges into the CJK atlas. The frame clock
+  // ticks the scheduler against the live 116
+  // history view (dirty = cursor off the save
+  // point or save point superseded); when due
+  // (enabled, dirty for one interval, revision
+  // not yet autosaved, no undecided prompt) the
+  // document JSON is written atomically to
+  // shuttleforge_autosave123.recovery in the
+  // project root with a toast120 notification. A
+  // manual save, a clean transition and a clean
+  // shutdown remove the recovery file, so its
+  // presence at project open raises the recovery
+  // prompt (recover / discard / later, resolved
+  // transactionally); a malformed recovery file
+  // is a named refusal, preserved byte-identical.
+  // The interval config is session state (not in
+  // settings110 / its ini -- named gap). Action
+  // ints at this ImGui-free boundary: 0 recover /
+  // 1 discard / 2 later; anything else refuses
+  // by name with the prompt standing. Real
+  // window / click / GPU / real process crash
+  // recovery NOT_VERIFIED.
+  std::string set_autosave_config123(bool enabled,
+                                     double interval_s);
+  bool autosave_enabled123() const;
+  double autosave_interval123() const;
+  bool autosave_dirty123() const;
+  bool recovery_prompt_active123() const;
+  std::string resolve_recovery123(int action);
+  std::size_t autosaves_written123() const;
+  const std::string& autosave_status123() const;
+
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
     return actions94_;
@@ -890,6 +946,19 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // One platform drag WindowEvent (122nd cut B
   // group); non-drag events are ignored.
   void handle_drag_event122(const WindowEvent& event);
+  // Autosave / crash recovery (123rd cut):
+  // frame tick (observe the live history view,
+  // write when due), prompt overlay build (click
+  // requests resolve through resolve_recovery123),
+  // recovery check after project open, the
+  // atomic write itself, recovery-file removal
+  // on save / clean / shutdown, probe sync.
+  void tick_autosave123();
+  void build_autosave_overlay123();
+  void check_recovery123();
+  std::string perform_autosave123();
+  void clear_recovery_file123(const char* reason);
+  void sync_autosave_probe123();
   // Actions94 helpers (ninety-fourth cut B): write a
   // validated save-as plan atomically; locate the
   // current find match in Outliner/Content.
@@ -1090,6 +1159,15 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   struct DragDropImpl121;
   std::unique_ptr<DragDropImpl121> dragdrop_impl_;
   std::string drop_status_;
+  // Autosave / crash-recovery mount (123rd cut B
+  // group). The scheduler / prompt types live in
+  // editor_autosave123.h, which includes ImGui;
+  // this header stays ImGui-free behind a pimpl
+  // defined in editor_app.cpp. The frame clock
+  // (toast_clock_s_) is its monotonic time source.
+  struct AutosaveImpl123;
+  std::unique_ptr<AutosaveImpl123> autosave_impl_;
+  std::string autosave_status_;
   // Ninety-fourth cut B group backend sessions.
   actions94::Actions94State actions94_{};
   std::string inspector_error_;
