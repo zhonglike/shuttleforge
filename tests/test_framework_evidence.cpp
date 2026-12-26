@@ -175,7 +175,7 @@ TEST_CASE("ui evidence: contrast automation sweep and four materials",
     fw::UiMaterial material;
     material.kind = kind;
     material.opacity = kind == fw::UiMaterialKind::Glass ? 0.6f : 1.0f;
-    material.blur_radius_px = kind == fw::UiMaterialKind::Glass ? 12 : 0;
+    material.blur_radius_px = kind == fw::UiMaterialKind::Glass ? 12.0f : 0.0f;
     std::string warning;
     REQUIRE(fw::validate_ui_material(material, &warning).ok());
     REQUIRE(warning.empty());
