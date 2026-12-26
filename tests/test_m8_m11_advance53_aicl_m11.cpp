@@ -83,8 +83,10 @@ AiclDetailMergeNavExpand aicl52_fixture() {
 }
 
 void test_aicl_summary() {
-  const auto base = aicl52_fixture();
-  const auto out = cross_check_aicl_four_way_summary(base);
+  AiclDetailMergeNavExpand base;
+  base = aicl52_fixture();
+  AiclFourWaySummary out;
+  out = cross_check_aicl_four_way_summary(base);
   CHECK(out.ok());
   CHECK(out.step_count == 6);
   CHECK(out.event_count == 3);
@@ -107,11 +109,13 @@ void test_aicl_summary() {
 }
 
 void test_aicl_refusals() {
-  const auto base = aicl52_fixture();
+  AiclDetailMergeNavExpand base;
+  base = aicl52_fixture();
   // A3 claim: constant refusal.
   AiclFourWaySummaryConfig cfg;
   cfg.a3_online_authorized = true;
-  const auto a3 = cross_check_aicl_four_way_summary(base, cfg);
+  AiclFourWaySummary a3;
+  a3 = cross_check_aicl_four_way_summary(base, cfg);
   CHECK(!a3.ok());
   CHECK(contains(a3.error, "A3_ONLINE_DENIED"));
   CHECK(contains(a3.error, "AiOnlineDenied"));
@@ -120,18 +124,22 @@ void test_aicl_refusals() {
   // Widened policy.
   cfg = AiclFourWaySummaryConfig{};
   cfg.ai_policy_widened = true;
-  const auto widened =
+  AiclFourWaySummary widened;
+  widened =
       cross_check_aicl_four_way_summary(base, cfg);
   CHECK(!widened.ok() &&
         contains(widened.error, "AI_POLICY_WIDENED"));
   // Base policy drift.
-  auto drift = base;
+  AiclDetailMergeNavExpand drift;
+  drift = base;
   drift.a3_online_authorized = true;
-  const auto drift_out = cross_check_aicl_four_way_summary(drift);
+  AiclFourWaySummary drift_out;
+  drift_out = cross_check_aicl_four_way_summary(drift);
   CHECK(!drift_out.ok() &&
         contains(drift_out.error, "BASE_POLICY_DRIFT"));
   // Count tampering.
-  auto bad = base;
+  AiclDetailMergeNavExpand bad;
+  bad = base;
   bad.four_way_steps = 5;
   CHECK(contains(cross_check_aicl_four_way_summary(bad).error,
                  "STEP_COUNT_MISMATCH"));
@@ -189,8 +197,10 @@ ImportBatchHashChainFullVerifyConsoleMerge m11_52_fixture() {
 }
 
 void test_m11_summary() {
-  const auto base = m11_52_fixture();
-  const auto out = render_import_batch_console_merge_summary(base);
+  ImportBatchHashChainFullVerifyConsoleMerge base;
+  base = m11_52_fixture();
+  ImportBatchConsoleMergeSummary out;
+  out = render_import_batch_console_merge_summary(base);
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
   CHECK(out.deterministic_verdict);
@@ -209,10 +219,12 @@ void test_m11_summary() {
 }
 
 void test_m11_refusals() {
-  const auto base = m11_52_fixture();
+  ImportBatchHashChainFullVerifyConsoleMerge base;
+  base = m11_52_fixture();
   ImportBatchConsoleMergeSummaryConfig cfg;
   cfg.formal_assets_present = 1;
-  const auto formal =
+  ImportBatchConsoleMergeSummary formal;
+  formal =
       render_import_batch_console_merge_summary(base, cfg);
   CHECK(!formal.ok());
   CHECK(contains(formal.error, "FORMAL_ASSETS_REFUSED"));
@@ -223,7 +235,8 @@ void test_m11_refusals() {
   CHECK(contains(
       render_import_batch_console_merge_summary(base, cfg).error,
       "TOY_FIXTURE_CLAIM_REQUIRED"));
-  auto bad = base;
+  ImportBatchHashChainFullVerifyConsoleMerge bad;
+  bad = base;
   bad.formal_assets_present = 2;
   CHECK(contains(
       render_import_batch_console_merge_summary(bad).error,
