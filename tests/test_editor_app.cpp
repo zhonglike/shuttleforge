@@ -848,7 +848,7 @@ TEST_CASE("undo redo hash chain and save point dirty semantics", "[integration]"
   hashes.push_back(fixture.app.document_hash());
 
   // History labels reflect the command sequence.
-  const std::vector<std::string> labels = fixture.app.command_stack().undo_labels();
+  const std::vector<std::string> labels = fixture.app.undo_labels();
   REQUIRE(labels.size() == hashes.size() - 1);
   REQUIRE(labels.front().find("Create") != std::string::npos);
 
