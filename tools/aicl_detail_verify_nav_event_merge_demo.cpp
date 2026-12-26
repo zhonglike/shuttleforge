@@ -2821,11 +2821,11 @@ int main(int argc, char** argv) {
     }
     {
       AiclNavDetailEventTextMerge base = merged44_checked;
-      auto& events =
+      auto& merge_events =
           base.base.base.event_merge.event_text.merge.events;
-      if (events.size() < 2)
+      if (merge_events.size() < 2)
         return check_failed("probe setup: events");
-      events[1].id = events[0].id;
+      merge_events[1].id = merge_events[0].id;
       if (int rc = probe(base, "EXPAND_ALREADY_EXPANDED",
                          "expand already expanded"))
         return rc;
@@ -3026,11 +3026,11 @@ int main(int argc, char** argv) {
     }
     {
       AiclEventTextDetailExpandVerify base = merged45_checked;
-      auto& events =
+      auto& merge_events =
           base.base.base.base.event_merge.event_text.merge
               .events;
       bool forged = false;
-      for (auto& e : events)
+      for (auto& e : merge_events)
         if (e.kind == "ENTER_EXPAND") {
           e.kind = "ENTER_TOGGLE_PRUNED";
           forged = true;
