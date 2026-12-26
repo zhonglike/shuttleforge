@@ -288,6 +288,19 @@ struct UiProbe {
   UiRect findreplace_overlay;
   UiRect findreplace_query;
   UiRect findreplace_replace_all;
+  // One-hundred-twenty-ninth cut: scene outline
+  // minimap section inside the Hierarchy panel
+  // (editor_outlinemap129.h). A section of an
+  // existing panel, not a registered panel: the
+  // app registry stays at 68 panels. Distinct
+  // from the Debug Minimap chunk view above.
+  // Real window / click / wheel / GPU
+  // NOT_VERIFIED.
+  UiRect outlinemap_canvas;
+  std::size_t outlinemap_entities = 0;
+  std::size_t outlinemap_selected_drawn = 0;
+  bool outlinemap_viewport_drawn = false;
+  int outlinemap_ppm_milli = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -869,6 +882,28 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   int find_replace_selected128() const;
   const std::string& findreplace_status128() const;
   std::string findreplace_describe128() const;
+
+  // --- Scene outline minimap (129th cut B) -----
+  // Top-down entity distribution map embedded in
+  // the Hierarchy panel, linked both ways with
+  // the outline rows: a map click selects the
+  // entity (same selection set) and moves the
+  // viewport camera target onto it; an outline
+  // selection change rings / reveals / centres
+  // it on the map. Not a registered panel
+  // (registry stays 68) and not the Debug
+  // Minimap chunk view. Real window / real
+  // click / real wheel / GPU NOT_VERIFIED.
+  void set_outlinemap_visible129(bool visible) {
+    outlinemap_visible_ = visible;
+  }
+  bool outlinemap_visible129() const {
+    return outlinemap_visible_;
+  }
+  void set_outlinemap_follow129(bool follow);
+  bool outlinemap_follow129() const;
+  void fit_outlinemap129();
+  std::string outlinemap_describe129() const;
 
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
@@ -1458,6 +1493,15 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // freshness stamp frame() refreshes against.
   struct FindReplaceImpl128;
   std::unique_ptr<FindReplaceImpl128> findreplace_impl_;
+  // Scene outline minimap mount (129th cut B
+  // group). The state type lives in
+  // editor_outlinemap129.h, which includes
+  // ImGui; this header stays ImGui-free behind
+  // a pimpl defined in editor_app.cpp.
+  struct OutlineMapImpl129;
+  std::unique_ptr<OutlineMapImpl129> outlinemap_impl_;
+  bool outlinemap_visible_ = true;
+  void build_outlinemap_section129();
   std::string findreplace_status_;
   std::uint64_t findreplace_collected_revision_ = 0;
   std::uint64_t findreplace_collected_tab_ = 0;
