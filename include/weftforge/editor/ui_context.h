@@ -21,9 +21,9 @@ struct ImDrawData;
 
 namespace wf::editor {
 
-namespace cjk112 {
-struct SystemCjkFont112;
-}  // namespace cjk112
+namespace cjk113 {
+struct RoutedFont113;
+}  // namespace cjk113
 
 // Font atlas governance (fifty-second cut): the embedded
 // ProggyClean default at 13px rasterized 1:1 renders hard-edged
@@ -41,13 +41,17 @@ struct SystemCjkFont112;
 // zh menu/panel text renders through the normal text
 // path in a real window. The system CJK font is read
 // read-only in place (never copied or bundled); only
-// rasterised alpha enters the atlas. When no usable
-// system CJK face exists (or only a glyf-only face
-// this CFF route refuses by name), the atlas keeps
-// the default font and cjk_atlas_status() names the
-// gap -- missing glyphs are never silent. Real
-// window / GPU upload remain NOT_VERIFIED by the
-// headless evidence.
+// rasterised alpha enters the atlas. Since the
+// 113th cut the face is routed by its real outline
+// tables (editor_cjk113.h): CFF faces (Linux Noto
+// CJK) via cut 104, glyf faces (Windows YaHei /
+// macOS PingFang) via cut 103, both into the same
+// merge core. When no usable system CJK face
+// exists, the atlas keeps the default font and
+// cjk_atlas_status() names the gap -- missing
+// glyphs are never silent. Real window / GPU
+// upload remain NOT_VERIFIED by the headless
+// evidence.
 inline constexpr float kFontBaseSizePx = 13.0f;
 inline constexpr float kFontRasterScale = 2.0f;
 
@@ -143,6 +147,11 @@ class UiContext {
   const std::string& cjk_atlas_status() const {
     return cjk_atlas_status_;
   }
+  // Outline route the cached system face took
+  // (113th cut): "glyf", "cff" or "none".
+  const std::string& cjk_route() const {
+    return cjk_route_;
+  }
   const std::vector<CjkGlyphEntry>& cjk_glyph_entries()
       const {
     return cjk_glyph_entries_;
@@ -182,12 +191,13 @@ class UiContext {
   // rebuilds (DPI changes re-rasterise from it
   // instead of re-reading the system file). The
   // file itself stays read-only in place.
-  std::unique_ptr<cjk112::SystemCjkFont112> cjk_font_;
+  std::unique_ptr<cjk113::RoutedFont113> cjk_font_;
   bool cjk_font_tried_ = false;
   bool cjk_merged_ = false;
   std::size_t cjk_codepoint_total_ = 0;
+  std::string cjk_route_ = "none";
   std::string cjk_atlas_status_ =
-      "Cjk112Merge not_built_yet"
+      "Cjk113Merge not_built_yet"
       " real_window=NOT_VERIFIED"
       " gpu_upload=NOT_VERIFIED font_copied=false";
   std::vector<CjkGlyphEntry> cjk_glyph_entries_;
