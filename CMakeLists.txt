@@ -4279,6 +4279,27 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor121_tests)
   add_test(NAME weftforge_editor121_tests
     COMMAND weftforge_editor121_tests)
+  # one-hundred-twenty-second cut B group:
+  # editor122 platform drag-source wiring data
+  # layer (Win32 WM_DROPFILES DragQueryFile
+  # model + mock HDROP extraction, Cocoa
+  # NSDragging pasteboard file-URL model, X11
+  # Xdnd session/uri-list/INCR parse, adapter
+  # into the 121 hover machine and drop_files121
+  # entry; behaviour + overlay not a registered
+  # panel, registry stays 68; real Win32/Cocoa/
+  # X11 drag-and-drop on a real window
+  # NOT_VERIFIED).
+  add_executable(weftforge_editor122_tests
+    tests/test_editor122.cpp)
+  target_include_directories(weftforge_editor122_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui)
+  target_link_libraries(weftforge_editor122_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor122_tests)
+  add_test(NAME weftforge_editor122_tests
+    COMMAND weftforge_editor122_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -4558,6 +4579,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance121_aicl_m11_tests)
   add_test(NAME weftforge_advance121_aicl_m11_tests
     COMMAND weftforge_advance121_aicl_m11_tests)
+  # one-hundred-twenty-second cut C group: advance122
+  # tests (M9 twentieth-round fresh rotation79
+  # real ffmpeg strict-VBV encode replayed,
+  # M10 184 stages; real GPU NOT_VERIFIED).
+  add_executable(weftforge_advance122_m9m10_tests
+    tests/test_m8_m11_advance122_m9m10.cpp)
+  target_include_directories(weftforge_advance122_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance122_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance122_m9m10_tests)
+  add_test(NAME weftforge_advance122_m9m10_tests
+    COMMAND weftforge_advance122_m9m10_tests)
+  add_executable(weftforge_advance122_aicl_m11_tests
+    tests/test_m8_m11_advance122_aicl_m11.cpp)
+  target_include_directories(weftforge_advance122_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance122_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance122_aicl_m11_tests)
+  add_test(NAME weftforge_advance122_aicl_m11_tests
+    COMMAND weftforge_advance122_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
