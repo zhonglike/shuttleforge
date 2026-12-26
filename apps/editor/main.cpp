@@ -232,6 +232,16 @@ int main(int argc, char** argv) {
   const wf::rhi::Format format = device.value()->swapchain_format(swapchain.value());
 
   wf::editor::EditorApp app;
+  // ini layout persistence (ninety-third cut B group):
+  // only the real-window backends enable it (versioned
+  // layout + ImGui ini siblings under the work dir,
+  // version mismatch refused by name, files preserved);
+  // the headless/scripted path stays deterministic with
+  // io.IniFilename=nullptr. Real-window GUI is
+  // NOT_VERIFIED in the headless development VM.
+  if (args.use_x11 || args.use_win32 || args.use_cocoa) {
+    app.set_layout_ini_config(true, args.work_dir);
+  }
   if (wf::Status status = app.init(*device.value(), format); !status.ok()) {
     std::printf("EDITOR_FAIL init: %s\n", status.error().message.c_str());
     return 1;
@@ -294,6 +304,9 @@ int main(int argc, char** argv) {
               validation_errors, app.document().object_count(), app.dirty() ? 1 : 0);
   if (validation_errors > 0) {
     std::printf("first_validation_error=%s\n", device.value()->validation_first_error().c_str());
+  }
+  if (args.use_x11 || args.use_win32 || args.use_cocoa) {
+    std::printf("layout_ini=%s\n", app.layout_ini_status().c_str());
   }
   app.shutdown(*device.value());
   device.value()->destroy_swapchain(swapchain.value());
