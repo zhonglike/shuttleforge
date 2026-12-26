@@ -13,6 +13,7 @@
 #include "weftforge/editor/editor_panels77.h"
 #include "weftforge/editor/editor_panels78.h"
 #include "weftforge/editor/editor_panels79.h"
+#include "weftforge/editor/editor_panels80.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
 #include "weftforge/editor/scene_builder.h"
@@ -131,6 +132,35 @@ struct Panels79State {
 
 Panels79State& panels79_state() {
   static Panels79State state;
+  return state;
+}
+
+// View state and documents for the five panels
+// rendered by editor_panels80 (eightieth cut):
+// character / cloth / destruction / streaming / pcg
+// documents start empty and draw their named empty
+// states; cloth / destruction / streaming / pcg
+// settings start at their data layers' own defaults
+// -- nothing is invented for them. Character posed=
+// false, cloth simulated=false, destruction
+// fractured=false, streaming streamed=false, pcg
+// generated=false; A3 stays unauthorized and no
+// AiPolicy is widened.
+struct Panels80State {
+  panels80::CharacterState character;
+  character66::CharacterPanel character_panel;
+  panels80::ClothState cloth;
+  cloth66::ClothPanel cloth_panel;
+  panels80::DestructionState destruction;
+  destruction66::DestructionPanel destruction_panel;
+  panels80::StreamingState streaming;
+  streaming67::StreamingPanel streaming_panel;
+  panels80::PcgState pcg;
+  pcg67::PcgPanel pcg_panel;
+};
+
+Panels80State& panels80_state() {
+  static Panels80State state;
   return state;
 }
 
@@ -1265,19 +1295,21 @@ void EditorApp::build_aicl_panel() {
 
 // ---------------------------------------------------------------------------
 // Registry panels (seventy-fifth cut, extended by the
-// seventy-sixth, seventy-seventh, seventy-eighth and
-// seventy-ninth): View menu over the 65-panel
-// registry, docking seed from the same model, twenty
-// panels rendered for real by editor_panels76
-// (Outliner/Details/Content Browser/Console/
-// Sequencer), editor_panels77 (Blueprint/Material
-// Editor/Niagara System/Landscape/Animation
+// seventy-sixth, seventy-seventh, seventy-eighth,
+// seventy-ninth and eightieth): View menu over the
+// 65-panel registry, docking seed from the same
+// model, twenty-five panels rendered for real by
+// editor_panels76 (Outliner/Details/Content Browser/
+// Console/Sequencer), editor_panels77 (Blueprint/
+// Material Editor/Niagara System/Landscape/Animation
 // Blueprint), editor_panels78 (Lighting/Physics/
-// Audio/Input Mapping/Weather) and editor_panels79
+// Audio/Input Mapping/Weather), editor_panels79
 // (Vehicle/Quest / Dialogue/Ecology / Foliage/
-// Building/Replay / Photo Mode) over their data
-// layers, and labelled data-layer stub windows for
-// the remaining 40.
+// Building/Replay / Photo Mode) and editor_panels80
+// (Character Skeleton/Cloth / Rope/Destruction/World
+// Streaming/PCG Scatter) over their data layers, and
+// labelled data-layer stub windows for the remaining
+// 35.
 // Real-window GUI rendering is NOT_VERIFIED (no
 // DISPLAY on the VM); nothing here claims otherwise.
 // ---------------------------------------------------------------------------
@@ -1519,6 +1551,43 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // Eightieth cut: five more panels render for real
+    // from their data layers; the rest stay labelled
+    // stubs and are the only ones counted.
+    if (panels80::is_rendered80(entry.panel_id)) {
+      Panels80State& state80 = panels80_state();
+      bool open = true;
+      if (entry.panel_id == "character_skeleton") {
+        open = panels80::draw_character_skeleton(
+                   title.c_str(), &state80.character,
+                   &state80.character_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "cloth") {
+        open = panels80::draw_cloth(title.c_str(),
+                                    &state80.cloth,
+                                    &state80.cloth_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "destruction") {
+        open = panels80::draw_destruction(
+                   title.c_str(), &state80.destruction,
+                   &state80.destruction_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "streaming") {
+        open = panels80::draw_streaming(
+                   title.c_str(), &state80.streaming,
+                   &state80.streaming_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "pcg") {
+        open = panels80::draw_pcg(title.c_str(),
+                                  &state80.pcg,
+                                  &state80.pcg_panel)
+                   .draw.open;
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -1603,9 +1672,9 @@ void EditorApp::build_menu_bar() {
       // categories. The check mark is the visibility
       // state; implemented windows (five window75 plus
       // five panels76 plus five panels77 plus five
-      // panels78 plus five panels79) follow it
-      // directly, the other 40 open as labelled
-      // data-layer stubs.
+      // panels78 plus five panels79 plus five
+      // panels80) follow it directly, the other 35
+      // open as labelled data-layer stubs.
       ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
       for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
         char group_label[96];
@@ -1617,7 +1686,7 @@ void EditorApp::build_menu_bar() {
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
             const bool rendered =
-                panels79::is_rendered_any(item.panel_id);
+                panels80::is_rendered_any(item.panel_id);
             const std::string item_label =
                 rendered ? item.title : item.title + " (stub)";
             if (ImGui::MenuItem(item_label.c_str(), cut_label, item.visible)) {
