@@ -343,9 +343,10 @@ struct CoverageEntry93 {
   const char* note;
 };
 
-// One entry per master-table action (29). Notes name
-// the executing backend (ninety-fourth cut B group:
-// all 29 execute -- 25 real + 3 panel + 1 native
+// One entry per master-table action (29 historical
+// + the 115th cut Ctrl+P alias = 30 rows). Notes
+// name the executing backend (ninety-fourth cut B
+// group: all execute -- real + panel + 1 native
 // ImGui; no-backend refusals are state-dependent and
 // named by the backends themselves).
 inline constexpr CoverageEntry93 kCoverage93[] = {
@@ -369,7 +370,19 @@ inline constexpr CoverageEntry93 kCoverage93[] = {
      "actions94 PlayMode stop + sequencer transport; "
      "PIE runtime NOT_VERIFIED"},
     {"command_palette", DispatchBackend::PanelAction,
-     "opens actions panel; no palette overlay backend"},
+     "toggles command palette overlay (115th cut)"},
+    // One-hundred-fifteenth cut B group: Ctrl+P
+    // alias registered in the app shortcut table
+    // (editor_cmdpalette115.h) on top of the
+    // historical 29-chord default table, the same
+    // pattern as the 66th settings panel over the
+    // historical 65. The alias entry is optional
+    // in validate_coverage93: a table without it
+    // (historical default, pre-115 persisted
+    // settings) still validates; a table with it
+    // must dispatch it here.
+    {"command_palette_alias", DispatchBackend::PanelAction,
+     "Ctrl+P alias toggles command palette overlay"},
     {"toggle_console", DispatchBackend::PanelAction,
      "toggles console_log panel visibility"},
     {"gizmo_move", DispatchBackend::RealAction,
@@ -420,6 +433,10 @@ inline const CoverageEntry93* coverage_for(
 struct CoverageReport93 {
   std::string error;
   std::size_t total = 0;
+  // 115th cut: the Ctrl+P alias row is present in
+  // the validated table (app table 30) or absent
+  // (historical default 29, still valid).
+  bool alias_present = false;
   std::size_t real_action = 0;
   std::size_t panel_action = 0;
   std::size_t native_imgui = 0;
@@ -432,6 +449,11 @@ struct CoverageReport93 {
 
 // The coverage table must match the master table
 // exactly: every action covered once, no extras.
+// Sole named exception (115th cut): the
+// command_palette_alias coverage row may be
+// absent from the table (historical 29-chord
+// default / pre-115 persisted settings); every
+// other extra or missing row still refuses.
 inline CoverageReport93 validate_coverage93(
     const shortcuts73::ShortcutTable& table) {
   CoverageReport93 report;
@@ -461,13 +483,20 @@ inline CoverageReport93 validate_coverage93(
     bool in_table = false;
     for (const shortcuts73::ShortcutEntry& e : table.shortcuts)
       if (e.action_id == entry.action_id) in_table = true;
+    if (std::string(entry.action_id) ==
+        "command_palette_alias") {
+      report.alias_present = in_table;
+      if (!in_table) continue;  // named optional row
+    }
     if (!in_table) {
       report.error = "ShortcutCoverageExtra:action=" +
                      std::string(entry.action_id);
       return report;
     }
   }
-  if (coverage_count != report.total) {
+  const std::size_t expected =
+      coverage_count - (report.alias_present ? 0 : 1);
+  if (expected != report.total) {
     report.error = "ShortcutCoverageCountMismatch:coverage=" +
                    std::to_string(coverage_count) + ":table=" +
                    std::to_string(report.total);
