@@ -10,6 +10,7 @@
 #include "imgui_internal.h"  // DockBuilder (docking branch)
 #include "weftforge/assets/gltf_loader.h"
 #include "weftforge/editor/editor_panels76.h"
+#include "weftforge/editor/editor_panels77.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
 #include "weftforge/editor/scene_builder.h"
@@ -45,6 +46,33 @@ struct Panels76State {
 
 Panels76State& panels76_state() {
   static Panels76State state;
+  return state;
+}
+
+// View state and documents for the five panels
+// rendered by editor_panels77 (seventy-seventh cut):
+// blueprint / material / terrain / animation documents
+// start empty and draw their named empty states -- no
+// graph, terrain or state machine is invented for
+// them. The particle panel carries the particles57
+// default emitter params, which are the data layer's
+// own defaults. A3 stays unauthorized; rendering the
+// blueprint canvas widens no AiPolicy.
+struct Panels77State {
+  panels77::BlueprintState blueprint;
+  blueprint56::NodeGraph blueprint_graph;
+  panels77::MaterialState material;
+  material56::MaterialEditorDoc material_doc;
+  panels77::ParticleState particle;
+  particles57::ParticlePanel particle_panel;
+  panels77::TerrainState terrain;
+  terrain57::TerrainBrushDoc terrain_doc;
+  panels77::AnimState77 anim;
+  anim57::AnimBlueprint anim_blueprint;
+};
+
+Panels77State& panels77_state() {
+  static Panels77State state;
   return state;
 }
 
@@ -1179,12 +1207,14 @@ void EditorApp::build_aicl_panel() {
 
 // ---------------------------------------------------------------------------
 // Registry panels (seventy-fifth cut, extended by the
-// seventy-sixth): View menu over the 65-panel
-// registry, docking seed from the same model, five
-// panels rendered for real by editor_panels76
-// (Outliner/Details/Content Browser/Console/
-// Sequencer over their data layers) and labelled
-// data-layer stub windows for the remaining 55.
+// seventy-sixth and seventy-seventh): View menu over
+// the 65-panel registry, docking seed from the same
+// model, ten panels rendered for real by
+// editor_panels76 (Outliner/Details/Content Browser/
+// Console/Sequencer) and editor_panels77 (Blueprint/
+// Material Editor/Niagara System/Landscape/Animation
+// Blueprint) over their data layers, and labelled
+// data-layer stub windows for the remaining 50.
 // Real-window GUI rendering is NOT_VERIFIED (no
 // DISPLAY on the VM); nothing here claims otherwise.
 // ---------------------------------------------------------------------------
@@ -1315,6 +1345,43 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // Seventy-seventh cut: five more panels render for
+    // real from their data layers; the rest stay
+    // labelled stubs and are the only ones counted.
+    if (panels77::is_rendered77(entry.panel_id)) {
+      Panels77State& state77 = panels77_state();
+      bool open = true;
+      if (entry.panel_id == "node_graph") {
+        open = panels77::draw_blueprint(
+                   title.c_str(), &state77.blueprint,
+                   &state77.blueprint_graph)
+                   .draw.open;
+      } else if (entry.panel_id == "material_graph") {
+        open = panels77::draw_material_editor(
+                   title.c_str(), &state77.material,
+                   &state77.material_doc)
+                   .draw.open;
+      } else if (entry.panel_id == "particle") {
+        open = panels77::draw_particle_panel(
+                   title.c_str(), &state77.particle,
+                   &state77.particle_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "terrain_brush") {
+        open = panels77::draw_terrain_brush(
+                   title.c_str(), &state77.terrain,
+                   &state77.terrain_doc)
+                   .draw.open;
+      } else if (entry.panel_id == "anim_blueprint") {
+        open = panels77::draw_anim_blueprint(
+                   title.c_str(), &state77.anim,
+                   &state77.anim_blueprint)
+                   .draw.open;
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -1398,8 +1465,9 @@ void EditorApp::build_menu_bar() {
       // All 65 registry panels, grouped by their 14
       // categories. The check mark is the visibility
       // state; implemented windows (five window75 plus
-      // five panels76) follow it directly, the other
-      // 55 open as labelled data-layer stubs.
+      // five panels76 plus five panels77) follow it
+      // directly, the other 50 open as labelled
+      // data-layer stubs.
       ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
       for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
         char group_label[96];
@@ -1410,8 +1478,8 @@ void EditorApp::build_menu_bar() {
             ImGui::PushID(item.panel_id.c_str());
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
-            const bool rendered = item.implemented ||
-                                  panels76::is_rendered76(item.panel_id);
+            const bool rendered =
+                panels77::is_rendered_any(item.panel_id);
             const std::string item_label =
                 rendered ? item.title : item.title + " (stub)";
             if (ImGui::MenuItem(item_label.c_str(), cut_label, item.visible)) {
