@@ -254,7 +254,7 @@ float3 sky_color(float3 dir, constant Uniforms &U) {
   float3 col = mix(float3(0.79, 0.43, 0.32), float3(0.537, 0.368, 0.320),
                  smoothstep(0.0, 0.014, h));
   col = mix(col, float3(0.488, 0.346, 0.312), smoothstep(0.034, 0.070, h));
-  col = mix(col, float3(0.215, 0.205, 0.280), smoothstep(0.065, 0.34, h));
+  col = mix(col, float3(0.222, 0.208, 0.258), smoothstep(0.065, 0.34, h));
   float haze_var = fbm(float3(dir.x * 6.0, dir.y * 22.0, dir.z * 6.0), 2, U);
   col = col * (0.92 + 0.16 * haze_var * (1.0 - smoothstep(0.0, 0.25, h)));
   col = col + float3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.09;
@@ -314,7 +314,7 @@ float4 march_clouds(float3 ro, float3 dir, float jitter, constant Uniforms &U) {
       float hf = clamp((p.y - SLAB_LO) / (SLAB_HI - SLAB_LO), 0.0, 1.0);
       float cloud_top_w = smoothstep(0.38, 0.88, hf);
       float cloud_vert_w = smoothstep(0.04, 0.80, hf);
-      float3 ambient = mix(float3(0.065, 0.062, 0.075), float3(0.375, 0.360, 0.375), hf);
+      float3 ambient = mix(float3(0.065, 0.062, 0.075), float3(0.382, 0.362, 0.366), hf);
       float ao = exp(-dens * 2.0);
       ambient = ambient * (0.38 + 0.62 * ao);
       ambient = ambient * (1.0 + 0.55 * cloud_top_w * (1.0 - ao));
@@ -333,8 +333,8 @@ float4 march_clouds(float3 ro, float3 dir, float jitter, constant Uniforms &U) {
       float cloud_col = fbm(float3(p.x * 0.005, 97.0, p.z * 0.005), 2, U);
       lit = lit * (1.0 + (cloud_col - 0.50) * 0.80 * cloud_inner_w);
       float thin_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.30, 0.65, dens));
-      float thin_n = fbm(float3(p.x * 0.02, p.y * 0.02, p.z * 0.02) + float3(103.0), 2, U);
-      lit = lit * (1.0 + (thin_n - 0.52) * 1.15 * thin_w);
+      float thin_n = fbm(float3(p.x * 0.026, p.y * 0.026, p.z * 0.026) + float3(103.0), 2, U);
+      lit = lit * (1.0 + (thin_n - 0.60) * 1.50 * thin_w);
       float lens_lit_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.55, 1.05, dens));
       float lens_lit_n = fbm(float3(p.x * 0.045, p.y * 0.007, 137.0), 2, U);
       lit = lit * (1.0 + (lens_lit_n - 0.69) * 2.40 * lens_lit_w);
@@ -342,7 +342,7 @@ float4 march_clouds(float3 ro, float3 dir, float jitter, constant Uniforms &U) {
       float3 cloud_temp_tint = mix(float3(0.995, 1.00, 1.008), float3(1.010, 1.00, 0.990), lt);
       lit = lit * cloud_temp_tint;
       float haze = 1.0 - exp(-t * 0.00032);
-      lit = mix(lit, float3(0.40, 0.405, 0.42), haze * 0.22);
+      lit = mix(lit, float3(0.410, 0.408, 0.412), haze * 0.22);
       float alpha = 1.0 - exp(-dens * dt * 0.0116);
       acc = acc + trans * alpha * lit;
       trans = trans * (1.0 - alpha);
@@ -821,7 +821,7 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     face_sky = face_sky + float3(0.145, 0.0, 0.035) * face_disp;
     float face_lum = dot(face_sky, float3(0.299, 0.587, 0.114));
     face_sky = mix(float3(face_lum), face_sky, 1.10 * (1.0 - 0.52 * sea_near_w));
-    float3 face_col = face_sky * (max(refl_lum, 0.27) / max(face_lum, 0.001)) * 1.26;
+    float3 face_col = face_sky * (max(refl_lum, 0.285) / max(face_lum, 0.001)) * 1.26;
     face_lift = face_lift * mix(0.78, 1.0, face_fcurve) * (1.0 + (slope_n0 - 0.5) * 0.48);
     face_lift = face_lift * mix(1.0, mix(0.95, 1.02, near_patch), sea_near_w);
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0));
@@ -834,7 +834,7 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     col = mix(col, shallow, shallow_mix);
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w) * (0.75 + 0.50 * gust(U));
     rough = rough * mix(1.0, mix(1.0 - 0.22, 1.0 + 0.55, near_patch), sea_near_w);
-    rough = max(rough, 0.13);
+    rough = max(rough, 0.15);
     float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.72;
     float sea_spec_wide_norm = pow(0.16 / max(rough, 0.16), 1.0);
     col = col + SUN_COL * 8.5 * sea_spec_norm * ggx(n, v, SUN_DIR, rough, U) *
