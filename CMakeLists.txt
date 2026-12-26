@@ -3839,6 +3839,34 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance103_aicl_m11_tests)
   add_test(NAME weftforge_advance103_aicl_m11_tests
     COMMAND weftforge_advance103_aicl_m11_tests)
+  # one-hundred-fourth cut: editor104 CFF Type2
+  # charstring CJK raster bridge + advance104 tests
+  # (real window and real GPU NOT_VERIFIED).
+  add_executable(weftforge_editor104_tests
+    tests/test_editor104.cpp)
+  target_include_directories(weftforge_editor104_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(weftforge_editor104_tests)
+  add_test(NAME weftforge_editor104_tests
+    COMMAND weftforge_editor104_tests)
+  add_executable(weftforge_advance104_m9m10_tests
+    tests/test_m8_m11_advance104_m9m10.cpp)
+  target_include_directories(weftforge_advance104_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance104_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance104_m9m10_tests)
+  add_test(NAME weftforge_advance104_m9m10_tests
+    COMMAND weftforge_advance104_m9m10_tests)
+  add_executable(weftforge_advance104_aicl_m11_tests
+    tests/test_m8_m11_advance104_aicl_m11.cpp)
+  target_include_directories(weftforge_advance104_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance104_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance104_aicl_m11_tests)
+  add_test(NAME weftforge_advance104_aicl_m11_tests
+    COMMAND weftforge_advance104_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
