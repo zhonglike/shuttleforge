@@ -1551,12 +1551,205 @@ dispatch93::DispatchResult93 shortcut_refused(
 
 }  // namespace
 
+// ---------------------------------------------------------------------------
+// Actions94 backends (ninety-fourth cut B group): the
+// eight actions dispatch93 refused for lack of a
+// backend, executed through editor_actions94.h. The
+// native file dialog does not exist yet (NOT_VERIFIED);
+// save-as/import run their dialog data-layer sessions,
+// driven programmatically here and by a future dialog.
+// Play/stop drive the PlayMode state machine plus the
+// sequencer transport; no PIE runtime simulates the
+// game (NOT_VERIFIED).
+// ---------------------------------------------------------------------------
+
+std::string EditorApp::write_save_as_plan(
+    const actions94::SaveAsPlan& plan) {
+  if (!plan.directory.empty()) {
+    if (Status status = fs::ensure_directory(plan.directory);
+        !status.ok()) {
+      last_error_ = status.error().message;
+      return last_error_;
+    }
+  }
+  // Atomic write of the real serialized scene document
+  // (core tmp+fsync+rename), same writer as save_project.
+  if (Status status = fs::write_text_file_atomic(
+          plan.path, document_to_json(document_));
+      !status.ok()) {
+    last_error_ = status.error().message;
+    return last_error_;
+  }
+  if (const std::string error = actions94_.save_as.mark_written(plan);
+      !error.empty()) {
+    last_error_ = error;
+    return error;
+  }
+  const std::string scenes_dir = fs::join_path(project_root_, "scenes");
+  if (plan.directory == scenes_dir) {
+    // The new file becomes the project's scene: future
+    // Ctrl+S saves here, and the document is clean.
+    project_info_.default_scene = plan.file_name;
+    if (std::find(project_info_.scenes.begin(),
+                  project_info_.scenes.end(),
+                  plan.file_name) == project_info_.scenes.end()) {
+      project_info_.scenes.push_back(plan.file_name);
+    }
+    mark_saved();
+    status_message_ = "Saved as '" + plan.path + "'";
+  } else {
+    // External copy: the project scene is untouched, so
+    // the dirty state honestly stays as it was.
+    status_message_ = "Saved copy to '" + plan.path +
+                      "' (project scene unchanged)";
+  }
+  last_error_.clear();
+  return "";
+}
+
+std::string EditorApp::save_scene_as_confirm(
+    const std::string& path, bool overwrite_confirmed) {
+  if (!has_project_) return "SaveAsNoProjectOpen";
+  const actions94::SaveAsPlan plan = actions94_.save_as.confirm(
+      path, fs::file_exists(path), overwrite_confirmed);
+  if (!plan.ok()) {
+    last_error_ = plan.error;
+    return plan.error;
+  }
+  return write_save_as_plan(plan);
+}
+
+std::string EditorApp::confirm_save_as_overwrite() {
+  if (!has_project_) return "SaveAsNoProjectOpen";
+  const actions94::SaveAsPlan plan =
+      actions94_.save_as.confirm_overwrite(
+          fs::file_exists(actions94_.save_as.pending_path()));
+  if (!plan.ok()) {
+    last_error_ = plan.error;
+    return plan.error;
+  }
+  return write_save_as_plan(plan);
+}
+
+std::string EditorApp::cancel_save_as() {
+  const actions94::ActionResult94 result = actions94_.save_as.cancel();
+  if (!result.ok()) return result.error;
+  status_message_ = result.message;
+  return "";
+}
+
+import55::EnqueueResult EditorApp::enqueue_import(
+    const std::string& source_path, const std::string& dest_folder,
+    import55::PackManifest manifest) {
+  std::set<std::string> existing;
+  for (const auto& [asset_id, record] : manifest_.records()) {
+    (void)asset_id;
+    existing.insert(record.relative_path);
+  }
+  for (const AssetFileInfo& info : asset_scan_cache_) {
+    existing.insert(info.relative_path);
+  }
+  actions94_.import.queue().set_existing_paths(std::move(existing));
+  return actions94_.import.enqueue(source_path, dest_folder,
+                                   std::move(manifest));
+}
+
+actions94::ImportDrainResult EditorApp::process_import_queue() {
+  actions94::ImportDrainResult result = actions94_.import.drain();
+  if (result.ok()) {
+    status_message_ = result.message;
+    asset_scan_dirty_ = true;
+  } else {
+    last_error_ = result.error;
+  }
+  return result;
+}
+
+namespace {
+
+// Outliner objects in traversal order + Content paths
+// (manifest records and the asset scan cache) for the
+// actions94 find session.
+void collect_find_data(const EditorDocument& document,
+                       const AssetManifest& manifest,
+                       std::vector<SceneObject>& objects,
+                       std::vector<std::string>& content_paths) {
+  for (ObjectId id : document.traversal_order()) {
+    if (const SceneObject* object = document.find(id)) {
+      objects.push_back(*object);
+    }
+  }
+  std::set<std::string> seen;
+  for (const auto& [asset_id, record] : manifest.records()) {
+    (void)asset_id;
+    if (seen.insert(record.relative_path).second) {
+      content_paths.push_back(record.relative_path);
+    }
+  }
+}
+
+}  // namespace
+
+std::string EditorApp::locate_find_match() {
+  const actions94::FindMatch* match = actions94_.find.current();
+  if (match == nullptr) {
+    return "FindNoMatches:query=" + actions94_.find.query();
+  }
+  if (match->kind == actions94::FindKind::Outliner) {
+    const SceneObject* object = document_.find(match->object_id);
+    if (object == nullptr) {
+      return "FindMatchStale:object=" + match->name +
+             ":no_longer_in_document";
+    }
+    select(match->object_id, false);
+    camera_.target = object_world_position(match->object_id);
+    show_hierarchy_ = true;
+    status_message_ = actions94_.find.describe_current() +
+                      " (selected, camera focused)";
+    return "";
+  }
+  show_asset_browser_ = true;
+  focus_asset_search_ = true;
+  std::snprintf(asset_search_, sizeof(asset_search_), "%s",
+                actions94_.find.query().c_str());
+  for (const auto& [asset_id, record] : manifest_.records()) {
+    if (record.relative_path == match->path) {
+      selected_asset_ = asset_id;
+      break;
+    }
+  }
+  status_message_ = actions94_.find.describe_current() +
+                    " (content search focused)";
+  return "";
+}
+
+std::string EditorApp::set_find_query(const std::string& query) {
+  std::vector<SceneObject> objects;
+  std::vector<std::string> content_paths;
+  collect_find_data(document_, manifest_, objects,
+                    content_paths);
+  for (const AssetFileInfo& info : asset_scan_cache_) {
+    if (std::find(content_paths.begin(), content_paths.end(),
+                  info.relative_path) == content_paths.end()) {
+      content_paths.push_back(info.relative_path);
+    }
+  }
+  const actions94::ActionResult94 result =
+      actions94_.find.set_query(query, objects, content_paths);
+  if (!result.ok()) {
+    last_error_ = result.error;
+    return result.error;
+  }
+  return locate_find_match();
+}
+
 // Host side of dispatch93: real/panel actions execute
 // through the same paths as the menus and panels;
 // state-dependent impossibilities refuse by name.
-// No-backend actions are normally refused inside
-// dispatch93 before reaching here; they refuse here
-// too so a direct call can never fake execution.
+// Ninety-fourth cut B group: the eight formerly
+// no-backend actions execute through the actions94
+// backends above; their state-dependent refusals are
+// named by those backends.
 dispatch93::DispatchResult93 EditorApp::execute_shortcut_action(
     const std::string& action_id) {
   const auto refused = [&action_id](const std::string& why) {
@@ -1719,6 +1912,122 @@ dispatch93::DispatchResult93 EditorApp::execute_shortcut_action(
         action_id, state76.sequencer_panel.playing()
                        ? "Sequencer playing"
                        : "Sequencer paused");
+  }
+  // --- Actions94 backends (ninety-fourth cut B) -------
+  if (action_id == "save_scene_as") {
+    if (!has_project_) return refused("no_project_open");
+    const std::string current = fs::join_path(
+        fs::join_path(project_root_, "scenes"),
+        project_info_.default_scene);
+    const actions94::ActionResult94 result =
+        actions94_.save_as.begin(current);
+    if (!result.ok()) return refused(result.error);
+    return shortcut_executed(action_id, result.message);
+  }
+  if (action_id == "play_in_editor") {
+    if (!has_project_) return refused("no_project_open");
+    const actions94::ActionResult94 result =
+        actions94_.play.play(panels76_state().sequencer_panel);
+    if (!result.ok()) return refused(result.error);
+    return shortcut_executed(action_id, result.message);
+  }
+  if (action_id == "stop_play") {
+    const actions94::ActionResult94 result =
+        actions94_.play.stop(panels76_state().sequencer_panel);
+    if (!result.ok()) return refused(result.error);
+    return shortcut_executed(action_id, result.message);
+  }
+  if (action_id == "import_content") {
+    if (actions94_.import.summary().queued > 0) {
+      const actions94::ImportDrainResult drained =
+          process_import_queue();
+      if (!drained.ok()) return refused(drained.error);
+      return shortcut_executed(action_id, drained.message);
+    }
+    const actions94::ActionResult94 result =
+        actions94_.import.begin();
+    if (!result.ok()) return refused(result.error);
+    (void)set_registry_panel_visible("content_import", true);
+    return shortcut_executed(action_id, result.message);
+  }
+  if (action_id == "add_node") {
+    const actions94::AddNodeResult result =
+        actions94_.palette.add(panels77_state().blueprint_graph);
+    if (!result.ok()) return refused(result.error);
+    (void)set_registry_panel_visible("node_graph", true);
+    return shortcut_executed(action_id, result.message);
+  }
+  if (action_id == "sequencer_keyframe") {
+    const actions94::KeyframeResult result =
+        actions94::add_keyframe_at_playhead(
+            panels76_state().sequencer_panel,
+            actions94_.keyframe_channel);
+    if (!result.ok()) return refused(result.error);
+    return shortcut_executed(action_id, result.message);
+  }
+  if (action_id == "find_in_text") {
+    if (actions94_.find.query().empty()) {
+      // Seed from the visible search fields when the
+      // user already typed one; otherwise open the find
+      // session awaiting a query.
+      const std::string seed = hierarchy_filter_[0] != '\0'
+                                   ? hierarchy_filter_
+                                   : asset_search_;
+      if (!seed.empty()) {
+        if (const std::string error = set_find_query(seed);
+            !error.empty())
+          return refused(error);
+        return shortcut_executed(action_id, status_message_);
+      }
+      const actions94::ActionResult94 result =
+          actions94_.find.begin();
+      if (!result.ok()) return refused(result.error);
+      return shortcut_executed(action_id, result.message);
+    }
+    std::vector<SceneObject> objects;
+    std::vector<std::string> content_paths;
+    collect_find_data(document_, manifest_, objects, content_paths);
+    for (const AssetFileInfo& info : asset_scan_cache_) {
+      if (std::find(content_paths.begin(), content_paths.end(),
+                    info.relative_path) == content_paths.end()) {
+        content_paths.push_back(info.relative_path);
+      }
+    }
+    if (const actions94::ActionResult94 refreshed =
+            actions94_.find.refresh(objects, content_paths);
+        !refreshed.ok())
+      return refused(refreshed.error);
+    const actions94::ActionResult94 result = actions94_.find.next();
+    if (!result.ok()) return refused(result.error);
+    if (const std::string error = locate_find_match();
+        !error.empty())
+      return refused(error);
+    return shortcut_executed(action_id, status_message_);
+  }
+  if (action_id == "reset_details") {
+    const SceneObject* object = document_.find(primary_selection_);
+    if (object == nullptr) return refused("empty_selection");
+    if (!actions94_.details_focus.set())
+      return refused(
+          "ResetDetailsNoFocusedField:focus_a_details_field_first");
+    const actions94::ResetPlan plan = actions94::plan_reset_details(
+        *object, actions94_.details_focus.component,
+        actions94_.details_focus.field);
+    if (!plan.ok()) return refused(plan.error);
+    Status status = ok_status();
+    switch (plan.apply_kind) {
+      case actions94::ResetApplyKind::Transform:
+        status = set_transform(object->id, plan.transform);
+        break;
+      case actions94::ResetApplyKind::Components:
+        status = set_components(object->id, plan.components);
+        break;
+      case actions94::ResetApplyKind::Visibility:
+        status = set_visibility(object->id, plan.hidden, plan.locked);
+        break;
+    }
+    if (!status.ok()) return refused(status.error().message);
+    return shortcut_executed(action_id, plan.message);
   }
   const dispatch93::CoverageEntry93* coverage =
       dispatch93::coverage_for(action_id);
@@ -2841,6 +3150,27 @@ bool float_field(EditorApp& app, std::map<std::string, std::string>& buffers,
   ImGui::SetNextItemWidth(width);
   const bool submitted = ImGui::InputText(label, buffer, sizeof(buffer),
                                           ImGuiInputTextFlags_EnterReturnsTrue);
+  // Ninety-fourth cut B group: track the focused
+  // Details field for the Ctrl+R reset shortcut.
+  if (ImGui::IsItemActive()) {
+    if (key.rfind("pos", 0) == 0) {
+      app.set_details_focus("Transform", "Location");
+    } else if (key.rfind("rot", 0) == 0) {
+      app.set_details_focus("Transform", "RotationQuat");
+    } else if (key.rfind("scl", 0) == 0) {
+      app.set_details_focus("Transform", "Scale");
+    } else if (key == "metallic") {
+      app.set_details_focus("Material", "Metallic");
+    } else if (key == "roughness") {
+      app.set_details_focus("Material", "Roughness");
+    } else if (key == "fov") {
+      app.set_details_focus("Camera", "FovYDegrees");
+    } else if (key == "near") {
+      app.set_details_focus("Camera", "NearPlane");
+    } else if (key == "far") {
+      app.set_details_focus("Camera", "FarPlane");
+    }
+  }
   if (probe_rect != nullptr) {
     *probe_rect = current_item_rect();
   }
@@ -2861,7 +3191,6 @@ bool float_field(EditorApp& app, std::map<std::string, std::string>& buffers,
   error.clear();
   out_value = parsed;
   buffers.erase(key);
-  (void)app;
   return true;
 }
 
@@ -2908,15 +3237,24 @@ void EditorApp::build_inspector_panel() {
       } else {
         name_it->second = name_buffer;
       }
+      if (ImGui::IsItemActive()) {
+        set_details_focus("Actor", "Name");
+      }
       probe_.inspector_name = current_item_rect();
       bool hidden = object->hidden;
       if (ImGui::Checkbox("Hidden", &hidden)) {
         set_visibility(object->id, hidden, object->locked);
       }
+      if (ImGui::IsItemActive()) {
+        set_details_focus("Actor", "Hidden");
+      }
       ImGui::SameLine();
       bool locked = object->locked;
       if (ImGui::Checkbox("Locked", &locked)) {
         set_visibility(object->id, object->hidden, locked);
+      }
+      if (ImGui::IsItemActive()) {
+        set_details_focus("Actor", "Locked");
       }
       if (object->locked) {
         ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f), "Locked: unlock to edit");
