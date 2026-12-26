@@ -48,3 +48,8 @@ DerivedData/
 # MoltenVK local fetch landing zone (X3, tools/mac-xcode/moltenvk/):
 # owner-approved download only, never committed.
 third_party/moltenvk-local/
+
+# .app packaging output (X5, tools/mac-xcode/package/): assembled
+# bundles are generated artifacts, never committed.
+dist-app/
+*.app/
