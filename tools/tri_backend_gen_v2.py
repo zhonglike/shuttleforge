@@ -374,12 +374,12 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     col = mix(col, face_col, clamp(face_lift, 0.0, 1.0)) + sss;
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w);
     rough = rough * mix(1.0, mix(1.0 - 0.22, 1.0 + 0.55, near_patch), sea_near_w);
-    rough = max(rough, 0.29);
+    rough = max(rough, 0.31);
     float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.72;
     float sea_spec_wide_norm = pow(0.16 / max(rough, 0.16), 1.0);
-    col = col + SUN_COL * 3.3 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
+    col = col + SUN_COL * 3.1 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
-    col = col + SUN_COL * 1.00 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4) *
+    col = col + SUN_COL * 0.92 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
     float lace = fbm(vec3(p.x * 1.7, 5.0, p.z * 1.7), 3);
     float bubble = fbm(vec3(p.x * 6.0, 5.0, p.z * 6.0), 2);
@@ -632,6 +632,51 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v47 look pass (2026-12-26 forty-ninth cut M8 part,
+# preset v45): (1) centre-right detached cloud-base
+# dark band / base heightfield SPATIAL MODULATION --
+# NEW base_mod_n=fbm(p.x*0.004,173,p.z*0.0004)
+# (z-elongated so the ray path does not average it
+# out, unlike base_n/base_frag), base_mod=0.45+1.10*
+# base_mod_n scales the existing base_n/base_frag
+# heightfield terms, plus biased offset (base_mod_n
+# -0.62)*0.22 lifting the base unevenly above the
+# slab-bottom clip plane (t1 unbiased (mod-0.50)*0.14
+# offset-only REJECTED: cr-edge within3 91.28% worse,
+# pale 6.08; t5 gentler 0.50+1.00/centre 0.60 amp
+# 0.20 REJECTED: gradient only +0.013 vs t4, band
+# worse). Centre-right edge (cols700-1499 last<120)
+# std 2.15->6.45, within3 90.79->69.17%, base-edge
+# within3 42.96->30.66%, cloud-top dark<90 18.48->
+# 11.99%, UR dark<90 31.30->23.04%, UR mean 103.49->
+# 108.59 -- detached band broken into undulating
+# segments, plate bottom lifted/wavy, plate still a
+# dark slab up top, towers still unreadable, segment
+# bottoms still locally flat. (2) left-lower fringe:
+# cloud_thin_center 0.72->0.73, cloud_lens_lit_center
+# 0.75->0.765 amp 2.00->1.90, wing lo 0.48->0.51
+# span 1.04->0.98 (mean-preserving). UL pale 5.96->
+# 5.85%, bright>185 2.94->2.11%, lens frac>190
+# 0.61->0.34%, whitehole235 10->9px, ll bright>210
+# 0.578->0.521%; bright fringe remains. (3) mirror
+# press: sea_rough_floor 0.29->0.31, sea_glitter_
+# strength 3.3->3.1, wide 1.00->0.92: nearshore
+# bright>=230 4.931->4.891%, bright>=210 7.72->7.75%
+# slightly worse disclosed, central dark 12.05 held;
+# mirror slabs still visible. Cream 6.79->6.47%,
+# lavender 0.0% held, gradient 3.709->3.593 worse
+# disclosed, bluespot400 0px held. Gates (1080 Vulkan
+# llvmpipe vs v46): cream 6.47 (<=12), lavender 0.0
+# (<0.5), gradient 3.593 (>=2.4), teal 0.0/0.0 (<1),
+# dark central 12.05 (<=15). Trials base+t1/t2/t4/t5
+# (t4 FINAL). 6 new preset fields, 8 changed values,
+# sync --preset-v45 zero drift tri+Metal.
+# glslangValidator vert+frag + spirv-val pass,
+# OpenGL vert+frag glslang pass not rendered. Still
+# NOT photo-real; owner judges v47, 4K not rendered.
+# MSL/WGSL generated text only NOT_VERIFIED, native
+# Shader.metal synced as text not compiled, real GPU
+# NOT_VERIFIED. Metrics advance49 m8_v47_metrics.json.
 # v46 look pass (2026-12-26 forty-eighth cut M8 part,
 # preset v44): (1) cloud-base near-straight dark band
 # / base heightfield undulation -- cloud_base_n_amp
@@ -2666,12 +2711,14 @@ float cloud_density(vec3 p) {
   dens = dens + lens_band * (lens_n - 0.55) * 1.10 * (1.0 - smoothstep(0.40, 0.75, hf));
   float wing_band = smoothstep(-0.05, 0.08, dens) * (1.0 - smoothstep(0.30, 0.58, dens));
   float wing_n = fbm(vec3(p.x * 0.052, p.y * 0.034 + 163.0, p.z * 0.006), 2);
-  dens = dens * mix(1.0, 0.48 + 1.04 * wing_n, wing_band * (1.0 - smoothstep(0.35, 0.70, hf)));
+  dens = dens * mix(1.0, 0.51 + 0.98 * wing_n, wing_band * (1.0 - smoothstep(0.35, 0.70, hf)));
   dens = max(dens - 0.05, 0.0) * 1.06;
   dens = clamp(dens, 0.0, 1.3);
   float base_n = fbm(vec3(p.x * 0.006, 127.0, p.z * 0.006), 2);
   float base_frag_n = fbm(vec3(p.x * 0.030, 139.0, p.z * 0.004), 2);
-  float base_flat = smoothstep(-0.035, 0.05, hf + (shape - 0.55) * 0.14 + (base_n - 0.50) * 0.16 + (base_frag_n - 0.52) * 0.13);
+  float base_mod_n = fbm(vec3(p.x * 0.004, 173.0, p.z * 0.0004), 2);
+  float base_mod = 0.45 + 1.10 * base_mod_n;
+  float base_flat = smoothstep(-0.035, 0.05, hf + (shape - 0.55) * 0.14 + ((base_n - 0.50) * 0.16 + (base_frag_n - 0.52) * 0.13) * base_mod + (base_mod_n - 0.62) * 0.22);
   float top_fade = 1.0 - smoothstep(0.82, 1.05, hf);
   dens = pow(clamp(dens / 1.3, 0.0, 1.0), 1.45) * 1.3;
   float dens_out = dens * base_flat * top_fade * mix(1.15, 1.0, smoothstep(0.0, 0.35, hf)) * 1.5;
@@ -2782,10 +2829,10 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       lit = lit * (1.0 + (cloud_col - 0.50) * 0.80 * cloud_inner_w);
       float thin_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.30, 0.65, dens));
       float thin_n = fbm(vec3(p.x * 0.028, p.y * 0.028, p.z * 0.028) + vec3(103.0), 2);
-      lit = lit * (1.0 + (thin_n - 0.72) * 2.00 * thin_w);
+      lit = lit * (1.0 + (thin_n - 0.73) * 2.00 * thin_w);
       float lens_lit_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.55, 1.05, dens));
       float lens_lit_n = fbm(vec3(p.x * 0.048, p.y * 0.007, 137.0), 2);
-      lit = lit * (1.0 + (lens_lit_n - 0.75) * 2.00 * lens_lit_w);
+      lit = lit * (1.0 + (lens_lit_n - 0.765) * 1.90 * lens_lit_w);
       lit = lit * (1.0 + 0.34 * (cloud_vert_w - 0.32) * cloud_inner_w * (0.35 + 0.65 * cloud_lt_sharp));
       vec3 cloud_temp_tint = mix(vec3(0.995, 1.00, 1.008), vec3(1.010, 1.00, 0.990), lt);
       lit = lit * cloud_temp_tint;
