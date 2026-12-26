@@ -454,7 +454,8 @@ cross_check_aicl_nav_event_detail_text(
   AiclDetailVerifyNavEventMergeConfig base_cfg;
   base_cfg.width = cfg.width;
   base_cfg.ai_policy_widened = cfg.ai_policy_widened;
-  const AiclDetailVerifyNavEventMerge expected =
+  AiclDetailVerifyNavEventMerge expected;
+  expected =
       build_aicl_detail_verify_nav_event_merge(inputs,
                                                base_cfg);
   if (!expected.ok())
@@ -577,7 +578,8 @@ build_aicl_nav_event_detail_text(
   AiclDetailVerifyNavEventMergeConfig base_cfg;
   base_cfg.width = cfg.width;
   base_cfg.ai_policy_widened = cfg.ai_policy_widened;
-  const AiclDetailVerifyNavEventMerge base =
+  AiclDetailVerifyNavEventMerge base;
+  base =
       build_aicl_detail_verify_nav_event_merge(inputs,
                                                base_cfg);
   if (!base.ok()) return refuse("BASE_REFUSED:" + base.error);
@@ -645,7 +647,7 @@ render_import_batch_deterministic_tail_console_merge(
     out.error = error;
     // Default-init + move, not value-init {}: the
     // nested base chain exceeds MSVC's initializer
-    // nesting limit (fatal C1054 under MSVC).
+    // nesting limit (fatal C1054 on Windows).
     ImportBatchHashChainFullDeterministicTail fresh_base;
     out.base = std::move(fresh_base);
     out.segments.clear();
@@ -855,7 +857,8 @@ render_import_batch_deterministic_tail_console_merge(
   base_cfg.formal_assets_present = cfg.formal_assets_present;
   base_cfg.toy_fixture_not_formal =
       cfg.toy_fixture_not_formal;
-  const ImportBatchHashChainFullDeterministicTail expected =
+  ImportBatchHashChainFullDeterministicTail expected;
+  expected =
       render_import_batch_hash_chain_full_deterministic_tail(
           base.base, segments, base_cfg);
   if (!expected.ok())
@@ -986,7 +989,8 @@ verify_import_batch_deterministic_tail_console_merge_text(
         cfg = {}) {
   const std::string prefix =
       "IMPORT_BATCH_DETERMINISTIC_TAIL_CONSOLE_MERGE_";
-  ImportBatchDeterministicTailConsoleMerge expected =
+  ImportBatchDeterministicTailConsoleMerge expected;
+  expected =
       render_import_batch_deterministic_tail_console_merge(
           base, segments, cfg);
   if (!expected.ok()) return expected;
@@ -1075,7 +1079,8 @@ render_import_batch_deterministic_tail_console_merge(
   base_cfg.formal_assets_present = cfg.formal_assets_present;
   base_cfg.toy_fixture_not_formal =
       cfg.toy_fixture_not_formal;
-  const ImportBatchHashChainFullDeterministicTail base =
+  ImportBatchHashChainFullDeterministicTail base;
+  base =
       render_import_batch_hash_chain_full_deterministic_tail(
           reports, worker_counts, base_cfg);
   if (!base.ok()) return refuse("BASE_REFUSED:" + base.error);
