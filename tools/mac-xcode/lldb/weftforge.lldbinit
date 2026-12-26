@@ -1,0 +1,36 @@
+# Shuttleforge LLDB init (X2) -- source explicitly, do not
+# rely on auto-loading. Plan: docs/design/MAC_XCODE_METAL_PLAN.md
+#
+# How to use (pick one; see README.md in this directory):
+#   1. Xcode: Edit Scheme > Run > LLDB Init File -> this file.
+#   2. LLDB console, from the repository root:
+#        command source tools/mac-xcode/lldb/weftforge.lldbinit
+#   3. ~/.lldbinit (absolute path, loads in every session):
+#        command script import /path/to/repo/tools/mac-xcode/lldb/weftforge_lldb.py
+#
+# The relative import below assumes the working directory is
+# the repository root, which is exactly what the X1 Xcode
+# scheme pre-fills (XCODE_SCHEME_WORKING_DIRECTORY). If your
+# cwd is elsewhere the import fails by name in the console;
+# use form 3 with an absolute path instead.
+#
+# Safety: do NOT set target.load-cwd-lldbinit true to make a
+# .lldbinit in the cwd auto-run. LLDB defaults it to false
+# because a checked-out tree must not get code execution in
+# your debugger just by being your cwd; keep it false and
+# source this file explicitly (forms 1-3 above). This file
+# deliberately never flips that setting.
+#
+# Mac run NOT_VERIFIED until loaded on a real Mac (X2).
+
+command script import tools/mac-xcode/lldb/weftforge_lldb.py
+
+# Keep stops readable: no stop on every shared-library load
+# (MoltenVK/Vulkan loader noise once X3 lands).
+settings set target.process.stop-on-sharedlibrary-events false
+
+# Formatters are registered by the import above (category
+# "weftforge"); `wf-formatters` lists them, `wf-breakpoints`
+# creates the preset breakpoints (core group; add `refusals`
+# or `all` for the named-refusal paths). Breakpoints are not
+# auto-created here so attaching to tests/game stays clean.
