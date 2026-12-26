@@ -109,7 +109,8 @@ cross_check_aicl_four_way_summary_audit_digest(
   AiclFourWaySummaryAuditDigest out;
   auto refuse = [&out](const std::string& error) {
     out.error = error;
-    out.base = AiclFourWaySummaryAudit{};
+    AiclFourWaySummaryAudit fresh_base;
+    out.base = std::move(fresh_base);
     out.step_count = 0;
     out.event_count = 0;
     out.detail_blocks = 0;
@@ -309,7 +310,8 @@ render_import_batch_console_merge_summary_audit_digest(
   ImportBatchConsoleMergeSummaryAuditDigest out;
   auto refuse = [&out](const std::string& error) {
     out.error = error;
-    out.base = ImportBatchConsoleMergeSummaryAudit{};
+    ImportBatchConsoleMergeSummaryAudit fresh_base;
+    out.base = std::move(fresh_base);
     out.text.clear();
     out.line_count = 0;
     out.base_line_count = 0;
