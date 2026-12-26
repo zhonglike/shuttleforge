@@ -301,6 +301,23 @@ struct UiProbe {
   std::size_t outlinemap_selected_drawn = 0;
   bool outlinemap_viewport_drawn = false;
   int outlinemap_ppm_milli = 0;
+  // One-hundred-thirtieth cut: camera bookmarks
+  // section inside the Viewport panel
+  // (editor_camerabookmark130.h). A section of
+  // an existing panel, not a registered panel:
+  // the app registry stays at 68 panels.
+  // camerabookmark_count mirrors the bookmark
+  // list, camerabookmark_drawn the buttons drawn
+  // last frame, camerabookmark_ini_decision the
+  // four-state ini startup. Real window / click
+  // / key / GPU NOT_VERIFIED.
+  UiRect camerabookmark_save;
+  UiRect camerabookmark_first;
+  std::size_t camerabookmark_count = 0;
+  std::size_t camerabookmark_drawn = 0;
+  std::string camerabookmark_selected;
+  std::string camerabookmark_ini_decision = "disabled";
+  std::size_t camerabookmark_ini_writes = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -905,6 +922,42 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   void fit_outlinemap129();
   std::string outlinemap_describe129() const;
 
+  // --- Camera bookmarks (130th cut B) ----------
+  // Named viewpoints over the live viewport
+  // camera (wf::Camera), section inside the
+  // Viewport panel: save current / jump /
+  // rename / remove, Ctrl+1..9 jump to slot,
+  // Ctrl+Shift+1..9 save slot (app shortcut
+  // table 32 -> 50 over the historical 29; a
+  // chord held by a user rebind refuses by name
+  // in camerabookmark_status130 and the other
+  // chords still register). The list persists
+  // in the seventh versioned ini sibling
+  // shuttleforge_editor_camerabookmarks.v1.ini
+  // under the same opt-in directory and four
+  // startup states as the settings ini; writes
+  // land on mutation and clean shutdown only
+  // for a clean seed/load, a malformed file is
+  // preserved byte-identical. Not a registered
+  // panel (registry stays 68). Real window /
+  // real click / real key / GPU NOT_VERIFIED.
+  // All return "" or a named refusal.
+  std::string save_camera_bookmark130(
+      const std::string& name);
+  std::string save_camera_bookmark_slot130(int slot);
+  std::string jump_camera_bookmark130(
+      const std::string& name);
+  std::string jump_camera_bookmark_slot130(int slot);
+  std::string rename_camera_bookmark130(
+      const std::string& old_name,
+      const std::string& new_name);
+  std::string remove_camera_bookmark130(
+      const std::string& name);
+  std::size_t camera_bookmark_count130() const;
+  const std::string& camerabookmark_status130() const;
+  const std::string& camerabookmark_ini_status130() const;
+  std::string camerabookmark_describe130() const;
+
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
     return actions94_;
@@ -1240,6 +1293,14 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // and project files.
   void build_findreplace_overlay128();
   void ensure_findreplace_chords128();
+  // Camera bookmarks (130th cut): Viewport-panel
+  // section build, chord ensure (reset / rebind-
+  // freed / panel edit / palette reset /
+  // persisted load), ini write-back + probe sync.
+  void build_camerabookmark_section130();
+  void ensure_camerabookmark_chords130();
+  void persist_camerabookmark130(const char* reason);
+  void sync_camerabookmark_probe130();
   std::string jump_findreplace128(int source,
                                   std::size_t item_index,
                                   const std::string& label);
@@ -1502,6 +1563,16 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::unique_ptr<OutlineMapImpl129> outlinemap_impl_;
   bool outlinemap_visible_ = true;
   void build_outlinemap_section129();
+  // Camera bookmarks mount (130th cut B group).
+  // The state/startup types live in
+  // editor_camerabookmark130.h, which includes
+  // ImGui; this header stays ImGui-free behind a
+  // pimpl defined in editor_app.cpp.
+  struct CameraBookmarkImpl130;
+  std::unique_ptr<CameraBookmarkImpl130>
+      camerabookmark_impl_;
+  std::string camerabookmark_status_;
+  std::string camerabookmark_ini_status_;
   std::string findreplace_status_;
   std::uint64_t findreplace_collected_revision_ = 0;
   std::uint64_t findreplace_collected_tab_ = 0;
