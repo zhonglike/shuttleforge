@@ -37,6 +37,35 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v46, checks the v46 look (fiftieth
+cut M8 part, preview v48: centre suspended
+detached dark band -- base heightfield spatial
+modulation strengthened cloud_base_mod_span
+1.10->1.20, center 0.62->0.66, amp 0.22->0.26
+(t2 stronger 0.67/0.28 rejected: cr-edge within3
+70.43% worse, gradient 3.565, pale 6.27, lens
+0.38); cr-edge std 6.45->6.68, within3
+69.17->62.93%, cols 133->116, centre-band
+dark<120 1.26->1.09%, cloud-top dark<90
+11.99->9.51%, UR 23.04->18.39%, base-edge
+within3 30.66->32.12% worse disclosed, thinner
+detached strip still hangs, slab/towers
+unreadable); bright fringe fragments
+cloud_thin_center 0.73->0.745, cloud_lens_lit_
+center 0.765->0.78 amp 1.90->1.80, wing lo
+0.51->0.54 span 0.98->0.92 (bright>185
+2.11->2.06%, lens 0.34->0.31%, whitehole 9->8px,
+ll210 0.521->0.490%, UL pale 5.85->6.05% worse
+disclosed, fringe remains); mirror press
+sea_rough_floor 0.31->0.33, sea_glitter_strength
+3.1->2.9, wide 0.92->0.86 (bright>=230
+4.891->4.760%, >=210 7.747->7.740%, central
+dark 12.05 held, slabs still visible); cream
+6.47->6.38%, lavender 0.0, gradient
+3.593->3.584 worse disclosed; 0 new fields, 11
+changed values) in BOTH sources against
+docs/reports/m8-m11-advance50-20261226/
+m8_sunset_preset_v46.json.
 With --preset-v45, checks the v45 look (forty-ninth
 cut M8 part, preview v47: centre-right detached
 cloud-base dark band / base heightfield spatial
@@ -1216,7 +1245,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 45 if "--preset-v45" in sys.argv else \
+    look_ver = 46 if "--preset-v46" in sys.argv else \
+        45 if "--preset-v45" in sys.argv else \
         44 if "--preset-v44" in sys.argv else \
         43 if "--preset-v43" in sys.argv else \
         42 if "--preset-v42" in sys.argv else \
@@ -1262,7 +1292,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42, 39: 43, 40: 44, 41: 45, 42: 46, 43: 47, 44: 48, 45: 49}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42, 39: 43, 40: 44, 41: 45, 42: 46, 43: 47, 44: 48, 45: 49, 46: 50}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
