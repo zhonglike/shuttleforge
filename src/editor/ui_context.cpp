@@ -3,7 +3,7 @@
 #include <cmath>
 
 #include "imgui.h"
-#include "weftforge/editor/editor_cjk112.h"
+#include "weftforge/editor/editor_cjk113.h"
 #include "weftforge/editor/editor_theme109.h"
 
 namespace wf::editor {
@@ -151,22 +151,26 @@ bool UiContext::rebuild_font_atlas(float dpi_scale) {
     return true;
   };
 
-  // CJK merge (112th cut B group): open the system
-  // CJK font once, read-only in place, and cache
+  // CJK merge (112th cut, routed since the 113th):
+  // open the system CJK font once, read-only in
+  // place, route it by its real outline tables
+  // (glyf YaHei/PingFang or CFF Noto), and cache
   // the parsed face across DPI rebuilds.
   cjk_merged_ = false;
   cjk_glyph_entries_.clear();
   if (!cjk_font_tried_) {
     cjk_font_tried_ = true;
-    cjk_font_ = std::make_unique<cjk112::SystemCjkFont112>(
-        cjk112::open_system_cjk_font112());
+    cjk_font_ = std::make_unique<cjk113::RoutedFont113>(
+        cjk113::open_system_cjk_font113());
   }
+  cjk_route_ =
+      cjk_font_ != nullptr ? cjk_font_->route() : "none";
   const cjk112::AppCodepoints112 codepoints =
       cjk112::app_codepoints112();
   cjk_codepoint_total_ = codepoints.merge_codepoints.size();
   if (!codepoints.ok()) {
     cjk_atlas_status_ =
-        "Cjk112Merge error=" + codepoints.error +
+        "Cjk113Merge error=" + codepoints.error +
         " fallback=default_font_only"
         " real_window=NOT_VERIFIED"
         " gpu_upload=NOT_VERIFIED font_copied=false";
@@ -174,10 +178,10 @@ bool UiContext::rebuild_font_atlas(float dpi_scale) {
   }
   if (cjk_font_ == nullptr || !cjk_font_->ok()) {
     cjk_atlas_status_ =
-        "Cjk112Merge error=" +
+        "Cjk113Merge error=" +
         (cjk_font_ != nullptr
              ? cjk_font_->error
-             : std::string("Cjk112:FontCacheMissing")) +
+             : std::string("Cjk113:FontCacheMissing")) +
         " fallback=default_font_only"
         " real_window=NOT_VERIFIED"
         " gpu_upload=NOT_VERIFIED font_copied=false";
@@ -189,12 +193,12 @@ bool UiContext::rebuild_font_atlas(float dpi_scale) {
   if (font == nullptr) return false;
   io.FontGlobalScale = 1.0f / kFontRasterScale;
   const cjk112::MergeReport112 report =
-      cjk112::merge_cjk_into_font112(
-          io.Fonts, font, cjk_font_->font,
+      cjk113::merge_routed_into_font113(
+          io.Fonts, font, *cjk_font_,
           codepoints.merge_codepoints, size_pixels);
   if (!report.ok()) {
     cjk_atlas_status_ =
-        "Cjk112Merge error=" + report.error +
+        "Cjk113Merge error=" + report.error +
         " fallback=default_font_only"
         " real_window=NOT_VERIFIED"
         " gpu_upload=NOT_VERIFIED font_copied=false";
@@ -210,7 +214,7 @@ bool UiContext::rebuild_font_atlas(float dpi_scale) {
   if (pixels == nullptr || width != report.tex_width ||
       height != report.tex_height) {
     cjk_atlas_status_ =
-        "Cjk112Merge error=Cjk112:AtlasPixelsUnavailable"
+        "Cjk113Merge error=Cjk113:AtlasPixelsUnavailable"
         " fallback=default_font_only"
         " real_window=NOT_VERIFIED"
         " gpu_upload=NOT_VERIFIED font_copied=false";
@@ -228,8 +232,9 @@ bool UiContext::rebuild_font_atlas(float dpi_scale) {
     cjk_glyph_entries_.push_back(out);
   }
   cjk_merged_ = true;
+  cjk_route_ = cjk_font_->route();
   cjk_atlas_status_ =
-      cjk112::describe_merge112(report, cjk_font_->path);
+      cjk113::describe_merge113(report, *cjk_font_);
   font_atlas_dirty_ = true;
   return true;
 }
