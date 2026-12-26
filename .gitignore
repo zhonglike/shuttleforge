@@ -35,3 +35,12 @@ docs/evidence/td00801d_qemu/*.img
 build*/
 __pycache__/
 *.pyc
+
+# Xcode generated output (X1, tools/mac-xcode/): the .xcodeproj is a
+# generated artifact from CMake, never committed or hand-edited.
+build-xcode/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+*.xcuserstate
+DerivedData/
