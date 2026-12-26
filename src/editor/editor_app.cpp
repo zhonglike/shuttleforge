@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <random>
 
 #include "imgui.h"
 #include "imgui_internal.h"  // DockBuilder (docking branch)
@@ -35,6 +36,7 @@
 #include "weftforge/editor/editor_autosave123.h"
 #include "weftforge/editor/editor_autosave_settings124.h"
 #include "weftforge/editor/editor_multidoc125.h"
+#include "weftforge/editor/editor_session126.h"
 #include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
@@ -629,15 +631,14 @@ struct EditorApp::DragDropImpl121 {
   dragsource122::PlatformDragAdapter122 adapter;
 };
 
-// Autosave / crash recovery (123rd cut B group):
-// the autosave123 scheduler + prompt state plus
-// the pending recovery record whose payload the
-// recover action re-adopts. Defined here so
-// editor_app.h stays ImGui-free.
+// Autosave / crash recovery (123rd cut B group,
+// multi-slot since the 126th): the session126
+// manager -- one recovery slot per tab, each
+// with its own autosave123 scheduler, prompt
+// and pending record, plus the prompt queue.
+// Defined here so editor_app.h stays ImGui-free.
 struct EditorApp::AutosaveImpl123 {
-  autosave123::State123 state;
-  autosave123::RecoveryRecord123 pending;
-  bool has_pending = false;
+  session126::Manager126 manager;
 };
 
 // Multi-document tabs (125th cut B group): the
@@ -685,6 +686,34 @@ EditorApp::EditorApp()
   multidoc_status_ =
       multidoc125::describe125(multidoc_impl_->state,
                                panel_registry_);
+  // Session generation token (126th cut):
+  // untitled slot keys derive from it, so a
+  // later session never collides with this
+  // session's untitled recovery files. A loaded
+  // session replaces it with its own generation.
+  {
+    std::uint64_t entropy =
+        static_cast<std::uint64_t>(std::time(nullptr));
+    try {
+      std::random_device device;
+      entropy ^= (static_cast<std::uint64_t>(device()) << 32) ^
+                 static_cast<std::uint64_t>(device());
+    } catch (...) {
+      entropy ^= 0x9e3779b97f4a7c15ull;
+    }
+    const char* hex = "0123456789abcdef";
+    std::string token = "g";
+    for (int shift = 60; shift >= 0; shift -= 4)
+      token.push_back(
+          hex[(entropy >> shift) & 0xfull]);
+    session_generation_ = token;
+  }
+  autosave_impl_->manager.generation = session_generation_;
+  (void)ensure_slot_for_tab126(
+      multidoc_impl_->state.active_id);
+  session_status_ = session126::describe126(
+      autosave_impl_->manager, panel_registry_);
+  sync_autosave_probe123();
   refresh_localized_copy();
   // Ctrl+P alias registered in the app shortcut
   // table (115th cut): historical default 29 +
@@ -855,8 +884,14 @@ std::string EditorApp::apply_settings_from_panel() {
   }
   if (!error.empty()) {
     impl.settings = impl.before_panel;
-    (void)autosave_settings124::apply_settings_autosave124(
-        impl.settings, &autosave_impl_->state);
+    {
+      autosave123::State123 scratch;
+      scratch.config = autosave_impl_->manager.config;
+      (void)autosave_settings124::apply_settings_autosave124(
+          impl.settings, &scratch);
+      (void)session126::set_config126(
+          &autosave_impl_->manager, scratch.config);
+    }
     sync_autosave_probe123();
     (void)ui_.set_theme(theme108::theme_id_name(
         impl.settings.theme.current));
@@ -888,14 +923,26 @@ std::string EditorApp::apply_settings_from_panel() {
   // state -- revert model + live together and
   // name it, never split the two truths.
   {
-    const std::string autosave_error =
-        autosave_settings124::apply_settings_autosave124(
-            impl.settings, &autosave_impl_->state);
+    std::string autosave_error;
+    {
+      autosave123::State123 scratch;
+      scratch.config = autosave_impl_->manager.config;
+      autosave_error =
+          autosave_settings124::apply_settings_autosave124(
+              impl.settings, &scratch);
+      if (autosave_error.empty())
+        autosave_error = session126::set_config126(
+            &autosave_impl_->manager, scratch.config);
+    }
     if (!autosave_error.empty()) {
       impl.settings = impl.before_panel;
+      autosave123::State123 scratch;
+      scratch.config = autosave_impl_->manager.config;
       (void)autosave_settings124::
-          apply_settings_autosave124(
-              impl.settings, &autosave_impl_->state);
+          apply_settings_autosave124(impl.settings,
+                                     &scratch);
+      (void)session126::set_config126(
+          &autosave_impl_->manager, scratch.config);
       sync_autosave_probe123();
       last_error_ = autosave_error;
       status_message_ = autosave_error;
@@ -1727,16 +1774,20 @@ void EditorApp::build_dragdrop_overlay121() {
 }
 
 
-// ---- Autosave / crash recovery (123rd cut B) ----
-// The autosave123 scheduler + prompt model
-// mounted as a behaviour plus a transient prompt
-// overlay (not a registered panel; registry
-// stays 68). The frame clock (toast_clock_s_) is
-// the scheduler's monotonic time source; wall
-// time only stamps the recovery record. Events
-// announce through toast120 (written / failed
-// with retry / prompt found with recover /
-// recovered / discarded / deferred).
+// ---- Autosave slots + session (123rd/126th B) ----
+// The session126 multi-slot manager mounted as a
+// behaviour plus a transient prompt-queue overlay
+// (not a registered panel; registry stays 68).
+// Every tab owns a recovery slot with its own
+// autosave123 scheduler and file; the frame clock
+// (toast_clock_s_) ticks every slot, active from
+// the live history view, inactive from its stash,
+// so an inactive dirty tab autosaves on the same
+// interval rules. Undecided prompts queue per
+// slot and resolve transactionally. The tab set
+// persists in the session ini sibling (four
+// startup states) on tab-set changes and clean
+// shutdown. Events announce through toast120.
 namespace {
 // Scene file mtime as unix seconds, -1 when the
 // host cannot stat it (comparison disk_unknown).
@@ -1764,10 +1815,17 @@ std::string EditorApp::set_autosave_config124(
   autosave.interval_seconds = interval_seconds;
   autosave.max_payload_bytes =
       static_cast<std::uint64_t>(max_payload_bytes);
+  // The 124th cut's bridge commits model + a
+  // scratch scheduler together; the validated
+  // config then applies to the multi-slot
+  // manager (same bounds, pre-validated, so the
+  // manager end cannot refuse after the model
+  // moved).
+  autosave123::State123 scratch;
+  scratch.config = autosave_impl_->manager.config;
   const std::string error =
       autosave_settings124::set_autosave_both124(
-          &settings_impl_->settings,
-          &autosave_impl_->state, autosave,
+          &settings_impl_->settings, &scratch, autosave,
           panel_registry_);
   if (!error.empty()) {
     autosave_status_ = error;
@@ -1775,9 +1833,16 @@ std::string EditorApp::set_autosave_config124(
     status_message_ = error;
     return error;
   }
-  autosave_status_ = autosave_settings124::describe124(
-      settings_impl_->settings, autosave_impl_->state,
-      panel_registry_);
+  const std::string manager_error = session126::set_config126(
+      &autosave_impl_->manager, scratch.config);
+  if (!manager_error.empty()) {
+    autosave_status_ = manager_error;
+    last_error_ = manager_error;
+    status_message_ = manager_error;
+    return manager_error;
+  }
+  autosave_status_ = session126::describe126(
+      autosave_impl_->manager, panel_registry_);
   sync_autosave_probe123();
   return "";
 }
@@ -1790,7 +1855,7 @@ std::string EditorApp::set_autosave_config123(
   // a fractional value refuses by name with both
   // ends untouched, never silently rounded.
   autosave123::Config123 config =
-      autosave_impl_->state.config;
+      autosave_impl_->manager.config;
   config.enabled = enabled;
   config.interval_s = interval_s;
   settings110::AutosaveSettings110 autosave;
@@ -1814,7 +1879,7 @@ std::string EditorApp::set_autosave_config123(
 }
 
 std::size_t EditorApp::autosave_payload_cap124() const {
-  return autosave_impl_->state.config.max_payload_bytes;
+  return autosave_impl_->manager.config.max_payload_bytes;
 }
 
 bool EditorApp::settings_autosave_enabled124() const {
@@ -1834,85 +1899,232 @@ EditorApp::settings_autosave_payload_cap124() const {
 }
 
 bool EditorApp::autosave_enabled123() const {
-  return autosave_impl_->state.config.enabled;
+  return autosave_impl_->manager.config.enabled;
 }
 
 double EditorApp::autosave_interval123() const {
-  return autosave_impl_->state.config.interval_s;
+  return autosave_impl_->manager.config.interval_s;
 }
 
 bool EditorApp::autosave_dirty123() const {
-  return autosave_impl_->state.dirty();
+  return autosave_impl_->manager.any_dirty();
 }
 
 bool EditorApp::recovery_prompt_active123() const {
-  return autosave_impl_->state.prompt.active;
+  return autosave_impl_->manager.prompt_count() > 0;
 }
 
 std::size_t EditorApp::autosaves_written123() const {
-  return autosave_impl_->state.autosaves_written;
+  return autosave_impl_->manager.autosaves_written();
 }
 
 const std::string& EditorApp::autosave_status123() const {
   return autosave_status_;
 }
 
-void EditorApp::sync_autosave_probe123() {
-  const autosave123::State123& state =
-      autosave_impl_->state;
-  probe_.autosave_enabled = state.config.enabled;
-  probe_.autosave_interval_seconds =
-      static_cast<int>(state.config.interval_s);
-  probe_.autosave_payload_cap_bytes =
-      state.config.max_payload_bytes;
-  probe_.autosave_dirty = state.dirty();
-  probe_.recovery_prompt = state.prompt.active;
-  if (!state.prompt.active)
-    probe_.recovery_prompt_rect = UiRect{};
-  probe_.autosaves_written = state.autosaves_written;
-  probe_.autosave_write_refusals =
-      state.autosave_refusals;
+std::size_t EditorApp::autosave_slot_count126() const {
+  return autosave_impl_->manager.slots.size();
 }
 
-// Remove the recovery file (manual save / clean
-// transition / clean shutdown / discard). A
-// missing file is the normal case; a removal
-// failure is named in the status, never silent,
-// and never blocks the caller.
-void EditorApp::clear_recovery_file123(const char* reason) {
-  if (!has_project_) return;
-  const autosave123::RecoveryPath123 path =
-      autosave123::recovery_path123(project_root_);
-  if (!path.ok()) {
-    autosave_status_ = path.error;
+std::size_t EditorApp::recovery_prompt_count126() const {
+  return autosave_impl_->manager.prompt_count();
+}
+
+const std::string& EditorApp::session_status126() const {
+  return session_status_;
+}
+
+void EditorApp::sync_autosave_probe123() {
+  const session126::Manager126& manager =
+      autosave_impl_->manager;
+  probe_.autosave_enabled = manager.config.enabled;
+  probe_.autosave_interval_seconds =
+      static_cast<int>(manager.config.interval_s);
+  probe_.autosave_payload_cap_bytes =
+      manager.config.max_payload_bytes;
+  probe_.autosave_dirty = manager.any_dirty();
+  probe_.recovery_prompt = manager.prompt_count() > 0;
+  if (manager.prompt_count() == 0)
+    probe_.recovery_prompt_rect = UiRect{};
+  probe_.autosaves_written = manager.autosaves_written();
+  probe_.autosave_write_refusals =
+      manager.autosave_refusals();
+  probe_.autosave_slots = manager.slots.size();
+  probe_.recovery_prompts = manager.prompt_count();
+  probe_.session_restored_tabs = session_restored_tabs_;
+  probe_.session_restore_refusals =
+      session_restore_refusals_;
+}
+
+// Ensure one tab's slot from its entry. A slot
+// whose kind no longer matches the tab (a
+// pristine untitled tab reused for the first
+// project) is replaced: the old slot must hold
+// no undecided prompt, its file is removed, and
+// the new identity ensures fresh. Refusals are
+// named and leave the standing slot untouched.
+std::string EditorApp::ensure_slot_for_tab126(
+    std::uint64_t doc_id) {
+  MultidocImpl125& multidoc = *multidoc_impl_;
+  session126::Manager126& manager = autosave_impl_->manager;
+  const multidoc125::Entry125* entry =
+      multidoc.state.find(doc_id);
+  if (entry == nullptr)
+    return "Session126:SlotUnknownRefused:doc=" +
+           std::to_string(doc_id);
+  const session126::SlotKind126 kind =
+      entry->untitled ? session126::SlotKind126::Untitled
+                      : session126::SlotKind126::Project;
+  const std::string root =
+      entry->untitled ? std::string() : entry->path;
+  std::string slot_key;
+  if (entry->untitled) {
+    const session126::Slot126* standing =
+        manager.find(doc_id);
+    slot_key = standing != nullptr &&
+                       standing->kind ==
+                           session126::SlotKind126::Untitled
+                   ? standing->slot_key
+                   : session_generation_ + "-u" +
+                         std::to_string(doc_id);
+  }
+  const session126::Slot126* standing = manager.find(doc_id);
+  if (standing != nullptr && standing->kind != kind) {
+    if (standing->sched.prompt.active)
+      return "Session126:PromptPendingRefused:"
+             "slot_identity_change doc=" +
+             std::to_string(doc_id);
+    const session126::RemoveResult126 removed =
+        session126::remove_slot126(&manager, doc_id);
+    if (!removed.ok()) return removed.error;
+    if (!removed.file_path.empty() &&
+        fs::file_exists(removed.file_path)) {
+      if (Status status = fs::remove_file(removed.file_path);
+          !status.ok())
+        return "Session126:RecoveryRemoveFailed:path=" +
+               removed.file_path + ":" +
+               status.error().message;
+    }
+  }
+  const std::string session_dir =
+      ini_config_.enabled ? ini_config_.directory
+                          : std::string();
+  const session126::EnsureResult126 ensured =
+      session126::ensure_slot126(&manager, doc_id, kind,
+                                 entry->title, root,
+                                 slot_key, session_dir);
+  return ensured.error;
+}
+
+// Ensure a slot for every tab, prune slots whose
+// tab is gone (close paths remove theirs first;
+// this is the safety net), and optionally check
+// recovery files for slots not yet checked this
+// session, in tab order so the prompt queue
+// follows the tab strip.
+void EditorApp::sync_slots126(bool check_new) {
+  MultidocImpl125& multidoc = *multidoc_impl_;
+  session126::Manager126& manager = autosave_impl_->manager;
+  manager.generation = session_generation_;
+  for (const multidoc125::Entry125& entry :
+       multidoc.state.docs) {
+    const std::string error =
+        ensure_slot_for_tab126(entry.id);
+    if (!error.empty()) autosave_status_ = error;
+  }
+  std::vector<std::uint64_t> stale;
+  for (const session126::Slot126& slot : manager.slots)
+    if (multidoc.state.find(slot.doc_id) == nullptr)
+      stale.push_back(slot.doc_id);
+  for (std::uint64_t doc_id : stale)
+    remove_slot_for_closed126(doc_id);
+  if (check_new) {
+    for (const multidoc125::Entry125& entry :
+         multidoc.state.docs) {
+      const session126::Slot126* slot =
+          manager.find(entry.id);
+      if (slot != nullptr && !slot->checked_recovery)
+        check_recovery_slot126(entry.id);
+    }
+  }
+  sync_autosave_probe123();
+}
+
+// Remove a closed tab's slot and its recovery
+// file. A removal failure is named in the
+// status, never silent; the tab is already
+// closed, so it never blocks the caller.
+void EditorApp::remove_slot_for_closed126(
+    std::uint64_t doc_id) {
+  session126::Manager126& manager = autosave_impl_->manager;
+  if (manager.find(doc_id) == nullptr) return;
+  const session126::RemoveResult126 removed =
+      session126::remove_slot126(&manager, doc_id);
+  if (!removed.ok()) {
+    autosave_status_ = removed.error;
+    last_error_ = removed.error;
     return;
   }
-  if (!fs::file_exists(path.path)) return;
-  if (Status status = fs::remove_file(path.path);
+  if (!removed.file_path.empty() &&
+      fs::file_exists(removed.file_path)) {
+    if (Status status = fs::remove_file(removed.file_path);
+        !status.ok()) {
+      autosave_status_ =
+          "Session126:RecoveryRemoveFailed:path=" +
+          removed.file_path + ":" +
+          status.error().message;
+      last_error_ = autosave_status_;
+    }
+  }
+  sync_autosave_probe123();
+}
+
+// Remove one slot's recovery file (manual save /
+// clean transition / clean shutdown of a clean
+// tab). A missing file is the normal case; a
+// removal failure is named, never silent, and
+// never blocks the caller. An undecided prompt
+// keeps its file standing.
+void EditorApp::clear_recovery_slot126(
+    std::uint64_t doc_id, const char* reason) {
+  session126::Slot126* slot =
+      autosave_impl_->manager.find(doc_id);
+  if (slot == nullptr || slot->sched.prompt.active) return;
+  if (slot->file_path.empty() ||
+      !fs::file_exists(slot->file_path))
+    return;
+  if (Status status = fs::remove_file(slot->file_path);
       !status.ok()) {
     autosave_status_ =
-        "Autosave123:RecoveryRemoveFailed:reason=" +
-        std::string(reason) + ":path=" + path.path + ":" +
-        status.error().message;
+        "Session126:RecoveryRemoveFailed:reason=" +
+        std::string(reason) + ":path=" + slot->file_path +
+        ":" + status.error().message;
     last_error_ = autosave_status_;
     status_message_ = autosave_status_;
-    return;
   }
-  autosave_impl_->has_pending = false;
-  autosave_impl_->pending = autosave123::RecoveryRecord123();
 }
 
-// Write the recovery file now (scheduler due or
-// the retry toast action). Refusals are named,
-// counted with backoff, and announced as a
-// sticky error toast with a retry action.
-std::string EditorApp::perform_autosave123() {
-  AutosaveImpl123& impl = *autosave_impl_;
-  const auto refuse = [this, &impl](
-                          const std::string& refusal) {
-    const std::string named =
-        autosave123::note_autosave_refused123(
-            &impl.state, toast_clock_s_, refusal);
+void EditorApp::clear_recovery_file123(const char* reason) {
+  clear_recovery_slot126(multidoc_impl_->state.active_id,
+                         reason);
+}
+
+// Write one slot's recovery file now (scheduler
+// due, the retry toast action for the active
+// tab, or a forced clean-shutdown write).
+// Refusals are named, counted with backoff on
+// that slot, and announced as a sticky error
+// toast with a retry action.
+std::string EditorApp::perform_autosave_slot126(
+    std::uint64_t doc_id, bool force) {
+  session126::Manager126& manager = autosave_impl_->manager;
+  MultidocImpl125& multidoc = *multidoc_impl_;
+  const multidoc125::Entry125* entry =
+      multidoc.state.find(doc_id);
+  const auto refuse = [this, &manager,
+                       doc_id](const std::string& refusal) {
+    const std::string named = session126::note_refused126(
+        &manager, doc_id, toast_clock_s_, refusal);
     autosave_status_ = named;
     last_error_ = named;
     status_message_ = named;
@@ -1928,35 +2140,77 @@ std::string EditorApp::perform_autosave123() {
     sync_autosave_probe123();
     return named;
   };
-  if (!has_project_)
+  if (entry == nullptr || manager.find(doc_id) == nullptr)
     return refuse(
-        "Autosave123:NoProjectRefused:perform_autosave123");
-  if (!impl.state.config.enabled)
-    return refuse(
-        "Autosave123:DisabledRefused:perform_autosave123");
-  if (impl.state.prompt.active)
-    return refuse("Autosave123:PromptPendingRefused:"
-                  "recovery_file_not_overwritten");
-  if (!dirty())
-    return refuse(
-        "Autosave123:NotDirtyRefused:perform_autosave123");
+        "Session126:SlotUnknownRefused:doc=" +
+        std::to_string(doc_id));
+  // Observe the tab's current sample first so
+  // the write notes against the live revision
+  // (a forced shutdown write may be the first
+  // observation since the edit).
+  sync_active_tab125();
+  entry = multidoc.state.find(doc_id);
+  const bool active = doc_id == multidoc.state.active_id;
+  const MultidocImpl125::Stash125* stash = nullptr;
+  if (!active) {
+    const auto found = multidoc.stashes.find(doc_id);
+    if (found == multidoc.stashes.end())
+      return refuse(
+          "Multidoc125:TabStashMissingRefused:id=" +
+          std::to_string(doc_id));
+    stash = &found->second;
+  }
   const undohistory116::View116 view =
-      history_impl_->history.view();
+      active ? history_impl_->history.view()
+             : stash->history.view();
+  const autosave123::DirtySample123 sample =
+      autosave123::sample_from_view123(view,
+                                      entry->revision);
+  const autosave123::TickResult123 tick =
+      session126::tick_slot126(&manager, doc_id, sample,
+                               toast_clock_s_);
+  if (!tick.ok()) return refuse(tick.error);
+  if (!manager.config.enabled)
+    return refuse(
+        "Autosave123:DisabledRefused:perform_autosave126");
+  const session126::Slot126* slot = manager.find(doc_id);
+  if (slot->sched.prompt.active)
+    return refuse("Autosave123:PromptPendingRefused:"
+                  "recovery_file_not_overwritten doc=" +
+                  std::to_string(doc_id));
+  if (!sample.dirty)
+    return refuse(
+        "Autosave123:NotDirtyRefused:perform_autosave126");
+  // A manual retry before the interval still
+  // writes (the 123rd cut's retry semantics);
+  // only the scheduler path is interval-gated,
+  // and it calls here only when due. `force`
+  // (clean shutdown) shares the same write.
+  (void)force;
+  const EditorDocument& document =
+      active ? document_ : stash->document;
   autosave123::RecoveryRecord123 record;
-  record.project_name = project_info_.name;
-  record.scene_file = project_info_.default_scene;
+  if (entry->untitled) {
+    record.project_name = entry->title;
+    record.scene_file = "untitled";
+  } else {
+    const ProjectInfo& info =
+        active ? project_info_ : stash->info;
+    record.project_name = info.name;
+    record.scene_file = info.default_scene;
+  }
   record.saved_unix =
       static_cast<std::int64_t>(std::time(nullptr));
   record.cursor = static_cast<std::uint64_t>(view.cursor);
   record.saved_cursor = view.saved_cursor;
   record.save_superseded = view.save_superseded;
   record.dirty = true;
-  record.payload = document_to_json(document_);
-  record.payload_hash = document_content_hash(document_);
-  const autosave123::RecoveryWrite123 write =
-      autosave123::prepare_recovery_write123(
-          project_root_, record,
-          impl.state.config.max_payload_bytes);
+  record.payload = document_to_json(document);
+  record.payload_hash = document_content_hash(document);
+  slot = manager.find(doc_id);
+  const session126::SlotWrite126 write =
+      session126::prepare_slot_write126(
+          *slot, record, manager.config.max_payload_bytes);
   if (!write.ok()) return refuse(write.error);
   if (Status status =
           fs::write_text_file_atomic(write.path, write.text);
@@ -1964,69 +2218,106 @@ std::string EditorApp::perform_autosave123() {
     return refuse("Autosave123:RecoveryWriteFailed:path=" +
                   write.path + ":" +
                   status.error().message);
-  const std::string noted =
-      autosave123::note_autosave_written123(
-          &impl.state, toast_clock_s_);
+  const std::string noted = session126::note_written126(
+      &manager, doc_id, toast_clock_s_, record.payload_hash);
   if (!noted.empty()) {
     autosave_status_ = noted;
     return noted;
   }
   autosave_status_ =
-      autosave123::describe123(impl.state, panel_registry_);
+      session126::describe126(manager, panel_registry_);
   const toast120::PushSpec120 spec =
       autosave123::toast_spec123(
           autosave123::ToastEvent123::Written,
           settings_impl_->settings.language.current,
-          project_info_.name);
+          entry->title);
   (void)push_toast120(static_cast<int>(spec.level),
                       spec.title, spec.message,
                       spec.dedup_key, spec.ttl_s,
                       spec.action_id, spec.action_label);
   sync_autosave_probe123();
+  // An untitled tab's content reference just
+  // became real; keep the session file truthful.
+  if (entry->untitled && session_persistence_active_)
+    (void)persist_session126("autosave");
   return "";
 }
 
-// Frame tick: observe the live history view,
-// clear the recovery file on a clean transition,
-// write when the scheduler says due.
+std::string EditorApp::perform_autosave126(
+    std::uint64_t doc_id) {
+  return perform_autosave_slot126(doc_id, false);
+}
+
+std::string EditorApp::perform_autosave123() {
+  return perform_autosave_slot126(
+      multidoc_impl_->state.active_id, false);
+}
+
+// Frame tick: observe every tab (active live,
+// inactive from stash), clear a slot's recovery
+// file on its clean transition, write the slots
+// the scheduler says are due -- inactive dirty
+// tabs included.
 void EditorApp::tick_autosave123() {
-  if (!has_project_) return;
-  AutosaveImpl123& impl = *autosave_impl_;
-  if (!impl.state.tracking)
-    (void)autosave123::begin_tracking123(&impl.state);
-  const autosave123::DirtySample123 sample =
-      autosave123::sample_from_view123(
-          history_impl_->history.view(),
-          document_revision_);
-  const autosave123::TickResult123 tick =
-      autosave123::tick123(&impl.state, sample,
-                           toast_clock_s_);
-  if (!tick.ok()) {
-    autosave_status_ = tick.error;
-    sync_autosave_probe123();
-    return;
+  sync_active_tab125();
+  sync_slots126(false);
+  MultidocImpl125& multidoc = *multidoc_impl_;
+  session126::Manager126& manager = autosave_impl_->manager;
+  std::vector<std::uint64_t> due;
+  for (const multidoc125::Entry125& entry :
+       multidoc.state.docs) {
+    const bool active = entry.id == multidoc.state.active_id;
+    undohistory116::View116 view;
+    if (active) {
+      view = history_impl_->history.view();
+    } else {
+      const auto found = multidoc.stashes.find(entry.id);
+      if (found == multidoc.stashes.end()) continue;
+      view = found->second.history.view();
+    }
+    const autosave123::DirtySample123 sample =
+        autosave123::sample_from_view123(view,
+                                        entry.revision);
+    const autosave123::TickResult123 tick =
+        session126::tick_slot126(&manager, entry.id, sample,
+                                 toast_clock_s_);
+    if (!tick.ok()) {
+      autosave_status_ = tick.error;
+      continue;
+    }
+    if (tick.became_clean) {
+      clear_recovery_slot126(entry.id, "clean");
+      if (entry.untitled && session_persistence_active_)
+        (void)persist_session126("clean");
+    }
+    if (tick.due) due.push_back(entry.id);
   }
-  if (tick.became_clean && !impl.state.prompt.active)
-    clear_recovery_file123("clean");
-  if (tick.due) (void)perform_autosave123();
+  for (std::uint64_t doc_id : due)
+    (void)perform_autosave_slot126(doc_id, false);
   sync_autosave_probe123();
 }
 
-// Project open: a recovery file's presence means
-// the last session ended dirty (save / clean /
-// shutdown all remove it). Parse strictly,
-// compare against the saved scene, raise the
-// prompt. A malformed file is a named refusal,
-// preserved byte-identical, never adopted.
-void EditorApp::check_recovery123() {
-  AutosaveImpl123& impl = *autosave_impl_;
-  const autosave123::RecoveryPath123 path =
-      autosave123::recovery_path123(project_root_);
-  if (!path.ok()) {
-    autosave_status_ = path.error;
+// One slot's recovery check (tab opened /
+// session restored): a recovery file's presence
+// means the last session ended dirty for this
+// tab. Parse strictly, compare against the
+// saved scene, queue the prompt. A malformed
+// file is a named refusal, preserved
+// byte-identical, never adopted.
+void EditorApp::check_recovery_slot126(
+    std::uint64_t doc_id) {
+  session126::Manager126& manager = autosave_impl_->manager;
+  MultidocImpl125& multidoc = *multidoc_impl_;
+  session126::Slot126* slot = manager.find(doc_id);
+  const multidoc125::Entry125* entry =
+      multidoc.state.find(doc_id);
+  if (slot == nullptr || entry == nullptr) return;
+  slot->checked_recovery = true;
+  if (slot->sched.prompt.active ||
+      slot->file_path.empty() ||
+      !fs::file_exists(slot->file_path))
     return;
-  }
-  if (!fs::file_exists(path.path)) return;
+  const std::string file_path = slot->file_path;
   const auto refuse = [this](const std::string& refusal) {
     autosave_status_ = refusal +
                        ":recovery_file_preserved";
@@ -2041,40 +2332,48 @@ void EditorApp::check_recovery123() {
         "autosave123.malformed", 0.0, "", "");
     sync_autosave_probe123();
   };
-  auto text = fs::read_text_file(path.path);
+  auto text = fs::read_text_file(file_path);
   if (!text.ok()) {
     refuse("Autosave123:RecoveryReadFailed:path=" +
-           path.path + ":" + text.error().message);
+           file_path + ":" + text.error().message);
     return;
   }
   autosave123::RecoveryRecord123 record;
   const std::string parse_error =
       autosave123::parse_recovery123(
           text.value(), &record,
-          impl.state.config.max_payload_bytes);
+          manager.config.max_payload_bytes);
   if (!parse_error.empty()) {
     refuse(parse_error);
     return;
   }
-  const std::int64_t disk_unix = scene_mtime_unix123(
-      fs::join_path(fs::join_path(project_root_, "scenes"),
-                    project_info_.default_scene));
+  const bool active = doc_id == multidoc.state.active_id;
+  std::int64_t disk_unix = -1;
+  std::string disk_hash;
+  if (!entry->untitled) {
+    const ProjectInfo& info =
+        active ? project_info_
+               : multidoc.stashes[doc_id].info;
+    const EditorDocument& document =
+        active ? document_
+               : multidoc.stashes[doc_id].document;
+    disk_unix = scene_mtime_unix123(fs::join_path(
+        fs::join_path(entry->path, "scenes"),
+        info.default_scene));
+    disk_hash = document_content_hash(document);
+  }
   const autosave123::Comparison123 comparison =
       autosave123::compare_recovery123(
           autosave123::meta_of123(record), disk_unix,
-          document_content_hash(document_));
-  const std::string begin_error =
-      autosave123::begin_prompt123(
-          &impl.state, autosave123::meta_of123(record),
-          comparison);
+          disk_hash);
+  const std::string begin_error = session126::begin_prompt126(
+      &manager, doc_id, record, comparison);
   if (!begin_error.empty()) {
     refuse(begin_error);
     return;
   }
-  impl.pending = record;
-  impl.has_pending = true;
   autosave_status_ =
-      autosave123::describe123(impl.state, panel_registry_);
+      session126::describe126(manager, panel_registry_);
   const autosave123::Copy123 copy = autosave123::copy123(
       settings_impl_->settings.language.current);
   const toast120::PushSpec120 spec =
@@ -2089,64 +2388,129 @@ void EditorApp::check_recovery123() {
   sync_autosave_probe123();
 }
 
-// Resolve the prompt: 0 recover / 1 discard /
-// 2 later. Transactional through the data layer:
-// a host refusal (payload not a valid document,
-// asset verification, file removal) keeps the
-// prompt standing and names itself.
+void EditorApp::check_recovery123() {
+  check_recovery_slot126(multidoc_impl_->state.active_id);
+}
+
+// Internal tab switch without the prompt-modal
+// guard: a recover resolution targets its own
+// tab, switching to it first. The data-layer
+// switch stays transactional; the stash swap is
+// the 125th cut's.
+std::string EditorApp::switch_tab_internal126(
+    std::uint64_t doc_id) {
+  MultidocImpl125& multidoc = *multidoc_impl_;
+  sync_active_tab125();
+  if (doc_id == multidoc.state.active_id) return "";
+  if (multidoc.state.find(doc_id) == nullptr)
+    return "Multidoc125:DocumentUnknownRefused:id=" +
+           std::to_string(doc_id);
+  if (multidoc.stashes.find(doc_id) ==
+      multidoc.stashes.end())
+    return "Multidoc125:TabStashMissingRefused:id=" +
+           std::to_string(doc_id);
+  const std::uint64_t old_active = multidoc.state.active_id;
+  const multidoc125::Result125 switched =
+      multidoc125::switch_document125(&multidoc.state,
+                                      doc_id);
+  if (!switched.ok()) return switched.error;
+  if (old_active != 0) stash_tab125(old_active);
+  const std::string loaded = load_tab125(doc_id);
+  if (!loaded.empty()) return loaded;
+  sync_slots126(false);
+  sync_multidoc_probe125();
+  return "";
+}
+
+// Resolve the prompt-queue head: 0 recover /
+// 1 discard / 2 later. Transactional through
+// the data layer: a host refusal (payload not a
+// valid document, asset verification, file
+// removal) keeps the prompt standing at the
+// head and names itself. Recover pre-validates
+// the payload against the target tab before
+// switching to it, so a refusal moves nothing.
 std::string EditorApp::resolve_recovery123(int action) {
-  AutosaveImpl123& impl = *autosave_impl_;
+  if (action < 0 || action > 2) {
+    autosave_status_ =
+        "Session126:IllegalPromptActionRefused:action=" +
+        std::to_string(action);
+    last_error_ = autosave_status_;
+    status_message_ = autosave_status_;
+    return autosave_status_;
+  }
+  session126::Manager126& manager = autosave_impl_->manager;
+  MultidocImpl125& multidoc = *multidoc_impl_;
   const autosave123::PromptAction123 prompt_action =
       static_cast<autosave123::PromptAction123>(action);
-  const autosave123::ResolveResult123 result =
-      autosave123::resolve_prompt123(
-          &impl.state, prompt_action,
-          [this, &impl](
+  std::string resolved_title;
+  const session126::ResolveResult126 result =
+      session126::resolve_prompt126(
+          &manager, prompt_action,
+          [this, &manager, &multidoc, &resolved_title](
+              std::uint64_t doc_id,
               autosave123::PromptAction123 act,
               const autosave123::RecoveryMeta123& meta)
               -> std::string {
             (void)meta;
+            const multidoc125::Entry125* entry =
+                multidoc.state.find(doc_id);
+            if (entry != nullptr)
+              resolved_title = entry->title;
             if (act == autosave123::PromptAction123::Later)
               return "";
+            const session126::Slot126* slot =
+                manager.find(doc_id);
+            if (slot == nullptr)
+              return "Session126:SlotUnknownRefused:doc=" +
+                     std::to_string(doc_id);
             if (act ==
                 autosave123::PromptAction123::Discard) {
-              const autosave123::RecoveryPath123 path =
-                  autosave123::recovery_path123(
-                      project_root_);
-              if (!path.ok()) return path.error;
-              if (fs::file_exists(path.path)) {
+              if (!slot->file_path.empty() &&
+                  fs::file_exists(slot->file_path)) {
                 if (Status status =
-                        fs::remove_file(path.path);
+                        fs::remove_file(slot->file_path);
                     !status.ok())
                   return "Autosave123:"
                          "RecoveryRemoveFailed:path=" +
-                         path.path + ":" +
+                         slot->file_path + ":" +
                          status.error().message;
               }
-              impl.has_pending = false;
-              impl.pending =
-                  autosave123::RecoveryRecord123();
               return "";
             }
-            // Recover: re-adopt the payload document
-            // over the saved scene as one undoable
-            // timeline entry, so the recovered state
-            // is dirty against the save point and
-            // undo returns to the saved document.
-            if (!impl.has_pending)
+            // Recover: pre-validate against the
+            // target tab, then switch to it and
+            // re-adopt the payload as one undoable
+            // timeline entry, dirty against the
+            // save point.
+            if (!slot->has_pending)
               return "Autosave123:NoPendingRecoveryRefused:"
                      "resolve_recovery123";
+            const autosave123::RecoveryRecord123 pending =
+                slot->pending;
             auto recovered =
-                document_from_json(impl.pending.payload);
+                document_from_json(pending.payload);
             if (!recovered.ok())
               return "Autosave123:RecoveryPayloadRefused:" +
                      recovered.error().message;
+            const bool active =
+                doc_id == multidoc.state.active_id;
+            const AssetManifest& manifest =
+                active ? manifest_
+                       : multidoc.stashes[doc_id].manifest;
+            const std::string& root =
+                active ? project_root_
+                       : multidoc.stashes[doc_id].root;
             if (Status verified = verify_document_assets(
-                    recovered.value(), manifest_,
-                    project_root_);
+                    recovered.value(), manifest, root);
                 !verified.ok())
               return "Autosave123:RecoveryPayloadRefused:" +
                      verified.error().message;
+            if (!active) {
+              const std::string switched =
+                  switch_tab_internal126(doc_id);
+              if (!switched.empty()) return switched;
+            }
             const EditorDocument saved = document_;
             const EditorDocument adopted = recovered.value();
             (void)history_impl_->history
@@ -2155,7 +2519,7 @@ std::string EditorApp::resolve_recovery123(int action) {
             const undohistory116::Result116 executed =
                 history_impl_->history.execute(
                     "Recovered autosave",
-                    impl.pending.scene_file,
+                    pending.scene_file,
                     [this, adopted]() -> std::string {
                       document_ = adopted;
                       document_revision_ += 1;
@@ -2170,6 +2534,7 @@ std::string EditorApp::resolve_recovery123(int action) {
             selection_.clear();
             primary_selection_ = kInvalidObjectId;
             asset_scan_dirty_ = true;
+            sync_active_tab125();
             return "";
           });
   if (!result.ok()) {
@@ -2180,7 +2545,7 @@ std::string EditorApp::resolve_recovery123(int action) {
     return result.error;
   }
   autosave_status_ =
-      autosave123::describe123(impl.state, panel_registry_);
+      session126::describe126(manager, panel_registry_);
   autosave123::ToastEvent123 event =
       autosave123::ToastEvent123::Deferred;
   if (prompt_action == autosave123::PromptAction123::Recover)
@@ -2191,18 +2556,22 @@ std::string EditorApp::resolve_recovery123(int action) {
   const toast120::PushSpec120 spec =
       autosave123::toast_spec123(
           event, settings_impl_->settings.language.current,
-          project_info_.name);
+          resolved_title);
   (void)push_toast120(static_cast<int>(spec.level),
                       spec.title, spec.message,
                       spec.dedup_key, spec.ttl_s,
                       spec.action_id, spec.action_label);
   sync_autosave_probe123();
+  sync_multidoc_probe125();
+  if (session_persistence_active_)
+    (void)persist_session126("resolve_recovery");
   return "";
 }
 
-// Prompt overlay above the toast stack, under
-// the command palette; click requests resolve
-// through resolve_recovery123.
+// Prompt-queue card above the toast stack, under
+// the close-confirmation card and the command
+// palette; click requests resolve through
+// resolve_recovery123.
 void EditorApp::build_autosave_overlay123() {
   theme108::Theme theme = theme108::dark_theme();
   theme108::ThemeState theme_state;
@@ -2212,10 +2581,12 @@ void EditorApp::build_autosave_overlay123() {
           .empty()) {
     (void)theme108::current_theme(theme_state, &theme);
   }
-  autosave123::PromptProbe123 overlay;
-  const std::string error = autosave123::render_prompt123(
-      autosave_impl_->state, theme,
-      settings_impl_->settings.language.current, &overlay);
+  session126::PromptProbe126 overlay;
+  const std::string error =
+      session126::render_prompt_queue126(
+          autosave_impl_->manager, multidoc_impl_->state,
+          theme, settings_impl_->settings.language.current,
+          &overlay);
   probe_.recovery_prompt_rect =
       overlay.drawn
           ? UiRect{overlay.x0, overlay.y0,
@@ -2233,17 +2604,396 @@ void EditorApp::build_autosave_overlay123() {
   sync_autosave_probe123();
 }
 
+// Build the session record from the live tab
+// set: honest content references (a dirty
+// untitled tab references its slot file only
+// when that file actually stands) plus
+// undecided-prompt overrides, so a prompt the
+// user has not ruled on survives the write.
+std::string EditorApp::build_session126(
+    session126::Session126* out_session) {
+  if (out_session == nullptr)
+    return "Session126:NullTarget:build_session126";
+  sync_active_tab125();
+  sync_slots126(false);
+  MultidocImpl125& multidoc = *multidoc_impl_;
+  session126::Manager126& manager = autosave_impl_->manager;
+  session126::Session126 session;
+  session.generation = session_generation_;
+  session.tabs = multidoc.state;
+  // Counters / pending are session state, not
+  // persisted truth; the format carries docs /
+  // active / next_id / capacity only.
+  session.tabs.pending = multidoc125::PendingClose125();
+  for (const multidoc125::Entry125& entry :
+       session.tabs.docs) {
+    session126::SessionTabMeta126 meta;
+    meta.doc_id = entry.id;
+    const session126::Slot126* slot = manager.find(entry.id);
+    if (!entry.untitled) {
+      meta.content_ref = session126::ContentRef126::Project;
+    } else {
+      meta.slot_key =
+          slot != nullptr ? slot->slot_key
+                          : session_generation_ + "-u" +
+                                std::to_string(entry.id);
+      const bool file_stands =
+          slot != nullptr && !slot->file_path.empty() &&
+          fs::file_exists(slot->file_path);
+      if (entry.dirty() && file_stands) {
+        meta.content_ref =
+            session126::ContentRef126::Recovery;
+        meta.content_file =
+            session126::untitled_filename126(meta.slot_key);
+      } else {
+        meta.content_ref = session126::ContentRef126::None;
+      }
+    }
+    session.metas.push_back(meta);
+  }
+  std::vector<session126::PromptOverride126> overrides;
+  for (const session126::Slot126& slot : manager.slots) {
+    if (!slot.sched.prompt.active) continue;
+    session126::PromptOverride126 override;
+    override.doc_id = slot.doc_id;
+    override.cursor = slot.sched.prompt.meta.cursor;
+    override.saved_cursor =
+        slot.sched.prompt.meta.saved_cursor;
+    override.save_superseded =
+        slot.sched.prompt.meta.save_superseded;
+    overrides.push_back(override);
+  }
+  const std::string error =
+      session126::apply_prompt_overrides126(&session,
+                                            overrides);
+  if (!error.empty()) return error;
+  *out_session = std::move(session);
+  return "";
+}
+
+// Write the session ini (tab-set change / clean
+// shutdown / content-reference change). Only a
+// clean seed/load startup writes; disabled /
+// refused startups refuse by name and the file
+// (if any) stays byte-identical.
+std::string EditorApp::persist_session126(
+    const char* reason) {
+  if (!session_persistence_active_) {
+    session_status_ =
+        "Session126:SessionIniSaveRefused:decision=" +
+        std::string(session126::
+                        session_startup_decision_name126(
+                            static_cast<
+                                session126::
+                                    SessionStartupDecision126>(
+                                session_startup_decision_))) +
+        ":no_silent_overwrite";
+    return session_status_;
+  }
+  if (multidoc_impl_->state.pending.active) {
+    // Mid close-confirmation the tab set is not
+    // settled; the resolve path persists after.
+    session_status_ =
+        "Session126:SessionPendingCloseRefused:reason=" +
+        std::string(reason);
+    return session_status_;
+  }
+  session126::Session126 session;
+  std::string error = build_session126(&session);
+  if (!error.empty()) {
+    session_status_ = error;
+    return error;
+  }
+  session126::SessionStartup126 startup;
+  startup.decision = static_cast<
+      session126::SessionStartupDecision126>(
+      session_startup_decision_);
+  startup.path = session_ini_path_;
+  const session126::SessionSave126 save =
+      session126::prepare_session_save126(startup, session);
+  if (!save.ok()) {
+    session_status_ = save.error;
+    return save.error;
+  }
+  if (Status status =
+          fs::write_text_file_atomic(save.path, save.text);
+      !status.ok()) {
+    session_status_ = "SessionIniWriteFailed:path=" +
+                      save.path + ":" +
+                      status.error().message;
+    last_error_ = session_status_;
+    return session_status_;
+  }
+  session_status_ =
+      "SessionIniWritten:reason=" + std::string(reason) +
+      " path=" + save.path + " tabs=" +
+      std::to_string(session.tabs.docs.size()) +
+      " active=" + std::to_string(session.tabs.active_id);
+  return "";
+}
+
+std::string EditorApp::persist_session126() {
+  return persist_session126("host");
+}
+
+// Startup restore (LoadExisting): reopen every
+// project tab, recreate untitled tabs, queue
+// every slot's recovery prompt. Runs only over
+// the pristine seed tab; a host that already
+// opened something refuses by name and the
+// session file is preserved (persistence
+// disabled, never overwritten). A tab that no
+// longer opens is a named counted refusal; the
+// rest still restore.
+void EditorApp::restore_session126(
+    const session126::SessionStartup126& startup) {
+  MultidocImpl125& multidoc = *multidoc_impl_;
+  const bool pristine =
+      multidoc.state.docs.size() == 1 &&
+      multidoc.state.docs[0].untitled && !has_project_ &&
+      !dirty() && history_impl_->history.total() == 0 &&
+      autosave_impl_->manager.prompt_count() == 0;
+  if (!pristine) {
+    session_startup_decision_ = static_cast<int>(
+        session126::SessionStartupDecision126::RefusedNamed);
+    session_persistence_active_ = false;
+    session_status_ =
+        "Session126:SessionRestoreRefused:"
+        "host_state_present:file_preserved:path=" +
+        startup.path;
+    last_error_ = session_status_;
+    status_message_ = session_status_;
+    return;
+  }
+  const session126::Session126& session = startup.session;
+  std::vector<session126::RestoreItem126> plan;
+  const std::string plan_error =
+      session126::plan_restore126(session, &plan);
+  if (!plan_error.empty()) {
+    session_startup_decision_ = static_cast<int>(
+        session126::SessionStartupDecision126::RefusedNamed);
+    session_persistence_active_ = false;
+    session_status_ = plan_error +
+                      ":session_persistence_disabled"
+                      ":file_preserved:path=" +
+                      startup.path;
+    last_error_ = session_status_;
+    status_message_ = session_status_;
+    return;
+  }
+  session_generation_ = session.generation;
+  // Fresh manager for the restored tab set (the
+  // seed untitled slot goes with the seed tab);
+  // the live config stands.
+  const autosave123::Config123 config =
+      autosave_impl_->manager.config;
+  autosave_impl_->manager = session126::Manager126();
+  autosave_impl_->manager.config = config;
+  autosave_impl_->manager.generation = session_generation_;
+
+  multidoc125::State125 restored = session.tabs;
+  restored.pending = multidoc125::PendingClose125();
+  std::map<std::uint64_t, MultidocImpl125::Stash125>
+      stashes;
+  struct LiveTab126 {
+    EditorDocument document;
+    AssetManifest manifest;
+    ProjectInfo info;
+    std::string root;
+    bool has_project = false;
+    bool interrupted = false;
+  };
+  std::map<std::uint64_t, LiveTab126> loaded;
+  std::vector<std::uint64_t> failed;
+  std::string refusal_detail;
+  for (const multidoc125::Entry125& entry : session.tabs.docs) {
+    LiveTab126 live;
+    if (entry.untitled) {
+      live.document = EditorDocument::create(entry.title);
+      loaded[entry.id] = std::move(live);
+      continue;
+    }
+    auto opened = ::wf::editor::open_project(entry.path);
+    if (!opened.ok()) {
+      failed.push_back(entry.id);
+      ++session_restore_refusals_;
+      refusal_detail +=
+          " Session126:RestoreTabRefused:doc=" +
+          std::to_string(entry.id) + ":" +
+          opened.error().message;
+      continue;
+    }
+    live.document = std::move(opened.value().document);
+    live.manifest = std::move(opened.value().manifest);
+    live.info = opened.value().info;
+    live.root = entry.path;
+    live.has_project = true;
+    live.interrupted = opened.value().interrupted_save_found;
+    loaded[entry.id] = std::move(live);
+  }
+  restored.docs.erase(
+      std::remove_if(restored.docs.begin(), restored.docs.end(),
+                     [&failed](
+                         const multidoc125::Entry125& e) {
+                       return std::find(failed.begin(),
+                                        failed.end(),
+                                        e.id) != failed.end();
+                     }),
+      restored.docs.end());
+  if (restored.docs.empty()) {
+    // Nothing restored: fall back to the seed
+    // untitled tab, refusals named above.
+    multidoc.state = multidoc125::State125();
+    (void)multidoc125::create_untitled125(&multidoc.state,
+                                          "Untitled");
+    multidoc.stashes.clear();
+    document_ = EditorDocument::create("Untitled");
+    manifest_ = AssetManifest();
+    project_info_ = ProjectInfo();
+    project_root_.clear();
+    has_project_ = false;
+    (void)history_impl_->history.reset_for_new_document116(
+        "discard_all_history");
+    selection_.clear();
+    primary_selection_ = kInvalidObjectId;
+    interrupted_save_found_ = false;
+    document_revision_ += 1;
+    asset_scan_dirty_ = true;
+    session_restored_tabs_ = 0;
+    session_status_ =
+        "Session126:SessionRestoreEmpty:tabs=0" +
+        refusal_detail;
+    last_error_ = session_status_;
+    status_message_ = session_status_;
+    sync_slots126(false);
+    sync_active_tab125();
+    sync_multidoc_probe125();
+    sync_autosave_probe123();
+    return;
+  }
+  if (restored.find(restored.active_id) == nullptr)
+    restored.active_id = restored.docs.front().id;
+  // Fresh timelines over the saved scenes / fresh
+  // untitled documents: entries read clean until
+  // a recovery prompt is recovered (the prompt
+  // override keeps the dirty truth in the
+  // session file meanwhile).
+  for (multidoc125::Entry125& entry : restored.docs) {
+    entry.save = multidoc125::SavePointRef125();
+    entry.revision = document_revision_;
+  }
+  for (const multidoc125::Entry125& entry : restored.docs) {
+    if (entry.id == restored.active_id) continue;
+    MultidocImpl125::Stash125 stash;
+    LiveTab126& live = loaded[entry.id];
+    stash.document = std::move(live.document);
+    stash.manifest = std::move(live.manifest);
+    stash.info = live.info;
+    stash.root = live.root;
+    stash.has_project = live.has_project;
+    stash.interrupted_save_found = live.interrupted;
+    stashes[entry.id] = std::move(stash);
+  }
+  LiveTab126& active_live = loaded[restored.active_id];
+  multidoc.state = restored;
+  multidoc.stashes = std::move(stashes);
+  document_ = std::move(active_live.document);
+  manifest_ = std::move(active_live.manifest);
+  project_info_ = active_live.info;
+  project_root_ = active_live.root;
+  has_project_ = active_live.has_project;
+  interrupted_save_found_ = active_live.interrupted;
+  (void)history_impl_->history.reset_for_new_document116(
+      "discard_all_history");
+  selection_.clear();
+  primary_selection_ = kInvalidObjectId;
+  document_revision_ += 1;
+  asset_scan_dirty_ = true;
+  session_restored_tabs_ = restored.docs.size();
+  // Slots for every restored tab (untitled keys
+  // from the session metas), then recovery
+  // checks in tab order queue the prompts.
+  for (const multidoc125::Entry125& entry : restored.docs) {
+    const session126::SessionTabMeta126* meta =
+        session.meta_for(entry.id);
+    const session126::SlotKind126 kind =
+        entry.untitled ? session126::SlotKind126::Untitled
+                       : session126::SlotKind126::Project;
+    const session126::EnsureResult126 ensured =
+        session126::ensure_slot126(
+            &autosave_impl_->manager, entry.id, kind,
+            entry.title,
+            entry.untitled ? std::string() : entry.path,
+            entry.untitled && meta != nullptr
+                ? meta->slot_key
+                : std::string(),
+            ini_config_.enabled ? ini_config_.directory
+                                : std::string());
+    if (!ensured.ok()) {
+      ++session_restore_refusals_;
+      refusal_detail += " " + ensured.error;
+    }
+  }
+  sync_active_tab125();
+  for (const multidoc125::Entry125& entry : restored.docs)
+    check_recovery_slot126(entry.id);
+  // Dirty tabs whose edits have no recovery
+  // prompt standing are named not recovered,
+  // never silently dropped.
+  for (const session126::RestoreItem126& item : plan) {
+    if (!item.dirty) continue;
+    if (restored.find(item.doc_id) == nullptr) continue;
+    const session126::Slot126* slot =
+        autosave_impl_->manager.find(item.doc_id);
+    if (slot != nullptr && slot->sched.prompt.active)
+      continue;
+    ++session_restore_refusals_;
+    refusal_detail +=
+        " Session126:DirtyContentNotRecovered:doc=" +
+        std::to_string(item.doc_id) + " kind=" +
+        session126::restore_kind_name126(item.kind);
+  }
+  const session126::Copy126 copy = session126::copy126(
+      settings_impl_->settings.language.current);
+  session_status_ =
+      "Session126:SessionRestored:tabs=" +
+      std::to_string(session_restored_tabs_) + " active=" +
+      std::to_string(restored.active_id) + " prompts=" +
+      std::to_string(autosave_impl_->manager.prompt_count()) +
+      " refusals=" +
+      std::to_string(session_restore_refusals_) +
+      refusal_detail;
+  status_message_ = copy.session_restored + " (" +
+                    std::to_string(session_restored_tabs_) +
+                    ")";
+  if (session_restore_refusals_ > 0)
+    last_error_ = session_status_;
+  note_toast_event120(
+      session_restore_refusals_ > 0 ? 2 : 1,
+      copy.session_restored,
+      copy.prompts_pending + ": " +
+          std::to_string(
+              autosave_impl_->manager.prompt_count()),
+      "session126.restored", 6.0, "", "");
+  multidoc_status_ = multidoc125::describe125(
+      multidoc.state, panel_registry_);
+  sync_multidoc_probe125();
+  sync_autosave_probe123();
+}
+
 
 // ---- Multi-document tabs (125th cut B group) ----
 // Chrome + modal confirmation overlay, not a
 // registered panel (registry stays 68). Each
 // inactive tab stashes its document / manifest /
 // project / 116 timeline / selection; the active
-// tab lives in the EditorApp members. Autosave
-// recovery stays one slot per project root: only
-// the active project is tracked, switching
-// re-tracks (recovery check included), and an
-// inactive dirty tab has no recovery file.
+// tab lives in the EditorApp members. Since the
+// 126th cut every tab owns an autosave slot
+// (inactive dirty tabs included) and tab-set
+// changes persist the session ini; an undecided
+// recovery prompt queue is modal for switch /
+// open / close, exactly as the single prompt
+// was.
 namespace {
 std::string recovery_prompt_refusal125() {
   return "Multidoc125:RecoveryPromptPendingRefused:"
@@ -2317,16 +3067,14 @@ std::string EditorApp::load_tab125(std::uint64_t id) {
 }
 
 void EditorApp::retrack_autosave125() {
-  if (autosave_impl_->state.tracking)
-    (void)autosave123::end_tracking123(
-        &autosave_impl_->state);
-  autosave_impl_->has_pending = false;
-  if (has_project_) {
-    (void)autosave123::begin_tracking123(
-        &autosave_impl_->state);
-    check_recovery123();
-  }
-  sync_autosave_probe123();
+  // 126th cut: slots are per tab and stand
+  // across switches; retracking only ensures
+  // slots for the current tab set and checks
+  // recovery files for slots not yet checked
+  // this session (a newly opened project / new
+  // untitled tab), never re-prompting a slot
+  // this session already wrote or decided on.
+  sync_slots126(true);
 }
 
 std::string EditorApp::ensure_untitled_tab125() {
@@ -2361,7 +3109,7 @@ std::string EditorApp::switch_document125(
     sync_multidoc_probe125();
     return "";
   }
-  if (autosave_impl_->state.prompt.active) {
+  if (autosave_impl_->manager.prompt_count() > 0) {
     multidoc_status_ = recovery_prompt_refusal125();
     return multidoc_status_;
   }
@@ -2393,6 +3141,8 @@ std::string EditorApp::switch_document125(
     return loaded;
   }
   retrack_autosave125();
+  if (session_persistence_active_)
+    (void)persist_session126("switch");
   const multidoc125::Entry125* entry = impl.state.find(id);
   status_message_ =
       "Switched to '" +
@@ -2436,7 +3186,7 @@ std::string EditorApp::new_document125(
     const std::string& title) {
   MultidocImpl125& impl = *multidoc_impl_;
   sync_active_tab125();
-  if (autosave_impl_->state.prompt.active) {
+  if (autosave_impl_->manager.prompt_count() > 0) {
     multidoc_status_ = recovery_prompt_refusal125();
     return multidoc_status_;
   }
@@ -2466,6 +3216,8 @@ std::string EditorApp::new_document125(
   asset_scan_dirty_ = true;
   sync_active_tab125();
   retrack_autosave125();
+  if (session_persistence_active_)
+    (void)persist_session126("new_document");
   status_message_ = "New document '" + resolved + "'";
   last_error_.clear();
   multidoc_status_ = multidoc125::describe125(
@@ -2477,7 +3229,7 @@ std::string EditorApp::new_document125(
 std::string EditorApp::request_close125(std::uint64_t id) {
   MultidocImpl125& impl = *multidoc_impl_;
   sync_active_tab125();
-  if (autosave_impl_->state.prompt.active) {
+  if (autosave_impl_->manager.prompt_count() > 0) {
     multidoc_status_ = recovery_prompt_refusal125();
     return multidoc_status_;
   }
@@ -2496,6 +3248,7 @@ std::string EditorApp::request_close125(std::uint64_t id) {
     return "";
   }
   impl.stashes.erase(id);
+  remove_slot_for_closed126(id);
   if (was_active) {
     if (impl.state.docs.empty()) {
       const std::string ensured = ensure_untitled_tab125();
@@ -2519,6 +3272,8 @@ std::string EditorApp::request_close125(std::uint64_t id) {
   multidoc_status_ = multidoc125::describe125(
       impl.state, panel_registry_);
   sync_multidoc_probe125();
+  if (session_persistence_active_)
+    (void)persist_session126("close");
   return "";
 }
 
@@ -2530,7 +3285,7 @@ std::string EditorApp::resolve_close125(int action) {
         std::to_string(action);
     return multidoc_status_;
   }
-  if (autosave_impl_->state.prompt.active) {
+  if (autosave_impl_->manager.prompt_count() > 0) {
     multidoc_status_ = recovery_prompt_refusal125();
     return multidoc_status_;
   }
@@ -2580,6 +3335,7 @@ std::string EditorApp::resolve_close125(int action) {
   }
   if (result.closed) {
     impl.stashes.erase(pending_id);
+    remove_slot_for_closed126(pending_id);
     if (was_active) {
       if (impl.state.docs.empty()) {
         const std::string ensured =
@@ -2605,6 +3361,8 @@ std::string EditorApp::resolve_close125(int action) {
   multidoc_status_ = multidoc125::describe125(
       impl.state, panel_registry_);
   sync_multidoc_probe125();
+  if (result.closed && session_persistence_active_)
+    (void)persist_session126("close");
   return "";
 }
 
@@ -2842,11 +3600,18 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
     // mean corrupted state; name it and disable
     // settings persistence rather than running an
     // unrecorded config.
-    if (const std::string error =
-            autosave_settings124::
-                apply_settings_autosave124(
-                    impl.settings,
-                    &autosave_impl_->state);
+    std::string autosave_apply_error;
+    {
+      autosave123::State123 scratch;
+      scratch.config = autosave_impl_->manager.config;
+      autosave_apply_error =
+          autosave_settings124::apply_settings_autosave124(
+              impl.settings, &scratch);
+      if (autosave_apply_error.empty())
+        autosave_apply_error = session126::set_config126(
+            &autosave_impl_->manager, scratch.config);
+    }
+    if (const std::string& error = autosave_apply_error;
         !error.empty()) {
       impl.status = error +
                     ":settings_persistence_disabled";
@@ -2924,6 +3689,70 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
       }
     }
     sync_recent_probe119();
+  }
+  // Session persistence (126th cut B group):
+  // decide alongside the theme/settings/recent
+  // decisions. Same opt-in host config/directory;
+  // the file is the sixth versioned sibling
+  // shuttleforge_editor_session.v1.ini. On a clean
+  // load the tab set restores (projects reopen,
+  // untitled tabs recreate, every slot's recovery
+  // prompt queues); on seed the running tab set
+  // stands and writes on change / shutdown. A
+  // malformed file is a named refusal (surfaced
+  // after the layout decision below): the seed
+  // tab stands, the file is preserved
+  // byte-identical, and no write ever lands on
+  // it. A read error is likewise a refusal, never
+  // a seed-overwrite.
+  {
+    std::optional<std::string> existing;
+    std::string read_refusal;
+    if (ini_config_.enabled) {
+      const session126::SessionIniPath126 path =
+          session126::session_ini_path126(
+              ini_config_.directory);
+      if (path.ok() && fs::file_exists(path.path)) {
+        auto text = fs::read_text_file(path.path);
+        if (text.ok()) {
+          existing = text.value();
+        } else {
+          read_refusal = "SessionIniReadFailed:path=" +
+                         path.path + ":" +
+                         text.error().message +
+                         ":session_persistence_disabled"
+                         ":file_preserved";
+        }
+      }
+    }
+    session126::SessionStartup126 startup =
+        session126::decide_session_startup126(
+            ini_config_.enabled, ini_config_.directory,
+            existing);
+    if (!read_refusal.empty()) {
+      startup.decision = session126::
+          SessionStartupDecision126::RefusedNamed;
+      startup.status = read_refusal;
+      startup.has_session = false;
+    }
+    session_startup_decision_ =
+        static_cast<int>(startup.decision);
+    session_ini_path_ = startup.path;
+    session_persistence_active_ =
+        startup.persistence_active();
+    session_status_ = startup.status;
+    if (startup.decision ==
+        session126::SessionStartupDecision126::LoadExisting) {
+      restore_session126(startup);
+    } else {
+      // Seed/disabled/refused: slots gain their
+      // session-directory paths and any unchecked
+      // slot (a project opened before init) gets
+      // its recovery check.
+      sync_slots126(true);
+    }
+    sync_autosave_probe123();
+    sync_multidoc_probe125();
   }
   if (Status status = ui_.init(); !status.ok()) {
     return status;
@@ -3034,6 +3863,22 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
       last_error_ = recent_impl_->ini_status;
     } else {
       last_error_ += " | " + recent_impl_->ini_status;
+    }
+  }
+  // A refused session startup is named in the
+  // status bar next to the other ini statuses,
+  // never silent: the malformed file stays
+  // byte-identical for the user to fix, and no
+  // tab-set write will overwrite it.
+  if (session_startup_decision_ ==
+      static_cast<int>(session126::
+                           SessionStartupDecision126::
+                               RefusedNamed)) {
+    status_message_ += " | " + session_status_;
+    if (last_error_.empty()) {
+      last_error_ = session_status_;
+    } else {
+      last_error_ += " | " + session_status_;
     }
   }
   // Command palette alias (115th cut): a loaded
@@ -3187,13 +4032,41 @@ void EditorApp::shutdown(rhi::Device& device) {
   // malformed file stays byte-identical. The save
   // preparation re-parses its own text before it
   // may land on disk; the write itself is atomic.
-  // Autosave recovery (123rd cut B group): a
-  // clean shutdown removes the recovery file so
-  // the next open does not prompt for an
-  // intentional close; an undecided prompt keeps
-  // its file standing for the next session.
-  if (!autosave_impl_->state.prompt.active)
-    clear_recovery_file123("shutdown");
+  // Autosave slots + session (126th cut B
+  // group): a clean shutdown first writes every
+  // dirty slot (interval aside, enabled config
+  // respected) so the session's content
+  // references are truthful, then persists the
+  // tab set, then removes recovery files only
+  // for clean tabs with no undecided prompt --
+  // dirty tabs and undecided prompts keep their
+  // slot files for the next startup's restore.
+  // Disabled/refused session startups write no
+  // session file; their dirty slots still
+  // autosave to their project roots.
+  {
+    sync_active_tab125();
+    sync_slots126(false);
+    std::vector<std::uint64_t> dirty_docs;
+    for (const multidoc125::Entry125& entry :
+         multidoc_impl_->state.docs)
+      if (entry.dirty()) dirty_docs.push_back(entry.id);
+    if (autosave_impl_->manager.config.enabled) {
+      for (std::uint64_t doc_id : dirty_docs) {
+        const session126::Slot126* slot =
+            autosave_impl_->manager.find(doc_id);
+        if (slot != nullptr && !slot->sched.prompt.active)
+          (void)perform_autosave_slot126(doc_id, true);
+      }
+    }
+    if (session_persistence_active_)
+      (void)persist_session126("shutdown");
+    for (const multidoc125::Entry125& entry :
+         multidoc_impl_->state.docs) {
+      if (!entry.dirty())
+        clear_recovery_slot126(entry.id, "shutdown");
+    }
+  }
   persist_recent119("shutdown");
   release_viewport(device);
   release_thumbnails(device);
@@ -3332,7 +4205,7 @@ Status EditorApp::open_project(const std::string& project_root) {
     return make_error(ErrorCode::InvalidArgument,
                       last_error_);
   }
-  if (autosave_impl_->state.prompt.active) {
+  if (autosave_impl_->manager.prompt_count() > 0) {
     last_error_ = recovery_prompt_refusal125();
     multidoc_status_ = last_error_;
     return make_error(ErrorCode::InvalidArgument,
@@ -3459,12 +4332,14 @@ Status EditorApp::open_project(const std::string& project_root) {
           "project.open.interrupted_save", 0.0, "", "");
     }
   }
-  // Autosave tracking + crash-recovery check
-  // (123rd cut B group): a recovery file left by
-  // a dirty-ended session raises the prompt over
-  // the just-opened saved scene. One recovery
-  // slot per project root (125th cut gap note).
+  // Autosave slot + crash-recovery check (123rd
+  // cut, per-tab since the 126th): a recovery
+  // file left by a dirty-ended session queues
+  // its prompt over the just-opened saved scene;
+  // the tab-set change persists the session.
   retrack_autosave125();
+  if (session_persistence_active_)
+    (void)persist_session126("open_project");
   multidoc_status_ = multidoc125::describe125(
       multidoc.state, panel_registry_);
   sync_multidoc_probe125();
