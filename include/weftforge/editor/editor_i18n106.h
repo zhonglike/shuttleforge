@@ -1897,4 +1897,26 @@ authored_autosave_zh_copy106() {
   return copy;
 }
 
+// ---- Autosave settings authored zh copy ----------
+// One-hundred-twenty-fourth cut B group: the
+// settings panel's Autosave section rows
+// (settings110::autosave_copy110) are bilingual
+// inside the otherwise-English panel body; their
+// zh strings merge into the CJK atlas the same
+// way. Keep in lockstep with
+// settings110::drawn_zh_autosave_copy110;
+// test_editor124 asserts coverage. Enabled /
+// interval duplicate the 123rd cut list above
+// (same wording); the merge deduplicates.
+inline const std::vector<std::string>&
+authored_autosave_settings_zh_copy106() {
+  static const std::vector<std::string> copy = {
+      "自动保存",
+      "启用自动保存",
+      "自动保存间隔（秒）",
+      "自动保存上限（KiB）",
+  };
+  return copy;
+}
+
 }  // namespace wf::editor::i18n106
