@@ -24,6 +24,7 @@
 #include "weftforge/editor/commands.h"
 #include "weftforge/editor/document.h"
 #include "weftforge/editor/document_io.h"
+#include "weftforge/editor/editor_dispatch93.h"
 #include "weftforge/editor/editor_registry73.h"
 #include "weftforge/editor/editor_window75.h"
 #include "weftforge/editor/minimap.h"
@@ -105,7 +106,7 @@ struct UiProbe {
 enum class GizmoMode { Translate, Rotate, Scale };
 enum class GizmoSpace { World, Local };
 
-class EditorApp {
+class EditorApp : public dispatch93::ShortcutHost93 {
  public:
   EditorApp() = default;
   ~EditorApp();
@@ -116,6 +117,57 @@ class EditorApp {
   // is the swapchain (or screenshot target) format.
   Status init(rhi::Device& device, rhi::Format color_format);
   void shutdown(rhi::Device& device);
+
+  // --- ini layout persistence (ninety-third cut B) -----------------------
+  // Opt-in by the host before init(): the real-window
+  // host (apps/editor --x11/--win32/--cocoa) enables
+  // it with its work dir; headless/scripted runs and
+  // tests stay deterministic (io.IniFilename=nullptr).
+  // When enabled, init() version-checks the layout
+  // ini through dispatch93::decide_ini_startup: a
+  // version mismatch / corrupt file / bad directory
+  // is a named refusal in layout_ini_status() and
+  // the status bar, io.IniFilename stays nullptr and
+  // neither ini file is overwritten (no silent
+  // upgrade). On a clean seed/load, io.IniFilename
+  // points at the versioned ImGui ini sibling and
+  // shutdown() writes the layout ini through the
+  // layout53 serializer. Real-window GUI remains
+  // NOT_VERIFIED headless (no DISPLAY).
+  void set_layout_ini_config(bool enabled,
+                             const std::string& directory) {
+    ini_config_.enabled = enabled;
+    ini_config_.directory = directory;
+  }
+  const dispatch93::IniStartup93& layout_ini_startup() const {
+    return ini_startup_;
+  }
+  const std::string& layout_ini_status() const {
+    return ini_startup_.status;
+  }
+  const shell::DockLayout& current_layout() const {
+    return current_layout_;
+  }
+
+  // --- Shortcut dispatch (ninety-third cut B) ------------------------------
+  // All 29 master-table chords (editor_shortcuts73.h)
+  // dispatch through dispatch93: real/panel actions
+  // execute here, no-backend actions refuse by name
+  // in the status bar, reserved chords and conflicts
+  // refuse by name before any action. Real key
+  // presses are NOT_VERIFIED headless.
+  dispatch93::DispatchResult93 execute_shortcut_action(
+      const std::string& action_id) override;
+  dispatch93::DispatchResult93 dispatch_shortcut_event(
+      const dispatch93::KeyEvent93& event,
+      dispatch93::ShortcutContext context);
+  const dispatch93::DispatchResult93& last_shortcut_dispatch()
+      const {
+    return last_shortcut_dispatch_;
+  }
+  dispatch93::ShortcutContext shortcut_context() const {
+    return shortcut_context_;
+  }
 
   // --- Project lifecycle -------------------------------------------------
   Status new_project(const std::string& project_root, const std::string& name);
@@ -316,6 +368,8 @@ class EditorApp {
   void draw_physics_overlay();
   void build_status_bar();
   void handle_shortcuts(const InputState& input);
+  void apply_layout_visibility(const shell::DockLayout& layout);
+  void capture_layout_visibility();
   void draw_hierarchy_node(ObjectId id);
   void draw_gizmo();
   void handle_viewport_mouse(const InputState& input);
@@ -429,6 +483,18 @@ class EditorApp {
   UiProbe probe_{};
   std::string last_error_;
   std::string status_message_ = "Ready";
+  // Ninety-third cut B group state.
+  dispatch93::IniConfig93 ini_config_{};
+  dispatch93::IniStartup93 ini_startup_{};
+  shell::DockLayout current_layout_ =
+      shell::shuttleforge_current_layout();
+  // Last focused shortcut-relevant panel; Hierarchy
+  // (Outliner) is the startup default so Delete/F2
+  // work before any click, as Delete did pre-93.
+  dispatch93::ShortcutContext shortcut_context_ =
+      dispatch93::ShortcutContext::Outliner;
+  dispatch93::DispatchResult93 last_shortcut_dispatch_{};
+  bool focus_asset_search_ = false;
   std::string inspector_error_;
   std::uint64_t frame_count_ = 0;
   bool frame_built_ = false;
