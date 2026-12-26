@@ -112,6 +112,23 @@ struct UiProbe {
   std::string theme_name = "dark";
   std::size_t theme_menu_items = 0;
   std::uint64_t theme_switch_count = 0;
+  // One-hundred-eleventh cut: settings panel
+  // mounted in the 66-panel app registry (the
+  // historical registry73 default stays 65).
+  // language_tag is the applied UI copy language
+  // ("en" / "zh-CN"); effective_dpi is the DPI
+  // fed to UiContext (host * settings scale).
+  // Real-window GUI rendering is NOT_VERIFIED
+  // (no DISPLAY); CJK glyphs in the real-window
+  // font atlas are NOT_VERIFIED.
+  bool settings_visible = false;
+  std::size_t settings_panel_rows = 0;
+  std::string language_tag = "en";
+  std::uint64_t language_switch_count = 0;
+  std::uint64_t language_fallback_count = 0;
+  int settings_dpi_milli = 1000;
+  float effective_dpi = 1.0f;
+  std::uint64_t settings_revision = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -119,7 +136,7 @@ enum class GizmoSpace { World, Local };
 
 class EditorApp : public dispatch93::ShortcutHost93 {
  public:
-  EditorApp() = default;
+  EditorApp();
   ~EditorApp();
   EditorApp(const EditorApp&) = delete;
   EditorApp& operator=(const EditorApp&) = delete;
@@ -193,6 +210,64 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   bool theme_persistence_active() const {
     return theme_persistence_active_;
   }
+
+  // --- Settings (one-hundred-eleventh cut B) ------------------------------
+  // The 110th cut's unified settings model mounted:
+  // the settings panel is registered in the app
+  // registry (65 historical panels + settings =
+  // 66, hidden by default, View menu visible, real
+  // rendering, labelled stubs 0) and the four
+  // application ends are wired -- language applied
+  // to menu / View panel-title copy (i18n106,
+  // fallback explicit and counted), shortcut
+  // rebinds dispatched through dispatch93
+  // (conflict / reserved / non-polled main key
+  // refused by name), settings DPI applied to
+  // UiContext as a user scale over the host DPI
+  // (theme-aware reset, theme never stomped), and
+  // layout visibility applied to the docked
+  // windows. Every setter is transactional: an
+  // illegal value refuses by name with the live
+  // state untouched and the refusal in
+  // last_error/status bar. Persistence rides the
+  // same opt-in host config as the layout/theme
+  // inis (fourth sibling
+  // shuttleforge_editor_settings.v1.ini); a
+  // malformed file is a named refusal in
+  // settings_status(), preserved byte-identical.
+  // Named limits: docked window titles stay their
+  // stable English window75 titles, Theme submenu
+  // and settings-panel internal labels stay
+  // English (not in the i18n106 table), CJK
+  // glyphs in the real-window font atlas are
+  // NOT_VERIFIED, no chord-capture widget yet.
+  // Real window GUI is NOT_VERIFIED headless.
+  std::string set_language(const std::string& tag);
+  std::string language_tag() const;
+  std::uint64_t language_switch_count() const;
+  std::uint64_t language_fallback_count() const;
+  // Localized menu/panel copy label by i18n key
+  // ("menu.file", "panel.settings", ...); "" for
+  // an unknown key.
+  std::string localized_label(const std::string& key) const;
+  std::string set_settings_dpi_milli(int dpi_milli);
+  int settings_dpi_milli() const;
+  float effective_dpi() const { return last_dpi_; }
+  float host_dpi() const { return host_dpi_; }
+  std::string rebind_shortcut(const std::string& action_id,
+                              const std::string& chord);
+  std::string reset_shortcuts();
+  std::string shortcut_chord(
+      const std::string& action_id) const;
+  bool settings_panel_visible() const {
+    return registry_panel_visible("settings");
+  }
+  std::string set_settings_panel_visible(bool visible) {
+    return set_registry_panel_visible("settings", visible);
+  }
+  std::uint64_t settings_revision() const;
+  const std::string& settings_status() const;
+  bool settings_persistence_active() const;
 
   // --- Shortcut dispatch (ninety-third cut B) ------------------------------
   // All 29 master-table chords (editor_shortcuts73.h)
@@ -327,14 +402,19 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   }
   void set_aicl_panel_visible(bool visible) { show_aicl_ = visible; }
   bool aicl_panel_visible() const { return show_aicl_; }
-  // Registry panels (seventy-fifth cut): the View menu
-  // lists all 65 registry panels under 14 categories
-  // and toggles this visibility state. The five
-  // implemented windows (Hierarchy/Inspector/Viewport/
-  // Asset Browser/AICL) follow the same state; any
-  // other visible panel is submitted as an explicitly
-  // labelled data-layer stub window. Returns an empty
-  // string on success, a named refusal otherwise.
+  // Registry panels (seventy-fifth cut; 111th cut
+  // adds the settings panel): the View menu lists
+  // all 66 app-registry panels (the 65 historical
+  // registry73 panels plus settings) under 14
+  // categories and toggles this visibility state,
+  // which is the settings model's visibility. The
+  // five implemented windows (Hierarchy/Inspector/
+  // Viewport/Asset Browser/AICL) follow the same
+  // state; every other visible panel renders for
+  // real from its data layer (panels76-86 plus the
+  // settings panel), so no labelled stub remains.
+  // Returns an empty string on success, a named
+  // refusal otherwise.
   std::string set_registry_panel_visible(const std::string& panel_id, bool visible);
   bool registry_panel_visible(const std::string& panel_id) const {
     return window75::is_visible(panel_visibility_, panel_id);
@@ -452,6 +532,15 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   void build_history_panel();
   void build_aicl_panel();
   void build_registry_stub_panels();
+  // Settings wiring (111th cut): fold the legacy
+  // visibility state into the settings model,
+  // apply a panel-edited settings model
+  // transactionally (revert + named refusal on
+  // failure), rebuild the localized copy cache
+  // when the language changed.
+  void sync_settings_visibility();
+  std::string apply_settings_from_panel();
+  void refresh_localized_copy();
   // Two-way sync between the legacy per-window bools
   // and the registry visibility state (implemented
   // panels only); see frame().
@@ -542,7 +631,9 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   bool show_hierarchy_ = true;
   bool show_inspector_ = true;
   bool show_asset_browser_ = true;
-  registry73::PanelRegistry panel_registry_ = registry73::default_registry();
+  // 66-panel app registry (111th cut): historical
+  // 65 + settings, built in the constructor.
+  registry73::PanelRegistry panel_registry_;
   window75::PanelVisibility panel_visibility_ = window75::default_visibility();
   aicl_host::AiclConsoleModel* aicl_console_ = nullptr;
   bool dock_layout_built_ = false;
@@ -576,7 +667,8 @@ class EditorApp : public dispatch93::ShortcutHost93 {
 
   InputState previous_input_{};
   InputState last_input_{};
-  float last_dpi_ = 1.0f;
+  float last_dpi_ = 1.0f;   // effective DPI (host * settings)
+  float host_dpi_ = 1.0f;   // last host-reported DPI
   bool quit_requested_ = false;
   void* last_draw_data_ = nullptr;  // ImDrawData* from the latest frame()
   std::map<std::string, std::string> field_buffers_;
@@ -608,6 +700,12 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   int theme_startup_decision_ = 0;
   bool theme_persistence_active_ = false;
   bool focus_asset_search_ = false;
+  // Settings state (111th cut B group). The model
+  // type lives in editor_settings110.h, which
+  // includes ImGui; this header stays ImGui-free
+  // behind a pimpl defined in editor_app.cpp.
+  struct SettingsImpl111;
+  std::unique_ptr<SettingsImpl111> settings_impl_;
   // Ninety-fourth cut B group backend sessions.
   actions94::Actions94State actions94_{};
   std::string inspector_error_;
