@@ -201,9 +201,10 @@ inline AppCodepoints112 app_codepoints112(
   // panel body (117th cut), recent files panel
   // body (118th cut), toast overlay labels /
   // event titles (120th cut), drag-drop import
-  // hover / result labels (121st cut) and
-  // autosave / crash-recovery prompt labels
-  // (123rd cut). All lists merge on top of the
+  // hover / result labels (121st cut), autosave /
+  // crash-recovery prompt labels (123rd cut) and
+  // autosave settings section rows (124th cut).
+  // All lists merge on top of the
   // table codepoints.
   std::vector<std::string> authored =
       i18n106::authored_palette_zh_copy106();
@@ -221,6 +222,10 @@ inline AppCodepoints112 app_codepoints112(
     authored.push_back(text);
   for (const std::string& text :
        i18n106::authored_autosave_zh_copy106())
+    authored.push_back(text);
+  // Autosave settings section rows (124th cut).
+  for (const std::string& text :
+       i18n106::authored_autosave_settings_zh_copy106())
     authored.push_back(text);
   for (const std::string& text : authored) {
     std::vector<std::uint32_t> cps;
