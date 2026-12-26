@@ -2704,6 +2704,20 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor86_tests)
   add_test(NAME weftforge_editor86_tests
     COMMAND weftforge_editor86_tests)
+  # eighty-seventh cut B group: editor step34
+  # whole-window integration evidence tests
+  # (headless context, software raster).
+  add_executable(weftforge_editor87_tests
+    tests/test_editor87.cpp)
+  target_include_directories(weftforge_editor87_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb)
+  target_link_libraries(weftforge_editor87_tests PRIVATE
+    weftforge_editor_core weftforge_imgui)
+  wf_apply_warnings(weftforge_editor87_tests)
+  add_test(NAME weftforge_editor87_tests
+    COMMAND weftforge_editor87_tests)
   add_executable(weftforge_advance56_m9m10_tests
     tests/test_m8_m11_advance56_m9m10.cpp)
   target_include_directories(weftforge_advance56_m9m10_tests PRIVATE
@@ -3292,6 +3306,25 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance86_aicl_m11_tests)
   add_test(NAME weftforge_advance86_aicl_m11_tests
     COMMAND weftforge_advance86_aicl_m11_tests)
+  # eighty-seventh cut C group: advance87 tests.
+  add_executable(weftforge_advance87_m9m10_tests
+    tests/test_m8_m11_advance87_m9m10.cpp)
+  target_include_directories(weftforge_advance87_m9m10_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance87_m9m10_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance87_m9m10_tests)
+  add_test(NAME weftforge_advance87_m9m10_tests
+    COMMAND weftforge_advance87_m9m10_tests)
+  add_executable(weftforge_advance87_aicl_m11_tests
+    tests/test_m8_m11_advance87_aicl_m11.cpp)
+  target_include_directories(weftforge_advance87_aicl_m11_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance87_aicl_m11_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance87_aicl_m11_tests)
+  add_test(NAME weftforge_advance87_aicl_m11_tests
+    COMMAND weftforge_advance87_aicl_m11_tests)
   add_executable(adnl_ecs_snapshot_demo
     tools/adnl_ecs_snapshot_demo.cpp)
   target_include_directories(adnl_ecs_snapshot_demo PRIVATE
