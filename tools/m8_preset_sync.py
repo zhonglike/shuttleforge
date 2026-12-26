@@ -37,6 +37,36 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v45, checks the v45 look (forty-ninth
+cut M8 part, preview v47: centre-right detached
+cloud-base dark band / base heightfield spatial
+modulation -- NEW cloud_base_mod_freq_x/z
+0.004/0.0004 (z-elongated base_mod_n so the ray
+path does not average it out), cloud_base_mod_lo/
+span 0.45/1.10 scaling the base_n/base_frag terms,
+cloud_base_mod_center/amp 0.62/0.22 biased offset
+lifting the base unevenly above the slab-bottom
+clip (t1 unbiased offset-only rejected: cr-edge
+within3 91.28% worse, pale 6.08; t5 gentler
+rejected); cr-edge std 2.15->6.45, within3
+90.79->69.17%, base-edge within3 42.96->30.66%,
+cloud-top dark<90 18.48->11.99%, UR 31.30->23.04%,
+band broken into undulating segments, plate still
+dark slab/towers unreadable); left-lower fringe
+cloud_thin_center 0.72->0.73, cloud_lens_lit_center
+0.75->0.765 amp 2.00->1.90, wing lo 0.48->0.51
+span 1.04->0.98 (UL pale 5.96->5.85%, bright>185
+2.94->2.11%, lens frac>190 0.61->0.34%,
+whitehole235 10->9px, fringe remains); mirror press
+sea_rough_floor 0.29->0.31, sea_glitter_strength
+3.3->3.1, wide 1.00->0.92 (bright>=230
+4.931->4.891%, >=210 7.72->7.75% slightly worse
+disclosed, central dark 12.05 held, slabs still
+visible); cream 6.79->6.47%, lavender 0.0,
+gradient 3.709->3.593 worse disclosed; 6 new
+fields, 8 changed values) in BOTH sources against
+docs/reports/m8-m11-advance49-20261226/
+m8_sunset_preset_v45.json.
 With --preset-v44, checks the v44 look (forty-eighth
 cut M8 part, preview v46: cloud-base near-straight
 dark band / base heightfield undulation --
@@ -1186,7 +1216,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 44 if "--preset-v44" in sys.argv else \
+    look_ver = 45 if "--preset-v45" in sys.argv else \
+        44 if "--preset-v44" in sys.argv else \
         43 if "--preset-v43" in sys.argv else \
         42 if "--preset-v42" in sys.argv else \
         41 if "--preset-v41" in sys.argv else \
@@ -1231,7 +1262,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42, 39: 43, 40: 44, 41: 45, 42: 46, 43: 47, 44: 48}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42, 39: 43, 40: 44, 41: 45, 42: 46, 43: 47, 44: 48, 45: 49}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -1756,6 +1787,15 @@ def main():
                        # -0.01/0.025 hard-coded
                        ("cloud_base_flat_lo", -0.01),
                        ("cloud_base_flat_hi", 0.025),
+                       # pre-v45: no base heightfield
+                       # spatial modulation (freqs/lo/
+                       # span/centre/amp 0 held)
+                       ("cloud_base_mod_freq_x", 0.0),
+                       ("cloud_base_mod_freq_z", 0.0),
+                       ("cloud_base_mod_lo", 0.0),
+                       ("cloud_base_mod_span", 0.0),
+                       ("cloud_base_mod_center", 0.0),
+                       ("cloud_base_mod_amp", 0.0),
                        ("cloud_wing_freq_z", 0.0),
                        ("cloud_wing_lo", 0.0),
                        ("cloud_wing_span", 0.0),
@@ -3603,6 +3643,29 @@ def main():
                         ("cloud_base_frag_center",
                          "cloud_base_frag_amp"),
                         r"\(base_frag_n - ([\d.]+)\) "
+                        r"\* ([\d.]+)(?:\);|\) \* base_mod)",
+                        text)
+                    # v45 base heightfield spatial
+                    # modulation (defaults above name
+                    # pre-v45 drift by value)
+                    check_all(
+                        source,
+                        ("cloud_base_mod_freq_x",
+                         "cloud_base_mod_freq_z"),
+                        rf"base_mod_n = fbm\({vec}\(p\.x "
+                        r"\* ([\d.]+), 173\.0, p\.z "
+                        r"\* ([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("cloud_base_mod_lo",
+                         "cloud_base_mod_span"),
+                        r"base_mod = ([\d.]+) \+ "
+                        r"([\d.]+) \* base_mod_n;", text)
+                    check_all(
+                        source,
+                        ("cloud_base_mod_center",
+                         "cloud_base_mod_amp"),
+                        r"\(base_mod_n - ([\d.]+)\) "
                         r"\* ([\d.]+)\);", text)
                     check_all(
                         source,
