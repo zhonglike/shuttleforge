@@ -54,8 +54,9 @@ A3 未授权不做。
 - **X1 工程生成**：CMake Xcode generator 适配——
   APPLE 守卫的 bundle 属性（Info.plist、签名 ad-hoc、
   deployment target 钉版）、scheme 命名（editor/game/
-  tests）、生成脚本 `tools/gen_xcode_project.sh`（Mac 上
-  跑，VM 只做脚本静态校验）。验收：所有者 Mac 生成+
+  tests）、生成脚本 `tools/mac-xcode/gen_xcode_project.sh`
+  （第九十五刀 X1 已落地，Mac 上跑，VM 只做脚本静态校验；
+  见 `tools/mac-xcode/README.md`）。验收：所有者 Mac 生成+
   打开+编译 editor target 回数。NOT_VERIFIED 至回数。
 - **X2 调试联动**：LLDB 格式化脚本（ECS handle、Vec3、
   字符串视图 pretty-printer）、断点预置说明、编辑器
