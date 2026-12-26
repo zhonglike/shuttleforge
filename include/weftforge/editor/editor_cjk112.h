@@ -82,7 +82,9 @@
 // zh copy is all BMP). No hinting, no shaping
 // (cut-104 limits carry). Glyf-only system faces
 // (Windows/macOS candidates) are not merged by
-// this CFF route and stay a named gap there.
+// this CFF route; cut 113 (editor_cjk113.h)
+// routes those faces through the cut-103 glyf
+// pipeline into this same merge core.
 // A3 is not authorised and is not done here
 // (a3_online_authorized=false); no AiPolicy is
 // widened; no claim of surpassing UE is made.
@@ -293,11 +295,17 @@ struct MergeReport112 {
 // is the font's raster size (SizePixels), so CJK
 // glyphs rasterise at the same em size as the
 // default font they join.
-inline MergeReport112 merge_cjk_into_font112(
+namespace detail {
+// Shared atlas-merge core (cut 113 feeds the glyf
+// route through this same path): rasterize(cp, px)
+// must return a cjk104::GlyphRaster; font_error is
+// "" only when the caller's face is usable.
+template <typename RasterFn>
+inline MergeReport112 merge_into_font_core112(
     ImFontAtlas* atlas, ImFont* font,
-    const cjk104::CffFont& cjk_font,
     const std::vector<std::uint32_t>& codepoints,
-    float px_size) {
+    float px_size, const std::string& font_error,
+    RasterFn&& rasterize) {
   MergeReport112 out;
   out.requested = codepoints.size();
   out.pixel_size = px_size;
@@ -306,8 +314,8 @@ inline MergeReport112 merge_cjk_into_font112(
                             "merge_cjk_into_font112");
     return out;
   }
-  if (!cjk_font.ok()) {
-    out.error = detail::err("FontNotUsable", cjk_font.error);
+  if (!font_error.empty()) {
+    out.error = detail::err("FontNotUsable", font_error);
     return out;
   }
   if (atlas->TexReady) {
@@ -366,8 +374,7 @@ inline MergeReport112 merge_cjk_into_font112(
   std::vector<cjk104::GlyphRaster> glyphs;
   glyphs.reserve(sorted.size());
   for (std::uint32_t cp : sorted) {
-    cjk104::GlyphRaster g =
-        cjk104::rasterize_codepoint(cjk_font, cp, px_size);
+    cjk104::GlyphRaster g = rasterize(cp, px_size);
     if (!g.ok()) {  // unmapped / seac / bad size, by name
       out.error = g.error;
       return out;
@@ -590,6 +597,23 @@ inline MergeReport112 merge_cjk_into_font112(
   for (std::size_t i = 0; i < total; ++i)
     if (pixels[i] != 0) ++out.atlas_nonzero;
   return out;
+}
+}  // namespace detail
+
+inline MergeReport112 merge_cjk_into_font112(
+    ImFontAtlas* atlas, ImFont* font,
+    const cjk104::CffFont& cjk_font,
+    const std::vector<std::uint32_t>& codepoints,
+    float px_size) {
+  return detail::merge_into_font_core112(
+      atlas, font, codepoints, px_size,
+      cjk_font.ok() ? std::string()
+                    : (cjk_font.error.empty()
+                           ? std::string("cff_font_not_open")
+                           : cjk_font.error),
+      [&cjk_font](std::uint32_t cp, float px) {
+        return cjk104::rasterize_codepoint(cjk_font, cp, px);
+      });
 }
 
 inline std::string describe_merge112(
