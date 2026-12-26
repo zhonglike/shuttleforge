@@ -37,6 +37,21 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v50, checks the v50 look (fifty-fourth
+cut B group, preview v52: bright fringe
+cloud_thin_center 0.765->0.770, cloud_lens_lit_center
+0.800->0.805 amp 1.64->1.60, wing lo 0.57->0.58 span
+0.86->0.84 (UL pale 5.95->5.94%, bright>185
+2.02->2.01%, ll210 0.463->0.456%); mirror press
+sea_rough_floor 0.39->0.41, sea_glitter_strength
+2.55->2.45, wide 0.76->0.73 (nearshore bright>=230
+4.127->3.776%); band span held 1.24 (t1 final, t2
+half-step rejected pale worse); cream 6.41->6.42,
+gradient 3.565->3.560, cloud-top dark 9.69->9.71
+worse disclosed, lavender 0.0, teal 0/0, dark 12.04
+held; 0 new fields, 8 changed values) in BOTH
+sources against docs/reports/m8-m11-advance54-20261226/
+m8_sunset_preset_v50.json.
 With --preset-v49, checks the v49 look (fifty-third
 cut B group, preview v51: bright fringe
 cloud_thin_center 0.760->0.765, cloud_lens_lit_center
@@ -1297,7 +1312,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 49 if "--preset-v49" in sys.argv else \
+    look_ver = 50 if "--preset-v50" in sys.argv else \
+        49 if "--preset-v49" in sys.argv else \
         48 if "--preset-v48" in sys.argv else \
         47 if "--preset-v47" in sys.argv else \
         46 if "--preset-v46" in sys.argv else \
@@ -1347,7 +1363,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42, 39: 43, 40: 44, 41: 45, 42: 46, 43: 47, 44: 48, 45: 49, 46: 50, 47: 51, 48: 52, 49: 53}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42, 39: 43, 40: 44, 41: 45, 42: 46, 43: 47, 44: 48, 45: 49, 46: 50, 47: 51, 48: 52, 49: 53, 50: 54}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
