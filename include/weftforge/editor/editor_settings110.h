@@ -74,18 +74,26 @@
 // display-less ImGui context with the current
 // theme applied at the settings DPI.
 //
-// Honest gaps (not done in this cut, not
-// claimed): the panel is not yet mounted in
-// EditorApp (no menu entry / dock window), the
-// language choice is not yet applied to
-// EditorApp copy (i18n106 is still unwired
-// there), a rebound shortcut table is not yet
-// handed to the dispatch93 path (EditorApp
-// still dispatches shortcuts73::default_table),
-// the DPI value is not yet fed to
-// UiContext::begin_frame (host DPI remains the
-// source), and panel visibility changes are not
-// yet applied to EditorApp's dock layout. Real
+// Honest gaps at this cut (not done here, not
+// claimed; the one-hundred-eleventh cut wires
+// them in editor_settings111.h + EditorApp): the
+// panel is not yet mounted in EditorApp (no menu
+// entry / dock window), the language choice is
+// not yet applied to EditorApp copy (i18n106 is
+// still unwired there), a rebound shortcut table
+// is not yet handed to the dispatch93 path
+// (EditorApp still dispatches
+// shortcuts73::default_table), the DPI value is
+// not yet fed to UiContext::begin_frame (host
+// DPI remains the source), and panel visibility
+// changes are not yet applied to EditorApp's
+// dock layout. The 111th cut also threads an
+// explicit panel registry through the setters /
+// patch / serialization / panel below (default:
+// the historical 65-panel registry73 default, so
+// this layer's own behaviour is unchanged; the
+// app passes its 66-panel registry so the
+// settings panel's own visibility validates). Real
 // window GUI is NOT_VERIFIED, real mouse
 // clicking is NOT_VERIFIED (injected events
 // only), GPU texture upload is NOT_VERIFIED
@@ -108,6 +116,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -249,9 +258,13 @@ namespace detail {
 // otherwise bump the revision once and
 // move-assign. On any refusal *settings is
 // untouched.
-inline std::string commit(EditorSettings110* settings,
-                          EditorSettings110 candidate) {
-  const std::string error = validate_settings110(candidate);
+inline std::string commit(
+    EditorSettings110* settings,
+    EditorSettings110 candidate,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
+  const std::string error =
+      validate_settings110(candidate, registry);
   if (!error.empty()) return error;
   candidate.revision = settings->revision;
   if (candidate == *settings) return "";
@@ -270,7 +283,9 @@ inline std::string null_target(const char* what) {
 
 // ---- Field setters (transactional) ----------------
 inline std::string set_theme110(
-    EditorSettings110* settings, theme108::ThemeId id) {
+    EditorSettings110* settings, theme108::ThemeId id,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   if (settings == nullptr)
     return detail::null_target("set_theme110");
   EditorSettings110 candidate = *settings;
@@ -278,11 +293,14 @@ inline std::string set_theme110(
       theme108::set_theme(&candidate.theme, id);
   if (!error.empty())
     return detail::err("ThemeRefused", error);
-  return detail::commit(settings, std::move(candidate));
+  return detail::commit(settings, std::move(candidate),
+                        registry);
 }
 
 inline std::string set_theme_by_name110(
-    EditorSettings110* settings, const std::string& name) {
+    EditorSettings110* settings, const std::string& name,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   if (settings == nullptr)
     return detail::null_target("set_theme_by_name110");
   theme108::ThemeId id = theme108::ThemeId::Dark;
@@ -290,11 +308,13 @@ inline std::string set_theme_by_name110(
       theme108::parse_theme_id(name, &id);
   if (!error.empty())
     return detail::err("ThemeRefused", error);
-  return set_theme110(settings, id);
+  return set_theme110(settings, id, registry);
 }
 
 inline std::string set_language110(
-    EditorSettings110* settings, i18n106::Language language) {
+    EditorSettings110* settings, i18n106::Language language,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   if (settings == nullptr)
     return detail::null_target("set_language110");
   EditorSettings110 candidate = *settings;
@@ -302,11 +322,14 @@ inline std::string set_language110(
       i18n106::set_language(&candidate.language, language);
   if (!error.empty())
     return detail::err("LanguageRefused", error);
-  return detail::commit(settings, std::move(candidate));
+  return detail::commit(settings, std::move(candidate),
+                        registry);
 }
 
 inline std::string set_language_by_tag110(
-    EditorSettings110* settings, const std::string& tag) {
+    EditorSettings110* settings, const std::string& tag,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   if (settings == nullptr)
     return detail::null_target("set_language_by_tag110");
   i18n106::Language language = i18n106::Language::En;
@@ -314,16 +337,19 @@ inline std::string set_language_by_tag110(
       i18n106::parse_language_tag(tag, &language);
   if (!error.empty())
     return detail::err("LanguageRefused", error);
-  return set_language110(settings, language);
+  return set_language110(settings, language, registry);
 }
 
 inline std::string set_dpi_milli110(
-    EditorSettings110* settings, int dpi_milli) {
+    EditorSettings110* settings, int dpi_milli,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   if (settings == nullptr)
     return detail::null_target("set_dpi_milli110");
   EditorSettings110 candidate = *settings;
   candidate.dpi_milli = dpi_milli;
-  return detail::commit(settings, std::move(candidate));
+  return detail::commit(settings, std::move(candidate),
+                        registry);
 }
 
 // Float entry point for sliders: the value must
@@ -332,7 +358,9 @@ inline std::string set_dpi_milli110(
 // (within float noise), so what the panel shows
 // is exactly what persistence stores.
 inline std::string set_dpi_scale110(
-    EditorSettings110* settings, float dpi_scale) {
+    EditorSettings110* settings, float dpi_scale,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   if (settings == nullptr)
     return detail::null_target("set_dpi_scale110");
   if (!std::isfinite(dpi_scale) || dpi_scale < 0.25f ||
@@ -345,7 +373,7 @@ inline std::string set_dpi_scale110(
   const long milli =
       std::lround(static_cast<double>(dpi_scale) * 1000.0);
   return set_dpi_milli110(settings,
-                          static_cast<int>(milli));
+                          static_cast<int>(milli), registry);
 }
 
 // ---- Shortcut viewing / conflict check / rebind ---
@@ -483,7 +511,9 @@ inline RebindCheck110 check_rebind110(
 inline std::string rebind_shortcut110(
     EditorSettings110* settings,
     const std::string& action_id,
-    const std::string& raw_chord) {
+    const std::string& raw_chord,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   if (settings == nullptr)
     return detail::null_target("rebind_shortcut110");
   const RebindCheck110 check =
@@ -495,41 +525,50 @@ inline std::string rebind_shortcut110(
     if (entry.action_id == action_id)
       entry.chord = check.normalized_chord;
   }
-  return detail::commit(settings, std::move(candidate));
+  return detail::commit(settings, std::move(candidate),
+                        registry);
 }
 
 inline std::string reset_shortcuts110(
-    EditorSettings110* settings) {
+    EditorSettings110* settings,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   if (settings == nullptr)
     return detail::null_target("reset_shortcuts110");
   EditorSettings110 candidate = *settings;
   candidate.shortcuts = shortcuts73::default_table();
-  return detail::commit(settings, std::move(candidate));
+  return detail::commit(settings, std::move(candidate),
+                        registry);
 }
 
 // ---- Layout visibility ----------------------------
 inline std::string set_panel_visible110(
     EditorSettings110* settings,
-    const std::string& panel_id, bool visible) {
+    const std::string& panel_id, bool visible,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   if (settings == nullptr)
     return detail::null_target("set_panel_visible110");
   EditorSettings110 candidate = *settings;
   const std::string error = window75::set_visible(
-      registry73::default_registry(),
-      &candidate.visibility, panel_id, visible);
+      registry, &candidate.visibility, panel_id, visible);
   if (!error.empty())
     return detail::err("VisibilityRefused", error);
-  return detail::commit(settings, std::move(candidate));
+  return detail::commit(settings, std::move(candidate),
+                        registry);
 }
 
 inline std::string toggle_panel_visible110(
     EditorSettings110* settings,
-    const std::string& panel_id) {
+    const std::string& panel_id,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   if (settings == nullptr)
     return detail::null_target("toggle_panel_visible110");
   return set_panel_visible110(
       settings, panel_id,
-      !window75::is_visible(settings->visibility, panel_id));
+      !window75::is_visible(settings->visibility, panel_id),
+      registry);
 }
 
 // ---- Multi-field patch (all-or-nothing) -----------
@@ -565,7 +604,9 @@ struct SettingsPatch110 {
 // would have succeeded on their own.
 inline std::string apply_patch110(
     EditorSettings110* settings,
-    const SettingsPatch110& patch) {
+    const SettingsPatch110& patch,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   if (settings == nullptr)
     return detail::null_target("apply_patch110");
   if (patch.empty()) return "";
@@ -601,14 +642,12 @@ inline std::string apply_patch110(
     // in one patch also conflict-check each other.
     EditorSettings110 probe = candidate;
     const std::string error = rebind_shortcut110(
-        &probe, rebind.action_id, rebind.chord);
+        &probe, rebind.action_id, rebind.chord, registry);
     if (!error.empty())
       return detail::err("PatchRefused",
                          "field=shortcut_rebind " + error);
     candidate.shortcuts = probe.shortcuts;
   }
-  const registry73::PanelRegistry registry =
-      registry73::default_registry();
   for (const PanelVisibilityChange110& change :
        patch.panel_visibility) {
     const std::string error = window75::set_visible(
@@ -618,7 +657,8 @@ inline std::string apply_patch110(
       return detail::err("PatchRefused",
                          "field=panel_visibility " + error);
   }
-  return detail::commit(settings, std::move(candidate));
+  return detail::commit(settings, std::move(candidate),
+                        registry);
 }
 
 inline std::string describe_settings110(
@@ -651,9 +691,11 @@ struct SerializeResult110 {
 };
 
 inline SerializeResult110 serialize_settings110(
-    const EditorSettings110& settings) {
+    const EditorSettings110& settings,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   SerializeResult110 result;
-  result.error = validate_settings110(settings);
+  result.error = validate_settings110(settings, registry);
   if (!result.error.empty()) return result;
   const theme108::SerializeResult theme =
       theme108::serialize_state(settings.theme);
@@ -678,9 +720,8 @@ inline SerializeResult110 serialize_settings110(
     return result;
   }
   const window75::SerializeResult visibility =
-      window75::serialize_visibility(
-          registry73::default_registry(),
-          settings.visibility);
+      window75::serialize_visibility(registry,
+                                     settings.visibility);
   if (!visibility.ok()) {
     result.error = detail::err(
         "SerializeRefused",
@@ -757,7 +798,9 @@ inline bool field_u64(const std::string& line,
 // to its subsystem parser, whole candidate
 // re-validated before it may replace *out.
 inline std::string parse_settings110(
-    const std::string& text, EditorSettings110* out) {
+    const std::string& text, EditorSettings110* out,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   const auto fail = [](std::size_t line,
                        const std::string& reason) {
     return detail::err(
@@ -843,11 +886,10 @@ inline std::string parse_settings110(
   if (!error.empty())
     return fail(4, "block_shortcuts") + ":" + error;
   error = window75::deserialize_visibility(
-      registry73::default_registry(), block_text[3],
-      &candidate.visibility);
+      registry, block_text[3], &candidate.visibility);
   if (!error.empty())
     return fail(4, "block_visibility") + ":" + error;
-  error = validate_settings110(candidate);
+  error = validate_settings110(candidate, registry);
   if (!error.empty())
     return fail(0, "validation") + ":" + error;
   *out = std::move(candidate);
@@ -945,7 +987,9 @@ struct SettingsStartup110 {
 // refusal (never seed over an unreadable file).
 inline SettingsStartup110 decide_settings_startup110(
     bool enabled, const std::string& directory,
-    const std::optional<std::string>& existing_text) {
+    const std::optional<std::string>& existing_text,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   SettingsStartup110 out;
   if (!enabled) {
     out.decision = SettingsStartupDecision110::Disabled;
@@ -972,7 +1016,7 @@ inline SettingsStartup110 decide_settings_startup110(
   }
   EditorSettings110 parsed;
   const std::string error =
-      parse_settings110(*existing_text, &parsed);
+      parse_settings110(*existing_text, &parsed, registry);
   if (!error.empty()) {
     out.decision = SettingsStartupDecision110::RefusedNamed;
     out.status = error +
@@ -1003,7 +1047,9 @@ struct SettingsSave110 {
 // exactly what the next startup will accept.
 inline SettingsSave110 prepare_settings_save110(
     const SettingsStartup110& startup,
-    const EditorSettings110& settings) {
+    const EditorSettings110& settings,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   SettingsSave110 out;
   if (!startup.persistence_active()) {
     out.error = detail::err(
@@ -1015,16 +1061,16 @@ inline SettingsSave110 prepare_settings_save110(
     return out;
   }
   const SerializeResult110 serialized =
-      serialize_settings110(settings);
+      serialize_settings110(settings, registry);
   if (!serialized.ok()) {
     out.error = serialized.error;
     return out;
   }
   EditorSettings110 round_trip;
-  const std::string error =
-      parse_settings110(serialized.text, &round_trip);
+  const std::string error = parse_settings110(
+      serialized.text, &round_trip, registry);
   if (!error.empty() || !(round_trip == settings) ||
-      serialize_settings110(round_trip).text !=
+      serialize_settings110(round_trip, registry).text !=
           serialized.text) {
     out.error = detail::err("SettingsIniSaveRefused",
                             "round_trip_failed:" + error);
@@ -1073,19 +1119,27 @@ inline void store_rect(const ImVec2& min, const ImVec2& max,
 }
 }  // namespace detail
 
-// Draw the settings panel inside an already-begun
-// ImGui frame and apply user edits through the
-// transactional setters above; a refused edit is
-// shown in the panel and in probe->last_error,
-// never silently dropped. An invalid settings
-// model is refused by name before anything is
-// drawn or mutated. This is the panel code the
-// headless evidence frame runs; mounting it in
-// EditorApp is a named gap (see header comment).
+// Draw the settings panel body inside an
+// already-begun ImGui window (the 111th cut
+// mounts this in EditorApp's dock; the full-
+// window wrapper below is the 110th cut's
+// headless evidence form) and apply user edits
+// through the transactional setters above; a
+// refused edit is shown in the panel and in
+// probe->last_error, never silently dropped. An
+// invalid settings model is refused by name
+// before anything is drawn or mutated.
+// panel_titles, when given, localizes the layout
+// rows by panel id (111th cut); ids missing from
+// the map keep their registry title.
 // Real window / real click / GPU NOT_VERIFIED.
-inline std::string render_settings_panel110(
+inline std::string render_settings_body110(
     EditorSettings110* settings,
-    SettingsPanelProbe110* probe) {
+    SettingsPanelProbe110* probe,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry(),
+    const std::map<std::string, std::string>* panel_titles =
+        nullptr) {
   SettingsPanelProbe110 local;
   SettingsPanelProbe110& out = probe != nullptr ? *probe : local;
   out = SettingsPanelProbe110();
@@ -1098,19 +1152,14 @@ inline std::string render_settings_panel110(
                             "render_settings_panel110");
     return out.error;
   }
-  const std::string valid = validate_settings110(*settings);
+  const std::string valid =
+      validate_settings110(*settings, registry);
   if (!valid.empty()) {
     out.error = valid;
     return out.error;
   }
   const std::uint64_t revision_before = settings->revision;
   const ImVec2 display = ImGui::GetIO().DisplaySize;
-  ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
-  ImGui::SetNextWindowSize(display);
-  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize |
-                                 ImGuiWindowFlags_NoMove |
-                                 ImGuiWindowFlags_NoCollapse;
-  ImGui::Begin("Settings###settings110", nullptr, flags);
   ImGui::TextUnformatted("Editor Settings");
   ImGui::SameLine();
   ImGui::TextDisabled("revision %llu",
@@ -1131,7 +1180,7 @@ inline std::string render_settings_panel110(
     const bool active = settings->theme.current == theme_ids[i];
     if (ImGui::RadioButton(theme_labels[i], active)) {
       const std::string error =
-          set_theme110(settings, theme_ids[i]);
+          set_theme110(settings, theme_ids[i], registry);
       if (!error.empty()) out.last_error = error;
     }
     if (theme_ids[i] == theme108::ThemeId::Light)
@@ -1156,7 +1205,7 @@ inline std::string render_settings_panel110(
         settings->language.current == languages[i];
     if (ImGui::RadioButton(language_labels[i], active)) {
       const std::string error =
-          set_language110(settings, languages[i]);
+          set_language110(settings, languages[i], registry);
       if (!error.empty()) out.last_error = error;
     }
     if (languages[i] == i18n106::Language::ZhCn)
@@ -1175,7 +1224,7 @@ inline std::string render_settings_panel110(
   float dpi = settings->dpi_scale();
   if (ImGui::SliderFloat("DPI scale", &dpi, 0.25f, 8.0f,
                          "%.3f")) {
-    const std::string error = set_dpi_scale110(settings, dpi);
+    const std::string error = set_dpi_scale110(settings, dpi, registry);
     if (!error.empty()) out.last_error = error;
   }
   ImGui::Text("dpi_milli=%d theme=%s language=%s",
@@ -1203,7 +1252,7 @@ inline std::string render_settings_panel110(
                 conflicts.front().action_b.c_str());
   }
   if (ImGui::Button("Reset shortcuts to defaults")) {
-    const std::string error = reset_shortcuts110(settings);
+    const std::string error = reset_shortcuts110(settings, registry);
     if (!error.empty()) out.last_error = error;
   }
   const float table_height = display.y * 0.34f;
@@ -1237,8 +1286,9 @@ inline std::string render_settings_panel110(
   // by registry category (window75 view menu model).
   ImGui::SeparatorText("Layout");
   ++out.sections;
-  const window75::ViewMenu menu = window75::build_view_menu(
-      registry73::default_registry(), settings->visibility);
+  const window75::ViewMenu menu =
+      window75::build_view_menu(registry,
+                                settings->visibility);
   if (!menu.ok()) {
     out.last_error = menu.error;
   } else {
@@ -1254,11 +1304,17 @@ inline std::string render_settings_panel110(
       for (const window75::ViewMenuItem& item :
            category.items) {
         bool visible = item.visible;
+        std::string title = item.title;
+        if (panel_titles != nullptr) {
+          const auto found = panel_titles->find(item.panel_id);
+          if (found != panel_titles->end())
+            title = found->second;
+        }
         const std::string label =
-            item.title + "###settings110_" + item.panel_id;
+            title + "###settings110_" + item.panel_id;
         if (ImGui::Checkbox(label.c_str(), &visible)) {
           const std::string error = set_panel_visible110(
-              settings, item.panel_id, visible);
+              settings, item.panel_id, visible, registry);
           if (!error.empty()) out.last_error = error;
         }
         ++out.panel_rows;
@@ -1269,9 +1325,47 @@ inline std::string render_settings_panel110(
   }
   if (!out.last_error.empty())
     ImGui::TextWrapped("refused: %s", out.last_error.c_str());
-  ImGui::End();
   out.changed = settings->revision != revision_before;
   return "";
+}
+
+// Full-window form (110th cut headless evidence):
+// the body in a display-sized window. EditorApp
+// mounts render_settings_body110 in its dock
+// instead (111th cut). Real window / real click
+// / GPU NOT_VERIFIED.
+inline std::string render_settings_panel110(
+    EditorSettings110* settings,
+    SettingsPanelProbe110* probe,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry(),
+    const std::map<std::string, std::string>* panel_titles =
+        nullptr) {
+  if (settings == nullptr)
+    return detail::null_target("render_settings_panel110");
+  if (ImGui::GetCurrentContext() == nullptr)
+    return detail::err("NoImGuiContextRefused",
+                       "render_settings_panel110");
+  const std::string valid =
+      validate_settings110(*settings, registry);
+  if (!valid.empty()) {
+    if (probe != nullptr) {
+      *probe = SettingsPanelProbe110();
+      probe->error = valid;
+    }
+    return valid;
+  }
+  const ImVec2 display = ImGui::GetIO().DisplaySize;
+  ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+  ImGui::SetNextWindowSize(display);
+  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize |
+                                 ImGuiWindowFlags_NoMove |
+                                 ImGuiWindowFlags_NoCollapse;
+  ImGui::Begin("Settings###settings110", nullptr, flags);
+  const std::string error = render_settings_body110(
+      settings, probe, registry, panel_titles);
+  ImGui::End();
+  return error;
 }
 
 // ---- Headless evidence frame ----------------------
@@ -1296,7 +1390,9 @@ struct SettingsFrame110 {
 // Real window / real click / GPU NOT_VERIFIED.
 inline SettingsFrame110 render_settings_frame110(
     const EditorSettings110& settings, int width,
-    int height) {
+    int height,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
   SettingsFrame110 out;
   out.width = width;
   out.height = height;
@@ -1309,7 +1405,8 @@ inline SettingsFrame110 render_settings_frame110(
             " supported=320..4096x240..4096");
     return out;
   }
-  const std::string valid = validate_settings110(settings);
+  const std::string valid =
+      validate_settings110(settings, registry);
   if (!valid.empty()) {
     out.error = valid;
     return out;
@@ -1343,7 +1440,8 @@ inline SettingsFrame110 render_settings_frame110(
   if (error.empty()) {
     EditorSettings110 copy = settings;
     ImGui::NewFrame();
-    error = render_settings_panel110(&copy, &out.probe);
+    error = render_settings_panel110(&copy, &out.probe,
+                                     registry);
     ImGui::Render();
     out.evidence =
         theme109::collect_draw_evidence(ImGui::GetDrawData());
