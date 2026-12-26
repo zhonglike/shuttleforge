@@ -91,6 +91,12 @@ enum class KeyCode {
   F4,
   F7,
   Super,
+  // One-hundred-twenty-eighth cut B group: H for
+  // the global find/replace chords (Ctrl+H /
+  // Ctrl+Shift+H, editor_findreplace128.h).
+  // Appended at the end so existing ordinals (and
+  // the 64-entry InputState table) are unchanged.
+  H,
 };
 
 enum class MouseButton { Left, Right, Middle };
