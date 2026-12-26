@@ -4422,6 +4422,41 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor127_tests)
   add_test(NAME weftforge_editor127_tests
     COMMAND weftforge_editor127_tests)
+  # one-hundred-twenty-eighth cut B group: editor128
+  # global find/replace overlay mounted in
+  # EditorApp (Ctrl+H / Ctrl+Shift+H registered in
+  # the app table 32 over the historical 29, held
+  # chord named refusal other chord still
+  # registers, real corpus document entities /
+  # script file contents / manifest asset names,
+  # transactional replace-all one History116
+  # entry undo/redo whole batch stale refusals,
+  # overlay frame-end focus/input routing Escape
+  # close; overlay not a registered panel,
+  # registry stays 68, zh copy reuses merged CJK
+  # glyphs merge unchanged, real window / click /
+  # key / GPU NOT_VERIFIED).
+  add_executable(weftforge_editor128_tests
+    tests/test_editor128.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/editor/document_io.cpp
+    src/editor/asset_library.cpp
+    src/core/filesystem.cpp
+    src/core/sha256.cpp
+    src/core/result.cpp
+    src/core/math.cpp)
+  target_include_directories(weftforge_editor128_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor128_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor128_tests)
+  add_test(NAME weftforge_editor128_tests
+    COMMAND weftforge_editor128_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -4833,6 +4868,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance127_aicl_m11_tests)
   add_test(NAME weftforge_advance127_aicl_m11_tests
     COMMAND weftforge_advance127_aicl_m11_tests)
+  # one-hundred-twenty-eighth cut C group: advance128
+  # tests (M9 twenty-first-round closure summary
+  # rotation80-83, no encode this cut, M10 196
+  # stages; real GPU NOT_VERIFIED).
+  add_executable(weftforge_advance128_m9m10_tests
+    tests/test_m8_m11_advance128_m9m10.cpp)
+  target_include_directories(weftforge_advance128_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance128_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance128_m9m10_tests)
+  add_test(NAME weftforge_advance128_m9m10_tests
+    COMMAND weftforge_advance128_m9m10_tests)
+  add_executable(weftforge_advance128_aicl_m11_tests
+    tests/test_m8_m11_advance128_aicl_m11.cpp)
+  target_include_directories(weftforge_advance128_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance128_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance128_aicl_m11_tests)
+  add_test(NAME weftforge_advance128_aicl_m11_tests
+    COMMAND weftforge_advance128_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
