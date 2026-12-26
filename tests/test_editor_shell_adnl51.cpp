@@ -29,8 +29,8 @@ int main() {
 
   // Vendored ImGui facts.
   check(kImGuiVendored, "imgui vendored");
-  check(std::string(kImGuiVendoredVersion) == "1.91.9b", "imgui version");
-  check(!kImGuiDockingBranch, "imgui main branch no docking");
+  check(std::string(kImGuiVendoredVersion) == "1.91.9b-docking", "imgui version");
+  check(kImGuiDockingBranch, "imgui docking branch (52nd cut)");
   check(kImGuiTables && kImGuiWidgets, "imgui tables/widgets present");
 
   // UE layout solves at common resolutions, no overlap, viewport
@@ -66,12 +66,12 @@ int main() {
   // Too-small window is a named error, not a silent clamp.
   check(!solve_layout(ue_default_layout(), 320, 240).ok(),
         "tiny window rejected");
-  // Current Shuttleforge preset: Outliner left, no AICL panel.
+  // Current Shuttleforge preset: Outliner left, AICL bottom (52nd cut).
   {
     const auto r = solve_layout(shuttleforge_current_layout(), 1600, 900);
     check(r.ok(), "current layout ok");
     check(near(r.rects.at(PanelId::Outliner).x, 0.0f), "outliner left");
-    check(r.rects.count(PanelId::AiclPanel) == 0, "no aicl panel yet");
+    check(r.rects.count(PanelId::AiclPanel) == 1, "aicl panel visible (52nd cut)");
     check(r.rects.count(PanelId::Toolbar) == 0, "no toolbar yet");
   }
   // Hiding panels reclaims space for the viewport.
