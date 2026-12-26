@@ -1710,4 +1710,33 @@ inline std::string describe_frame(const ZhFrame& frame) {
          " gpu_upload=NOT_VERIFIED font_copied=false";
 }
 
+// ---- Command palette authored zh copy -------------
+// One-hundred-fifteenth cut B group: the command
+// palette (cuts 114/115) carries zh copy authored
+// outside the validated table above (setting
+// switch titles, overlay chrome). The table stays
+// the 111-entry validated set; this list is the
+// single source the CJK atlas merge
+// (editor_cjk112.h app_codepoints112) adds on top
+// of the table codepoints, so every authored
+// palette glyph is in the UiContext atlas instead
+// of rendering as a missing glyph. Keep this list
+// in lockstep with the strings
+// editor_cmdpalette114.h / editor_cmdpalette115.h
+// actually draw; test_editor115 asserts coverage.
+inline const std::vector<std::string>&
+authored_palette_zh_copy106() {
+  static const std::vector<std::string> copy = {
+      "主题：深色",   "主题：浅色",   "主题：高对比度",
+      "语言：英文",   "语言：中文",   "缩放：",
+      "重置快捷键",   "打开面板：",   "命令面板",
+      "输入命令搜索", "上下移动（循环）", "回车运行",
+      "关闭",         "无匹配命令",   "已拒绝：",
+      "动作",         "面板",         "设置",
+      "当前",         "可见",         "隐藏",
+      "结果",
+  };
+  return copy;
+}
+
 }  // namespace wf::editor::i18n106
