@@ -22,6 +22,7 @@
 #include "weftforge/editor/editor_panels86.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
+#include "weftforge/editor/editor_cmdpalette115.h"
 #include "weftforge/editor/editor_settings111.h"
 #include "weftforge/editor/editor_theme109.h"
 #include "weftforge/editor/scene_builder.h"
@@ -551,10 +552,99 @@ struct EditorApp::SettingsImpl111 {
   bool copy_valid = false;
 };
 
+// Command palette mount (115th cut B group): the
+// mount state plus the actions54 registry whose
+// menu-only actions (delete/play/pause/stop/
+// save-layout/reset-layout) get real EditorApp
+// callbacks below, so palette execution never
+// lands on an unbound action. Defined here so
+// editor_app.h stays ImGui-free.
+struct EditorApp::PaletteImpl115 {
+  cmdpalette115::Mount115 mount;
+  actions54::ActionRegistry actions;
+};
+
 EditorApp::EditorApp()
     : panel_registry_(settings111::app_registry111()),
-      settings_impl_(std::make_unique<SettingsImpl111>()) {
+      settings_impl_(std::make_unique<SettingsImpl111>()),
+      palette_impl_(std::make_unique<PaletteImpl115>()) {
   refresh_localized_copy();
+  // Ctrl+P alias registered in the app shortcut
+  // table (115th cut): historical default 29 +
+  // command_palette_alias = 30. A refusal here
+  // can only mean corrupted defaults; it is named
+  // in palette_status, never silent. A persisted
+  // table that holds Ctrl+P elsewhere is handled
+  // at init() load, where the rebind wins.
+  palette_status_ = cmdpalette115::ensure_alias_in_settings115(
+      &settings_impl_->settings, panel_registry_);
+  if (!palette_status_.empty()) {
+    last_error_ = palette_status_;
+    status_message_ = palette_status_;
+  }
+  actions54::ActionRegistry& actions = palette_impl_->actions;
+  (void)actions54::register_builtin_actions(actions);
+  (void)actions.bind(
+      "delete_selection",
+      [this](const actions54::ActionContext&) -> std::string {
+        if (selection_.empty())
+          return "DeleteSelectionRefused:empty_selection";
+        if (Status status = delete_selected(); !status.ok())
+          return status.error().message;
+        return "";
+      });
+  (void)actions.bind(
+      "play",
+      [this](const actions54::ActionContext&) -> std::string {
+        if (!has_project_) return "PlayRefused:no_project_open";
+        const actions94::ActionResult94 result =
+            actions94_.play.play(
+                panels76_state().sequencer_panel);
+        return result.ok() ? std::string() : result.error;
+      });
+  (void)actions.bind(
+      "pause",
+      [this](const actions54::ActionContext&) -> std::string {
+        const actions94::ActionResult94 result =
+            actions94_.play.pause(
+                panels76_state().sequencer_panel);
+        return result.ok() ? std::string() : result.error;
+      });
+  (void)actions.bind(
+      "stop",
+      [this](const actions54::ActionContext&) -> std::string {
+        const actions94::ActionResult94 result =
+            actions94_.play.stop(
+                panels76_state().sequencer_panel);
+        return result.ok() ? std::string() : result.error;
+      });
+  (void)actions.bind(
+      "save_layout",
+      [this](const actions54::ActionContext&) -> std::string {
+        if (!ini_startup_.persistence_active())
+          return "SaveLayoutRefused:layout_ini_not_active";
+        capture_layout_visibility();
+        const dispatch93::IniSave93 save =
+            dispatch93::prepare_ini_save(ini_startup_,
+                                         current_layout_);
+        if (!save.ok()) return save.error;
+        if (Status status =
+                fs::write_text_file_atomic(save.path, save.text);
+            !status.ok())
+          return "LayoutIniWriteFailed:path=" + save.path +
+                 ":" + status.error().message;
+        return "";
+      });
+  (void)actions.bind(
+      "reset_layout",
+      [this](const actions54::ActionContext&) -> std::string {
+        current_layout_ = dispatch93::seeded_layout93();
+        apply_layout_visibility(current_layout_);
+        dock_layout_built_ = false;
+        sync_visibility_from_bools();
+        sync_settings_visibility();
+        return "";
+      });
 }
 
 EditorApp::~EditorApp() = default;
@@ -598,6 +688,22 @@ void EditorApp::sync_settings_visibility() {
 // the refusal named in the status bar.
 std::string EditorApp::apply_settings_from_panel() {
   SettingsImpl111& impl = *settings_impl_;
+  // 115th cut: a panel shortcut reset lands on
+  // the historical 29; re-register the Ctrl+P
+  // alias when Ctrl+P is free. When a rebind
+  // holds Ctrl+P the alias stays absent and the
+  // refusal is named in palette_status, but the
+  // panel edit itself is not reverted for it.
+  {
+    const cmdpalette115::AliasAudit115 audit =
+        cmdpalette115::audit_chords115(impl.settings.shortcuts);
+    if (audit.ok() && !audit.alias_registered &&
+        audit.alias_free) {
+      palette_status_ =
+          cmdpalette115::ensure_alias_in_settings115(
+              &impl.settings, panel_registry_);
+    }
+  }
   const settings110::EditorSettings110& candidate =
       impl.settings;
   std::string error = settings110::validate_settings110(
@@ -722,6 +828,20 @@ std::string EditorApp::rebind_shortcut(
     status_message_ = error;
     return error;
   }
+  // 115th cut: if this rebind freed Ctrl+P and
+  // the alias was absent (held-refusal state),
+  // register it now; a refusal is named in
+  // palette_status and does not undo the rebind.
+  {
+    const cmdpalette115::AliasAudit115 audit =
+        cmdpalette115::audit_chords115(impl.settings.shortcuts);
+    if (audit.ok() && !audit.alias_registered &&
+        audit.alias_free) {
+      palette_status_ =
+          cmdpalette115::ensure_alias_in_settings115(
+              &impl.settings, panel_registry_);
+    }
+  }
   status_message_ = "Shortcut: " + action_id + " = " +
                     shortcut_chord(action_id);
   return "";
@@ -735,6 +855,15 @@ std::string EditorApp::reset_shortcuts() {
     last_error_ = error;
     status_message_ = error;
     return error;
+  }
+  // 115th cut: reset lands on the historical 29;
+  // the app table re-registers Ctrl+P (30).
+  palette_status_ = cmdpalette115::ensure_alias_in_settings115(
+      &impl.settings, panel_registry_);
+  if (!palette_status_.empty()) {
+    last_error_ = palette_status_;
+    status_message_ = palette_status_;
+    return palette_status_;
   }
   status_message_ = "Shortcuts reset to defaults";
   return "";
@@ -756,6 +885,188 @@ const std::string& EditorApp::settings_status() const {
 
 bool EditorApp::settings_persistence_active() const {
   return settings_impl_->startup.persistence_active();
+}
+
+// ---- Command palette (115th cut B group) -------
+std::string EditorApp::open_command_palette() {
+  sync_visibility_from_bools();
+  sync_settings_visibility();
+  const std::string error = cmdpalette115::open_mount115(
+      &palette_impl_->mount, settings_impl_->settings,
+      panel_registry_);
+  palette_status_ = error;
+  if (!error.empty()) {
+    last_error_ = error;
+    status_message_ = error;
+  } else {
+    status_message_ = "Command palette opened";
+  }
+  return error;
+}
+
+std::string EditorApp::close_command_palette() {
+  const std::string error =
+      cmdpalette115::close_mount115(&palette_impl_->mount);
+  if (error.empty()) status_message_ = "Command palette closed";
+  return error;
+}
+
+std::string EditorApp::toggle_command_palette() {
+  if (palette_impl_->mount.open())
+    return close_command_palette();
+  return open_command_palette();
+}
+
+bool EditorApp::command_palette_open() const {
+  return palette_impl_->mount.open();
+}
+
+std::string EditorApp::set_command_palette_query(
+    const std::string& query) {
+  cmdpalette115::Mount115& mount = palette_impl_->mount;
+  if (!mount.open())
+    return "CmdPalette115:PaletteClosedRefused:set_query";
+  const std::string error = cmdpalette114::set_query114(
+      &mount.state, mount.catalog, query);
+  if (!error.empty()) {
+    mount.status = error;
+    palette_status_ = error;
+    last_error_ = error;
+    status_message_ = error;
+    return error;
+  }
+  mount.synced_query = mount.state.query;
+  std::snprintf(mount.query_buffer,
+                sizeof(mount.query_buffer), "%s",
+                mount.state.query.c_str());
+  return "";
+}
+
+std::string EditorApp::command_palette_query() const {
+  return palette_impl_->mount.state.query;
+}
+
+int EditorApp::command_palette_selected() const {
+  return palette_impl_->mount.state.selected;
+}
+
+std::size_t EditorApp::command_palette_hits() const {
+  return palette_impl_->mount.state.hits.size();
+}
+
+const std::string& EditorApp::palette_status() const {
+  return palette_status_;
+}
+
+// Fold a palette execution outcome into the
+// application ends (115th cut): the 114 setters
+// already committed the settings model
+// transactionally; theme / language copy /
+// visibility follow it here, DPI recomputes in
+// frame(), and a shortcut reset re-registers the
+// Ctrl+P alias. Any refusal is named, not silent.
+void EditorApp::apply_palette_outcome() {
+  SettingsImpl111& impl = *settings_impl_;
+  palette_status_ = cmdpalette115::ensure_alias_in_settings115(
+      &impl.settings, panel_registry_);
+  const std::string theme_error =
+      ui_.set_theme(theme108::theme_id_name(
+          impl.settings.theme.current));
+  if (!theme_error.empty()) {
+    last_error_ = theme_error;
+    status_message_ = theme_error;
+    return;
+  }
+  impl.copy_valid = false;
+  refresh_localized_copy();
+  const std::string visibility_error =
+      settings111::apply_visibility111(
+          impl.settings, &panel_visibility_, panel_registry_);
+  if (!visibility_error.empty()) {
+    last_error_ = visibility_error;
+    status_message_ = visibility_error;
+    return;
+  }
+  sync_bools_from_visibility();
+  if (!palette_status_.empty()) {
+    last_error_ = palette_status_;
+    status_message_ = palette_status_;
+  }
+}
+
+void EditorApp::build_command_palette_overlay() {
+  cmdpalette115::Mount115& mount = palette_impl_->mount;
+  probe_.palette_open = mount.open();
+  if (!mount.open()) {
+    probe_.palette_rows = 0;
+    probe_.palette_selected = -1;
+    probe_.palette_hits = 0;
+    probe_.palette_overlay = UiRect{};
+    probe_.palette_search = UiRect{};
+    probe_.palette_selected_row = UiRect{};
+    return;
+  }
+  cmdpalette114::Backends114 backends;
+  backends.host = this;
+  backends.actions = &palette_impl_->actions;
+  backends.action_context.play = actions94_.play.mode();
+  backends.action_context.has_document = true;
+  backends.action_context.has_selection = !selection_.empty();
+  const SceneObject* primary =
+      document_.find(primary_selection_);
+  backends.action_context.selection_locked =
+      primary != nullptr && primary->locked;
+  backends.action_context.document_dirty = dirty();
+  backends.settings = &settings_impl_->settings;
+  backends.registry = panel_registry_;
+  cmdpalette115::OverlayProbe115 overlay_probe;
+  const std::string error = cmdpalette115::render_overlay115(
+      &mount, settings_impl_->settings, &backends,
+      &overlay_probe);
+  probe_.palette_open = mount.open();
+  probe_.palette_rows =
+      static_cast<std::size_t>(overlay_probe.body.rows_drawn);
+  probe_.palette_selected = overlay_probe.body.selected_row;
+  probe_.palette_hits = mount.state.hits.size();
+  probe_.palette_overlay = UiRect{
+      overlay_probe.x0, overlay_probe.y0,
+      overlay_probe.x1 - overlay_probe.x0,
+      overlay_probe.y1 - overlay_probe.y0, true};
+  probe_.palette_search = UiRect{
+      overlay_probe.body.search_x0,
+      overlay_probe.body.search_y0,
+      overlay_probe.body.search_x1 -
+          overlay_probe.body.search_x0,
+      overlay_probe.body.search_y1 -
+          overlay_probe.body.search_y0,
+      true};
+  probe_.palette_selected_row = UiRect{
+      overlay_probe.body.selected_x0,
+      overlay_probe.body.selected_y0,
+      overlay_probe.body.selected_x1 -
+          overlay_probe.body.selected_x0,
+      overlay_probe.body.selected_y1 -
+          overlay_probe.body.selected_y0,
+      overlay_probe.body.highlighted_rows > 0};
+  if (!error.empty()) {
+    last_error_ = error;
+    status_message_ = error;
+    palette_status_ = error;
+    return;
+  }
+  if (!overlay_probe.clicked_command.empty()) {
+    if (!mount.open()) {
+      // Row click executed and closed.
+      apply_palette_outcome();
+      status_message_ = mount.status;
+      palette_status_ = mount.status;
+    } else {
+      // Refused click: stays open, refusal named.
+      last_error_ = mount.status;
+      status_message_ = mount.status;
+      palette_status_ = mount.status;
+    }
+  }
 }
 
 Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
@@ -996,6 +1307,25 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
         last_error_ = impl.status;
       } else {
         last_error_ += " | " + impl.status;
+      }
+    }
+  }
+  // Command palette alias (115th cut): a loaded
+  // settings table may predate the alias (29) or
+  // hold Ctrl+P on a rebound action. Register
+  // when free; when held, the rebind wins, the
+  // refusal is named in palette_status + status
+  // bar, and Ctrl+Shift+P still toggles.
+  {
+    palette_status_ =
+        cmdpalette115::ensure_alias_in_settings115(
+            &settings_impl_->settings, panel_registry_);
+    if (!palette_status_.empty()) {
+      status_message_ += " | " + palette_status_;
+      if (last_error_.empty()) {
+        last_error_ = palette_status_;
+      } else {
+        last_error_ += " | " + palette_status_;
       }
     }
   }
@@ -1972,6 +2302,9 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
     build_physics_panel();
   }
   build_status_bar();
+  // Command palette overlay last (115th cut) so
+  // it floats over the dock and status bar.
+  build_command_palette_overlay();
   // Shortcut context for the next frame's dispatch
   // (ninety-third cut B group): the focused ImGui
   // window decides which context chords bind.
@@ -2037,6 +2370,97 @@ bool pressed_edge(const InputState& now, const InputState& before, KeyCode key) 
 // chords stay silent. Real key presses are
 // NOT_VERIFIED headless (no DISPLAY).
 void EditorApp::handle_shortcuts(const InputState& input) {
+  // Command palette open (115th cut): the keyboard
+  // belongs to the palette. Toggle chords (as
+  // bound in the live table), Escape, Enter,
+  // Up/Down and Backspace route to the mount;
+  // typed text edits the query through the search
+  // InputText; every other pressed chord is
+  // consumed and never reaches dispatch93 (so
+  // Escape closes the palette instead of stopping
+  // play, Ctrl+S does not save underneath it).
+  // Closing restores normal dispatch; the stored
+  // shortcut context is never written here.
+  if (palette_impl_->mount.open()) {
+    cmdpalette114::Backends114 backends;
+    backends.host = this;
+    backends.actions = &palette_impl_->actions;
+    backends.action_context.play = actions94_.play.mode();
+    backends.action_context.has_document = true;
+    backends.action_context.has_selection =
+        !selection_.empty();
+    const SceneObject* primary =
+        document_.find(primary_selection_);
+    backends.action_context.selection_locked =
+        primary != nullptr && primary->locked;
+    backends.action_context.document_dirty = dirty();
+    backends.settings = &settings_impl_->settings;
+    backends.registry = panel_registry_;
+    using MountKey = cmdpalette115::MountKey115;
+    MountKey key = MountKey::Other;
+    bool pressed = false;
+    if (pressed_edge(input, previous_input_, KeyCode::Escape)) {
+      key = MountKey::Escape;
+      pressed = true;
+    } else if (pressed_edge(input, previous_input_,
+                            KeyCode::Enter)) {
+      key = MountKey::Enter;
+      pressed = true;
+    } else if (pressed_edge(input, previous_input_,
+                            KeyCode::ArrowUp)) {
+      key = MountKey::Up;
+      pressed = true;
+    } else if (pressed_edge(input, previous_input_,
+                            KeyCode::ArrowDown)) {
+      key = MountKey::Down;
+      pressed = true;
+    } else if (pressed_edge(input, previous_input_,
+                            KeyCode::Backspace)) {
+      key = MountKey::Backspace;
+      pressed = true;
+    } else {
+      for (KeyCode main_key : dispatch93::kDispatchMainKeys) {
+        if (!pressed_edge(input, previous_input_, main_key))
+          continue;
+        pressed = true;
+        dispatch93::KeyEvent93 event;
+        event.ctrl = input.ctrl_down();
+        event.alt = input.alt_down();
+        event.shift = input.shift_down();
+        event.super = input.super_down();
+        event.main_key = dispatch93::main_key_name(main_key);
+        const shortcuts73::LookupResult lookup =
+            shortcuts73::lookup_shortcut(
+                settings_impl_->settings.shortcuts,
+                event.chord(),
+                dispatch93::ShortcutContext::Global);
+        if (lookup.found &&
+            (lookup.entry.action_id == "command_palette" ||
+             lookup.entry.action_id ==
+                 "command_palette_alias")) {
+          key = MountKey::Toggle;
+        }
+        break;
+      }
+    }
+    if (pressed) {
+      const cmdpalette115::RouteResult115 routed =
+          cmdpalette115::route_key115(
+              &palette_impl_->mount, key, &backends);
+      if (routed.action == "executed_closed") {
+        apply_palette_outcome();
+        status_message_ = palette_impl_->mount.status;
+        palette_status_ = palette_impl_->mount.status;
+      } else if (!routed.ok()) {
+        last_error_ = routed.error;
+        status_message_ = routed.error;
+        palette_status_ = routed.error;
+      } else if (routed.action == "closed") {
+        status_message_ = "Command palette closed";
+      }
+    }
+    return;
+  }
   dispatch93::ShortcutContext context = shortcut_context_;
   if (viewport_focused_) {
     context = dispatch93::ShortcutContext::Viewport;
@@ -2346,12 +2770,16 @@ dispatch93::DispatchResult93 EditorApp::execute_shortcut_action(
       return refused(status.error().message);
     return shortcut_executed(action_id, "Redo");
   }
-  if (action_id == "command_palette") {
-    const std::string error = set_registry_panel_visible("actions", true);
+  if (action_id == "command_palette" ||
+      action_id == "command_palette_alias") {
+    // 115th cut: both chords toggle the mounted
+    // overlay (was: actions panel, no backend).
+    const bool was_open = command_palette_open();
+    const std::string error = toggle_command_palette();
     if (!error.empty()) return refused(error);
     return shortcut_executed(
-        action_id,
-        "Actions panel opened (no palette overlay backend)");
+        action_id, was_open ? "Command palette closed"
+                            : "Command palette opened");
   }
   if (action_id == "toggle_console") {
     const bool next = !registry_panel_visible("console_log");
