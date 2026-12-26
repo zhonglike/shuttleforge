@@ -44,6 +44,14 @@ class AiclConsoleModel;
 }  // namespace wf::aicl_host
 
 namespace wf::editor {
+// Session / multi-slot types (126th cut) live in
+// editor_session126.h, which includes ImGui;
+// forward-declared here so this header stays
+// ImGui-free.
+namespace session126 {
+struct Session126;
+struct SessionStartup126;
+}  // namespace session126
 
 struct UiRect {
   float x = 0.0f;
@@ -248,6 +256,22 @@ struct UiProbe {
   std::uint64_t multidoc_active_id = 0;
   bool close_confirm = false;
   UiRect close_confirm_rect;
+  // One-hundred-twenty-sixth cut: per-tab
+  // autosave slots + session persistence
+  // (editor_session126.h). Behaviour plus a
+  // transient prompt-queue overlay, not a
+  // registered panel: the app registry stays at
+  // 68 panels. autosave_slots mirrors the slot
+  // count (one per tab, inactive dirty tabs
+  // included); recovery_prompts mirrors the
+  // undecided prompt queue length;
+  // session_restored_tabs / refusals mirror the
+  // startup restore outcome. Real window / real
+  // click / GPU / real crash flow NOT_VERIFIED.
+  std::size_t autosave_slots = 0;
+  std::size_t recovery_prompts = 0;
+  std::size_t session_restored_tabs = 0;
+  std::size_t session_restore_refusals = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -731,13 +755,10 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // confirmation overlay; resolve_close125 takes
   // 0 save-and-close / 1 discard / 2 cancel (a
   // save refusal keeps tab + confirmation). Each
-  // document has its own save point, but the
-  // autosave123 recovery file stays ONE slot per
-  // project root: only the active project is
-  // tracked, an inactive dirty tab has no
-  // recovery file (named gap). Session restore
-  // is the data-layer format only; the tab set
-  // is not persisted across restarts yet. Real
+  // document has its own save point. (The
+  // 125th cut's named gaps -- one recovery slot
+  // per project root, no session persistence --
+  // are closed by the 126th cut below.) Real
   // window / real click / GPU NOT_VERIFIED.
   // All return "" or a named refusal.
   std::string open_document125(
@@ -751,6 +772,43 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::uint64_t multidoc_active_id125() const;
   bool close_confirm_active125() const;
   const std::string& multidoc_status125() const;
+
+  // Multi-document autosave slots + session
+  // persistence (126th cut B group,
+  // editor_session126.h) mounted as behaviour +
+  // a transient prompt-queue overlay: no dock
+  // slot, no View toggle, no visibility state,
+  // registry stays 68. Every tab owns a recovery
+  // slot with its own autosave123 scheduler and
+  // file (project root for project tabs, the
+  // session directory for untitled tabs); the
+  // frame tick observes every tab, so an
+  // inactive dirty tab autosaves on the same
+  // interval rules. Undecided recovery prompts
+  // queue per slot: the head card shows its
+  // queue position and document, recover /
+  // discard resolve it transactionally (recover
+  // switches to that tab first), later rotates
+  // it to the back. The tab set (list / active /
+  // save points / honest untitled content
+  // references) persists in the sixth versioned
+  // ini sibling shuttleforge_editor_session.v1.ini
+  // under the same opt-in directory and four
+  // startup states as the settings ini; writes
+  // land on tab-set changes and clean shutdown
+  // only for a clean seed/load, a malformed file
+  // is preserved byte-identical. Startup restore
+  // reopens project tabs, recreates untitled
+  // tabs and queues every slot's recovery
+  // prompt; a tab that no longer opens is a
+  // named counted refusal. Real window / real
+  // click / GPU / real crash flow NOT_VERIFIED.
+  // All return "" or a named refusal.
+  std::string perform_autosave126(std::uint64_t doc_id);
+  std::size_t autosave_slot_count126() const;
+  std::size_t recovery_prompt_count126() const;
+  std::string persist_session126();
+  const std::string& session_status126() const;
 
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
@@ -1052,6 +1110,25 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::string perform_autosave123();
   void clear_recovery_file123(const char* reason);
   void sync_autosave_probe123();
+  // Multi-slot + session helpers (126th cut):
+  // slot sync for every tab, per-slot recovery
+  // check / write / clear, session build /
+  // persist / restore, internal tab switch for
+  // a recover that targets an inactive tab.
+  void sync_slots126(bool check_new);
+  std::string ensure_slot_for_tab126(std::uint64_t doc_id);
+  void check_recovery_slot126(std::uint64_t doc_id);
+  std::string perform_autosave_slot126(
+      std::uint64_t doc_id, bool force);
+  void clear_recovery_slot126(std::uint64_t doc_id,
+                              const char* reason);
+  void remove_slot_for_closed126(std::uint64_t doc_id);
+  std::string switch_tab_internal126(std::uint64_t doc_id);
+  std::string build_session126(
+      session126::Session126* out_session);
+  std::string persist_session126(const char* reason);
+  void restore_session126(
+      const session126::SessionStartup126& startup);
   // Multi-document tabs (125th cut): tab bar +
   // confirmation overlay build (click requests
   // resolve through the public wrappers), active
@@ -1282,6 +1359,23 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   struct MultidocImpl125;
   std::unique_ptr<MultidocImpl125> multidoc_impl_;
   std::string multidoc_status_;
+  // Session persistence mount (126th cut B
+  // group). The manager / session types live in
+  // editor_session126.h, which includes ImGui;
+  // this header stays ImGui-free behind the
+  // AutosaveImpl123 pimpl (which now holds the
+  // multi-slot manager) plus these primitives:
+  // the startup decision (0 disabled / 1 seed /
+  // 2 load / 3 refused, the session126 enum
+  // order), its ini path, and the generation
+  // token untitled slot keys derive from.
+  std::string session_status_;
+  std::string session_ini_path_;
+  std::string session_generation_;
+  int session_startup_decision_ = 0;
+  bool session_persistence_active_ = false;
+  std::size_t session_restored_tabs_ = 0;
+  std::size_t session_restore_refusals_ = 0;
   // Ninety-fourth cut B group backend sessions.
   actions94::Actions94State actions94_{};
   std::string inspector_error_;
