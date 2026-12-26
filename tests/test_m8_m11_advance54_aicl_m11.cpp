@@ -93,7 +93,8 @@ AiclDetailMergeNavExpand aicl52_fixture() {
 }
 
 AiclFourWaySummary aicl53_fixture() {
-  auto out = cross_check_aicl_four_way_summary(aicl52_fixture());
+  AiclFourWaySummary out;
+  out = cross_check_aicl_four_way_summary(aicl52_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
   CHECK(out.event_count == 6);
@@ -116,8 +117,10 @@ void test_ai_policy_offline_real() {
 }
 
 void test_aicl_summary_audit() {
-  const auto base = aicl53_fixture();
-  const auto out = cross_check_aicl_four_way_summary_audit(base);
+  AiclFourWaySummary base;
+  base = aicl53_fixture();
+  AiclFourWaySummaryAudit out;
+  out = cross_check_aicl_four_way_summary_audit(base);
   CHECK(out.ok());
   if (!out.ok())
     std::printf("aicl audit error: %s\n", out.error.c_str());
@@ -152,10 +155,12 @@ void test_aicl_summary_audit() {
 }
 
 void test_aicl_refusals() {
-  const auto base = aicl53_fixture();
+  AiclFourWaySummary base;
+  base = aicl53_fixture();
   AiclFourWaySummaryAuditConfig cfg;
   cfg.a3_online_authorized = true;
-  const auto a3 =
+  AiclFourWaySummaryAudit a3;
+  a3 =
       cross_check_aicl_four_way_summary_audit(base, cfg);
   CHECK(!a3.ok());
   CHECK(contains(a3.error, "A3_ONLINE_DENIED"));
@@ -164,17 +169,20 @@ void test_aicl_refusals() {
   CHECK(!a3.a3_online_authorized);
   cfg = AiclFourWaySummaryAuditConfig{};
   cfg.ai_policy_widened = true;
-  const auto widened =
+  AiclFourWaySummaryAudit widened;
+  widened =
       cross_check_aicl_four_way_summary_audit(base, cfg);
   CHECK(!widened.ok() &&
         contains(widened.error, "AI_POLICY_WIDENED"));
-  auto drift = base;
+  AiclFourWaySummary drift;
+  drift = base;
   drift.a3_online_authorized = true;
   CHECK(contains(
       cross_check_aicl_four_way_summary_audit(drift).error,
       "BASE_POLICY_DRIFT"));
   // Profile drift: steps/events/detail_blocks pinned.
-  auto bad = base;
+  AiclFourWaySummary bad;
+  bad = base;
   bad.step_count = 21;
   CHECK(contains(
       cross_check_aicl_four_way_summary_audit(bad).error,
@@ -256,7 +264,8 @@ ImportBatchHashChainFullVerifyConsoleMerge m11_52_fixture() {
 }
 
 ImportBatchConsoleMergeSummary m11_53_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummary out;
+  out =
       render_import_batch_console_merge_summary(m11_52_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -264,8 +273,10 @@ ImportBatchConsoleMergeSummary m11_53_fixture() {
 }
 
 void test_m11_summary_audit() {
-  const auto base = m11_53_fixture();
-  const auto out =
+  ImportBatchConsoleMergeSummary base;
+  base = m11_53_fixture();
+  ImportBatchConsoleMergeSummaryAudit out;
+  out =
       render_import_batch_console_merge_summary_audit(base);
   CHECK(out.ok());
   if (!out.ok())
@@ -296,10 +307,12 @@ void test_m11_summary_audit() {
 }
 
 void test_m11_refusals() {
-  const auto base = m11_53_fixture();
+  ImportBatchConsoleMergeSummary base;
+  base = m11_53_fixture();
   ImportBatchConsoleMergeSummaryAuditConfig cfg;
   cfg.formal_assets_present = 1;
-  const auto formal =
+  ImportBatchConsoleMergeSummaryAudit formal;
+  formal =
       render_import_batch_console_merge_summary_audit(base, cfg);
   CHECK(!formal.ok());
   CHECK(contains(formal.error, "FORMAL_ASSETS_REFUSED"));
@@ -311,7 +324,8 @@ void test_m11_refusals() {
       render_import_batch_console_merge_summary_audit(base, cfg)
           .error,
       "TOY_FIXTURE_CLAIM_REQUIRED"));
-  auto bad = base;
+  ImportBatchConsoleMergeSummary bad;
+  bad = base;
   bad.formal_assets_present = 2;
   CHECK(contains(
       render_import_batch_console_merge_summary_audit(bad).error,
@@ -334,7 +348,8 @@ void test_m11_refusals() {
   // workers=1/4 hashes disagree: named, no text.
   bad = base;
   bad.base.per_run_deterministic_hashes = {0x4444, 0x5555};
-  const auto workers =
+  ImportBatchConsoleMergeSummaryAudit workers;
+  workers =
       render_import_batch_console_merge_summary_audit(bad);
   CHECK(!workers.ok());
   CHECK(contains(workers.error, "WORKERS_HASHES_DISAGREE"));
