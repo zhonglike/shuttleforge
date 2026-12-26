@@ -54,6 +54,15 @@ KeyCode map_keysym(KeySym sym) {
     case XK_BackSpace: return KeyCode::Backspace;
     case XK_Return: case XK_KP_Enter: return KeyCode::Enter;
     case XK_Tab: return KeyCode::Tab;
+    case XK_i: case XK_I: return KeyCode::I;
+    case XK_l: case XK_L: return KeyCode::L;
+    case XK_n: case XK_N: return KeyCode::N;
+    case XK_o: case XK_O: return KeyCode::O;
+    case XK_p: case XK_P: return KeyCode::P;
+    case XK_F2: return KeyCode::F2;
+    case XK_F4: return KeyCode::F4;
+    case XK_F7: return KeyCode::F7;
+    case XK_Super_L: case XK_Super_R: return KeyCode::Super;
     default: return KeyCode::Unknown;
   }
 }
