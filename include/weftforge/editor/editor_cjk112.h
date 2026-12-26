@@ -199,9 +199,10 @@ inline AppCodepoints112 app_codepoints112(
   // Authored zh copy outside the validated table:
   // command palette (115th cut), undo history
   // panel body (117th cut), recent files panel
-  // body (118th cut) and toast overlay labels /
-  // event titles (120th cut). All lists merge on
-  // top of the table codepoints.
+  // body (118th cut), toast overlay labels /
+  // event titles (120th cut) and drag-drop import
+  // hover / result labels (121st cut). All lists
+  // merge on top of the table codepoints.
   std::vector<std::string> authored =
       i18n106::authored_palette_zh_copy106();
   for (const std::string& text :
@@ -212,6 +213,9 @@ inline AppCodepoints112 app_codepoints112(
     authored.push_back(text);
   for (const std::string& text :
        i18n106::authored_toast_zh_copy106())
+    authored.push_back(text);
+  for (const std::string& text :
+       i18n106::authored_dragdrop_zh_copy106())
     authored.push_back(text);
   for (const std::string& text : authored) {
     std::vector<std::uint32_t> cps;
