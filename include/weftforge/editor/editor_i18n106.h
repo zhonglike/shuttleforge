@@ -1766,4 +1766,32 @@ authored_undohistory_zh_copy106() {
   return copy;
 }
 
+// ---- Recent files authored zh copy ----------------
+// One-hundred-eighteenth cut B group: the recent
+// files / project browser panel
+// (editor_recent118.h) carries zh body copy
+// authored outside the validated table above (its
+// panel title is a table entry in the 118 app
+// table; these are the body labels, title chars
+// included so the merge set is table-size
+// independent). Same contract as the palette and
+// undo-history lists: the CJK atlas merge
+// (editor_cjk112.h app_codepoints112) adds these
+// codepoints on top of the table set. Keep this
+// list in lockstep with the strings
+// editor_recent118.h actually draws;
+// test_editor118 asserts coverage of every drawn
+// zh string.
+inline const std::vector<std::string>&
+authored_recent_zh_copy106() {
+  static const std::vector<std::string> copy = {
+      "最近文件与项目", "项目浏览器", "置顶",
+      "已失效",         "取消置顶",   "暂无最近文件",
+      "未打开项目",     "项目标记",   "已找到",
+      "未找到",         "场景",       "脚本",
+      "资产",           "其他",
+  };
+  return copy;
+}
+
 }  // namespace wf::editor::i18n106
