@@ -22,6 +22,7 @@
 #include "weftforge/editor/editor_panels86.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
+#include "weftforge/editor/editor_settings111.h"
 #include "weftforge/editor/editor_theme109.h"
 #include "weftforge/editor/scene_builder.h"
 #include "weftforge/assets/image_io.h"
@@ -532,7 +533,230 @@ UiRect current_item_rect() {
 
 }  // namespace
 
+// Settings state (111th cut B group): the unified
+// settings110 model plus its persistence startup
+// and the localized copy cache. Defined here so
+// editor_app.h stays ImGui-free.
+struct EditorApp::SettingsImpl111 {
+  settings110::EditorSettings110 settings =
+      settings111::default_app_settings111();
+  // Pre-edit snapshot for transactional panel
+  // application (revert target on refusal).
+  settings110::EditorSettings110 before_panel =
+      settings111::default_app_settings111();
+  settings110::SettingsStartup110 startup;
+  std::string status;
+  settings111::LocalizedCopy111 copy;
+  std::string copy_language;
+  bool copy_valid = false;
+};
+
+EditorApp::EditorApp()
+    : panel_registry_(settings111::app_registry111()),
+      settings_impl_(std::make_unique<SettingsImpl111>()) {
+  refresh_localized_copy();
+}
+
 EditorApp::~EditorApp() = default;
+
+void EditorApp::refresh_localized_copy() {
+  SettingsImpl111& impl = *settings_impl_;
+  const std::string tag = i18n106::language_tag(
+      impl.settings.language.current);
+  if (impl.copy_valid && impl.copy_language == tag) return;
+  settings111::LocalizedCopy111 copy =
+      settings111::build_localized_copy111(
+          &impl.settings.language);
+  if (!copy.ok()) {
+    // Keep the previous copy standing; name the
+    // refusal instead of silently falling back.
+    last_error_ = copy.error;
+    status_message_ = copy.error;
+    return;
+  }
+  impl.copy = std::move(copy);
+  impl.copy_language = tag;
+  impl.copy_valid = true;
+  if (!impl.copy.fallback_keys.empty()) {
+    status_message_ =
+        "LanguageFallback:keys=" +
+        std::to_string(impl.copy.fallback_keys.size()) +
+        " first=" + impl.copy.fallback_keys.front() +
+        " shown=en";
+  }
+}
+
+void EditorApp::sync_settings_visibility() {
+  settings_impl_->settings.visibility = panel_visibility_;
+}
+
+// Apply a settings model the panel just edited.
+// Everything is validated before any application
+// end moves; on refusal the model reverts to the
+// pre-edit snapshot and every end (theme,
+// language copy, visibility) is restored, with
+// the refusal named in the status bar.
+std::string EditorApp::apply_settings_from_panel() {
+  SettingsImpl111& impl = *settings_impl_;
+  const settings110::EditorSettings110& candidate =
+      impl.settings;
+  std::string error = settings110::validate_settings110(
+      candidate, panel_registry_);
+  if (error.empty())
+    error = settings111::validate_dispatchable111(
+        candidate.shortcuts);
+  if (error.empty()) {
+    const dispatch93::CoverageReport93 coverage =
+        dispatch93::validate_coverage93(candidate.shortcuts);
+    if (!coverage.ok()) error = coverage.error;
+  }
+  if (error.empty()) {
+    float effective = 0.0f;
+    error = settings111::effective_dpi111(host_dpi_,
+                                          candidate,
+                                          &effective);
+  }
+  if (error.empty()) {
+    // Theme end: live switch at the current DPI.
+    error = ui_.set_theme(theme108::theme_id_name(
+        candidate.theme.current));
+  }
+  if (!error.empty()) {
+    impl.settings = impl.before_panel;
+    (void)ui_.set_theme(theme108::theme_id_name(
+        impl.settings.theme.current));
+    panel_visibility_ = impl.settings.visibility;
+    sync_bools_from_visibility();
+    impl.copy_valid = false;
+    refresh_localized_copy();
+    last_error_ = error;
+    status_message_ = error;
+    return error;
+  }
+  // Language end: rebuild the copy cache.
+  impl.copy_valid = false;
+  refresh_localized_copy();
+  // Visibility end: docked windows follow.
+  const std::string visibility_error =
+      settings111::apply_visibility111(
+          candidate, &panel_visibility_, panel_registry_);
+  if (!visibility_error.empty()) {
+    last_error_ = visibility_error;
+    status_message_ = visibility_error;
+    return visibility_error;
+  }
+  sync_bools_from_visibility();
+  // Shortcut end: dispatch reads the model table
+  // directly; DPI end: frame() recomputes the
+  // effective DPI from the model every frame.
+  status_message_ =
+      settings111::describe111(impl.settings, panel_registry_);
+  return "";
+}
+
+std::string EditorApp::set_language(const std::string& tag) {
+  SettingsImpl111& impl = *settings_impl_;
+  const std::string error = settings110::set_language_by_tag110(
+      &impl.settings, tag, panel_registry_);
+  if (!error.empty()) {
+    last_error_ = error;
+    status_message_ = error;
+    return error;
+  }
+  impl.copy_valid = false;
+  refresh_localized_copy();
+  status_message_ = "Language: " + language_tag();
+  return "";
+}
+
+std::string EditorApp::language_tag() const {
+  return i18n106::language_tag(
+      settings_impl_->settings.language.current);
+}
+
+std::uint64_t EditorApp::language_switch_count() const {
+  return settings_impl_->settings.language.switch_count;
+}
+
+std::uint64_t EditorApp::language_fallback_count() const {
+  return settings_impl_->settings.language.fallback_count;
+}
+
+std::string EditorApp::localized_label(
+    const std::string& key) const {
+  return settings_impl_->copy.label(key);
+}
+
+std::string EditorApp::set_settings_dpi_milli(int dpi_milli) {
+  SettingsImpl111& impl = *settings_impl_;
+  settings110::EditorSettings110 candidate = impl.settings;
+  std::string error = settings110::set_dpi_milli110(
+      &candidate, dpi_milli, panel_registry_);
+  if (error.empty()) {
+    float effective = 0.0f;
+    error = settings111::effective_dpi111(host_dpi_, candidate,
+                                          &effective);
+  }
+  if (!error.empty()) {
+    last_error_ = error;
+    status_message_ = error;
+    return error;
+  }
+  impl.settings = std::move(candidate);
+  status_message_ =
+      "DPI scale: " + std::to_string(dpi_milli) + " milli";
+  return "";
+}
+
+int EditorApp::settings_dpi_milli() const {
+  return settings_impl_->settings.dpi_milli;
+}
+
+std::string EditorApp::rebind_shortcut(
+    const std::string& action_id, const std::string& chord) {
+  SettingsImpl111& impl = *settings_impl_;
+  const std::string error = settings111::rebind_shortcut111(
+      &impl.settings, action_id, chord, panel_registry_);
+  if (!error.empty()) {
+    last_error_ = error;
+    status_message_ = error;
+    return error;
+  }
+  status_message_ = "Shortcut: " + action_id + " = " +
+                    shortcut_chord(action_id);
+  return "";
+}
+
+std::string EditorApp::reset_shortcuts() {
+  SettingsImpl111& impl = *settings_impl_;
+  const std::string error = settings110::reset_shortcuts110(
+      &impl.settings, panel_registry_);
+  if (!error.empty()) {
+    last_error_ = error;
+    status_message_ = error;
+    return error;
+  }
+  status_message_ = "Shortcuts reset to defaults";
+  return "";
+}
+
+std::string EditorApp::shortcut_chord(
+    const std::string& action_id) const {
+  return settings111::chord_for_action111(
+      settings_impl_->settings, action_id);
+}
+
+std::uint64_t EditorApp::settings_revision() const {
+  return settings_impl_->settings.revision;
+}
+
+const std::string& EditorApp::settings_status() const {
+  return settings_impl_->status;
+}
+
+bool EditorApp::settings_persistence_active() const {
+  return settings_impl_->startup.persistence_active();
+}
 
 Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
   color_format_ = color_format;
@@ -606,6 +830,79 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
       }
     }
   }
+  // Settings persistence (111th cut B group):
+  // decide before ui_.init() alongside the theme
+  // decision. Same opt-in host config/directory;
+  // the file is the fourth versioned sibling
+  // shuttleforge_editor_settings.v1.ini, parsed
+  // against the 66-panel app registry. On a clean
+  // load the unified model wins (its theme
+  // overrides the theme ini, its visibility is
+  // applied after the layout decision below); on
+  // seed/disabled/refused the running defaults
+  // stand and the theme syncs from UiContext. A
+  // malformed file is a named refusal, preserved
+  // byte-identical, never seeded over.
+  {
+    SettingsImpl111& impl = *settings_impl_;
+    std::optional<std::string> existing;
+    std::string read_refusal;
+    if (ini_config_.enabled) {
+      const settings110::SettingsIniPath110 path =
+          settings110::settings_ini_path110(
+              ini_config_.directory);
+      if (path.ok() && fs::file_exists(path.path)) {
+        auto text = fs::read_text_file(path.path);
+        if (text.ok()) {
+          existing = text.value();
+        } else {
+          read_refusal = "SettingsIniReadFailed:path=" +
+                         path.path + ":" +
+                         text.error().message +
+                         ":settings_persistence_disabled"
+                         ":file_preserved";
+        }
+      }
+    }
+    impl.startup = settings110::decide_settings_startup110(
+        ini_config_.enabled, ini_config_.directory, existing,
+        panel_registry_);
+    if (!read_refusal.empty()) {
+      impl.startup.decision = settings110::
+          SettingsStartupDecision110::RefusedNamed;
+      impl.startup.status = read_refusal;
+      impl.startup.settings =
+          settings111::default_app_settings111();
+    }
+    impl.status = impl.startup.status;
+    if (impl.startup.decision ==
+        settings110::SettingsStartupDecision110::LoadExisting) {
+      impl.settings = impl.startup.settings;
+      if (const std::string error = ui_.restore_theme(
+              theme108::theme_id_name(
+                  impl.settings.theme.current),
+              impl.settings.theme.switch_count);
+          !error.empty()) {
+        impl.status = error +
+                      ":settings_persistence_disabled";
+        impl.startup.decision = settings110::
+            SettingsStartupDecision110::RefusedNamed;
+      }
+    } else {
+      // Seed/disabled/refused: the model starts at
+      // defaults with the theme UiContext holds
+      // (host preset or theme-ini restore).
+      theme108::ThemeState theme_state;
+      if (theme109::make_state(ui_.theme_name(),
+                               ui_.theme_switch_count(),
+                               &theme_state)
+              .empty()) {
+        impl.settings.theme = theme_state;
+      }
+    }
+    impl.copy_valid = false;
+    refresh_localized_copy();
+  }
   if (Status status = ui_.init(); !status.ok()) {
     return status;
   }
@@ -674,6 +971,32 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
       last_error_ = theme_status_;
     } else {
       last_error_ += " | " + theme_status_;
+    }
+  }
+  // Settings visibility (111th cut): a loaded
+  // model's visibility overrides the layout ini
+  // for registry panels; otherwise the layout
+  // bools fold into the model so the first save
+  // reflects the running state. A refused
+  // settings startup is named in the status bar.
+  {
+    SettingsImpl111& impl = *settings_impl_;
+    if (impl.startup.decision ==
+        settings110::SettingsStartupDecision110::LoadExisting) {
+      panel_visibility_ = impl.settings.visibility;
+      sync_bools_from_visibility();
+    } else {
+      sync_visibility_from_bools();
+      sync_settings_visibility();
+    }
+    if (impl.startup.decision ==
+        settings110::SettingsStartupDecision110::RefusedNamed) {
+      status_message_ += " | " + impl.status;
+      if (last_error_.empty()) {
+        last_error_ = impl.status;
+      } else {
+        last_error_ += " | " + impl.status;
+      }
     }
   }
   if (Status status = ui_renderer_.init(device, color_format); !status.ok()) {
@@ -761,6 +1084,40 @@ void EditorApp::shutdown(rhi::Device& device) {
       status_message_ = last_error_;
     }
   }
+  // Settings persistence (111th cut B group):
+  // write the settings ini only on a clean
+  // seed/load startup, syncing theme/visibility
+  // from the running app first. Disabled/refused
+  // startups write nothing, so a malformed file
+  // stays byte-identical. The save preparation
+  // re-parses its own text against the 66-panel
+  // registry before it may land on disk.
+  if (settings_impl_->startup.persistence_active()) {
+    SettingsImpl111& impl = *settings_impl_;
+    theme108::ThemeState theme_state;
+    if (theme109::make_state(ui_.theme_name(),
+                             ui_.theme_switch_count(),
+                             &theme_state)
+            .empty()) {
+      impl.settings.theme = theme_state;
+    }
+    sync_visibility_from_bools();
+    sync_settings_visibility();
+    const settings110::SettingsSave110 save =
+        settings110::prepare_settings_save110(
+            impl.startup, impl.settings, panel_registry_);
+    if (!save.ok()) {
+      last_error_ = save.error;
+      status_message_ = save.error;
+    } else if (Status status =
+                   fs::write_text_file_atomic(save.path,
+                                              save.text);
+               !status.ok()) {
+      last_error_ = "SettingsIniWriteFailed:path=" + save.path +
+                    ":" + status.error().message;
+      status_message_ = last_error_;
+    }
+  }
   release_viewport(device);
   release_thumbnails(device);
   ui_renderer_.shutdown(device);
@@ -781,6 +1138,19 @@ std::string EditorApp::set_theme(const std::string& name) {
     last_error_ = error;
     status_message_ = error;
     return error;
+  }
+  // Keep the settings model in sync (111th cut);
+  // the name just validated in UiContext, so this
+  // can only refuse on corrupted model state,
+  // which is named rather than silent.
+  const std::string sync_error =
+      settings110::set_theme_by_name110(
+          &settings_impl_->settings, ui_.theme_name(),
+          panel_registry_);
+  if (!sync_error.empty()) {
+    last_error_ = sync_error;
+    status_message_ = sync_error;
+    return sync_error;
   }
   status_message_ = "Theme: " + ui_.theme_name();
   return "";
@@ -1495,12 +1865,34 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
     return make_error(ErrorCode::NotInitialized, "editor app is not initialized");
   }
   last_input_ = input;
-  last_dpi_ = dpi_scale;
+  // Settings DPI applied (111th cut): the DPI fed
+  // to UiContext is host * settings user scale.
+  // UiContext's reset rebuilds the style from the
+  // current theme, so this never stomps the
+  // theme. A host move that pushes the product
+  // out of range falls back to the host DPI with
+  // the refusal named, never silently.
+  if (std::isfinite(dpi_scale) && dpi_scale >= 0.25f &&
+      dpi_scale <= 8.0f) {
+    host_dpi_ = dpi_scale;
+  }
+  {
+    float effective = 0.0f;
+    const std::string dpi_error = settings111::effective_dpi111(
+        host_dpi_, settings_impl_->settings, &effective);
+    if (dpi_error.empty()) {
+      last_dpi_ = effective;
+    } else {
+      last_dpi_ = host_dpi_;
+      status_message_ = dpi_error;
+      last_error_ = dpi_error;
+    }
+  }
   if (Status status = render_viewport(device); !status.ok()) {
     last_error_ = status.error().message;
     // Keep the UI alive so the error is visible in the status bar.
   }
-  ui_.begin_frame(events, display_width, display_height, dpi_scale, delta_seconds);
+  ui_.begin_frame(events, display_width, display_height, last_dpi_, delta_seconds);
   if (ui_.font_atlas_dirty()) {
     // DPI changed: atlas was re-rasterized; re-upload before any
     // draw data referencing the new glyph UVs is rendered.
@@ -1617,7 +2009,7 @@ Status EditorApp::render_ui(rhi::Device& device, rhi::CommandBuffer& cmd, rhi::I
 
 Result<RenderedImage> EditorApp::screenshot(rhi::Device& device, std::uint32_t width,
                                             std::uint32_t height) {
-  if (Status status = frame(device, {}, last_input_, width, height, last_dpi_, 1.0f / 60.0f);
+  if (Status status = frame(device, {}, last_input_, width, height, host_dpi_, 1.0f / 60.0f);
       !status.ok()) {
     return status.error();
   }
@@ -1672,9 +2064,12 @@ void EditorApp::handle_shortcuts(const InputState& input) {
 dispatch93::DispatchResult93 EditorApp::dispatch_shortcut_event(
     const dispatch93::KeyEvent93& event,
     dispatch93::ShortcutContext context) {
+  // Rebound table dispatched (111th cut): the
+  // settings model's shortcuts, coverage-checked,
+  // instead of the shortcuts73 default table.
   const dispatch93::DispatchResult93 result =
-      dispatch93::dispatch_shortcut93(
-          shortcuts73::default_table(), event, context, this);
+      settings111::dispatch_rebound111(
+          settings_impl_->settings, event, context, this);
   last_shortcut_dispatch_ = result;
   if (result.outcome != dispatch93::DispatchOutcome::NotBound &&
       !result.message.empty()) {
@@ -2208,7 +2603,8 @@ dispatch93::DispatchResult93 EditorApp::execute_shortcut_action(
 // pixel sizes at dpi=1; window-to-zone assignment is
 // seeded from the panel registry model
 // (editor_window75: default visible set = the five
-// implemented windows, all 65 panels pre-docked);
+// implemented windows, all 66 app-registry panels
+// pre-docked, settings included);
 // afterwards panels drag/dock/tab-merge freely. The seed is
 // rebuilt only on first frame or DPI change. Ninety-third
 // cut B group: when the host enabled ini persistence and
@@ -2388,7 +2784,7 @@ void EditorApp::build_aicl_panel() {
 // seventy-ninth, eightieth, eighty-first,
 // eighty-second, eighty-third, eighty-fourth,
 // eighty-fifth and eighty-sixth):
-// View menu over the 65-panel registry, docking seed
+// View menu over the 66-panel app registry, docking seed
 // from the same model, sixty panels rendered
 // for real by
 // editor_panels76 (Outliner/Details/Content Browser/
@@ -2416,11 +2812,13 @@ void EditorApp::build_aicl_panel() {
 // Save slots/Plugin manifests) and
 // editor_panels86 (Profiler/Version control/Viewport
 // scene wiring/Viewport camera/Multi viewport
-// layout) over their data layers. With the five
-// window75 windows that is all 65 registry panels
-// rendered for real; no labelled data-layer stub
-// remains (the fallback below is defensive only and
-// submits nothing).
+// layout) over their data layers, plus the
+// settings panel (111th cut, editor_settings111)
+// over the unified settings model. With the five
+// window75 windows that is all 66 app-registry
+// panels rendered for real; no labelled data-layer
+// stub remains (the fallback below is defensive
+// only and submits nothing).
 // Real-window GUI rendering is NOT_VERIFIED (no
 // DISPLAY on the VM); nothing here claims otherwise.
 // ---------------------------------------------------------------------------
@@ -2438,6 +2836,9 @@ void EditorApp::sync_visibility_from_bools() {
   fold("viewport_panel", viewport_open_);
   fold("content_thumb", show_asset_browser_);
   fold("script_vm", show_aicl_);
+  // One visibility state (111th cut): the
+  // settings model mirrors the dock state.
+  sync_settings_visibility();
 }
 
 void EditorApp::sync_bools_from_visibility() {
@@ -2449,18 +2850,30 @@ void EditorApp::sync_bools_from_visibility() {
 }
 
 std::string EditorApp::set_registry_panel_visible(const std::string& panel_id, bool visible) {
-  const std::string error =
-      window75::set_visible(panel_registry_, &panel_visibility_, panel_id, visible);
-  if (error.empty()) {
-    sync_bools_from_visibility();
+  // Through the settings model (111th cut) so the
+  // layout checkboxes, View menu and close
+  // buttons share one transactional state.
+  SettingsImpl111& impl = *settings_impl_;
+  settings110::EditorSettings110 candidate = impl.settings;
+  candidate.visibility = panel_visibility_;
+  const std::string error = settings110::set_panel_visible110(
+      &candidate, panel_id, visible, panel_registry_);
+  if (!error.empty()) {
+    last_error_ = error;
+    status_message_ = error;
+    return error;
   }
-  return error;
+  impl.settings = std::move(candidate);
+  panel_visibility_ = impl.settings.visibility;
+  sync_bools_from_visibility();
+  return "";
 }
 
 void EditorApp::build_registry_stub_panels() {
   probe_.registry_panels_total = panel_registry_.panels.size();
   probe_.registry_panels_visible = window75::visible_count(panel_visibility_);
   probe_.registry_stub_panels_submitted = 0;
+  probe_.settings_panel_rows = 0;
   Panels76State& state = panels76_state();
   // Console ring feed: real editor status/error
   // changes only, each pushed once when it changes.
@@ -2977,6 +3390,37 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // One-hundred-eleventh cut: the settings panel
+    // renders for real from the unified settings
+    // model; edits apply transactionally to theme
+    // / language copy / DPI / shortcut dispatch /
+    // dock visibility (apply_settings_from_panel).
+    if (settings111::is_settings_panel111(entry.panel_id)) {
+      SettingsImpl111& impl = *settings_impl_;
+      impl.before_panel = impl.settings;
+      refresh_localized_copy();
+      const std::map<std::string, std::string> titles =
+          impl.copy.panel_titles();
+      settings110::SettingsPanelProbe110 settings_probe;
+      bool open = true;
+      const std::string error =
+          settings111::render_settings_window111(
+              &impl.settings, &settings_probe,
+              impl.copy.panel_title(entry.panel_id), &titles,
+              &open, panel_registry_);
+      probe_.settings_panel_rows =
+          static_cast<std::size_t>(settings_probe.panel_rows);
+      if (!error.empty()) {
+        last_error_ = error;
+        status_message_ = error;
+      } else if (settings_probe.changed) {
+        (void)apply_settings_from_panel();
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -2996,6 +3440,34 @@ void EditorApp::build_registry_stub_panels() {
 
 void EditorApp::build_menu_bar() {
   probe_.menu_bar = UiRect{};
+  // Localized copy (111th cut): menu / item /
+  // category / panel-title labels resolve through
+  // i18n106 in the settings language, fallback
+  // explicit and counted. The English literals
+  // below are only the copy-missing fallback.
+  refresh_localized_copy();
+  const settings111::LocalizedCopy111& copy =
+      settings_impl_->copy;
+  const auto label = [&copy](const char* key,
+                             const char* fallback) {
+    const std::string text = copy.label(key);
+    return text.empty() ? std::string(fallback) : text;
+  };
+  // Shortcut hints follow the rebound table
+  // (111th cut), not hard-coded chords.
+  const std::string hint_save = shortcut_chord("save_scene");
+  const std::string hint_undo = shortcut_chord("undo");
+  const std::string hint_redo = shortcut_chord("redo");
+  const std::string hint_delete =
+      shortcut_chord("delete_actor");
+  const std::string hint_gizmo_move =
+      shortcut_chord("gizmo_move");
+  const std::string hint_gizmo_rotate =
+      shortcut_chord("gizmo_rotate");
+  const std::string hint_gizmo_scale =
+      shortcut_chord("gizmo_scale");
+  const std::string hint_frame =
+      shortcut_chord("focus_selection");
   // View menu model over the panel registry, rebuilt
   // every frame so probe counts stay current even
   // while the menu is closed.
@@ -3018,56 +3490,101 @@ void EditorApp::build_menu_bar() {
   }
   probe_.theme_name = ui_.theme_name();
   probe_.theme_switch_count = ui_.theme_switch_count();
+  // Settings probe (111th cut).
+  probe_.settings_visible = settings_panel_visible();
+  probe_.language_tag = language_tag();
+  probe_.language_switch_count = language_switch_count();
+  probe_.language_fallback_count = language_fallback_count();
+  probe_.settings_dpi_milli = settings_dpi_milli();
+  probe_.effective_dpi = last_dpi_;
+  probe_.settings_revision = settings_revision();
   if (ImGui::BeginMainMenuBar()) {
     probe_.menu_bar = UiRect{0.0f, 0.0f, ImGui::GetIO().DisplaySize.x,
                              ImGui::GetFrameHeight(), true};
-    if (ImGui::BeginMenu("File")) {
-      if (ImGui::MenuItem("New Project", nullptr, false, !has_project_)) {
+    if (ImGui::BeginMenu(label("menu.file", "File").c_str())) {
+      if (ImGui::MenuItem(label("menu_item.new_project",
+                                "New Project").c_str(),
+                          nullptr, false, !has_project_)) {
         new_project("weftforge_project", "Untitled Project");
       }
-      if (ImGui::MenuItem("Open Project", nullptr, false, has_project_)) {
+      if (ImGui::MenuItem(label("menu_item.open_project",
+                                "Open Project").c_str(),
+                          nullptr, false, has_project_)) {
         open_project(project_root_);
       }
-      if (ImGui::MenuItem("Save Project", "Ctrl+S", false, has_project_)) {
+      if (ImGui::MenuItem(label("menu_item.save_project",
+                                "Save Project").c_str(),
+                          hint_save.c_str(), false,
+                          has_project_)) {
         save_project();
       }
       ImGui::Separator();
-      if (ImGui::MenuItem("Quit")) {
+      if (ImGui::MenuItem(label("menu_item.quit", "Quit").c_str())) {
         quit_requested_ = true;
       }
       ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("Edit")) {
-      if (ImGui::MenuItem("Undo", "Ctrl+Z", false, can_undo())) {
+    if (ImGui::BeginMenu(label("menu.edit", "Edit").c_str())) {
+      if (ImGui::MenuItem(label("menu_item.undo", "Undo").c_str(),
+                          hint_undo.c_str(), false, can_undo())) {
         undo();
       }
-      if (ImGui::MenuItem("Redo", "Ctrl+Y", false, can_redo())) {
+      if (ImGui::MenuItem(label("menu_item.redo", "Redo").c_str(),
+                          hint_redo.c_str(), false, can_redo())) {
         redo();
       }
       ImGui::Separator();
-      if (ImGui::MenuItem("Delete Selected", "Del", false, !selection_.empty())) {
+      if (ImGui::MenuItem(label("menu_item.delete_selected",
+                                "Delete Selected").c_str(),
+                          hint_delete.c_str(), false,
+                          !selection_.empty())) {
         delete_selected();
       }
-      if (ImGui::MenuItem("Create Object")) {
+      if (ImGui::MenuItem(label("menu_item.create_object",
+                                "Create Object").c_str())) {
         create_object("Object", primary_selection_);
       }
       ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("View")) {
-      ImGui::MenuItem("History Panel", nullptr, &show_history_);
+    if (ImGui::BeginMenu(label("menu.view", "View").c_str())) {
+      ImGui::MenuItem(label("menu_item.history_panel",
+                            "History Panel").c_str(),
+                      nullptr, &show_history_);
       // AICL and Viewport are registry panels
       // (script_vm / viewport_panel): toggle the
       // visibility state, not the legacy bool, so the
       // category submenus below cannot disagree.
-      if (ImGui::MenuItem("AICL Panel", nullptr,
+      if (ImGui::MenuItem(label("menu_item.aicl_panel",
+                                "AICL Panel").c_str(),
+                          nullptr,
                           window75::is_visible(panel_visibility_, "script_vm"))) {
-        (void)window75::toggle_visible(panel_registry_, &panel_visibility_, "script_vm");
+        (void)set_registry_panel_visible(
+            "script_vm",
+            !window75::is_visible(panel_visibility_,
+                                  "script_vm"));
       }
-      ImGui::MenuItem("Debug Minimap", nullptr, &minimap_visible_);
-      ImGui::MenuItem("Physics Observatory", nullptr, &physics_visible_);
-      if (ImGui::MenuItem("Viewport", nullptr,
+      ImGui::MenuItem(label("menu_item.debug_minimap",
+                            "Debug Minimap").c_str(),
+                      nullptr, &minimap_visible_);
+      ImGui::MenuItem(label("menu_item.physics_observatory",
+                            "Physics Observatory").c_str(),
+                      nullptr, &physics_visible_);
+      if (ImGui::MenuItem(label("menu_item.viewport",
+                                "Viewport").c_str(),
+                          nullptr,
                           window75::is_visible(panel_visibility_, "viewport_panel"))) {
-        (void)window75::toggle_visible(panel_registry_, &panel_visibility_, "viewport_panel");
+        (void)set_registry_panel_visible(
+            "viewport_panel",
+            !window75::is_visible(panel_visibility_,
+                                  "viewport_panel"));
+      }
+      // Settings panel (111th cut): same visibility
+      // state as its Interface-category item below.
+      if (ImGui::MenuItem(
+              label("panel.settings", "Editor Settings").c_str(),
+              nullptr, settings_panel_visible())) {
+        (void)set_settings_panel_visible(
+            !settings_panel_visible());
       }
       ImGui::Separator();
       // Theme submenu (109th cut B group): Dark /
@@ -3092,35 +3609,55 @@ void EditorApp::build_menu_bar() {
           }
         }
       }
+      // Language submenu (111th cut): applies the
+      // i18n106 language to the menu/panel copy
+      // above. Labels stay ASCII (the real-window
+      // font atlas has no CJK glyphs yet).
+      if (ImGui::BeginMenu("Language")) {
+        if (ImGui::MenuItem("English (en)", nullptr,
+                            language_tag() == "en")) {
+          (void)set_language("en");
+        }
+        if (ImGui::MenuItem("Chinese (zh-CN)", nullptr,
+                            language_tag() == "zh-CN")) {
+          (void)set_language("zh-CN");
+        }
+        ImGui::EndMenu();
+      }
       ImGui::Separator();
-      // All 65 registry panels, grouped by their 14
-      // categories. The check mark is the visibility
-      // state; implemented windows (five window75 plus
-      // five panels76 plus five panels77 plus five
-      // panels78 plus five panels79 plus five
-      // panels80 plus four panels81 plus six
-      // panels82 plus six panels83 plus seven
-      // panels84 plus seven panels85 plus five
-      // panels86) follow it directly; that is all 65
-      // registry panels, so no item carries a (stub)
-      // suffix any more.
-      ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
+      // All 66 app-registry panels (65 historical
+      // plus settings), grouped by their 14
+      // categories with localized titles. The check
+      // mark is the visibility state; every panel
+      // renders for real (window75 five, panels76-86
+      // sixty, settings), so no item carries a
+      // (stub) suffix.
+      ImGui::TextDisabled("%s (%zu)",
+                          label("menu_item.panels", "Panels")
+                              .c_str(),
+                          view_menu_model.item_count);
       for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
-        char group_label[96];
+        const std::string category_label = label(
+            (std::string("category.") +
+             registry73::panel_category_name(group.category))
+                .c_str(),
+            group.display_name.c_str());
+        char group_label[160];
         std::snprintf(group_label, sizeof(group_label), "%s (%zu/%zu)",
-                      group.display_name.c_str(), group.visible_count, group.items.size());
+                      category_label.c_str(), group.visible_count, group.items.size());
         if (ImGui::BeginMenu(group_label)) {
           for (const window75::ViewMenuItem& item : group.items) {
             ImGui::PushID(item.panel_id.c_str());
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
             const bool rendered =
-                panels86::is_rendered_any(item.panel_id);
-            const std::string item_label =
-                rendered ? item.title : item.title + " (stub)";
+                settings111::is_rendered111(item.panel_id);
+            std::string item_label = copy.panel_title(item.panel_id);
+            if (item_label.empty()) item_label = item.title;
+            if (!rendered) item_label += " (stub)";
             if (ImGui::MenuItem(item_label.c_str(), cut_label, item.visible)) {
-              (void)window75::toggle_visible(panel_registry_, &panel_visibility_,
-                                             item.panel_id);
+              (void)set_registry_panel_visible(item.panel_id,
+                                               !item.visible);
             }
             ImGui::PopID();
           }
@@ -3128,23 +3665,38 @@ void EditorApp::build_menu_bar() {
         }
       }
       ImGui::Separator();
-      if (ImGui::MenuItem("Gizmo: Translate", "W", gizmo_mode_ == GizmoMode::Translate)) {
+      if (ImGui::MenuItem(label("menu_item.gizmo_translate",
+                                "Gizmo: Translate").c_str(),
+                          hint_gizmo_move.c_str(),
+                          gizmo_mode_ == GizmoMode::Translate)) {
         gizmo_mode_ = GizmoMode::Translate;
       }
-      if (ImGui::MenuItem("Gizmo: Rotate", "E", gizmo_mode_ == GizmoMode::Rotate)) {
+      if (ImGui::MenuItem(label("menu_item.gizmo_rotate",
+                                "Gizmo: Rotate").c_str(),
+                          hint_gizmo_rotate.c_str(),
+                          gizmo_mode_ == GizmoMode::Rotate)) {
         gizmo_mode_ = GizmoMode::Rotate;
       }
-      if (ImGui::MenuItem("Gizmo: Scale", "R", gizmo_mode_ == GizmoMode::Scale)) {
+      if (ImGui::MenuItem(label("menu_item.gizmo_scale",
+                                "Gizmo: Scale").c_str(),
+                          hint_gizmo_scale.c_str(),
+                          gizmo_mode_ == GizmoMode::Scale)) {
         gizmo_mode_ = GizmoMode::Scale;
       }
-      if (ImGui::MenuItem("Gizmo Space: World", nullptr, gizmo_space_ == GizmoSpace::World)) {
+      if (ImGui::MenuItem(label("menu_item.gizmo_space_world",
+                                "Gizmo Space: World").c_str(),
+                          nullptr, gizmo_space_ == GizmoSpace::World)) {
         gizmo_space_ = GizmoSpace::World;
       }
-      if (ImGui::MenuItem("Gizmo Space: Local", nullptr, gizmo_space_ == GizmoSpace::Local)) {
+      if (ImGui::MenuItem(label("menu_item.gizmo_space_local",
+                                "Gizmo Space: Local").c_str(),
+                          nullptr, gizmo_space_ == GizmoSpace::Local)) {
         gizmo_space_ = GizmoSpace::Local;
       }
       ImGui::Separator();
-      if (ImGui::MenuItem("Frame All", "F")) {
+      if (ImGui::MenuItem(label("menu_item.frame_all",
+                                "Frame All").c_str(),
+                          hint_frame.c_str())) {
         if (viewport_scene_ != nullptr) {
           camera_.frame_bounds(viewport_scene_->bounds_min, viewport_scene_->bounds_max);
         }
