@@ -379,6 +379,8 @@ TEST_CASE("b68 o4 affinity isolation","[framework][b68]"){
     if(applied&&have_saved)
       sched_setaffinity(0,sizeof(saved),&saved);
 #endif
+    (void)applied;  // read only on Linux (above)
+    (void)have_saved;
   }
   h.join();
   std::printf("B68 o4 arm=hog8unpinned cross=%zu/16 "
