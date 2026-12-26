@@ -1,0 +1,821 @@
+// M8-M11 advance eighty-fifth-cut C-group tests
+// (2026-12-26): M9 rotating spot-check thirteenth
+// round camera_motion class at
+// rotation_index=49 (advance84 opened the
+// thirteenth round at index 48 synthetic_static;
+// tight_2p5m pinned, VBV bound 3360000 > cap
+// 3000000, guarantees_window_cap=false
+// dual-checked against bound + dry summary,
+// guarantees upgrade and default_2m refuse by
+// name, never upgraded; observation replayed
+// explicitly real_encode=false -- the numbers
+// are this cut's real ffmpeg+libx264 strict-VBV
+// encode (-b:v 2500k -maxrate 2800k -bufsize
+// 560k -x264-params vbv-maxrate=2800:
+// vbv-bufsize=560:nal-hrd=vbr) over synthetic
+// derived pan-crop frames (one synthetic CPU
+// canvas 1024x576, thirteenth-round phase offset
+// +131 in the canvas cloud term, deterministic
+// pan-crop x 0->384 y sine 108..148, not
+// original/camera capture, not fresh per-frame
+// re-render), 640x360/96f/24fps, worst
+// sliding-1s (24-packet) window 1459536 bps, avg
+// 1280108 bps, PSNR 54.25 dB, complexity mean
+// 4.8306 peak 5.5820 min 4.2056 pairs 95,
+// held=true, replayed here and never claimed as
+// a live encode; synthetic+derived+not-capture
+// disclosure required, capture / fresh claims
+// and replay impersonation refuse by name,
+// legacy red 3031632 retained held=false,
+// measured misses are held=false verdicts), M10
+// advance84 one-hundred-eight stages joined to
+// the summary-audit digest chain read-back layer
+// (one-hundred-ten stages, manifest exported to
+// its own directory and read back, handed bytes
+// crossed byte for byte, held prev manifest
+// rebuilt and crossed, mismatched=3
+// unaffected=2; forged manifest/prev and an
+// existing target refuse by name with no
+// lines/stages/JSON, no half product).
+// Held-result fixtures are shape fixtures joined
+// through the real advance53..84 layers.
+// Self-contained main (single TU, no Catch). CPU
+// software layer only; real GPU / vsync / audio /
+// hardware encode NOT_VERIFIED, carrier 0/4,
+// template 0/7, READY NONE, formal_assets=0.
+//
+// Build: g++ -std=c++20 -Iinclude -O0 -Wall -Wextra
+//   tests/test_m8_m11_advance85_m9m10.cpp -pthread
+//   -o /tmp/t85m9m10
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "weftforge/render/m8_m11_advance85_m9m10.h"
+
+using namespace wf::milestone;
+namespace fs = std::filesystem;
+
+namespace {
+int g_checks = 0;
+int g_failures = 0;
+void check(bool cond, const char* expr, int line) {
+  ++g_checks;
+  if (!cond) {
+    ++g_failures;
+    std::printf("FAIL line %d: %s\n", line, expr);
+  }
+}
+#define CHECK(cond) check(static_cast<bool>(cond), #cond, __LINE__)
+
+bool any_contains(const std::vector<std::string>& lines,
+                  const char* needle) {
+  for (const std::string& l : lines)
+    if (l.find(needle) != std::string::npos) return true;
+  return false;
+}
+bool contains(const std::string& hay, const char* needle) {
+  return hay.find(needle) != std::string::npos;
+}
+
+// ---- M9 rotating thirteenth-round camera encode ----
+VbvFourCategoryDryBatchInput dry_input(const char* label) {
+  VbvFourCategoryDryBatchInput in;
+  in.label = label;
+  in.cases =
+      vbv_multi_content_regression_cases_four_categories();
+  return in;
+}
+std::vector<VbvFourCategoryDryBatchInput> dry_inputs() {
+  return {dry_input("dry-a"), dry_input("dry-b"),
+          dry_input("dry-c")};
+}
+// Observation replay (real_encode=false) of this
+// cut's real ffmpeg strict-VBV camera encode;
+// never claimed as a live encode here.
+VbvRotateEncodeObservation camera_replay_obs() {
+  VbvRotateEncodeObservation obs;
+  obs.category = "camera_motion";
+  obs.frame_source =
+      "camera_motion_synthetic_derived_pan_crop_from_"
+      "single_canvas_cpu_640x360_not_original_capture_"
+      "not_fresh_per_frame_rerender";
+  obs.real_encode = false;
+  obs.encoder = "observation_replay";
+  obs.bitrate_bps = 2'500'000;  // tight_2p5m
+  obs.maxrate_bps = 2'800'000;
+  obs.bufsize_bits = 560'000;  // bound 3360000 > cap
+  obs.window_cap_bps = 3'000'000;
+  obs.measured_window_bps = 1'459'536;
+  obs.measured_avg_bps = 1'280'108;
+  obs.measured_psnr_db = 54.25;
+  obs.psnr_floor_db = 30.0;
+  obs.frames = 96;
+  obs.width = 640;
+  obs.height = 360;
+  obs.fps = 24;
+  obs.guarantees_window_cap = false;  // bound > cap
+  return obs;
+}
+
+void test_m9_rotate13_camera() {
+  CHECK(vbv_rotate_category(49) == "camera_motion");
+  CHECK(vbv_rotate_category(48) ==
+        "synthetic_static");
+  CHECK(kVbvRotate13CameraBoundBps == 3'360'000);
+  CHECK(kVbvRotate13CameraBoundBps >
+        kVbvRotateWindowCapBps);
+  CHECK(std::string(kVbvRotate13CameraProfile) ==
+        "tight_2p5m");
+  const auto obs = camera_replay_obs();
+  const auto r =
+      run_vbv_rotate13_camera_encode(dry_inputs(), obs);
+  CHECK(r.ok());
+  if (!r.ok())
+    std::printf("m9 rotate13 camera error: %s\n",
+                r.error.c_str());
+  CHECK(r.rotate.ok());
+  CHECK(r.rotation_index == 49);
+  CHECK(r.rotation_round == 13);
+  CHECK(r.rotate.rotation_index == 49);
+  CHECK(r.rotate.selected_category == "camera_motion");
+  CHECK(!r.real_encode);  // replay, explicit
+  CHECK(r.profile_name == "tight_2p5m");
+  CHECK(r.window_within_cap);
+  CHECK(r.psnr_above_floor);
+  CHECK(r.held);
+  CHECK(!r.guarantees_window_cap);  // bound > cap
+  CHECK(!r.rotate.guarantees_window_cap);
+  CHECK(r.vbv_bound_bps == 3'360'000);
+  CHECK(r.window_cap_bps == 3'000'000);
+  CHECK(r.legacy_failure_window_bps == 3'031'632);
+  CHECK(!r.legacy_held);
+  CHECK(r.legacy_retained);
+  for (const std::string& line : r.lines)
+    std::printf("%s\n", line.c_str());
+  CHECK(any_contains(r.lines, "M9_ROTATE13_CAMERA_ENCODE "));
+  CHECK(any_contains(r.lines, "rotation_index=49"));
+  CHECK(any_contains(r.lines, "rotation_round=13"));
+  CHECK(any_contains(
+      r.lines, "selected_category=camera_motion"));
+  CHECK(any_contains(r.lines, "profile=tight_2p5m"));
+  CHECK(any_contains(r.lines, "synthetic=true derived=true"));
+  CHECK(any_contains(
+      r.lines,
+      "original_capture=false camera_capture=false"));
+  CHECK(any_contains(r.lines,
+                     "fresh_per_frame_rerender=false"));
+  CHECK(any_contains(r.lines, "vbv_bound_bps=3360000"));
+  CHECK(any_contains(r.lines, "bound_exceeds_cap=true"));
+  CHECK(any_contains(r.lines, "guarantees_window_cap=false"));
+  CHECK(any_contains(r.lines,
+                     "guarantees_dual_checked="
+                     "bound+dry_summary"));
+  CHECK(any_contains(r.lines, "never_upgraded=true"));
+  CHECK(any_contains(r.lines,
+                     "measured_window_bps=1459536"));
+  CHECK(any_contains(r.lines, "measured_avg_bps=1280108"));
+  CHECK(any_contains(r.lines, "measured_psnr_db=54.25"));
+  CHECK(any_contains(r.lines, "real_encode=false"));
+  CHECK(any_contains(r.lines, "held=true"));
+  CHECK(any_contains(r.lines,
+                     "legacy_failure_window_bps=3031632"));
+  CHECK(any_contains(r.lines, "legacy_held=false"));
+  CHECK(any_contains(r.lines, "legacy_retained=true"));
+  CHECK(any_contains(r.lines,
+                     "hardware_encode=NOT_VERIFIED"));
+  CHECK(any_contains(r.lines, "real_gpu=NOT_VERIFIED"));
+  CHECK(r.hash != 0);
+  const auto again =
+      run_vbv_rotate13_camera_encode(dry_inputs(), obs);
+  CHECK(again.ok() && again.hash == r.hash &&
+        again.lines == r.lines);
+  // Measured window miss: verdict, not refusal.
+  auto over = obs;
+  over.measured_window_bps = 3'031'632;
+  const auto v_over =
+      run_vbv_rotate13_camera_encode(dry_inputs(), over);
+  CHECK(v_over.ok() && !v_over.window_within_cap &&
+        !v_over.held);
+  CHECK(!v_over.guarantees_window_cap);
+  CHECK(v_over.legacy_retained && !v_over.legacy_held);
+  // At cap exactly: held.
+  auto at_cap = obs;
+  at_cap.measured_window_bps = 3'000'000;
+  const auto v_cap =
+      run_vbv_rotate13_camera_encode(dry_inputs(), at_cap);
+  CHECK(v_cap.ok() && v_cap.held && v_cap.window_within_cap);
+  // PSNR below floor: verdict, not refusal.
+  auto low_psnr = obs;
+  low_psnr.measured_psnr_db = 29.99;
+  const auto v_psnr =
+      run_vbv_rotate13_camera_encode(dry_inputs(), low_psnr);
+  CHECK(v_psnr.ok() && !v_psnr.psnr_above_floor &&
+        !v_psnr.held);
+}
+
+void test_m9_refusals() {
+  const auto obs = camera_replay_obs();
+  auto expect_refuse = [](VbvRotateEncodeObservation o,
+                          const char* needle) {
+    const auto out =
+        run_vbv_rotate13_camera_encode(dry_inputs(), o);
+    CHECK(!out.ok());
+    CHECK(contains(out.error, needle));
+    CHECK(out.lines.empty());
+    CHECK(out.hash == 0);
+    CHECK(!out.guarantees_window_cap);
+    CHECK(out.legacy_failure_window_bps == 3'031'632);
+    CHECK(!out.legacy_held && out.legacy_retained);
+  };
+  auto bad = obs;
+  bad.category = "synthetic_static";
+  expect_refuse(bad, "CATEGORY_MISMATCH");
+  bad = obs;  // default_2m profile refused by name
+  bad.bitrate_bps = 2'000'000;
+  bad.maxrate_bps = 2'400'000;
+  bad.bufsize_bits = 600'000;
+  expect_refuse(bad, "PROFILE_MISMATCH");
+  bad = obs;  // guarantees upgrade never accepted
+  bad.guarantees_window_cap = true;
+  expect_refuse(bad, "GUARANTEES_MUST_BE_FALSE");
+  bad = obs;  // replay posing as real
+  bad.real_encode = true;
+  expect_refuse(bad, "REPLAY_POSES_AS_REAL");
+  bad = obs;  // real encoder name without real encode
+  bad.encoder = "ffmpeg_libx264_strict_vbv";
+  expect_refuse(bad, "REAL_ENCODER_WITHOUT_REAL_ENCODE");
+  bad = obs;  // capture impersonation
+  bad.frame_source =
+      "synthetic_derived_original_capture_frames";
+  expect_refuse(bad, "FRAME_SOURCE_CAPTURE_CLAIM");
+  bad = obs;  // fresh-rerender impersonation
+  bad.frame_source =
+      "synthetic_derived_fresh_per_frame_rerender_"
+      "not_original_capture";
+  expect_refuse(bad, "FRAME_SOURCE_FRESH_CLAIM");
+  bad = obs;  // undisclosed source
+  bad.frame_source = "frames_from_somewhere";
+  expect_refuse(bad, "FRAME_SOURCE_UNDISCLOSED");
+}
+
+// Held advance52 result shape fixture (44 stages),
+// joined through the real advance53 summary layer.
+AvOffsetSvgBatchMulti3FortyTwoStageBatchIndexAuditExportFullExport
+base52_fixture() {
+  AvOffsetSvgBatchMulti3FortyTwoStageBatchIndexAuditExportFullExport
+      base;
+  base.stages =
+      av_offset_svg_batch_multi3_fortytwo_stage_batch_index_audit_export_full_export_stages();
+  base.document_count = 5;
+  base.localized_ids = {"doc_a", "doc_b", "doc_c"};
+  base.localized_index_positions = {0, 2, 4};
+  base.mismatched = 3;
+  base.unaffected = 2;
+  base.total_bytes = 12345;
+  base.verify_hash = 0x1111;
+  base.audit_hash = 0x2222;
+  base.index_hash = 0x3333;
+  base.batch_hash = 0x4444;
+  base.chain_hash = 0x5555;
+  base.prev_chain_hash = 0x6666;
+  base.hash = 0x7777;
+  base.base.document_count = 5;
+  base.base.localized_ids = base.localized_ids;
+  base.base.localized_index_positions =
+      base.localized_index_positions;
+  base.base.mismatched = 3;
+  base.base.unaffected = 2;
+  base.base.total_bytes = 12345;
+  base.base.verify_hash = 0x1111;
+  base.base.audit_hash = 0x2222;
+  base.base.index_hash = 0x3333;
+  base.base.batch_hash = 0x4444;
+  base.base.chain_hash = 0x6666;
+  base.chain_json =
+      build_av_offset_svg_batch_multi3_batch_index_audit_export_full_manifest(
+          base.base);
+  return base;
+}
+
+AvOffsetSvgBatchMulti3FortyFourStageBatchIndexAuditExportFullSummaryExport
+base53_fixture() {
+  const auto base52 = base52_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fortyfour_stage_batch_index_audit_export_full_summary_export(
+          base52,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_manifest(
+              base52));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 46);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3FortySixStageBatchIndexAuditExportFullSummaryAuditExport
+base54_fixture() {
+  const auto base53 = base53_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fortysix_stage_batch_index_audit_export_full_summary_audit_export(
+          base53,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_manifest(
+              base53));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 48);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3FortyEightStageBatchIndexAuditExportFullSummaryAuditDigestExport
+base55_fixture() {
+  const auto base54 = base54_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fortyeight_stage_batch_index_audit_export_full_summary_audit_digest_export(
+          base54,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_manifest(
+              base54));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 50);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3FiftyStageBatchIndexAuditExportFullSummaryAuditDigestAuditExport
+base56_fixture() {
+  const auto base55 = base55_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fifty_stage_batch_index_audit_export_full_summary_audit_digest_audit_export(
+          base55,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_manifest(
+              base55));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 52);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3FiftyTwoStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestExport
+base57_fixture() {
+  const auto base56 = base56_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fiftytwo_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_export(
+          base56,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_manifest(
+              base56));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 54);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3FiftyFourStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditExport
+base58_fixture() {
+  const auto base57 = base57_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fiftyfour_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_export(
+          base57,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_manifest(
+              base57));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 56);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3FiftySixStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestExport
+base59_fixture() {
+  const auto base58 = base58_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fiftysix_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_export(
+          base58,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_manifest(
+              base58));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 58);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3FiftyEightStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditExport
+base60_fixture() {
+  const auto base59 = base59_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fiftyeight_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_export(
+          base59,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_manifest(
+              base59));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 60);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3SixtyStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestExport
+base61_fixture() {
+  const auto base60 = base60_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_sixty_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base60,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_manifest(
+              base60));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 62);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3SixtyTwoStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditExport
+base62_fixture() {
+  const auto base61 = base61_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_sixtytwo_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_export(
+          base61,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_manifest(
+              base61));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 64);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3SixtyFourStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base63_fixture() {
+  const auto base62 = base62_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_sixtyfour_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base62,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_manifest(
+              base62));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 66);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3SixtySixStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditExport
+base64_fixture() {
+  const auto base63 = base63_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_sixtysix_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_export(
+          base63,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_manifest(
+              base63));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 68);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3SixtyEightStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base65_fixture() {
+  const auto base64 = base64_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_sixtyeight_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base64,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_manifest(
+              base64));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 70);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3SeventyStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditExport
+base66_fixture() {
+  const auto base65 = base65_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_seventy_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_export(
+          base65,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_manifest(
+              base65));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 72);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3SeventyTwoStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base67_fixture() {
+  const auto base66 = base66_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_seventytwo_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base66,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_manifest(
+              base66));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 74);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3SeventyFourStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditExport
+base68_fixture() {
+  const auto base67 = base67_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_seventyfour_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_export(
+          base67,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_manifest(
+              base67));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 76);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3SeventySixStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base69_fixture() {
+  const auto base68 = base68_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_seventysix_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base68,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_manifest(
+              base68));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 78);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3SeventyEightStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditExport
+base70_fixture() {
+  const auto base69 = base69_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_seventyeight_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_export(
+          base69,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_manifest(
+              base69));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 80);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3EightyStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base71_fixture() {
+  const auto base70 = base70_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_eighty_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base70,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest_manifest(
+              base70));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 82);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3EightyTwoStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditExport
+base72_fixture() {
+  const auto base71 = base71_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_eighty_two_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_export(
+          base71,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest_audit_manifest(
+              base71));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 84);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3EightyFourStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base73_fixture() {
+  const auto base72 = base72_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_eighty_four_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base72,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest_audit_digest_manifest(
+              base72));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 86);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3EightySixStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base74_fixture() {
+  const auto base73 = base73_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_eighty_six_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base73,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest_audit_digest_manifest(
+              base73));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 88);
+  return out;
+}
+
+
+
+Advance75M10Result base75_fixture() {
+  const auto base74 = base74_fixture();
+  auto out = cross_check_av_offset_svg_batch_multi3_eighty_eight_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+      base74, build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest_audit_digest_audit_digest_manifest(base74));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 90);
+  return out;
+}
+
+Advance76M10Result base76_fixture() {
+  const auto base75 = base75_fixture();
+  auto out = cross_check_advance76_m10_digest_export(
+      base75, build_advance76_m10_manifest(base75));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 92);
+  return out;
+}
+
+Advance77M10Result base77_fixture() {
+  const auto base76 = base76_fixture();
+  auto out = cross_check_advance77_m10_digest_export(
+      base76, build_advance77_m10_manifest(base76));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 94);
+  return out;
+}
+
+Advance78M10Result base78_fixture() {
+  const auto base77 = base77_fixture();
+  auto out = cross_check_advance78_m10_digest_export(
+      base77, build_advance78_m10_manifest(base77));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 96);
+  return out;
+}
+
+Advance79M10Result base79_fixture() {
+  const auto base78 = base78_fixture();
+  auto out = cross_check_advance79_m10_digest_export(
+      base78, build_advance79_m10_manifest(base78));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 98);
+  return out;
+}
+
+Advance80M10Result base80_fixture() {
+  const auto base79 = base79_fixture();
+  auto out = cross_check_advance80_m10_digest_export(
+      base79, build_advance80_m10_manifest(base79));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 100);
+  return out;
+}
+
+Advance81M10Result base81_fixture() {
+  const auto base80 = base80_fixture();
+  auto out = cross_check_advance81_m10_digest_export(
+      base80, build_advance81_m10_manifest(base80));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 102);
+  return out;
+}
+
+Advance82M10Result base82_fixture() {
+  const auto base81 = base81_fixture();
+  auto out = cross_check_advance82_m10_digest_export(
+      base81, build_advance82_m10_manifest(base81));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 104);
+  return out;
+}
+
+Advance83M10Result base83_fixture() {
+  const auto base82 = base82_fixture();
+  auto out = cross_check_advance83_m10_digest_export(
+      base82, build_advance83_m10_manifest(base82));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 106);
+  return out;
+}
+
+
+Advance84M10Result base84_fixture() {
+  const auto base83 = base83_fixture();
+  auto out = cross_check_advance84_m10_digest_export(
+      base83, build_advance84_m10_manifest(base83));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 108);
+  return out;
+}
+
+void test_m10_advance85_digest() {
+  const auto base = base84_fixture();
+  const std::string manifest =
+      build_advance85_m10_manifest(base);
+  CHECK(contains(manifest, "\"stage_count\": 110"));
+  CHECK(contains(manifest, "advance85_readback"));
+  CHECK(contains(manifest, "advance85_cross_check"));
+  const auto out =
+      cross_check_advance85_m10_digest_export(base, manifest);
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 110);
+  CHECK(out.stages[108] ==
+        "batch_index_audit_export_full_summary_audit_"
+        "digest_chain_advance85_readback");
+  CHECK(out.stages[109] ==
+        "batch_index_audit_export_full_summary_audit_"
+        "digest_chain_advance85_cross_check");
+  CHECK(out.document_count == 5);
+  CHECK(out.mismatched == 3);
+  CHECK(out.unaffected == 2);
+  CHECK(out.prev_chain_hash == base.chain_hash);
+  CHECK(out.chain_hash != 0);
+  CHECK(out.manifest_json == manifest);
+  CHECK(out.prev_manifest_json == base.manifest_json);
+  CHECK(out.lines.size() == 1);
+  CHECK(contains(out.lines[0], "stages=110"));
+  CHECK(contains(out.lines[0], "mismatched=3"));
+  CHECK(contains(out.lines[0], "unaffected=2"));
+  CHECK(contains(out.lines[0], "real_vsync=NOT_VERIFIED"));
+  CHECK(contains(out.lines[0], "real_audio=NOT_VERIFIED"));
+  CHECK(contains(out.lines[0], "real_gpu=NOT_VERIFIED"));
+  CHECK(out.hash != 0);
+}
+
+void test_m10_advance85_export_and_refusals() {
+  const fs::path dir = fs::temp_directory_path() /
+      "wf_advance85_m10_digest";
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  const auto base = base84_fixture();
+  const auto out = export_advance85_m10_digest(base, dir);
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 110);
+  const fs::path path = dir /
+      "batch_index_audit_export_full_summary_audit_"
+      "digest_chain_advance85.json";
+  CHECK(fs::exists(path));
+  // Existing target refuses by name, never clobbers.
+  const auto again = export_advance85_m10_digest(base, dir);
+  CHECK(!again.ok());
+  CHECK(contains(again.error, "TARGET_EXISTS"));
+  CHECK(again.lines.empty() && again.stages.empty());
+  fs::remove_all(dir, ec);
+  const std::string manifest =
+      build_advance85_m10_manifest(base);
+  // Forged handed manifest refuses by name.
+  std::string forged = manifest;
+  forged[forged.size() / 2] ^= 1;
+  const auto bad_forged =
+      cross_check_advance85_m10_digest_export(base, forged);
+  CHECK(!bad_forged.ok());
+  CHECK(contains(bad_forged.error,
+                 "MANIFEST_BYTES_DISAGREE"));
+  CHECK(bad_forged.lines.empty() &&
+        bad_forged.stages.empty() &&
+        bad_forged.manifest_json.empty());
+  // Empty manifest refuses by name.
+  const auto bad_empty =
+      cross_check_advance85_m10_digest_export(base, "");
+  CHECK(!bad_empty.ok());
+  CHECK(contains(bad_empty.error, "MANIFEST_EMPTY"));
+  // Tampered held prev manifest refuses by name.
+  auto tampered = base;
+  tampered.manifest_json += " ";
+  const auto bad_prev = cross_check_advance85_m10_digest_export(
+      tampered, build_advance85_m10_manifest(tampered));
+  CHECK(!bad_prev.ok());
+  CHECK(contains(bad_prev.error,
+                 "PREV_MANIFEST_BYTES_DISAGREE"));
+  CHECK(bad_prev.lines.empty() && bad_prev.stages.empty());
+  // Shape drift refuses by name.
+  auto drift = base;
+  drift.mismatched = 2;
+  const auto bad_shape =
+      cross_check_advance85_m10_digest_export(drift, manifest);
+  CHECK(!bad_shape.ok());
+  CHECK(contains(bad_shape.error, "BASE_SHAPE"));
+  auto drift2 = base;
+  drift2.stages.pop_back();
+  const auto bad_shape2 =
+      cross_check_advance85_m10_digest_export(drift2, manifest);
+  CHECK(!bad_shape2.ok() &&
+        contains(bad_shape2.error, "BASE_SHAPE"));
+  // Refused base.
+  auto refused = base;
+  refused.error = "M10_X_REFUSED";
+  const auto bad_base =
+      cross_check_advance85_m10_digest_export(refused, manifest);
+  CHECK(!bad_base.ok() &&
+        contains(bad_base.error, "BASE_REFUSED"));
+  // Export with tampered base removes the file it wrote.
+  const fs::path dir2 = fs::temp_directory_path() /
+      "wf_advance85_m10_tamper";
+  fs::remove_all(dir2, ec);
+  const auto bad_export =
+      export_advance85_m10_digest(tampered, dir2);
+  CHECK(!bad_export.ok());
+  CHECK(!fs::exists(dir2 /
+      "batch_index_audit_export_full_summary_audit_"
+      "digest_chain_advance85.json"));
+  fs::remove_all(dir2, ec);
+}
+
+}  // namespace
+
+int main() {
+  test_m9_rotate13_camera();
+  test_m9_refusals();
+  test_m10_advance85_digest();
+  test_m10_advance85_export_and_refusals();
+  std::printf(
+      "advance85_m9m10 checks=%d failures=%d "
+      "carrier=0/4 template=0/7 READY=NONE "
+      "real_gpu=NOT_VERIFIED formal_assets=0\n",
+      g_checks, g_failures);
+  return g_failures == 0 ? 0 : 1;
+}
