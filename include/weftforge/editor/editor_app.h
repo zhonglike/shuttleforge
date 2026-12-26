@@ -176,6 +176,20 @@ struct UiProbe {
   bool recent_persisted = false;
   std::string recent_ini_decision = "disabled";
   std::size_t recent_ini_writes = 0;
+  // One-hundred-twentieth cut: toast /
+  // notification overlay (editor_toast120.h).
+  // An overlay, not a registered panel: the app
+  // registry stays at 68 panels. toast_rows is
+  // the cards drawn last frame; the totals are
+  // the queue's lifetime merged / evicted /
+  // expired counters. Real window / click / GPU
+  // NOT_VERIFIED.
+  std::size_t toast_count = 0;
+  std::size_t toast_rows = 0;
+  std::size_t toast_merged_total = 0;
+  std::size_t toast_evicted_total = 0;
+  std::size_t toast_expired_total = 0;
+  UiRect toast_overlay;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -472,6 +486,50 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   const std::string& recent_ini_status() const;
   std::size_t recent_ini_writes() const;
 
+  // --- Toast notifications (120th cut B) ---------------------------------
+  // The toast120 queue mounted as a bottom-right
+  // overlay above the status bar. It is an
+  // overlay, not a registered panel (no dock
+  // slot / View toggle / visibility state, the
+  // command-palette precedent), so the app
+  // registry stays at 68 panels and the View
+  // menu / dock seed / settings rows / i18n
+  // table / palette catalog do not ripple; only
+  // the authored zh copy merges into the CJK
+  // atlas. Real events push toasts: project save
+  // success / failure (failure carries a
+  // retry-save action), project open success /
+  // failure (failure carries an
+  // open-recent-projects action), an
+  // interrupted-save warning, theme / language
+  // switches, and any status-bar error change
+  // (de-duplicated by message, merging with the
+  // specific save/open error toasts instead of
+  // doubling). Levels: 0 info / 1 success /
+  // 2 warning / 3 error. ttl_seconds 0 = sticky.
+  // Action ids this host runs: "retry_save",
+  // "open_recent_projects", "open_settings"; an
+  // unknown action id refuses by name with the
+  // toast standing (transactional dispatch in
+  // toast120::invoke_action120). Toasts are
+  // session state, not persisted. Real window /
+  // click / GPU NOT_VERIFIED.
+  std::string push_toast120(int level,
+                            const std::string& title,
+                            const std::string& message,
+                            const std::string& dedup_key,
+                            double ttl_seconds,
+                            const std::string& action_id,
+                            const std::string& action_label);
+  std::string dismiss_toast120(std::uint64_t id);
+  std::string invoke_toast_action120(std::uint64_t id);
+  std::string clear_toasts120();
+  std::size_t toast_count() const;
+  std::size_t toast_merged_total() const;
+  std::size_t toast_evicted_total() const;
+  std::size_t toast_expired_total() const;
+  const std::string& toast_status() const;
+
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
     return actions94_;
@@ -733,6 +791,23 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // outcomes fold back into the settings ends.
   void build_command_palette_overlay();
   void apply_palette_outcome();
+  // Toast overlay (120th cut): tick expiry on
+  // the accumulated frame clock, draw the stack
+  // above the status bar, perform close / action
+  // click requests; watch last_error_ changes
+  // into de-duplicated error toasts; push an
+  // authored event toast in the current UI
+  // language (level as in push_toast120).
+  void build_toast_overlay120();
+  void watch_status_error120();
+  void note_toast_event120(int level,
+                           const std::string& title,
+                           const std::string& message,
+                           const std::string& dedup_key,
+                           double ttl_seconds,
+                           const std::string& action_id,
+                           const std::string& action_label);
+  void sync_toast_probe120();
   // Actions94 helpers (ninety-fourth cut B): write a
   // validated save-as plan atomically; locate the
   // current find match in Outliner/Content.
@@ -911,6 +986,19 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   struct PaletteImpl115;
   std::unique_ptr<PaletteImpl115> palette_impl_;
   std::string palette_status_;
+  // Toast queue mount (120th cut B group). The
+  // queue type lives in editor_toast120.h, which
+  // includes ImGui; this header stays ImGui-free
+  // behind a pimpl defined in editor_app.cpp.
+  // toast_clock_s_ accumulates frame delta (the
+  // queue's monotonic time source);
+  // last_toasted_error_ is the status-error
+  // watcher baseline.
+  struct ToastImpl120;
+  std::unique_ptr<ToastImpl120> toast_impl_;
+  std::string toast_status_;
+  double toast_clock_s_ = 0.0;
+  std::string last_toasted_error_;
   // Ninety-fourth cut B group backend sessions.
   actions94::Actions94State actions94_{};
   std::string inspector_error_;
