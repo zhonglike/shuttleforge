@@ -86,6 +86,22 @@ A3 未授权不做。
   验收：同场景 Vulkan(MoltenVK) vs Metal 帧差报告。
 - **X5 打包**：.app bundle 组装、ad-hoc 签名、公证
   路径评估（需所有者 Apple ID，凭据归所有者，不代办）。
+  （第九十九刀 X5 已落地脚本层：`tools/mac-xcode/package/`
+  ——`package_app.sh` 把已构建 editor/game `.app` 或裸可执行
+  文件组装为标准 bundle（Contents/MacOS、Info.plist 由 X1
+  共用模板展开、bundle id 与 CMake 逐字一致、deployment
+  13.0、Contents/Resources 资源清单逐项核对缺失具名拒绝、
+  无正式图标明标 placeholder formal_assets=0）、ad-hoc
+  签名 `codesign --force --deep --sign -` + `--verify
+  --deep --strict` + `spctl` 评估（明写 ad-hoc 过不了
+  Gatekeeper 公证、右键打开/所有者自用口径）、
+  `--notarize-plan` 只打印 Developer ID + notarytool 公证
+  清单、绝不索取不存储凭据；具名拒绝齐全、永不删文件、
+  输出已存在未加 `--force` 拒绝；`--check`/`--dry-run`
+  Linux 静态自检，静态校验 `verify_package_x5.py`。
+  验收：所有者 Mac 打包 editor.app 回数（codesign verify
+  输出 + 双击打开截图）。Mac 真机组装/签名/打开/公证
+  全部 NOT_VERIFIED 至回数。）
 
 每步独立成刀、可跳步暂停；X1 不依赖 X3，X3 不依赖 X2。
 所有者 Mac 首编 beach-loop 回数后，X1/X3 排期可提前。
