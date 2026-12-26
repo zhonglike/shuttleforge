@@ -24,6 +24,8 @@
 #include "weftforge/editor/commands.h"
 #include "weftforge/editor/document.h"
 #include "weftforge/editor/document_io.h"
+#include "weftforge/editor/editor_registry73.h"
+#include "weftforge/editor/editor_window75.h"
 #include "weftforge/editor/minimap.h"
 #include "weftforge/editor/minimap_teleport.h"
 #include "weftforge/editor/physics_panel.h"
@@ -88,6 +90,16 @@ struct UiProbe {
   std::size_t details_rows_shown = 0;
   std::size_t content_entries_shown = 0;
   std::size_t aicl_scripts_shown = 0;
+  // Seventy-fifth cut: registry View menu / docking
+  // seed / stub panel evidence. Stub panels are
+  // data-layer windows, explicitly labelled as such;
+  // real-window GUI rendering is NOT_VERIFIED (the
+  // development VM has no DISPLAY).
+  std::size_t registry_panels_total = 0;
+  std::size_t registry_panels_visible = 0;
+  std::size_t registry_stub_panels_submitted = 0;
+  std::size_t view_menu_categories = 0;
+  std::size_t view_menu_items = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -168,6 +180,33 @@ class EditorApp {
   }
   void set_aicl_panel_visible(bool visible) { show_aicl_ = visible; }
   bool aicl_panel_visible() const { return show_aicl_; }
+  // Registry panels (seventy-fifth cut): the View menu
+  // lists all 65 registry panels under 14 categories
+  // and toggles this visibility state. The five
+  // implemented windows (Hierarchy/Inspector/Viewport/
+  // Asset Browser/AICL) follow the same state; any
+  // other visible panel is submitted as an explicitly
+  // labelled data-layer stub window. Returns an empty
+  // string on success, a named refusal otherwise.
+  std::string set_registry_panel_visible(const std::string& panel_id, bool visible);
+  bool registry_panel_visible(const std::string& panel_id) const {
+    return window75::is_visible(panel_visibility_, panel_id);
+  }
+  std::size_t registry_visible_count() const {
+    return window75::visible_count(panel_visibility_);
+  }
+  const registry73::PanelRegistry& panel_registry() const { return panel_registry_; }
+  const window75::PanelVisibility& panel_visibility() const { return panel_visibility_; }
+  window75::ViewMenu view_menu() const {
+    return window75::build_view_menu(panel_registry_, panel_visibility_);
+  }
+  // Headless screenshot self-check over a captured
+  // frame (mid-gray antialiased text count etc.).
+  static window75::FrameCheck screenshot_self_check(const RenderedImage& image) {
+    return window75::analyze_rgba(
+        image.rgba.empty() ? nullptr : image.rgba.data(), image.width, image.height,
+        static_cast<std::size_t>(image.width) * 4);
+  }
   bool viewport_open() const { return viewport_open_; }
   std::uint32_t viewport_width() const { return viewport_width_; }
   std::uint32_t viewport_height() const { return viewport_height_; }
@@ -265,6 +304,12 @@ class EditorApp {
   void build_asset_panel(rhi::Device& device);
   void build_history_panel();
   void build_aicl_panel();
+  void build_registry_stub_panels();
+  // Two-way sync between the legacy per-window bools
+  // and the registry visibility state (implemented
+  // panels only); see frame().
+  void sync_visibility_from_bools();
+  void sync_bools_from_visibility();
   void build_dockspace();
   void build_minimap_panel();
   void build_physics_panel();
@@ -340,6 +385,11 @@ class EditorApp {
 
   bool show_history_ = false;
   bool show_aicl_ = true;
+  bool show_hierarchy_ = true;
+  bool show_inspector_ = true;
+  bool show_asset_browser_ = true;
+  registry73::PanelRegistry panel_registry_ = registry73::default_registry();
+  window75::PanelVisibility panel_visibility_ = window75::default_visibility();
   aicl_host::AiclConsoleModel* aicl_console_ = nullptr;
   bool dock_layout_built_ = false;
   float dock_layout_dpi_ = 0.0f;
