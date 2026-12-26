@@ -187,9 +187,10 @@ struct DialogueTree {
   std::string quest_id;
   std::string start_node_id;
   std::vector<DialogueNode> nodes;
-  const DialogueNode* find_node(const std::string& id) const {
+  const DialogueNode* find_node(
+      const std::string& node_id) const {
     for (const DialogueNode& node : nodes)
-      if (node.id == id) return &node;
+      if (node.id == node_id) return &node;
     return nullptr;
   }
   bool operator==(const DialogueTree& o) const {
