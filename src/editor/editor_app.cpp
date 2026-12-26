@@ -4,6 +4,7 @@
 #include <cmath>
 #include <ctime>
 #include <filesystem>
+#include <fstream>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -28,6 +29,7 @@
 #include "weftforge/editor/editor_settings111.h"
 #include "weftforge/editor/editor_theme109.h"
 #include "weftforge/editor/editor_recent119.h"
+#include "weftforge/editor/editor_dragdrop121.h"
 #include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
@@ -600,6 +602,17 @@ struct EditorApp::ToastImpl120 {
   toast120::ToastQueue120 queue;
 };
 
+// Drag-drop file import (121st cut B group): the
+// dragdrop121 drop queue + hover state machine
+// behind a pimpl so editor_app.h stays
+// ImGui-free. Session state only; pack drops
+// delegate to the actions94 import55 queue,
+// rebound at each use.
+struct EditorApp::DragDropImpl121 {
+  dragdrop121::DropQueue121 queue;
+  dragdrop121::Hover121 hover;
+};
+
 EditorApp::EditorApp()
     : panel_registry_(recent118::app_registry118()),
       settings_impl_(std::make_unique<SettingsImpl111>()),
@@ -607,6 +620,7 @@ EditorApp::EditorApp()
   history_impl_ = std::make_unique<HistoryImpl117>();
   recent_impl_ = std::make_unique<RecentImpl118>();
   toast_impl_ = std::make_unique<ToastImpl120>();
+  dragdrop_impl_ = std::make_unique<DragDropImpl121>();
   refresh_localized_copy();
   // Ctrl+P alias registered in the app shortcut
   // table (115th cut): historical default 29 +
@@ -1323,6 +1337,217 @@ void EditorApp::build_toast_overlay120() {
   if (overlay.clicked_action_id != 0)
     (void)invoke_toast_action120(overlay.clicked_action_id);
   sync_toast_probe120();
+}
+
+// ---- Drag-and-drop file import (121st cut B) ----
+// Zone rects from the frame probe: the Content
+// Browser window (primary import target) before
+// the viewport; absent panels report invalid
+// rects and are skipped by the hover machine.
+namespace {
+std::vector<dragdrop121::ZoneRect121> drag_zones121(
+    const UiProbe& probe) {
+  std::vector<dragdrop121::ZoneRect121> zones;
+  dragdrop121::ZoneRect121 content;
+  content.zone = dragdrop121::Zone121::ContentBrowser;
+  content.x0 = probe.content_browser.x;
+  content.y0 = probe.content_browser.y;
+  content.x1 = probe.content_browser.x +
+               probe.content_browser.width;
+  content.y1 = probe.content_browser.y +
+               probe.content_browser.height;
+  content.valid = probe.content_browser.valid;
+  zones.push_back(content);
+  dragdrop121::ZoneRect121 viewport;
+  viewport.zone = dragdrop121::Zone121::Viewport;
+  viewport.x0 = probe.viewport.x;
+  viewport.y0 = probe.viewport.y;
+  viewport.x1 = probe.viewport.x + probe.viewport.width;
+  viewport.y1 = probe.viewport.y + probe.viewport.height;
+  viewport.valid = probe.viewport.valid;
+  zones.push_back(viewport);
+  return zones;
+}
+}  // namespace
+
+void EditorApp::sync_drop_probe121() {
+  const dragdrop121::Hover121& hover =
+      dragdrop_impl_->hover;
+  probe_.drag_hovering = hover.hovering();
+  probe_.drag_accept =
+      hover.state ==
+      dragdrop121::HoverState121::HoverAccept;
+  probe_.drag_zone_rect =
+      hover.zone_rect.valid
+          ? UiRect{hover.zone_rect.x0, hover.zone_rect.y0,
+                   hover.zone_rect.x1 - hover.zone_rect.x0,
+                   hover.zone_rect.y1 - hover.zone_rect.y0,
+                   true}
+          : UiRect{};
+  const dragdrop121::QueueSummary121 summary =
+      dragdrop_impl_->queue.summary();
+  probe_.drop_queued = summary.queued;
+  probe_.drop_ready = summary.ready;
+  probe_.drop_failed = summary.failed;
+  probe_.drop_cancelled = summary.cancelled;
+}
+
+std::string EditorApp::drag_enter121(
+    std::size_t file_count, float x, float y) {
+  // The platform drag reports a count (kinds are
+  // unknown until the drop on most platforms, so
+  // the verdict is zone-only here).
+  const std::string error = dragdrop121::hover_enter121(
+      &dragdrop_impl_->hover, file_count, {},
+      drag_zones121(probe_), x, y);
+  if (!error.empty()) drop_status_ = error;
+  sync_drop_probe121();
+  return error;
+}
+
+std::string EditorApp::drag_over121(float x, float y) {
+  const std::string error = dragdrop121::hover_over121(
+      &dragdrop_impl_->hover, drag_zones121(probe_), x, y);
+  if (!error.empty()) drop_status_ = error;
+  sync_drop_probe121();
+  return error;
+}
+
+std::string EditorApp::drag_leave121() {
+  const std::string error =
+      dragdrop121::hover_leave121(&dragdrop_impl_->hover);
+  if (!error.empty()) drop_status_ = error;
+  sync_drop_probe121();
+  return error;
+}
+
+std::string EditorApp::drop_files121(
+    const std::vector<std::string>& paths,
+    const std::string& dest_folder) {
+  // Drop path API entry: OS paths in. Each file
+  // is statted and its head read for the
+  // extension + magic classification; an
+  // unreadable file is a named per-file refusal,
+  // never a batch abort. Pack drops delegate to
+  // the actions94 import55 queue and refuse by
+  // name here (no validated manifest on this
+  // path -- the drop layer does not parse the
+  // container). The queue drains with failure
+  // isolation and the outcome is a toast120
+  // notification. Ready is classified+planned
+  // (registered=false); real import and real OS
+  // drag-and-drop are NOT_VERIFIED.
+  dragdrop_impl_->queue.bind_pack_queue(
+      &actions94_.import.queue());
+  std::vector<dragdrop121::DropFile121> files;
+  std::size_t unreadable = 0;
+  std::string first_refusal;
+  for (const std::string& path : paths) {
+    dragdrop121::DropFile121 file;
+    file.path = path;
+    std::error_code ec;
+    const std::uintmax_t size =
+        std::filesystem::file_size(path, ec);
+    if (ec) {
+      ++unreadable;
+      if (first_refusal.empty())
+        first_refusal =
+            "DragDrop121:UnreadableFileRefused:path=" + path;
+      continue;
+    }
+    file.size_bytes = static_cast<std::uint64_t>(size);
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+      ++unreadable;
+      if (first_refusal.empty())
+        first_refusal =
+            "DragDrop121:UnreadableFileRefused:path=" + path;
+      continue;
+    }
+    file.head.resize(
+        static_cast<std::size_t>(std::min<std::uint64_t>(
+            file.size_bytes,
+            dragdrop121::kHeadBytes121)));
+    if (!file.head.empty()) {
+      in.read(reinterpret_cast<char*>(file.head.data()),
+              static_cast<std::streamsize>(file.head.size()));
+      file.head.resize(
+          static_cast<std::size_t>(in.gcount()));
+    }
+    files.push_back(std::move(file));
+  }
+  const dragdrop121::QueueSummary121 before =
+      dragdrop_impl_->queue.summary();
+  dragdrop121::BatchResult121 batch;
+  if (!files.empty())
+    batch = dragdrop121::drop_batch121(
+        &dragdrop_impl_->queue, files, dest_folder);
+  if (files.empty() && unreadable == 0)
+    batch.error = "DragDrop121:EmptyDropRefused:files=0";
+  (void)dragdrop_impl_->queue.process_all(
+      dragdrop_impl_->queue.summary().queued);
+  const dragdrop121::QueueSummary121 after =
+      dragdrop_impl_->queue.summary();
+  if (first_refusal.empty())
+    first_refusal = batch.first_refusal;
+  if (first_refusal.empty() && !batch.error.empty())
+    first_refusal = batch.error;
+  dragdrop121::DropOutcome121 outcome;
+  outcome.accepted = batch.accepted;
+  outcome.ready = after.ready - before.ready;
+  outcome.failed = after.failed - before.failed;
+  outcome.refused = batch.refused + unreadable;
+  outcome.first_refusal = first_refusal;
+  const toast120::PushSpec120 spec =
+      dragdrop121::toast_spec121(
+          outcome, settings_impl_->settings.language.current);
+  note_toast_event120(
+      static_cast<int>(spec.level), spec.title,
+      spec.message, spec.dedup_key, spec.ttl_s, "", "");
+  drop_status_ =
+      dragdrop121::describe121(dragdrop_impl_->queue,
+                               panel_registry_) +
+      " " +
+      dragdrop121::describe_hover121(dragdrop_impl_->hover);
+  if (!first_refusal.empty()) {
+    last_error_ = first_refusal;
+    status_message_ = first_refusal;
+  }
+  sync_drop_probe121();
+  return first_refusal;
+}
+
+bool EditorApp::drag_hovering121() const {
+  return dragdrop_impl_->hover.hovering();
+}
+std::size_t EditorApp::drop_queued121() const {
+  return dragdrop_impl_->queue.summary().queued;
+}
+std::size_t EditorApp::drop_ready121() const {
+  return dragdrop_impl_->queue.summary().ready;
+}
+std::size_t EditorApp::drop_failed121() const {
+  return dragdrop_impl_->queue.summary().failed;
+}
+const std::string& EditorApp::drop_status121() const {
+  return drop_status_;
+}
+
+void EditorApp::build_dragdrop_overlay121() {
+  theme108::Theme theme = theme108::dark_theme();
+  theme108::ThemeState theme_state;
+  if (theme109::make_state(ui_.theme_name(),
+                           ui_.theme_switch_count(),
+                           &theme_state)
+          .empty()) {
+    (void)theme108::current_theme(theme_state, &theme);
+  }
+  dragdrop121::HoverProbe121 overlay;
+  const std::string error = dragdrop121::render_hover121(
+      dragdrop_impl_->hover, theme,
+      settings_impl_->settings.language.current, &overlay);
+  if (!error.empty()) drop_status_ = error;
+  sync_drop_probe121();
 }
 
 Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
@@ -2955,6 +3180,13 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
   if (std::isfinite(delta_seconds) && delta_seconds > 0.0f)
     toast_clock_s_ += static_cast<double>(delta_seconds);
   build_toast_overlay120();
+  // Drag-drop hover overlay (121st cut) above
+  // the toast stack: zone highlight + label
+  // while an OS drag hovers (real OS drag
+  // NOT_VERIFIED; the entry points are
+  // drag_enter121 / drag_over121 /
+  // drag_leave121 / drop_files121).
+  build_dragdrop_overlay121();
   // Command palette overlay last (115th cut) so
   // it floats over the dock, status bar and
   // toasts.
@@ -3957,6 +4189,7 @@ std::string EditorApp::set_registry_panel_visible(const std::string& panel_id, b
 }
 
 void EditorApp::build_registry_stub_panels() {
+  probe_.content_browser = UiRect{};
   probe_.registry_panels_total = panel_registry_.panels.size();
   probe_.registry_panels_visible = window75::visible_count(panel_visibility_);
   probe_.registry_stub_panels_submitted = 0;
@@ -4044,6 +4277,18 @@ void EditorApp::build_registry_stub_panels() {
             title.c_str(), &state.content,
             panels::content_merged(asset_scan_cache_, manifest_));
         open = result.draw.open;
+        // Capture the Content Browser window rect
+        // as the primary drag-drop import zone
+        // (121st cut); the hover machine reads it
+        // through the probe next frame.
+        if (ImGuiWindow* content_window =
+                ImGui::FindWindowByName(title.c_str());
+            content_window != nullptr) {
+          probe_.content_browser = UiRect{
+              content_window->Pos.x, content_window->Pos.y,
+              content_window->Size.x, content_window->Size.y,
+              true};
+        }
         if (!result.clicked_path.empty()) {
           for (const AssetFileInfo& info : asset_scan_cache_) {
             if (info.relative_path == result.clicked_path &&
