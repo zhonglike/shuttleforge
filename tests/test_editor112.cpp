@@ -100,10 +100,16 @@ void test_codepoints_and_font() {
                     g_codepoints.cjk_count +
                     g_codepoints.other_count,
         "codepoint counts add up");
+  // 115th cut: merge set is every non-ASCII table
+  // codepoint plus the authored command-palette
+  // zh codepoints not already in the table.
   check(g_codepoints.merge_codepoints.size() ==
             g_codepoints.cjk_count +
-                g_codepoints.other_count,
-        "merge set is every non-ascii codepoint");
+                g_codepoints.other_count +
+                g_codepoints.authored_extra_count,
+        "merge set is non-ascii table + authored palette");
+  check(g_codepoints.authored_extra_count > 0,
+        "authored palette zh codepoints merged");
   check(g_codepoints.merge_codepoints.size() > 64,
         "merge set beyond cjk105 subset cap");
   bool sorted_unique_bmp = true;
