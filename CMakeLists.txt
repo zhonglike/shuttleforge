@@ -2293,6 +2293,79 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance51_aicl_m11_tests)
   add_test(NAME weftforge_advance51_aicl_m11_tests
     COMMAND weftforge_advance51_aicl_m11_tests)
+  # fifty-second cut: editor GUI docking/real-data panels,
+  # ADNL ECS snapshot, advance52 tests + demos.
+  add_executable(weftforge_editor_gui52_tests
+    tests/test_editor_gui52.cpp)
+  target_include_directories(weftforge_editor_gui52_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui)
+  target_link_libraries(weftforge_editor_gui52_tests PRIVATE
+    weftforge_editor_core weftforge_imgui)
+  wf_apply_warnings(weftforge_editor_gui52_tests)
+  add_test(NAME weftforge_editor_gui52_tests
+    COMMAND weftforge_editor_gui52_tests)
+  add_executable(weftforge_adnl_ecs52_tests
+    tests/test_adnl_ecs52.cpp)
+  target_include_directories(weftforge_adnl_ecs52_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(weftforge_adnl_ecs52_tests)
+  add_test(NAME weftforge_adnl_ecs52_tests
+    COMMAND weftforge_adnl_ecs52_tests)
+  add_executable(weftforge_advance52_m9m10_tests
+    tests/test_m8_m11_advance52_m9m10.cpp)
+  target_include_directories(weftforge_advance52_m9m10_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance52_m9m10_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance52_m9m10_tests)
+  add_test(NAME weftforge_advance52_m9m10_tests
+    COMMAND weftforge_advance52_m9m10_tests)
+  add_executable(weftforge_advance52_aicl_m11_tests
+    tests/test_m8_m11_advance52_aicl_m11.cpp)
+  target_include_directories(
+    weftforge_advance52_aicl_m11_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance52_aicl_m11_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance52_aicl_m11_tests)
+  add_test(NAME weftforge_advance52_aicl_m11_tests
+    COMMAND weftforge_advance52_aicl_m11_tests)
+  add_executable(adnl_ecs_snapshot_demo
+    tools/adnl_ecs_snapshot_demo.cpp)
+  target_include_directories(adnl_ecs_snapshot_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(adnl_ecs_snapshot_demo)
+  add_executable(m9_rotate6_fresh_encode_demo
+    tools/m9_rotate6_fresh_encode_demo.cpp)
+  target_include_directories(m9_rotate6_fresh_encode_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(m9_rotate6_fresh_encode_demo)
+  add_executable(m10_fortyfour_stage_demo
+    tools/m10_fortyfour_stage_demo.cpp)
+  target_include_directories(m10_fortyfour_stage_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(m10_fortyfour_stage_demo)
+  add_executable(m11_hash_chain_full_verify_console_merge52_demo
+    tools/m11_hash_chain_full_verify_console_merge52_demo.cpp)
+  target_include_directories(
+    m11_hash_chain_full_verify_console_merge52_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(
+    m11_hash_chain_full_verify_console_merge52_demo PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(
+    m11_hash_chain_full_verify_console_merge52_demo)
+  if(WF_ENABLE_AICL)
+    add_executable(aicl_detail_merge_nav_expand52_demo
+      tools/aicl_detail_merge_nav_expand52_demo.cpp)
+    target_include_directories(
+      aicl_detail_merge_nav_expand52_demo PRIVATE
+      ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(aicl_detail_merge_nav_expand52_demo
+      PRIVATE weftforge_aicl Threads::Threads)
+    wf_apply_warnings(aicl_detail_merge_nav_expand52_demo)
+  endif()
   # advance50 demo tools (header-only data layer; the
   # M9 demo runs a real ffmpeg encode, the AICL demo
   # links the vendored runtime when enabled).
