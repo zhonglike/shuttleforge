@@ -9,9 +9,22 @@
 #define NOMINMAX
 #endif
 #endif
+#if defined(__APPLE__)
+#ifndef VK_USE_PLATFORM_METAL_EXT
+#define VK_USE_PLATFORM_METAL_EXT
+#endif
+#endif
 #include <vulkan/vulkan.h>
 #if defined(_WIN32)
 #include <vulkan/vulkan_win32.h>
+#endif
+#if defined(__APPLE__)
+// Ninety-second cut B group: VK_EXT_metal_surface
+// types for the Cocoa swapchain branch. The create
+// function itself is loaded via vkGetInstanceProcAddr
+// (same pattern as the debug-utils messenger), never
+// direct-linked. Mac compilation/run NOT_VERIFIED.
+#include <vulkan/vulkan_metal.h>
 #endif
 #if defined(WF_HAVE_X11)
 #include <X11/Xlib.h>
@@ -41,6 +54,7 @@
 #include <vector>
 
 #include "weftforge/core/log.h"
+#include "weftforge/render/cocoa_rhi92.h"
 #include "weftforge/rhi/rhi.h"
 
 namespace wf::rhi {
@@ -409,6 +423,12 @@ struct SwapchainEntry {
   VkSurfaceKHR surface = VK_NULL_HANDLE;
   void* native_window_handle = nullptr;
   bool headless_surface = false;
+  // VK_EXT_metal_surface over a Cocoa CAMetalLayer
+  // (ninety-second cut B group, APPLE only). The
+  // layer stays owned by the Window; extent is
+  // drawable pixels, so the logical-size divergence
+  // warning in build_swapchain does not apply.
+  bool metal_surface = false;
   VkSwapchainKHR swapchain = VK_NULL_HANDLE;
   VkFormat format = VK_FORMAT_UNDEFINED;
   VkExtent2D extent{};
@@ -570,6 +590,13 @@ class VulkanDevice final : public Device {
 
   VkInstance instance_ = VK_NULL_HANDLE;
   bool headless_surface_supported_ = false;
+  // Extension names actually enabled at instance /
+  // device creation. The Cocoa branch probes these
+  // through the metal91 decision layer: an extension
+  // that was merely enumerated but not enabled cannot
+  // be used (ninety-second cut B group).
+  std::vector<std::string> enabled_instance_extensions_;
+  std::vector<std::string> enabled_device_extensions_;
   VkDebugUtilsMessengerEXT messenger_ = VK_NULL_HANDLE;
   VkPhysicalDevice physical_device_ = VK_NULL_HANDLE;
   VkDevice device_ = VK_NULL_HANDLE;
@@ -990,6 +1017,26 @@ Result<std::unique_ptr<VulkanDevice>> VulkanDevice::create(const DeviceDesc& des
 #if defined(WF_HAVE_X11)
   extensions.push_back(VK_KHR_XLIB_SURFACE_EXTENSION_NAME);
 #endif
+#if defined(__APPLE__)
+  // Ninety-second cut B group: enable
+  // VK_EXT_metal_surface when the driver (MoltenVK)
+  // enumerates it, so the Cocoa swapchain branch can
+  // create a surface over the CAMetalLayer. Absence
+  // does not fail device creation (headless/offscreen
+  // still works); the Cocoa branch refuses by name
+  // through the metal91 probe instead. Portability
+  // enumeration is required for the loader to expose
+  // MoltenVK at all. Mac run NOT_VERIFIED.
+  if (has_inst_ext(VK_EXT_METAL_SURFACE_EXTENSION_NAME)) {
+    extensions.push_back(VK_EXT_METAL_SURFACE_EXTENSION_NAME);
+  }
+  const bool portability_enumeration =
+      has_inst_ext(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+  if (portability_enumeration) {
+    extensions.push_back(
+        VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+  }
+#endif
   std::vector<const char*> layers;
   if (desc.enable_validation) {
     std::uint32_t layer_count = 0;
@@ -1017,8 +1064,17 @@ Result<std::unique_ptr<VulkanDevice>> VulkanDevice::create(const DeviceDesc& des
   app_info.engineVersion = VK_MAKE_VERSION(0, 3, 0);
   app_info.apiVersion = VK_API_VERSION_1_3;
 
+  for (const char* extension : extensions) {
+    device->enabled_instance_extensions_.emplace_back(extension);
+  }
   VkInstanceCreateInfo instance_info{};
   instance_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+#if defined(__APPLE__)
+  if (portability_enumeration) {
+    instance_info.flags |=
+        VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+  }
+#endif
   instance_info.pApplicationInfo = &app_info;
   instance_info.enabledExtensionCount = static_cast<std::uint32_t>(extensions.size());
   instance_info.ppEnabledExtensionNames = extensions.data();
@@ -1256,14 +1312,32 @@ Result<std::unique_ptr<VulkanDevice>> VulkanDevice::create(const DeviceDesc& des
   queue_info.queueCount = 1;
   queue_info.pQueuePriorities = &priority;
 
-  const char* device_extensions[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+  std::vector<const char*> device_extensions = {
+      VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+#if defined(__APPLE__)
+  // VK_KHR_portability_subset must be enabled when
+  // the physical device exposes it (MoltenVK);
+  // omitting it is a validation error on Mac. The
+  // name macro lives in vulkan_beta.h, so the literal
+  // extension name is used here.
+  for (const std::string& ext : device->info_.extensions) {
+    if (ext == "VK_KHR_portability_subset") {
+      device_extensions.push_back("VK_KHR_portability_subset");
+      break;
+    }
+  }
+#endif
+  for (const char* extension : device_extensions) {
+    device->enabled_device_extensions_.emplace_back(extension);
+  }
   VkDeviceCreateInfo device_info{};
   device_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
   device_info.pNext = &features2;
   device_info.queueCreateInfoCount = 1;
   device_info.pQueueCreateInfos = &queue_info;
-  device_info.enabledExtensionCount = 1;
-  device_info.ppEnabledExtensionNames = device_extensions;
+  device_info.enabledExtensionCount =
+      static_cast<std::uint32_t>(device_extensions.size());
+  device_info.ppEnabledExtensionNames = device_extensions.data();
 
   device->info_.vkdevice_create_attempts += 1;
   result = vkCreateDevice(device->physical_device_, &device_info, nullptr, &device->device_);
@@ -1894,7 +1968,8 @@ Status VulkanDevice::build_swapchain(SwapchainEntry& entry, std::uint32_t width,
     return make_error(ErrorCode::Unavailable,
                       "surface extent is zero (window minimized?); recreate after restore");
   }
-  if (!entry.headless_surface && entry.native_window_handle == nullptr &&
+  if (!entry.headless_surface && !entry.metal_surface &&
+      entry.native_window_handle == nullptr &&
       (extent.width != width || extent.height != height)) {
     // Real-window surface: caps.currentExtent is the window
     // client size and wins (stage-6 contract: swapchain ==
@@ -1976,6 +2051,12 @@ Result<SwapchainHandle> VulkanDevice::create_swapchain(Window& window, std::uint
                                                        std::uint32_t height) {
   SwapchainEntry entry;
   VkResult result = VK_SUCCESS;
+  // Size handed to build_swapchain. The Cocoa branch
+  // overrides this with the drawable-pixel size the
+  // metal91 validation derives (logical * scale);
+  // every other backend keeps the requested size.
+  std::uint32_t build_width = width;
+  std::uint32_t build_height = height;
   if (window.backend() != WindowBackend::Headless && !window.visible()) {
     // Stage-6 contract (W6-G5): an invisible real window
     // must not report swapchain init success.
@@ -2060,19 +2141,87 @@ Result<SwapchainHandle> VulkanDevice::create_swapchain(Window& window, std::uint
     return make_error(ErrorCode::Unavailable, "Win32 surface support not compiled in");
 #endif
   } else if (window.backend() == WindowBackend::Cocoa) {
-    // Ninetieth cut B group: the Cocoa NSWindow +
-    // CAMetalLayer backend is wired into create_window
-    // and the editor --cocoa flag, but the Vulkan
-    // surface over that layer (VK_EXT_metal_surface,
-    // MoltenVK) is a later step. Refuse by name here
-    // instead of falling into the X11 surface branch
-    // below with a CAMetalLayer pointer. CAMetalLayer
-    // drawable present and real GPU NOT_VERIFIED.
-    return make_error(ErrorCode::Unavailable,
-                      std::string(kCocoaMetalSurfaceNotWired) +
-                          ": VK_EXT_metal_surface over CAMetalLayer not wired yet; "
-                          "Cocoa window creation is wired, swapchain/Metal "
-                          "drawable/real GPU NOT_VERIFIED");
+    // Ninety-second cut B group: Cocoa swapchain over
+    // VK_EXT_metal_surface, decided by the cocoa92 /
+    // metal91 decision layer (extension probe over the
+    // enabled extension lists, create-parameter
+    // validation). Off APPLE the decision refuses by
+    // the pre-existing name CocoaMetalSurfaceNotWired;
+    // on APPLE a missing extension or an invalid
+    // layer/size/scale refuses by its metal91 name,
+    // never a fallback to another surface type. The
+    // CAMetalLayer stays owned by the Window
+    // (native_window_handle stays null, like the real
+    // Win32 window). Mac real-machine run and real
+    // GPU NOT_VERIFIED: no Mac in the preparation VM,
+    // llvmpipe is not a substitute.
+    //
+    // Swapchain-choice conflict, stated plainly: the
+    // shared build_swapchain below re-chooses format
+    // (sRGB BGRA8/RGBA8 first, else formats[0]), FIFO
+    // present, extent, image count, color-attachment +
+    // transfer-src usage, preTransform =
+    // caps.currentTransform and opaque composite
+    // alpha without checking supportedCompositeAlpha.
+    // metal91 choose_swapchain prefers BGRA8 UNORM and
+    // requires identity transform / opaque alpha /
+    // color-attachment usage by name. That choice is
+    // deliberately not used as a gate here: unifying
+    // it would change every backend's swapchain
+    // choice, and gating on it could refuse Mac paths
+    // build_swapchain would accept. Surface creation
+    // is decision-layer wired; swapchain choice
+    // unification is a later, separately verified
+    // step.
+#if defined(__APPLE__)
+    const render::cocoa92::Decision decision =
+        render::cocoa92::decide_cocoa_rhi(
+            true,
+            render::cocoa92::make_probe(
+                enabled_instance_extensions_,
+                enabled_device_extensions_),
+            render::cocoa92::make_create_params(
+                window.native_window(), window.width(),
+                window.height(),
+                static_cast<double>(window.dpi_scale())));
+    if (!decision.proceed()) {
+      return make_error(ErrorCode::Unavailable, decision.message);
+    }
+    const auto create_metal_surface =
+        reinterpret_cast<PFN_vkCreateMetalSurfaceEXT>(
+            vkGetInstanceProcAddr(instance_,
+                                  "vkCreateMetalSurfaceEXT"));
+    if (create_metal_surface == nullptr) {
+      return make_error(
+          ErrorCode::Unavailable,
+          std::string(
+              render::cocoa92::kRefusalCreateFunctionMissing) +
+              ": vkGetInstanceProcAddr returned null for "
+              "vkCreateMetalSurfaceEXT although "
+              "VK_EXT_metal_surface was enabled; refusing "
+              "instead of falling back, Mac run "
+              "NOT_VERIFIED");
+    }
+    VkMetalSurfaceCreateInfoEXT info{};
+    info.sType =
+        VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT;
+    info.pLayer =
+        static_cast<const CAMetalLayer*>(window.native_window());
+    result = create_metal_surface(instance_, &info, nullptr,
+                                  &entry.surface);
+    if (result != VK_SUCCESS) {
+      return vk_error("vkCreateMetalSurfaceEXT", result);
+    }
+    entry.metal_surface = true;
+    build_width = decision.drawable_width;
+    build_height = decision.drawable_height;
+#else
+    const render::cocoa92::Decision decision =
+        render::cocoa92::decide_cocoa_rhi(
+            false, render::metal91::ExtensionProbe{},
+            render::metal91::CreateParams{});
+    return make_error(ErrorCode::Unavailable, decision.message);
+#endif
   } else {
 #if defined(WF_HAVE_X11)
     VkXlibSurfaceCreateInfoKHR info{};
@@ -2094,7 +2243,7 @@ Result<SwapchainHandle> VulkanDevice::create_swapchain(Window& window, std::uint
 #endif
     return vk_error("create surface", result);
   }
-  const Status built = build_swapchain(entry, width, height);
+  const Status built = build_swapchain(entry, build_width, build_height);
   if (!built.ok()) {
     vkDestroySurfaceKHR(instance_, entry.surface, nullptr);
 #if defined(_WIN32)
