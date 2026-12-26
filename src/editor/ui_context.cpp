@@ -72,19 +72,45 @@ Status UiContext::init() {
   context_ = context;
   ImGuiIO& io = ImGui::GetIO();
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+#ifdef IMGUI_HAS_DOCK
+  // Real docking (vendored 1.91.9b-docking): panels drag/dock/
+  // tab-merge; EditorApp seeds the initial layout from the
+  // editor_shell zone model via DockBuilder.
+  io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+#endif
   io.IniFilename = nullptr;  // deterministic layout; no settings file
   io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
   io.BackendRendererName = "weftforge_rhi";
   ImGui::StyleColorsDark();
+  if (!rebuild_font_atlas(1.0f)) {
+    shutdown();
+    return make_error(ErrorCode::Internal, "ImGui font atlas build failed");
+  }
+  font_atlas_dirty_ = false;  // initial upload is EditorApp::init's job
+  return ok_status();
+}
+
+bool UiContext::rebuild_font_atlas(float dpi_scale) {
+  ImGuiIO& io = ImGui::GetIO();
+  io.Fonts->Clear();
+  ImFontConfig config;
+  config.SizePixels = kFontBaseSizePx * dpi_scale * kFontRasterScale;
+  config.OversampleH = 2;
+  config.OversampleV = 1;
+  config.PixelSnapH = false;
+  if (io.Fonts->AddFontDefault(&config) == nullptr) {
+    return false;
+  }
+  io.FontGlobalScale = 1.0f / kFontRasterScale;
   unsigned char* pixels = nullptr;
   int width = 0;
   int height = 0;
   io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
   if (pixels == nullptr || width <= 0 || height <= 0) {
-    shutdown();
-    return make_error(ErrorCode::Internal, "ImGui font atlas build failed");
+    return false;
   }
-  return ok_status();
+  font_atlas_dirty_ = true;
+  return true;
 }
 
 void UiContext::shutdown() {
@@ -122,9 +148,16 @@ void UiContext::begin_frame(const std::vector<WindowEvent>& events, std::uint32_
   io.DisplaySize = ImVec2(static_cast<float>(display_width), static_cast<float>(display_height));
   io.DeltaTime = delta_seconds > 0.0f ? delta_seconds : (1.0f / 60.0f);
   if (dpi_scale != dpi_scale_ || !style_scaled_) {
+    const bool dpi_changed = dpi_scale != dpi_scale_;
     dpi_scale_ = dpi_scale;
     style_scaled_ = true;
-    io.FontGlobalScale = dpi_scale;
+    if (dpi_changed) {
+      // Re-rasterize at the new DPI (marks atlas dirty for
+      // re-upload) instead of bitmap-scaling glyphs, which is
+      // what made screenshot text blocky at dpi != 1.
+      rebuild_font_atlas(dpi_scale);
+    }
+    io.FontGlobalScale = 1.0f / kFontRasterScale;
     ImGuiStyle style;
     ImGui::StyleColorsDark(&style);
     style.ScaleAllSizes(dpi_scale);
