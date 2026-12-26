@@ -319,6 +319,7 @@ TEST_CASE("b60 measurement baseline", "[framework][b60]") {
 #else
     const int cpu_id0=0;
 #endif
+    (void)cpu_id0;  // read only on Linux (below)
     const auto w0=std::chrono::steady_clock::now();
     const double c0=thread_cpu59();
     double cpu=0.0;
