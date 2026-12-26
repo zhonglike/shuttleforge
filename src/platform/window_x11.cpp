@@ -1,8 +1,14 @@
 #include "weftforge/platform/window.h"
+// After window.h: with WF_HAVE_X11 the drag
+// header includes Xlib, whose global typedefs
+// break project headers included after it.
+#include "weftforge/platform/dragsource122.h"
 
 #include <cstdlib>
 #include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
 #if defined(WF_HAVE_X11)
 #include <X11/Xatom.h>
@@ -84,9 +90,21 @@ class X11Window final : public Window {
     ::XSelectInput(display, window->window_,
                    ExposureMask | KeyPressMask | KeyReleaseMask | ButtonPressMask |
                        ButtonReleaseMask | PointerMotionMask | StructureNotifyMask |
-                       FocusChangeMask);
+                       FocusChangeMask | PropertyChangeMask);
     window->wm_delete_ = ::XInternAtom(display, "WM_DELETE_WINDOW", False);
     ::XSetWMProtocols(display, window->window_, &window->wm_delete_, 1);
+    // Drag-and-drop file import (122nd cut B
+    // group): advertise XdndAware so sources
+    // start Xdnd drags over this window; the
+    // session state machine and uri-list parse
+    // live in platform/dragsource122.h.
+    // PropertyChangeMask above feeds INCR chunks.
+    // Real X server drag-and-drop NOT_VERIFIED
+    // (fabricated ClientMessages in tests).
+    window->xdnd_atoms_ =
+        dragsource122::xdnd_intern_atoms122(display);
+    dragsource122::xdnd_set_aware122(
+        display, window->window_, window->xdnd_atoms_);
     if (desc.initially_visible) {
       ::XMapWindow(display, window->window_);
       ::XFlush(display);
@@ -277,20 +295,275 @@ class X11Window final : public Window {
         break;
       }
       case ClientMessage:
-        if (static_cast<Atom>(event.xclient.data.l[0]) == wm_delete_) {
+        if (event.xclient.message_type == xdnd_atoms_.enter ||
+            event.xclient.message_type == xdnd_atoms_.position ||
+            event.xclient.message_type == xdnd_atoms_.leave ||
+            event.xclient.message_type == xdnd_atoms_.drop) {
+          handle_xdnd_client(event.xclient);
+        } else if (static_cast<Atom>(event.xclient.data.l[0]) == wm_delete_) {
           close_requested_ = true;
           out.type = WindowEventType::CloseRequested;
           queue_.push_back(out);
         }
+        break;
+      case SelectionNotify:
+        handle_xdnd_selection(event.xselection);
+        break;
+      case PropertyNotify:
+        handle_xdnd_property(event.xproperty);
         break;
       default:
         break;
     }
   }
 
+  // ---- Xdnd drag-and-drop (122nd cut B group) ----
+  // The session machine, message parses and
+  // uri-list handling live in
+  // platform/dragsource122.h; this backend owns
+  // the Xlib traffic: XdndStatus replies (accept
+  // = uri-list offered + Copy action; zone
+  // verdicts live in the editor, so the status
+  // is not zone-aware -- named gap), selection
+  // conversion with the XdndDrop timestamp, INCR
+  // chunk accumulation, and XdndFinished with
+  // success = the parse verdict (the editor
+  // import result is downstream of the queued
+  // FilesDropped event). Hover events carry no
+  // paths or count: Xdnd cannot know them before
+  // the selection is read at drop time.
+  std::string xdnd_atom_name(std::uint64_t id) {
+    char* name =
+        ::XGetAtomName(display_, static_cast<Atom>(id));
+    if (name == nullptr) return "";
+    std::string out(name);
+    ::XFree(name);
+    return out;
+  }
+
+  void push_drag(WindowEventType type, float x, float y,
+                 std::vector<std::string> paths,
+                 std::size_t count, std::string error) {
+    WindowEvent event;
+    event.type = type;
+    event.mouse_x = x;
+    event.mouse_y = y;
+    event.drop_paths = std::move(paths);
+    event.drop_file_count = count;
+    event.drop_error = std::move(error);
+    queue_.push_back(std::move(event));
+  }
+
+  void xdnd_finish(bool success) {
+    if (xdnd_source_ != 0) {
+      dragsource122::xdnd_send_finished122(
+          display_, xdnd_source_, window_, xdnd_atoms_,
+          success);
+      ::XFlush(display_);
+    }
+    xdnd_source_ = 0;
+    xdnd_awaiting_selection_ = false;
+    xdnd_incr_ = false;
+    xdnd_incr_chunks_.clear();
+    xdnd_incr_bytes_ = 0;
+  }
+
+  void xdnd_deliver_selection(
+      const dragsource122::XdndSelection122& selection) {
+    const dragsource122::ParsedDrop122 parsed =
+        xdnd_session_.on_selection(selection);
+    push_drag(WindowEventType::FilesDropped,
+              xdnd_client_x_, xdnd_client_y_, parsed.paths,
+              parsed.source_count,
+              parsed.error.empty() ? parsed.first_refusal()
+                                   : parsed.error);
+    xdnd_finish(parsed.ok());
+  }
+
+  void handle_xdnd_client(const XClientMessageEvent& client) {
+    dragsource122::XdndClientMessage122 message;
+    if (client.message_type == xdnd_atoms_.enter)
+      message.message_type = dragsource122::kXdndEnter122;
+    else if (client.message_type == xdnd_atoms_.position)
+      message.message_type = dragsource122::kXdndPosition122;
+    else if (client.message_type == xdnd_atoms_.leave)
+      message.message_type = dragsource122::kXdndLeave122;
+    else
+      message.message_type = dragsource122::kXdndDrop122;
+    for (std::size_t i = 0; i < message.data.size(); ++i)
+      message.data[i] = client.data.l[i];
+    const auto resolve = [this](std::uint64_t id) {
+      return xdnd_atom_name(id);
+    };
+    if (message.message_type == dragsource122::kXdndEnter122) {
+      const bool more_types = (message.data[1] & 1L) != 0;
+      std::vector<std::string> type_list;
+      bool has_type_list = false;
+      if (more_types) {
+        has_type_list = dragsource122::xdnd_read_type_list122(
+            display_,
+            static_cast<::Window>(message.data[0]),
+            xdnd_atoms_, &type_list);
+      }
+      const dragsource122::XdndEnter122 enter =
+          dragsource122::parse_xdnd_enter122(
+              message, resolve, has_type_list, type_list);
+      std::string error = xdnd_session_.on_enter(enter);
+      if (error.empty()) {
+        xdnd_source_ =
+            static_cast<::Window>(enter.source_window);
+        if (!enter.uri_list_offered) {
+          error = "DragSource122:NoUriListTypeRefused:"
+                  "enter_without_text_uri_list_offer";
+        }
+      }
+      push_drag(WindowEventType::DragEntered, 0.0f, 0.0f,
+                {}, 0, error);
+      return;
+    }
+    if (message.message_type ==
+        dragsource122::kXdndPosition122) {
+      const dragsource122::XdndPosition122 position =
+          dragsource122::parse_xdnd_position122(message,
+                                                resolve);
+      const std::string error =
+          xdnd_session_.on_position(position);
+      int origin_x = 0;
+      int origin_y = 0;
+      ::Window child = 0;
+      ::XTranslateCoordinates(
+          display_, window_,
+          RootWindow(display_, DefaultScreen(display_)), 0,
+          0, &origin_x, &origin_y, &child);
+      xdnd_client_x_ =
+          static_cast<float>(position.root_x - origin_x);
+      xdnd_client_y_ =
+          static_cast<float>(position.root_y - origin_y);
+      if (xdnd_source_ != 0) {
+        dragsource122::xdnd_send_status122(
+            display_, xdnd_source_, window_, xdnd_atoms_,
+            xdnd_session_.status_reply(error.empty()));
+        ::XFlush(display_);
+      }
+      push_drag(WindowEventType::DragOver, xdnd_client_x_,
+                xdnd_client_y_, {}, 0, error);
+      return;
+    }
+    if (message.message_type == dragsource122::kXdndLeave122) {
+      const dragsource122::XdndLeave122 leave =
+          dragsource122::parse_xdnd_leave122(message);
+      const std::string error = xdnd_session_.on_leave(leave);
+      if (error.empty()) xdnd_source_ = 0;
+      push_drag(WindowEventType::DragLeft, xdnd_client_x_,
+                xdnd_client_y_, {}, 0, error);
+      return;
+    }
+    const dragsource122::XdndDrop122 drop =
+        dragsource122::parse_xdnd_drop122(message);
+    const std::string error = xdnd_session_.on_drop(drop);
+    if (!error.empty()) {
+      push_drag(WindowEventType::FilesDropped,
+                xdnd_client_x_, xdnd_client_y_, {}, 0,
+                error);
+      if (drop.source_window != 0) {
+        dragsource122::xdnd_send_finished122(
+            display_,
+            static_cast<::Window>(drop.source_window),
+            window_, xdnd_atoms_, false);
+        ::XFlush(display_);
+      }
+      xdnd_session_.abort();
+      xdnd_source_ = 0;
+      return;
+    }
+    xdnd_awaiting_selection_ = true;
+    xdnd_incr_ = false;
+    xdnd_incr_chunks_.clear();
+    xdnd_incr_bytes_ = 0;
+    dragsource122::xdnd_convert_selection122(
+        display_, window_, xdnd_atoms_, drop.timestamp);
+    ::XFlush(display_);
+  }
+
+  void handle_xdnd_selection(const XSelectionEvent& selection) {
+    if (!xdnd_awaiting_selection_) return;
+    dragsource122::XdndSelection122 payload;
+    payload.target_type =
+        selection.target == xdnd_atoms_.uri_list
+            ? dragsource122::kUriListType122
+            : xdnd_atom_name(
+                  static_cast<std::uint64_t>(selection.target));
+    if (selection.property == None) {
+      payload.conversion_refused = true;
+      xdnd_deliver_selection(payload);
+      return;
+    }
+    std::string bytes;
+    bool incremental = false;
+    const bool read = dragsource122::xdnd_read_property122(
+        display_, window_, selection.property, xdnd_atoms_,
+        true, &bytes, &incremental);
+    if (!read) {
+      payload.conversion_refused = true;
+      xdnd_deliver_selection(payload);
+      return;
+    }
+    if (incremental) {
+      // INCR announced; deleting the property in
+      // the read above starts the chunk stream,
+      // PropertyNotify delivers the chunks.
+      xdnd_incr_ = true;
+      xdnd_incr_chunks_.clear();
+      xdnd_incr_bytes_ = 0;
+      return;
+    }
+    payload.chunks.push_back(bytes);
+    xdnd_deliver_selection(payload);
+  }
+
+  void handle_xdnd_property(const XPropertyEvent& property) {
+    if (!xdnd_awaiting_selection_ || !xdnd_incr_) return;
+    if (property.atom != xdnd_atoms_.selection ||
+        property.state != PropertyNewValue) {
+      return;
+    }
+    std::string bytes;
+    bool incremental = false;
+    const bool read = dragsource122::xdnd_read_property122(
+        display_, window_, property.atom, xdnd_atoms_, true,
+        &bytes, &incremental);
+    if (!read) return;
+    if (!bytes.empty()) {
+      xdnd_incr_bytes_ += bytes.size();
+      xdnd_incr_chunks_.push_back(bytes);
+      if (xdnd_incr_bytes_ <=
+          dragsource122::kMaxPayloadBytes122) {
+        return;
+      }
+      // Oversize: deliver now so the parse refuses
+      // it by name instead of accumulating forever.
+    }
+    dragsource122::XdndSelection122 payload;
+    payload.target_type = dragsource122::kUriListType122;
+    payload.incremental = true;
+    payload.terminated = true;
+    payload.chunks = xdnd_incr_chunks_;
+    xdnd_deliver_selection(payload);
+  }
+
   Display* display_ = nullptr;
   ::Window window_ = 0;
   Atom wm_delete_ = 0;
+  // Xdnd drag-and-drop state (122nd cut B group).
+  dragsource122::XdndAtoms122 xdnd_atoms_{};
+  dragsource122::XdndSession122 xdnd_session_;
+  ::Window xdnd_source_ = 0;
+  float xdnd_client_x_ = 0.0f;
+  float xdnd_client_y_ = 0.0f;
+  bool xdnd_awaiting_selection_ = false;
+  bool xdnd_incr_ = false;
+  std::vector<std::string> xdnd_incr_chunks_;
+  std::size_t xdnd_incr_bytes_ = 0;
   std::uint32_t width_ = 0;
   std::uint32_t height_ = 0;
   bool focused_ = false;
