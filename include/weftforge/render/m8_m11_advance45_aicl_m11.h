@@ -890,7 +890,8 @@ verify_import_batch_console_tail_hash_chain_full_text(
     const ImportBatchConsoleTailHashChainFullConfig& cfg = {}) {
   const std::string prefix =
       "IMPORT_BATCH_CONSOLE_TAIL_HASH_CHAIN_FULL_";
-  ImportBatchConsoleTailHashChainFull expected =
+  ImportBatchConsoleTailHashChainFull expected;
+  expected =
       render_import_batch_console_tail_hash_chain_full(
           base, segments, cfg);
   if (!expected.ok()) return expected;
