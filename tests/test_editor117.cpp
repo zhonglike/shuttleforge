@@ -118,7 +118,10 @@ void test_registration_ripple() {
   check(reg::find_panel(s111::app_registry111(),
                         "undo_history") == nullptr,
         "undo_history absent from 111 registry scoped");
-  check(reg::kLastCut == 117, "kLastCut gate 117");
+  // 118th cut: the gate moved to 118 for the
+  // recent files panel; this cut's scoped 67
+  // assertions below are unchanged.
+  check(reg::kLastCut >= 117, "kLastCut gate at least 117");
 
   const reg::PanelRegistry registry =
       uh117::app_registry117();
