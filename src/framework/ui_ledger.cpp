@@ -138,7 +138,7 @@ Result<UiLedger> run_ui_benchmark(const UiBenchmarkScene& scene) {
     w.layout.min_h = 20;
     w.material.kind = static_cast<UiMaterialKind>(i % 4);
     w.material.opacity = w.material.kind == UiMaterialKind::Glass ? 0.6f : 1.0f;
-    w.material.blur_radius_px = w.material.kind == UiMaterialKind::Glass ? 12 : 0;
+    w.material.blur_radius_px = w.material.kind == UiMaterialKind::Glass ? 12.0f : 0.0f;
     w.material.corner_radius_px = 6;
     widgets.push_back(w);
     UiRect rect{fx * 1920.0f, fy * 1080.0f, 96, 32};
