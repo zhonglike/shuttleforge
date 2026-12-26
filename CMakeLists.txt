@@ -485,6 +485,11 @@ wf_apply_warnings(weftforge_editor)
 # Compilation on a real Mac is NOT_VERIFIED (the
 # preparation VM has no Mac/Xcode); static check in
 # tools/editor-cocoa89/verify_cocoa89.py.
+# Ninetieth cut B group wiring: the same .mm defines
+# the wf::Window bridge factory create_window routes
+# WindowBackend::Cocoa to on APPLE (registered by the
+# editor app for --cocoa; editor_cocoa_wiring90.h).
+# No new source file; registration stays APPLE-only.
 if(APPLE)
   enable_language(OBJCXX)
   target_sources(weftforge_editor PRIVATE
@@ -2747,6 +2752,19 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor_cocoa89_tests)
   add_test(NAME weftforge_editor_cocoa89_tests
     COMMAND weftforge_editor_cocoa89_tests)
+  # ninetieth cut B group: Cocoa wiring data layer
+  # tests (factory decision, --cocoa selection/parse,
+  # real create_window non-APPLE named refusal via
+  # the platform TU included in the test; the
+  # APPLE-only .mm compilation and real Mac run stay
+  # NOT_VERIFIED).
+  add_executable(weftforge_editor_cocoa90_tests
+    tests/test_editor_cocoa90.cpp)
+  target_include_directories(weftforge_editor_cocoa90_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(weftforge_editor_cocoa90_tests)
+  add_test(NAME weftforge_editor_cocoa90_tests
+    COMMAND weftforge_editor_cocoa90_tests)
   add_executable(weftforge_advance56_m9m10_tests
     tests/test_m8_m11_advance56_m9m10.cpp)
   target_include_directories(weftforge_advance56_m9m10_tests PRIVATE
@@ -3392,6 +3410,25 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance89_aicl_m11_tests)
   add_test(NAME weftforge_advance89_aicl_m11_tests
     COMMAND weftforge_advance89_aicl_m11_tests)
+  # ninetieth cut C group: advance90 tests.
+  add_executable(weftforge_advance90_m9m10_tests
+    tests/test_m8_m11_advance90_m9m10.cpp)
+  target_include_directories(weftforge_advance90_m9m10_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance90_m9m10_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance90_m9m10_tests)
+  add_test(NAME weftforge_advance90_m9m10_tests
+    COMMAND weftforge_advance90_m9m10_tests)
+  add_executable(weftforge_advance90_aicl_m11_tests
+    tests/test_m8_m11_advance90_aicl_m11.cpp)
+  target_include_directories(weftforge_advance90_aicl_m11_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance90_aicl_m11_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance90_aicl_m11_tests)
+  add_test(NAME weftforge_advance90_aicl_m11_tests
+    COMMAND weftforge_advance90_aicl_m11_tests)
   add_executable(adnl_ecs_snapshot_demo
     tools/adnl_ecs_snapshot_demo.cpp)
   target_include_directories(adnl_ecs_snapshot_demo PRIVATE
