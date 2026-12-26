@@ -445,7 +445,8 @@ cross_check_aicl_detail_text_event_merge(
   AiclNavEventDetailTextConfig base_cfg;
   base_cfg.width = cfg.width;
   base_cfg.ai_policy_widened = cfg.ai_policy_widened;
-  const AiclNavEventDetailText expected =
+  AiclNavEventDetailText expected;
+  expected =
       build_aicl_nav_event_detail_text(inputs, base_cfg);
   if (!expected.ok())
     return refuse(prefix + "BASE_RERENDER_REFUSED:" +
@@ -565,7 +566,8 @@ build_aicl_detail_text_event_merge(
   AiclNavEventDetailTextConfig base_cfg;
   base_cfg.width = cfg.width;
   base_cfg.ai_policy_widened = cfg.ai_policy_widened;
-  const AiclNavEventDetailText base =
+  AiclNavEventDetailText base;
+  base =
       build_aicl_nav_event_detail_text(inputs, base_cfg);
   if (!base.ok()) return refuse("BASE_REFUSED:" + base.error);
   return cross_check_aicl_detail_text_event_merge(base, inputs,
@@ -823,7 +825,8 @@ render_import_batch_console_merge_chain_tail(
   base_cfg.formal_assets_present = cfg.formal_assets_present;
   base_cfg.toy_fixture_not_formal =
       cfg.toy_fixture_not_formal;
-  const ImportBatchDeterministicTailConsoleMerge expected =
+  ImportBatchDeterministicTailConsoleMerge expected;
+  expected =
       render_import_batch_deterministic_tail_console_merge(
           base.base, segments, base_cfg);
   if (!expected.ok())
@@ -941,7 +944,8 @@ verify_import_batch_console_merge_chain_tail_text(
     const ImportBatchConsoleMergeChainTailConfig& cfg = {}) {
   const std::string prefix =
       "IMPORT_BATCH_CONSOLE_MERGE_CHAIN_TAIL_";
-  ImportBatchConsoleMergeChainTail expected =
+  ImportBatchConsoleMergeChainTail expected;
+  expected =
       render_import_batch_console_merge_chain_tail(base,
                                                    segments,
                                                    cfg);
@@ -1026,7 +1030,8 @@ render_import_batch_console_merge_chain_tail(
   base_cfg.formal_assets_present = cfg.formal_assets_present;
   base_cfg.toy_fixture_not_formal =
       cfg.toy_fixture_not_formal;
-  const ImportBatchDeterministicTailConsoleMerge base =
+  ImportBatchDeterministicTailConsoleMerge base;
+  base =
       render_import_batch_deterministic_tail_console_merge(
           reports, worker_counts, base_cfg);
   if (!base.ok()) return refuse("BASE_REFUSED:" + base.error);
