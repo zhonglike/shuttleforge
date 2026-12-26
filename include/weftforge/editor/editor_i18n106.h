@@ -1853,4 +1853,48 @@ authored_dragdrop_zh_copy106() {
   return copy;
 }
 
+// ---- Autosave / recovery authored zh copy ---------
+// One-hundred-twenty-third cut B group: the
+// autosave / crash-recovery layer
+// (editor_autosave123.h) is a behaviour plus a
+// transient prompt overlay, not a registered
+// panel, so it adds no table entry; its zh
+// prompt / toast titles and labels are authored
+// outside the validated table above. Same
+// contract as the palette / undo-history /
+// recent / toast / drag-drop lists: the CJK
+// atlas merge (editor_cjk112.h
+// app_codepoints112) adds these codepoints on
+// top of the table set. Keep this list in
+// lockstep with autosave123::copy123 /
+// drawn_zh_copy123; test_editor123 asserts
+// coverage of every drawn zh string.
+inline const std::vector<std::string>&
+authored_autosave_zh_copy106() {
+  static const std::vector<std::string> copy = {
+      "恢复未保存的修改",
+      "自动保存比已保存的场景更新。",
+      "存在自动保存，但已保存的场景更新。",
+      "自动保存与已保存场景内容相同。",
+      "发现上次会话的自动保存。",
+      "项目",
+      "自动保存时间",
+      "保存时间",
+      "未知",
+      "恢复",
+      "丢弃",
+      "稍后",
+      "已自动保存",
+      "自动保存失败",
+      "已应用恢复",
+      "已丢弃恢复",
+      "已推迟恢复",
+      "未保存的修改",
+      "已保存",
+      "自动保存间隔（秒）",
+      "启用自动保存",
+  };
+  return copy;
+}
+
 }  // namespace wf::editor::i18n106
