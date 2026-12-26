@@ -7,8 +7,11 @@
 // the one-hundred-eleventh cut registers the first
 // panel landed after that range (the settings
 // panel, editor_settings111.h) on top of this
-// 65-panel historical registry, so the accepted
-// introduced-cut range now runs to 111 while
+// 65-panel historical registry, and the
+// one-hundred-seventeenth cut registers the undo
+// history panel (editor_undohistory117.h) on top
+// of that, so the accepted
+// introduced-cut range now runs to 117 while
 // default_registry() below stays the 65 panels of
 // cuts 51-72:
 // stable id, title, category, the cut that landed
@@ -37,8 +40,12 @@ inline constexpr int kFirstCut = 51;
 // Last accepted introduced_cut. 72 through the
 // one-hundred-tenth cut; 111 since the settings
 // panel registered on top of the historical
-// registry (editor_settings111.h).
-inline constexpr int kLastCut = 111;
+// registry (editor_settings111.h); 117 since the
+// undo history panel registered on top of the
+// 66-panel app registry
+// (editor_undohistory117.h). default_registry()
+// below stays the historical 65 throughout.
+inline constexpr int kLastCut = 117;
 inline constexpr std::size_t kMaxPanels = 256;
 inline constexpr std::size_t kMaxTitleLength = 96;
 inline constexpr std::size_t kMaxKeywordsLength = 160;
@@ -95,7 +102,8 @@ struct PanelEntry {
   PanelCategory category = PanelCategory::Core;
   // The cut that landed this panel's data layer
   // (51-72 for the historical registry, 111 for
-  // the settings panel); editor step = cut - 50
+  // the settings panel, 117 for the undo history
+  // panel); editor step = cut - 50
   // only inside the historical range.
   int introduced_cut = 0;
   std::string header_file;
