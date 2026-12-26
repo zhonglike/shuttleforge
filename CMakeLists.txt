@@ -2875,6 +2875,17 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor94_tests)
   add_test(NAME weftforge_editor94_tests
     COMMAND weftforge_editor94_tests)
+  # hundredth cut B group: UE4/UE5/Unity6 gap table
+  # re-evaluation (29 entries, claims const false)
+  # tests, single TU; real-window/real GPU/Mac
+  # real-machine NOT_VERIFIED.
+  add_executable(weftforge_editor100_tests
+    tests/test_editor100.cpp)
+  target_include_directories(weftforge_editor100_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(weftforge_editor100_tests)
+  add_test(NAME weftforge_editor100_tests
+    COMMAND weftforge_editor100_tests)
   add_executable(weftforge_advance56_m9m10_tests
     tests/test_m8_m11_advance56_m9m10.cpp)
   target_include_directories(weftforge_advance56_m9m10_tests PRIVATE
@@ -3733,6 +3744,25 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance99_aicl_m11_tests)
   add_test(NAME weftforge_advance99_aicl_m11_tests
     COMMAND weftforge_advance99_aicl_m11_tests)
+  # hundredth cut C group: advance100 tests.
+  add_executable(weftforge_advance100_m9m10_tests
+    tests/test_m8_m11_advance100_m9m10.cpp)
+  target_include_directories(weftforge_advance100_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance100_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance100_m9m10_tests)
+  add_test(NAME weftforge_advance100_m9m10_tests
+    COMMAND weftforge_advance100_m9m10_tests)
+  add_executable(weftforge_advance100_aicl_m11_tests
+    tests/test_m8_m11_advance100_aicl_m11.cpp)
+  target_include_directories(weftforge_advance100_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance100_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance100_aicl_m11_tests)
+  add_test(NAME weftforge_advance100_aicl_m11_tests
+    COMMAND weftforge_advance100_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
