@@ -591,6 +591,17 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::size_t drop_ready121() const;
   std::size_t drop_failed121() const;
   const std::string& drop_status121() const;
+  // Platform drag sources (122nd cut B group):
+  // frame() consumes WindowEvent DragEntered /
+  // DragOver / DragLeft / FilesDropped from the
+  // Win32 WM_DROPFILES, Cocoa NSDragging and
+  // X11 Xdnd backends through the dragsource122
+  // adapter into the hover machine and
+  // drop_files121 above. This is the adapter's
+  // describe line (counters, Xdnd session state,
+  // NOT_VERIFIED caliber). Real OS drag-and-drop
+  // / window / GPU NOT_VERIFIED.
+  std::string drag_platform_status122() const;
 
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
@@ -876,6 +887,9 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // probe mirror of hover + queue counts.
   void build_dragdrop_overlay121();
   void sync_drop_probe121();
+  // One platform drag WindowEvent (122nd cut B
+  // group); non-drag events are ignored.
+  void handle_drag_event122(const WindowEvent& event);
   // Actions94 helpers (ninety-fourth cut B): write a
   // validated save-as plan atomically; locate the
   // current find match in Outliner/Content.
