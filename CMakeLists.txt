@@ -2264,6 +2264,35 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance50_aicl_m11_tests)
   add_test(NAME weftforge_advance50_aicl_m11_tests
     COMMAND weftforge_advance50_aicl_m11_tests)
+  # fifty-first cut: editor GUI shell layout/panel models +
+  # ADNL bridge interface/mock (header-only, own main; GUI
+  # window NOT_VERIFIED headless, no real ADNL brain).
+  add_executable(weftforge_editor_shell_adnl51_tests
+    tests/test_editor_shell_adnl51.cpp)
+  target_include_directories(weftforge_editor_shell_adnl51_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(weftforge_editor_shell_adnl51_tests)
+  add_test(NAME weftforge_editor_shell_adnl51_tests
+    COMMAND weftforge_editor_shell_adnl51_tests)
+  # advance51 tests likewise carry their own mains.
+  add_executable(weftforge_advance51_m9m10_tests
+    tests/test_m8_m11_advance51_m9m10.cpp)
+  target_include_directories(weftforge_advance51_m9m10_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance51_m9m10_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance51_m9m10_tests)
+  add_test(NAME weftforge_advance51_m9m10_tests
+    COMMAND weftforge_advance51_m9m10_tests)
+  add_executable(weftforge_advance51_aicl_m11_tests
+    tests/test_m8_m11_advance51_aicl_m11.cpp)
+  target_include_directories(weftforge_advance51_aicl_m11_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance51_aicl_m11_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance51_aicl_m11_tests)
+  add_test(NAME weftforge_advance51_aicl_m11_tests
+    COMMAND weftforge_advance51_aicl_m11_tests)
   # advance50 demo tools (header-only data layer; the
   # M9 demo runs a real ffmpeg encode, the AICL demo
   # links the vendored runtime when enabled).
