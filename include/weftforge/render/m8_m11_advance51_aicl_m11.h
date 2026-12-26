@@ -631,7 +631,8 @@ cross_check_aicl_event_text_detail_merge(
   AiclNavDetailEventTextConfig base_cfg;
   base_cfg.width = cfg.width;
   base_cfg.ai_policy_widened = cfg.ai_policy_widened;
-  const AiclNavDetailEventText expected =
+  AiclNavDetailEventText expected;
+  expected =
       build_aicl_nav_detail_event_text(inputs, base_cfg);
   if (!expected.ok())
     return refuse(prefix + "BASE_RERENDER_REFUSED:" +
@@ -766,7 +767,8 @@ inline AiclEventTextDetailMerge build_aicl_event_text_detail_merge(
   AiclNavDetailEventTextConfig base_cfg;
   base_cfg.width = cfg.width;
   base_cfg.ai_policy_widened = cfg.ai_policy_widened;
-  const AiclNavDetailEventText base =
+  AiclNavDetailEventText base;
+  base =
       build_aicl_nav_detail_event_text(inputs, base_cfg);
   if (!base.ok()) return refuse("BASE_REFUSED:" + base.error);
   return cross_check_aicl_event_text_detail_merge(base, inputs,
@@ -1084,7 +1086,8 @@ render_import_batch_console_tail_hash_chain_full_verify(
   base_cfg.formal_assets_present = cfg.formal_assets_present;
   base_cfg.toy_fixture_not_formal =
       cfg.toy_fixture_not_formal;
-  const ImportBatchDeterministicMergeConsoleTail expected =
+  ImportBatchDeterministicMergeConsoleTail expected;
+  expected =
       render_import_batch_deterministic_merge_console_tail(
           base.base, segments, base_cfg);
   if (!expected.ok())
@@ -1226,7 +1229,8 @@ verify_import_batch_console_tail_hash_chain_full_verify_text(
     const ImportBatchConsoleTailHashChainFullVerifyConfig& cfg = {}) {
   const std::string prefix =
       "IMPORT_BATCH_CONSOLE_TAIL_HASH_CHAIN_FULL_VERIFY_";
-  ImportBatchConsoleTailHashChainFullVerify expected =
+  ImportBatchConsoleTailHashChainFullVerify expected;
+  expected =
       render_import_batch_console_tail_hash_chain_full_verify(
           base, segments, cfg);
   if (!expected.ok()) return expected;
@@ -1323,7 +1327,8 @@ render_import_batch_console_tail_hash_chain_full_verify(
   base_cfg.formal_assets_present = cfg.formal_assets_present;
   base_cfg.toy_fixture_not_formal =
       cfg.toy_fixture_not_formal;
-  const ImportBatchDeterministicMergeConsoleTail base =
+  ImportBatchDeterministicMergeConsoleTail base;
+  base =
       render_import_batch_deterministic_merge_console_tail(
           reports, worker_counts, base_cfg);
   if (!base.ok()) return refuse("BASE_REFUSED:" + base.error);
