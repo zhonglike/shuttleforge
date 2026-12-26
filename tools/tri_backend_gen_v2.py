@@ -367,14 +367,14 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     face_sky = face_sky + vec3(0.145, 0.0, 0.035) * face_disp;
     float face_lum = dot(face_sky, vec3(0.299, 0.587, 0.114));
     face_sky = mix(vec3(face_lum), face_sky, 1.10 * (1.0 - 0.52 * sea_near_w));
-    vec3 face_col = face_sky * (max(refl_lum, 0.27) / max(face_lum, 0.001)) * 1.26;
+    vec3 face_col = face_sky * (max(refl_lum, 0.285) / max(face_lum, 0.001)) * 1.26;
     face_lift = face_lift * mix(0.78, 1.0, face_fcurve) * (1.0 + (slope_n0 - 0.5) * 0.48);
     face_lift = face_lift * mix(1.0, mix(0.95, 1.02, near_patch), sea_near_w);
     col = mix(deep, sky_refl, clamp(fres * 0.92, 0.0, 1.0));
     col = mix(col, face_col, clamp(face_lift, 0.0, 1.0)) + sss;
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w);
     rough = rough * mix(1.0, mix(1.0 - 0.22, 1.0 + 0.55, near_patch), sea_near_w);
-    rough = max(rough, 0.13);
+    rough = max(rough, 0.15);
     float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.72;
     float sea_spec_wide_norm = pow(0.16 / max(rough, 0.16), 1.0);
     col = col + SUN_COL * 8.5 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
@@ -632,6 +632,38 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v39 look pass (2026-12-26 forty-first cut M8 part,
+# preset v37): (1) UL pale thin wing carve --
+# cloud_thin_center 0.52->0.60, cloud_thin_amp 1.15->
+# 1.50, cloud_thin_freq 0.02->0.026: thin-sheet lit
+# texture carve-biased finer, UL pale 9.56->8.21%,
+# bright>185 6.76->6.27%, lens frac>190 6.4->6.1%,
+# p90 184.1->182.7 -- wing dimmer/more broken, still
+# plainly visible, NOT gone. (2) lavender press-back
+# 0.37->0.03%: sky_zenith (0.215,0.205,0.280)->
+# (0.222,0.208,0.258), cloud_ambient_top (0.375,
+# 0.360,0.375)->(0.382,0.362,0.366), cloud_haze_color
+# (0.40,0.405,0.42)->(0.410,0.408,0.412). Cream
+# 7.21->7.64% worse disclosed (sky 3.78->4.08, sea
+# 1.78->1.92), gradient 3.645->3.683. (3) dark
+# wave-face band: sea_face_lum_floor 0.27->0.285,
+# sea_rough_floor 0.13->0.15; central dark<110
+# 12.40->12.02%, teal-grey near 0.83->0.38%, central
+# 2.43->2.13%, flat 0.33 held (t1/t2 floor 0.30
+# flat 0.56 mirror worse, rejected t3). Dark band +
+# mirror slabs between rocks still visible. Gates
+# (1080 Vulkan llvmpipe vs v38): cream 7.64 (<=12),
+# lavender 0.03 (<0.5), gradient 3.683 (>=2.4), teal
+# 0.0/0.0 (<1), dark central 12.02 (<=15). Trials
+# t1-t4 (t4 FINAL). 0 new preset fields, 13 changed
+# values, sync --preset-v37 zero drift tri+Metal.
+# glslangValidator vert+frag + spirv-val pass,
+# OpenGL vert+frag glslang pass not rendered. Still
+# NOT photo-real; owner judges v39, 4K not rendered.
+# MSL/WGSL generated text only NOT_VERIFIED, native
+# Shader.metal synced as text not compiled, real
+# GPU NOT_VERIFIED. Metrics advance41
+# m8_v39_metrics.json.
 # v38 look pass (2026-12-26 fortieth cut M8 part,
 # preset v36): (1) cloud-plate dark rollback --
 # cloud_ao_floor 0.18->0.38 (ambient*(0.38+0.62*ao),
@@ -2381,7 +2413,7 @@ vec3 sky_color(vec3 dir) {
   vec3 col = mix(vec3(0.79, 0.43, 0.32), vec3(0.537, 0.368, 0.320),
                  smoothstep(0.0, 0.014, h));
   col = mix(col, vec3(0.488, 0.346, 0.312), smoothstep(0.034, 0.070, h));
-  col = mix(col, vec3(0.215, 0.205, 0.280), smoothstep(0.065, 0.34, h));
+  col = mix(col, vec3(0.222, 0.208, 0.258), smoothstep(0.065, 0.34, h));
   float haze_var = fbm(vec3(dir.x * 6.0, dir.y * 22.0, dir.z * 6.0), 2);
   col = col * (0.92 + 0.16 * haze_var * (1.0 - smoothstep(0.0, 0.25, h)));
   col = col + vec3(0.85, 0.40, 0.22) * pow(1.0 - h, 10.0) * 0.09;
@@ -2441,7 +2473,7 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       float hf = clamp((p.y - SLAB_LO) / (SLAB_HI - SLAB_LO), 0.0, 1.0);
       float cloud_top_w = smoothstep(0.38, 0.88, hf);
       float cloud_vert_w = smoothstep(0.04, 0.80, hf);
-      vec3 ambient = mix(vec3(0.065, 0.062, 0.075), vec3(0.375, 0.360, 0.375), hf);
+      vec3 ambient = mix(vec3(0.065, 0.062, 0.075), vec3(0.382, 0.362, 0.366), hf);
       float ao = exp(-dens * 2.0);
       ambient = ambient * (0.38 + 0.62 * ao);
       ambient = ambient * (1.0 + 0.55 * cloud_top_w * (1.0 - ao));
@@ -2460,8 +2492,8 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       float cloud_col = fbm(vec3(p.x * 0.005, 97.0, p.z * 0.005), 2);
       lit = lit * (1.0 + (cloud_col - 0.50) * 0.80 * cloud_inner_w);
       float thin_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.30, 0.65, dens));
-      float thin_n = fbm(vec3(p.x * 0.02, p.y * 0.02, p.z * 0.02) + vec3(103.0), 2);
-      lit = lit * (1.0 + (thin_n - 0.52) * 1.15 * thin_w);
+      float thin_n = fbm(vec3(p.x * 0.026, p.y * 0.026, p.z * 0.026) + vec3(103.0), 2);
+      lit = lit * (1.0 + (thin_n - 0.60) * 1.50 * thin_w);
       float lens_lit_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.55, 1.05, dens));
       float lens_lit_n = fbm(vec3(p.x * 0.045, p.y * 0.007, 137.0), 2);
       lit = lit * (1.0 + (lens_lit_n - 0.69) * 2.40 * lens_lit_w);
@@ -2469,7 +2501,7 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       vec3 cloud_temp_tint = mix(vec3(0.995, 1.00, 1.008), vec3(1.010, 1.00, 0.990), lt);
       lit = lit * cloud_temp_tint;
       float haze = 1.0 - exp(-t * 0.00032);
-      lit = mix(lit, vec3(0.40, 0.405, 0.42), haze * 0.22);
+      lit = mix(lit, vec3(0.410, 0.408, 0.412), haze * 0.22);
       float alpha = 1.0 - exp(-dens * dt * 0.0116);
       acc = acc + trans * alpha * lit;
       trans = trans * (1.0 - alpha);
