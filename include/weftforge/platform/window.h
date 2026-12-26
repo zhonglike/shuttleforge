@@ -111,6 +111,27 @@ enum class WindowEventType {
   TextInput,  // text_char carries one Unicode code point (editor text fields)
   DpiChanged,     // dpi_scale carries the new scale; width/height = client size
   DisplayChanged, // display mode/topology changed; width/height = client size
+  // Platform drag-and-drop (122nd cut B group).
+  // Appended at the end so existing ordinals are
+  // unchanged. DragEntered / DragOver / DragLeft
+  // carry mouse_x/mouse_y client coordinates;
+  // drop_paths holds the parsed OS paths when the
+  // platform knows them during hover (Cocoa
+  // NSDragging) and is empty when it cannot
+  // (Xdnd before the selection is read, where
+  // drop_file_count is also 0 = unknown).
+  // FilesDropped is terminal: drop_paths plus
+  // drop_error (a named platform refusal when the
+  // drop was malformed and no paths dispatched).
+  // Win32 WM_DROPFILES is drop-only, so it emits
+  // FilesDropped with no preceding hover events.
+  // Real-window drag-and-drop on all three
+  // platforms is NOT_VERIFIED (see
+  // platform/dragsource122.h).
+  DragEntered,
+  DragOver,
+  DragLeft,
+  FilesDropped,
 };
 
 struct WindowEvent {
@@ -124,6 +145,10 @@ struct WindowEvent {
   float wheel_delta = 0.0f;
   char32_t text_char = 0;
   float dpi_scale = 1.0f;  // DpiChanged only
+  // Drag events only (122nd cut B group).
+  std::vector<std::string> drop_paths;
+  std::size_t drop_file_count = 0;  // 0 = unknown
+  std::string drop_error;           // named refusal
 };
 
 // Aggregated input snapshot updated from events each frame.
