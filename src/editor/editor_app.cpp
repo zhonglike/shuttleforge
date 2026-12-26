@@ -7,7 +7,10 @@
 #include <cstring>
 
 #include "imgui.h"
+#include "imgui_internal.h"  // DockBuilder (docking branch)
 #include "weftforge/assets/gltf_loader.h"
+#include "weftforge/editor/editor_panels_data.h"
+#include "weftforge/editor/editor_shell.h"
 #include "weftforge/editor/scene_builder.h"
 #include "weftforge/assets/image_io.h"
 #include "weftforge/core/filesystem.h"
@@ -858,14 +861,36 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
     // Keep the UI alive so the error is visible in the status bar.
   }
   ui_.begin_frame(events, display_width, display_height, dpi_scale, delta_seconds);
+  if (ui_.font_atlas_dirty()) {
+    // DPI changed: atlas was re-rasterized; re-upload before any
+    // draw data referencing the new glyph UVs is rendered.
+    std::uint32_t font_width = 0;
+    std::uint32_t font_height = 0;
+    const std::uint8_t* pixels = ui_.font_pixels(font_width, font_height);
+    auto font = ui_renderer_.replace_font_texture(device, pixels, font_width, font_height);
+    if (font.ok()) {
+      ui_.set_font_texture_id(font.value());
+      ui_.clear_font_atlas_dirty();
+    } else {
+      last_error_ = font.error().message;
+    }
+  }
   probe_.minimap_visible = minimap_visible_;
   if (!minimap_visible_) probe_.minimap_canvas = UiRect{};
   handle_shortcuts(input);
   build_menu_bar();
+  build_dockspace();
   build_hierarchy_panel();
   build_inspector_panel();
   build_viewport_panel(device);
   build_asset_panel(device);
+  probe_.aicl_visible = show_aicl_;
+  if (show_aicl_) {
+    build_aicl_panel();
+  } else {
+    probe_.aicl_panel = UiRect{};
+    probe_.aicl_scripts_shown = 0;
+  }
   if (show_history_) {
     build_history_panel();
   }
@@ -960,6 +985,122 @@ void EditorApp::handle_shortcuts(const InputState& input) {
 // Panels
 // ---------------------------------------------------------------------------
 
+// Real DockSpace (vendored ImGui docking branch). Initial layout
+// is seeded from the editor_shell zone model
+// (shuttleforge_current_layout: Outliner/Hierarchy Left,
+// Details/Inspector Right, ContentBrowser + AICL Bottom,
+// Viewport Center) with the pre-docking pixel sizes at dpi=1;
+// afterwards panels drag/dock/tab-merge freely. The seed is
+// rebuilt only on first frame or DPI change (ini persistence is
+// disabled, so layout does not survive restarts -- named limit).
+void EditorApp::build_dockspace() {
+  const ImVec2 display = ImGui::GetIO().DisplaySize;
+  const float menu_height = ImGui::GetFrameHeight();
+  const float status_height = 24.0f * last_dpi_;
+  const ImVec2 pos(0.0f, menu_height);
+  const ImVec2 size(display.x, std::max(display.y - menu_height - status_height, 1.0f));
+  probe_.dockspace = UiRect{pos.x, pos.y, size.x, size.y, true};
+  ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
+  ImGui::SetNextWindowSize(size, ImGuiCond_Always);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse |
+                                 ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                 ImGuiWindowFlags_NoBringToFrontOnFocus |
+                                 ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoDocking;
+  ImGui::Begin("##wf_dockspace_host", nullptr, flags);
+  const ImGuiID dock_id = ImGui::GetID("wf_editor_dockspace");
+  if (!dock_layout_built_ || dock_layout_dpi_ != last_dpi_) {
+    dock_layout_built_ = true;
+    dock_layout_dpi_ = last_dpi_;
+    const shell::DockLayout layout = shell::shuttleforge_current_layout();
+    (void)layout;  // zone assignment documented above; ratios below
+    ImGui::DockBuilderRemoveNode(dock_id);
+    ImGui::DockBuilderAddNode(dock_id, ImGuiDockNodeFlags_DockSpace);
+    ImGui::DockBuilderSetNodeSize(dock_id, size);
+    const float bottom_ratio =
+        std::clamp(220.0f * last_dpi_ / size.y, 0.05f, 0.8f);
+    ImGuiID center = dock_id;
+    ImGuiID bottom = 0;
+    ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, bottom_ratio, &bottom, &center);
+    const float left_ratio = std::clamp(300.0f * last_dpi_ / size.x, 0.05f, 0.8f);
+    ImGuiID left = 0;
+    ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, left_ratio, &left, &center);
+    const float right_ratio =
+        std::clamp(340.0f * last_dpi_ / std::max(size.x - 300.0f * last_dpi_, 1.0f), 0.05f, 0.8f);
+    ImGuiID right = 0;
+    ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, right_ratio, &right, &center);
+    // Bottom row: Content Browser 72% / AICL 28% (shell bottom_split).
+    ImGuiID bottom_right = 0;
+    ImGuiID bottom_left = bottom;
+    ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Right, 0.28f, &bottom_right, &bottom_left);
+    ImGui::DockBuilderDockWindow("Hierarchy", left);
+    ImGui::DockBuilderDockWindow("Inspector", right);
+    ImGui::DockBuilderDockWindow("Viewport", center);
+    ImGui::DockBuilderDockWindow("Asset Browser", bottom_left);
+    ImGui::DockBuilderDockWindow("AICL", bottom_right);
+    ImGui::DockBuilderFinish(dock_id);
+  }
+  ImGui::DockSpace(dock_id, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_None);
+  ImGui::End();
+  ImGui::PopStyleVar(3);
+}
+
+void EditorApp::build_aicl_panel() {
+  probe_.aicl_panel = UiRect{};
+  probe_.aicl_scripts_shown = 0;
+  if (ImGui::Begin("AICL", &show_aicl_, ImGuiWindowFlags_NoCollapse)) {
+    const ImVec2 pos = ImGui::GetWindowPos();
+    probe_.aicl_panel =
+        UiRect{pos.x, pos.y, ImGui::GetWindowWidth(), ImGui::GetWindowHeight(), true};
+    if (aicl_console_ != nullptr) {
+      // Attached console registry: host owns polling/execution;
+      // the panel renders rows + summary + log tail only.
+      const auto rows = panels::aicl_rows_from_console(aicl_console_->rows());
+      const shell::AiclPanelModel model = panels::aicl_model_from_console(*aicl_console_);
+      probe_.aicl_scripts_shown = rows.size();
+      ImGui::Text("Console registry: %zu script(s)", rows.size());
+      for (const panels::AiclPanelRow& row : rows) {
+        ImGui::Separator();
+        ImGui::Text("%s  [%s]  v%llu", row.name.c_str(),
+                    shell::aicl_status_name(row.status),
+                    static_cast<unsigned long long>(row.version));
+        ImGui::TextDisabled("%s", row.script_path.c_str());
+        if (!row.outcome.empty()) {
+          ImGui::TextDisabled("%s", row.message.c_str());
+        }
+        for (const std::string& line : row.log_tail) {
+          ImGui::TextDisabled("%s", line.c_str());
+        }
+      }
+      if (!model.log.empty()) {
+        ImGui::Separator();
+        ImGui::TextDisabled("%s", model.log.back().c_str());
+      }
+    } else {
+      // No registry attached: scripts discovered in the asset
+      // scan, listed Unloaded and never executed by the panel.
+      const std::vector<shell::ContentEntry> entries =
+          panels::content_merged(asset_scan_cache_, manifest_);
+      const shell::AiclPanelModel model = panels::aicl_model_from_content(entries);
+      probe_.aicl_scripts_shown = model.scripts.size();
+      ImGui::TextDisabled("No console registry attached");
+      for (const shell::AiclScriptEntry& script : model.scripts) {
+        ImGui::Text("%s  [%s]", script.path.c_str(),
+                    shell::aicl_status_name(script.status));
+      }
+      if (model.scripts.empty()) {
+        ImGui::TextDisabled("(no .aicl/.aijs scripts in project)");
+      }
+    }
+    ImGui::Separator();
+    ImGui::TextDisabled("Online AI: %s (A3 not authorized)",
+                        shell::AiclPanelModel{}.authorize_online().c_str());
+  }
+  ImGui::End();
+}
+
 void EditorApp::build_menu_bar() {
   probe_.menu_bar = UiRect{};
   if (ImGui::BeginMainMenuBar()) {
@@ -999,6 +1140,7 @@ void EditorApp::build_menu_bar() {
     }
     if (ImGui::BeginMenu("View")) {
       ImGui::MenuItem("History Panel", nullptr, &show_history_);
+      ImGui::MenuItem("AICL Panel", nullptr, &show_aicl_);
       ImGui::MenuItem("Debug Minimap", nullptr, &minimap_visible_);
       ImGui::MenuItem("Physics Observatory", nullptr, &physics_visible_);
       ImGui::MenuItem("Viewport", nullptr, &viewport_open_);
@@ -1132,15 +1274,9 @@ void EditorApp::draw_hierarchy_node(ObjectId id) {
 }
 
 void EditorApp::build_hierarchy_panel() {
-  const ImVec2 display = ImGui::GetIO().DisplaySize;
-  const float menu_height = ImGui::GetFrameHeight();
-  const float bottom_height = 244.0f * last_dpi_;  // asset panel + status bar
-  ImGui::SetNextWindowPos(ImVec2(0.0f, menu_height), ImGuiCond_Always);
-  ImGui::SetNextWindowSize(ImVec2(300.0f * last_dpi_, display.y - menu_height - bottom_height),
-                           ImGuiCond_Always);
-  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
-                                 ImGuiWindowFlags_NoCollapse;
+  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse;
   probe_.hierarchy_rows.clear();
+  probe_.outliner_rows_shown = 0;
   if (ImGui::Begin("Hierarchy", nullptr, flags)) {
     if (ImGui::Button("Create Object")) {
       create_object("Object", primary_selection_);
@@ -1149,12 +1285,46 @@ void EditorApp::build_hierarchy_panel() {
     if (ImGui::Button("Delete") && !selection_.empty()) {
       delete_selected();
     }
+    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::InputTextWithHint("##hierarchy_filter", "Filter (Outliner search)",
+                             hierarchy_filter_, sizeof(hierarchy_filter_));
     ImGui::Separator();
-    for (const ObjectId root : document_.roots()) {
-      draw_hierarchy_node(root);
-    }
-    if (document_.object_count() == 0) {
-      ImGui::TextDisabled("(empty scene)");
+    if (hierarchy_filter_[0] != '\0') {
+      // Filtered view renders through the shell Outliner model
+      // fed by the document adapter (matches keep ancestors).
+      const std::vector<shell::OutlinerNode> nodes =
+          panels::outliner_from_document(document_);
+      std::map<std::uint64_t, const shell::OutlinerNode*> by_id;
+      std::map<std::uint64_t, ObjectId> object_of;
+      for (const shell::OutlinerNode& n : nodes) by_id[n.id] = &n;
+      for (ObjectId id : document_.traversal_order())
+        object_of[panels::encode_object(id)] = id;
+      std::set<std::uint64_t> selected;
+      for (ObjectId id : selection_) selected.insert(panels::encode_object(id));
+      const auto rows = shell::build_outliner_rows(nodes, {}, selected, hierarchy_filter_);
+      probe_.outliner_rows_shown = rows.size();
+      for (const shell::OutlinerRow& row : rows) {
+        const shell::OutlinerNode* node = by_id[row.id];
+        if (node == nullptr) continue;
+        ImGui::Indent(static_cast<float>(row.depth) * 14.0f * last_dpi_);
+        const std::string label = node->name + "  (" + node->kind + ")";
+        if (ImGui::Selectable(label.c_str(), row.selected) &&
+            object_of.count(row.id) != 0) {
+          select(object_of[row.id], ImGui::GetIO().KeyCtrl);
+        }
+        ImGui::Unindent(static_cast<float>(row.depth) * 14.0f * last_dpi_);
+      }
+      if (rows.empty()) {
+        ImGui::TextDisabled("(no matches)");
+      }
+    } else {
+      probe_.outliner_rows_shown = document_.object_count();
+      for (const ObjectId root : document_.roots()) {
+        draw_hierarchy_node(root);
+      }
+      if (document_.object_count() == 0) {
+        ImGui::TextDisabled("(empty scene)");
+      }
     }
     // Dropping an object on empty hierarchy space reparents it to root.
     const ImVec2 remaining = ImGui::GetContentRegionAvail();
@@ -1217,21 +1387,32 @@ bool float_field(EditorApp& app, std::map<std::string, std::string>& buffers,
 }  // namespace
 
 void EditorApp::build_inspector_panel() {
-  const ImVec2 display = ImGui::GetIO().DisplaySize;
-  const float menu_height = ImGui::GetFrameHeight();
-  const float bottom_height = 244.0f * last_dpi_;  // asset panel + status bar
-  const float width = 340.0f * last_dpi_;
-  ImGui::SetNextWindowPos(ImVec2(display.x - width, menu_height), ImGuiCond_Always);
-  ImGui::SetNextWindowSize(ImVec2(width, display.y - menu_height - bottom_height),
-                           ImGuiCond_Always);
-  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
-                                 ImGuiWindowFlags_NoCollapse;
+  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse;
+  probe_.details_rows_shown = 0;
   if (ImGui::Begin("Inspector", nullptr, flags)) {
     const SceneObject* object = document_.find(primary_selection_);
     if (object == nullptr) {
       ImGui::TextDisabled("No object selected");
     } else {
       ImGui::Text("ID: %s", object->id.to_string().c_str());
+      // Details rows through the shell model + document adapter
+      // (read-only summary; editable fields below stay the
+      // command-stack path).
+      if (ImGui::CollapsingHeader("Details", ImGuiTreeNodeFlags_DefaultOpen)) {
+        const shell::ObjectSnapshot snapshot =
+            panels::snapshot_from_document_object(*object, &manifest_);
+        const std::vector<shell::PropertyRow> rows =
+            shell::build_details_rows(snapshot);
+        probe_.details_rows_shown = rows.size();
+        std::string category;
+        for (const shell::PropertyRow& row : rows) {
+          if (row.category != category) {
+            category = row.category;
+            ImGui::TextDisabled("%s", category.c_str());
+          }
+          ImGui::Text("  %s: %s", row.name.c_str(), row.value.c_str());
+        }
+      }
       auto name_it = field_buffers_.find("__name");
       if (name_it == field_buffers_.end()) {
         name_it = field_buffers_.emplace("__name", object->name).first;
@@ -1527,16 +1708,7 @@ void EditorApp::build_inspector_panel() {
 }
 
 void EditorApp::build_viewport_panel(rhi::Device& device) {
-  const ImVec2 display = ImGui::GetIO().DisplaySize;
-  const float menu_height = ImGui::GetFrameHeight();
-  const float bottom_height = 244.0f * last_dpi_;  // asset panel + status bar
-  const float left = 300.0f * last_dpi_;
-  const float right = 340.0f * last_dpi_;
-  ImGui::SetNextWindowPos(ImVec2(left, menu_height), ImGuiCond_Always);
-  ImGui::SetNextWindowSize(ImVec2(display.x - left - right, display.y - menu_height - bottom_height),
-                           ImGuiCond_Always);
-  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
-                                 ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar;
+  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar;
   probe_.viewport = UiRect{};
   if (!viewport_open_) {
     probe_.gizmo_visible = false;
@@ -1825,13 +1997,9 @@ Result<rhi::ImageHandle> EditorApp::thumbnail_for(rhi::Device& device, const Ass
 }
 
 void EditorApp::build_asset_panel(rhi::Device& device) {
-  const ImVec2 display = ImGui::GetIO().DisplaySize;
-  const float bottom_height = 220.0f * last_dpi_;
-  ImGui::SetNextWindowPos(ImVec2(0.0f, display.y - bottom_height), ImGuiCond_Always);
-  ImGui::SetNextWindowSize(ImVec2(display.x, bottom_height), ImGuiCond_Always);
-  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
-                                 ImGuiWindowFlags_NoCollapse;
+  const ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse;
   probe_.asset_rows.clear();
+  probe_.content_entries_shown = 0;
   if (ImGui::Begin("Asset Browser", nullptr, flags)) {
     if (!has_project_) {
       ImGui::TextDisabled("Open a project to browse assets");
@@ -1844,42 +2012,69 @@ void EditorApp::build_asset_panel(rhi::Device& device) {
     ImGui::SetNextItemWidth(220.0f);
     ImGui::InputText("Search", asset_search_, sizeof(asset_search_));
     ImGui::SameLine();
-    const char* kinds[] = {"All", "Mesh", "Texture", "Material", "Other"};
+    const char* kinds[] = {"All",  "Mesh",  "Texture", "Material",
+                           "Script", "Scene", "Audio",   "Other"};
     ImGui::SetNextItemWidth(120.0f);
-    ImGui::Combo("Kind", &asset_kind_filter_, kinds, 5);
+    ImGui::Combo("Kind", &asset_kind_filter_, kinds, 8);
     ImGui::SameLine();
     if (ImGui::Button("Rescan")) {
       asset_scan_dirty_ = true;
       scan_assets();
     }
+    // Content Browser rows through the shell model: scan +
+    // manifest merged by the adapter (manifest wins), search is
+    // recursive, kind filter uses the refined AssetKind2.
+    const std::vector<shell::ContentEntry> entries =
+        panels::content_merged(asset_scan_cache_, manifest_);
+    std::optional<shell::AssetKind2> kind_filter;
+    if (asset_kind_filter_ > 0) {
+      kind_filter = static_cast<shell::AssetKind2>(asset_kind_filter_ - 1);
+    }
     const std::string search = asset_search_;
-    ImGui::BeginChild("asset_list", ImVec2(display.x * 0.55f, 0.0f), true);
+    std::vector<shell::ContentEntry> shown;
+    if (!search.empty()) {
+      shown = shell::browse_content(entries, "", search, kind_filter);
+    } else {
+      for (const shell::ContentEntry& e : entries) {
+        if (!kind_filter || e.kind == *kind_filter) shown.push_back(e);
+      }
+    }
+    probe_.content_entries_shown = shown.size();
+    ImGui::SameLine();
+    ImGui::TextDisabled("%zu item(s), %zu folder(s)", shown.size(),
+                        shell::content_folders(entries).size());
+    std::map<std::string, const AssetFileInfo*> scan_by_path;
     for (const AssetFileInfo& info : asset_scan_cache_) {
-      if (!search.empty() && info.relative_path.find(search) == std::string::npos) {
-        continue;
-      }
-      if (asset_kind_filter_ > 0 &&
-          static_cast<int>(info.kind) != asset_kind_filter_ - 1) {
-        continue;
-      }
-      ImGui::PushID(info.relative_path.c_str());
-      const bool selected = info.registered && selected_asset_ == info.asset_id;
-      const std::string label =
-          info.relative_path + (info.registered ? "  [registered]" : "  [not imported]");
+      scan_by_path[info.relative_path] = &info;
+    }
+    ImGui::BeginChild("asset_list",
+                      ImVec2(ImGui::GetContentRegionAvail().x * 0.6f, 0.0f), true);
+    for (const shell::ContentEntry& entry : shown) {
+      const auto scan_it = scan_by_path.find(entry.path);
+      const AssetFileInfo* info =
+          scan_it == scan_by_path.end() ? nullptr : scan_it->second;
+      ImGui::PushID(entry.path.c_str());
+      const bool selected = info != nullptr && info->registered &&
+                            selected_asset_ == info->asset_id;
+      const std::string label = entry.path + "  [" +
+                                shell::asset_kind_name(entry.kind) + "]" +
+                                (entry.registered ? "  [registered]"
+                                                  : "  [not imported]");
       if (ImGui::Selectable(label.c_str(), selected)) {
-        if (info.registered) {
-          selected_asset_ = info.asset_id;
+        if (info != nullptr && info->registered) {
+          selected_asset_ = info->asset_id;
         }
       }
-      if (info.registered) {
-        probe_.asset_rows[info.asset_id] = current_item_rect();
+      if (info != nullptr && info->registered) {
+        probe_.asset_rows[info->asset_id] = current_item_rect();
       }
       ImGui::SameLine();
-      ImGui::TextDisabled("%llu bytes", static_cast<unsigned long long>(info.size_bytes));
-      if (!info.registered) {
+      ImGui::TextDisabled("%llu bytes",
+                          static_cast<unsigned long long>(entry.size_bytes));
+      if (!entry.registered) {
         ImGui::SameLine();
         if (ImGui::Button("Import")) {
-          import_asset(info.relative_path);
+          import_asset(entry.path);
         }
       }
       ImGui::PopID();
@@ -1990,7 +2185,7 @@ void EditorApp::build_history_panel() {
 void EditorApp::build_status_bar() {
   const ImVec2 display = ImGui::GetIO().DisplaySize;
   const float height = 24.0f * last_dpi_;
-  ImGui::SetNextWindowPos(ImVec2(0.0f, display.y - height - 220.0f * last_dpi_), ImGuiCond_Always);
+  ImGui::SetNextWindowPos(ImVec2(0.0f, display.y - height), ImGuiCond_Always);
   ImGui::SetNextWindowSize(ImVec2(display.x, height), ImGuiCond_Always);
   const ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
                                  ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar |
