@@ -129,6 +129,16 @@ struct UiProbe {
   int settings_dpi_milli = 1000;
   float effective_dpi = 1.0f;
   std::uint64_t settings_revision = 0;
+  // One-hundred-fifteenth cut: command palette
+  // overlay mounted (Ctrl+Shift+P / Ctrl+P).
+  // Real window / click / key / GPU NOT_VERIFIED.
+  bool palette_open = false;
+  std::size_t palette_rows = 0;
+  int palette_selected = -1;
+  std::size_t palette_hits = 0;
+  UiRect palette_overlay;
+  UiRect palette_search;
+  UiRect palette_selected_row;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -299,6 +309,38 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   dispatch93::ShortcutContext shortcut_context() const {
     return shortcut_context_;
   }
+
+  // --- Command palette (115th cut B) --------------------------------------
+  // The 114th cut data layer mounted as a centered
+  // overlay: Ctrl+Shift+P (master table since cut
+  // 73) and Ctrl+P (alias registered in the app
+  // table, 30 chords over the historical 29) both
+  // toggle it through dispatch93. While open the
+  // keyboard belongs to the palette (Up/Down wrap,
+  // Enter executes and closes, refused Enter/click
+  // stays open named, Escape/toggle closes, typed
+  // text edits the query, other chords consumed);
+  // while closed dispatch is unchanged and its
+  // TextEdit rule keeps both toggle chords from
+  // firing inside a text field. Row click
+  // executes. Execution goes to the 114 backends
+  // (this host / actions54 with real callbacks /
+  // settings setters), and setting/panel outcomes
+  // apply to theme/language/DPI/visibility ends.
+  // A rebound Ctrl+P holder refuses alias
+  // registration by name (palette_status) and the
+  // primary chord still toggles. Real window /
+  // click / key press / GPU upload NOT_VERIFIED.
+  std::string open_command_palette();
+  std::string close_command_palette();
+  std::string toggle_command_palette();
+  bool command_palette_open() const;
+  std::string set_command_palette_query(
+      const std::string& query);
+  std::string command_palette_query() const;
+  int command_palette_selected() const;
+  std::size_t command_palette_hits() const;
+  const std::string& palette_status() const;
 
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
@@ -552,6 +594,11 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   void draw_physics_overlay();
   void build_status_bar();
   void handle_shortcuts(const InputState& input);
+  // Command palette overlay (115th cut): drawn
+  // last so it floats over the dock; execution
+  // outcomes fold back into the settings ends.
+  void build_command_palette_overlay();
+  void apply_palette_outcome();
   // Actions94 helpers (ninety-fourth cut B): write a
   // validated save-as plan atomically; locate the
   // current find match in Outliner/Content.
@@ -706,6 +753,14 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // behind a pimpl defined in editor_app.cpp.
   struct SettingsImpl111;
   std::unique_ptr<SettingsImpl111> settings_impl_;
+  // Command palette mount (115th cut B group).
+  // The mount/catalog types live in
+  // editor_cmdpalette115.h, which includes ImGui;
+  // this header stays ImGui-free behind a pimpl
+  // defined in editor_app.cpp.
+  struct PaletteImpl115;
+  std::unique_ptr<PaletteImpl115> palette_impl_;
+  std::string palette_status_;
   // Ninety-fourth cut B group backend sessions.
   actions94::Actions94State actions94_{};
   std::string inspector_error_;
