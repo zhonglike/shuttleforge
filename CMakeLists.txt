@@ -3448,6 +3448,25 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance91_aicl_m11_tests)
   add_test(NAME weftforge_advance91_aicl_m11_tests
     COMMAND weftforge_advance91_aicl_m11_tests)
+  # ninety-second cut C group: advance92 tests.
+  add_executable(weftforge_advance92_m9m10_tests
+    tests/test_m8_m11_advance92_m9m10.cpp)
+  target_include_directories(weftforge_advance92_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance92_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance92_m9m10_tests)
+  add_test(NAME weftforge_advance92_m9m10_tests
+    COMMAND weftforge_advance92_m9m10_tests)
+  add_executable(weftforge_advance92_aicl_m11_tests
+    tests/test_m8_m11_advance92_aicl_m11.cpp)
+  target_include_directories(weftforge_advance92_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance92_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance92_aicl_m11_tests)
+  add_test(NAME weftforge_advance92_aicl_m11_tests
+    COMMAND weftforge_advance92_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
@@ -3460,6 +3479,18 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_metal_surface91_tests)
   add_test(NAME weftforge_metal_surface91_tests
     COMMAND weftforge_metal_surface91_tests)
+  # ninety-second cut B group: RHI Cocoa swapchain
+  # wiring decision tests (non-APPLE named refusal,
+  # APPLE extension-probe and create-parameter
+  # refusals, proceed decision; Mac real-machine run
+  # and real GPU NOT_VERIFIED).
+  add_executable(weftforge_cocoa_rhi92_tests
+    tests/test_cocoa_rhi92.cpp)
+  target_include_directories(weftforge_cocoa_rhi92_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(weftforge_cocoa_rhi92_tests)
+  add_test(NAME weftforge_cocoa_rhi92_tests
+    COMMAND weftforge_cocoa_rhi92_tests)
   add_executable(adnl_ecs_snapshot_demo
     tools/adnl_ecs_snapshot_demo.cpp)
   target_include_directories(adnl_ecs_snapshot_demo PRIVATE
