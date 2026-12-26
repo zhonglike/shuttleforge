@@ -67,7 +67,8 @@ TEST_CASE("mesh validator clean and defect detection", "[assetpipe]") {
   REQUIRE(validate_mesh(mismatch).report.has("NormalCountMismatch"));
 
   MeshData nan_mesh = quad_mesh();
-  nan_mesh.positions[0][0] = std::nan("");
+  nan_mesh.positions[0][0] =
+      static_cast<float>(std::nan(""));
   REQUIRE(validate_mesh(nan_mesh).report.has("NonFiniteVertex"));
 
   MeshBudget tight;
