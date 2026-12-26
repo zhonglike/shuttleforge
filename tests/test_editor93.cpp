@@ -11,8 +11,11 @@
 //     overwrite/upgrade), save preparation refused
 //     for disabled/refused startups;
 //   - shortcut coverage table matches the 29-chord
-//     master table exactly (17 real + 3 panel + 1
-//     native ImGui executed, 8 no-backend refused);
+//     master table exactly (25 real + 3 panel + 1
+//     native ImGui executed, 0 no-backend refused --
+//     ninety-fourth cut B group gave the eight
+//     formerly refused actions real backends in
+//     editor_actions94.h);
 //   - simulated key events dispatch every one of the
 //     29 chords in its context through a recording
 //     fake host; reserved chords (Alt+F4, Super+L,
@@ -311,11 +314,11 @@ void test_coverage_and_dispatch_all_29() {
   const d93::CoverageReport93 report = d93::validate_coverage93(table);
   check(report.ok(), "coverage matches master table");
   check(report.total == 29, "coverage total 29");
-  check(report.real_action == 17, "17 real actions");
+  check(report.real_action == 25, "25 real actions");
   check(report.panel_action == 3, "3 panel actions");
   check(report.native_imgui == 1, "1 native imgui action");
-  check(report.no_backend_refused == 8, "8 no-backend refusals");
-  check(report.executed() == 21, "21 executed of 29");
+  check(report.no_backend_refused == 0, "0 no-backend refusals");
+  check(report.executed() == 29, "29 executed of 29");
 
   // Simulated key event per chord, in its own context.
   FakeHost host;
@@ -354,9 +357,9 @@ void test_coverage_and_dispatch_all_29() {
             "host received exact action");
     }
   }
-  check(executed == 21, "21 chords executed in simulation");
-  check(refused == 8, "8 chords refused in simulation");
-  check(host.total_calls() == 20, "20 host executions simulated");
+  check(executed == 29, "29 chords executed in simulation");
+  check(refused == 0, "0 chords refused in simulation");
+  check(host.total_calls() == 28, "28 host executions simulated");
 }
 
 void test_reserved_conflict_and_gates() {
@@ -456,9 +459,11 @@ void test_reserved_conflict_and_gates() {
   const d93::DispatchResult93 ctrl_f_text = d93::dispatch_shortcut93(
       table, event_for_chord("Ctrl+F"), s73::ShortcutContext::TextEdit,
       &host);
+  // Ninety-fourth cut B: find_in_text has a real
+  // backend (actions94), so it executes via the host.
   check(ctrl_f_text.action_id == "find_in_text" &&
-            ctrl_f_text.outcome == d93::DispatchOutcome::RefusedNamed,
-        "Ctrl+F text refused no backend");
+            ctrl_f_text.executed(),
+        "Ctrl+F text executes find backend");
 
   // Text-edit gate: global undo belongs to the field,
   // Ctrl+S save still dispatches, Delete does not
@@ -480,13 +485,14 @@ void test_reserved_conflict_and_gates() {
   check(delete_text.outcome == d93::DispatchOutcome::NotBound,
         "Delete in text field does not delete actors");
 
-  // Ctrl+Shift+S is save-as (refused), never plain save.
+  // Ctrl+Shift+S is save-as (actions94 backend since
+  // the ninety-fourth cut), never plain save.
   const d93::DispatchResult93 save_as = d93::dispatch_shortcut93(
       table, event_for_chord("Ctrl+Shift+S"),
       s73::ShortcutContext::Global, &host);
   check(save_as.action_id == "save_scene_as" &&
-            save_as.outcome == d93::DispatchOutcome::RefusedNamed,
-        "Ctrl+Shift+S is save-as refusal, not save");
+            save_as.executed(),
+        "Ctrl+Shift+S is save-as backend, not save");
 
   // Null host refuses by name for real actions.
   const d93::DispatchResult93 null_host = d93::dispatch_shortcut93(
@@ -568,8 +574,8 @@ void test_keycodes_and_contexts() {
 
   const std::string described = d93::describe_dispatch93();
   check(contains(described, "shortcuts=29"), "describe count");
-  check(contains(described, "executed=21"), "describe executed");
-  check(contains(described, "no_backend_refused=8"),
+  check(contains(described, "executed=29"), "describe executed");
+  check(contains(described, "no_backend_refused=0"),
         "describe refused");
   check(contains(described, "real_window=NOT_VERIFIED"),
         "describe caliber");
