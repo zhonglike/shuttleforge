@@ -17,14 +17,25 @@
 | 平台 | 命令 | 预期 |
 |---|---|---|
 | Windows（可见桌面会话） | 在可见 PowerShell 里 `.\tools\editor-acceptance\build_run_windows.ps1` | VS2022/MSVC、Release、`/W4 /WX`（`WF_WERROR=ON`）、`WF_BUILD_EDITOR=ON`、`WF_ENABLE_AICL=ON` 构建 `weftforge_editor_app`（产物 `weftforge_editor.exe`），随后 `--win32 --width 1920 --height 1080` 开**可见窗**；关窗结束。日志落 `build-editor-acceptance-win\acceptance-logs\` |
-| macOS | `./tools/editor-acceptance/build_run_macos.sh` | Xcode CLT clang、Release、`-Wall -Wextra -Wpedantic -Werror` 同选项构建；默认 **headless smoke + 1920x1080 截图**（见下缺口） |
+| macOS | `./tools/editor-acceptance/build_run_macos.sh` | Xcode CLT clang、Release、`-Wall -Wextra -Wpedantic -Werror` 同选项构建；默认 `--cocoa --width 1920 --height 1080` 开**原生 Cocoa 可见窗**（NSWindow + CAMetalLayer，第九十刀 B 组接线）；`WF_ACCEPT_MAC_HEADLESS=1` 为 headless smoke + 截图（见下缺口） |
 
 已知缺口（预标，验收时记录实际，不要改判为通过）：
 
-- **macOS 无 Cocoa 窗口后端**：`WindowBackend` 只有
-  Headless / X11 / Win32（`include/weftforge/platform/window.h`）。
-  Mac 可见窗行记 `BLOCKED MacCocoaWindowBackendMissing`；
-  若装了 XQuartz 且 CMake 找到 X11，可
+- **macOS Cocoa 后端已接线、真机未跑**：第八十九刀落地
+  NSWindow + CAMetalLayer 后端（`src/editor/cocoa_window.mm`，
+  CMake 仅 APPLE），第九十刀 B 组接线
+  `wf::WindowBackend::Cocoa`（`create_window` 工厂 APPLE
+  分支走桥接、非 APPLE 具名拒绝
+  `CocoaBackendRequiresApple`）与编辑器 `--cocoa` 参数
+  （`--help` 已列）。但 Mac 编译、真窗、真点击、
+  CAMetalLayer drawable、真实 GPU 一律 **NOT_VERIFIED**
+  （准备 VM 无 Mac/Xcode），Mac 可见窗行在真 Mac 运行
+  通过前仍记 `BLOCKED MacCocoaWindowBackendMissing`，
+  验收缺口不因源码落地关闭。当前预期阻塞点：RHI 对
+  Cocoa swapchain 具名拒绝 `CocoaMetalSurfaceNotWired`
+  （VK_EXT_metal_surface 未接），脚本以退出码 25 记录
+  BLOCKED；验收时记录窗口是否在拒绝前出现。若装了
+  XQuartz 且 CMake 找到 X11，可
   `WF_ACCEPT_MAC_X11=1 ./tools/editor-acceptance/build_run_macos.sh`
   开 X11 窗，必须标注 X11、不得冒充原生 Cocoa / Metal。
   Metal / MoltenVK 呈现 NOT_VERIFIED。
@@ -313,7 +324,7 @@ FAIL/BLOCKED，照实记，不要用数据层结果顶替：
   显示器达不到记 BLOCKED 并写实际分辨率，不放大冒充。
 - 每张图标注（文件名 + 记录表各一份）：场景/项目、
   配置（Release + WF 选项）、构建 git revision、
-  平台/窗口后端（Win32 / X11 / headless 三者分清）、
+  平台/窗口后端（Win32 / X11 / Cocoa / headless 分清）、
   DPI 缩放。headless 截图（`--screenshot`）只能标
   headless 证据，不得冒充真机窗口截图。
 - 必备集：①默认整窗；②View 菜单展开（14 类可见）；
@@ -331,7 +342,7 @@ FAIL/BLOCKED，照实记，不要用数据层结果顶替：
 汇总表（填完贴回报告，数字必须与逐项勾选对得上）：
 
 ```text
-EDITOR_ACCEPTANCE_RESULT platform=<windows|macos> backend=<win32|x11|headless>
+EDITOR_ACCEPTANCE_RESULT platform=<windows|macos> backend=<win32|x11|cocoa|headless>
 git_revision=<rev> config=Release WF_BUILD_EDITOR=ON WF_ENABLE_AICL=ON WF_WERROR=ON
 build=<PASS|FAIL name> launch_visible=<PASS|FAIL name|BLOCKED name>
 panels=65 pass=<n> fail=<n> blocked=<n>   (pass+fail+blocked 必须 = 65)
