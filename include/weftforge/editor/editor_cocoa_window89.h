@@ -689,6 +689,10 @@ class CocoaEditorWindowAdapter final
         case WindowEventType::FocusLost:
         case WindowEventType::Minimized:
         case WindowEventType::Restored:
+        case WindowEventType::DragEntered:
+        case WindowEventType::DragOver:
+        case WindowEventType::DragLeft:
+        case WindowEventType::FilesDropped:
           keep = false;  // no shell shape; use raw drain
           break;
       }
@@ -901,6 +905,34 @@ class CocoaEditorWindowAdapter final
     e.type = WindowEventType::CloseRequested;
     e.width = width_points_;
     e.height = height_points_;
+    queue_.push_back(e);
+    return "";
+  }
+  // Drag-and-drop (122nd cut B group): the .mm
+  // NSDraggingDestination methods parse the
+  // pasteboard through platform/dragsource122.h
+  // and queue the result here. Coordinates arrive
+  // in Cocoa view points (origin bottom-left) and
+  // flip through the same checked path as mouse
+  // events; a refused flip queues nothing and
+  // returns the named error. drop_error carries a
+  // named platform refusal for malformed drags.
+  // Real Mac drag-and-drop NOT_VERIFIED.
+  std::string inject_drag122(
+      WindowEventType type,
+      const std::vector<std::string>& paths,
+      std::size_t file_count, float cocoa_x,
+      float cocoa_y, const std::string& drop_error) {
+    float x = 0.0f, y = 0.0f;
+    std::string err = flip_checked(cocoa_x, cocoa_y, &x, &y);
+    if (!err.empty()) return err;
+    WindowEvent e;
+    e.type = type;
+    e.mouse_x = x;
+    e.mouse_y = y;
+    e.drop_paths = paths;
+    e.drop_file_count = file_count;
+    e.drop_error = drop_error;
     queue_.push_back(e);
     return "";
   }
