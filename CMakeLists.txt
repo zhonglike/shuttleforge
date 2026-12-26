@@ -27,6 +27,21 @@ option(WF_SHIPPING "Shipping build: runtime libraries + game only, no editor/tes
 # docs/design/AICL_SUPPORT_SPEC.md A1). Default ON; OFF trims it entirely.
 option(WF_ENABLE_AICL "Build vendored AICL script runtime + host bridge" ON)
 
+# X3 (ninety-seventh cut B group): MoltenVK Vulkan->Metal
+# transition layer for macOS. Default OFF; APPLE-only lookup
+# below (after weftforge_graphics). Registered in
+# docs/DEPENDENCIES.md (KhronosGroup/MoltenVK v1.2.11 pin,
+# Apache-2.0, SHA to be recorded at owner-approved fetch).
+# Never auto-downloaded: no FetchContent path exists, and
+# adding one needs the owner's nod first (zero budget).
+# Fetch gate: tools/mac-xcode/moltenvk/check_moltenvk.sh.
+# Mac download/link/run is NOT_VERIFIED until done on a
+# real Mac; native Metal RHI (X4) is the long-term route.
+option(WF_ENABLE_MOLTENVK
+  "Link MoltenVK (Vulkan->Metal) on macOS; local install only, never auto-downloaded" OFF)
+set(WF_MOLTENVK_ROOT "" CACHE PATH
+  "MoltenVK install prefix (lib/libMoltenVK.dylib); empty = probe Homebrew/vendor defaults")
+
 if(WF_SHIPPING)
   set(WF_BUILD_EDITOR OFF CACHE BOOL "Build the native editor" FORCE)
   set(WF_BUILD_TESTS OFF CACHE BOOL "Build WEFTFORGE automated tests" FORCE)
@@ -233,6 +248,75 @@ if(X11_FOUND)
   message(STATUS "WEFTFORGE: X11 window backend enabled")
 else()
   message(STATUS "WEFTFORGE: X11 not found, headless window backend only")
+endif()
+
+# X3: MoltenVK lookup (APPLE only; non-APPLE builds are
+# untouched beyond the option definition above). Local
+# installs only -- this block never downloads anything and
+# there is deliberately no FetchContent fallback (zero
+# budget; a download needs the owner's nod, see
+# tools/mac-xcode/moltenvk/). find_package(Vulkan) above
+# still provides headers/loader; MoltenVK is the Metal
+# implementation underneath. HINTS mirror the candidate
+# paths in check_moltenvk.sh so script and CMake agree.
+# Found: imported target wf_moltenvk links into graphics
+# and WF_HAVE_MOLTENVK=1 is defined. Not found: named
+# WARNING and MoltenVK stays disabled -- never pretend it
+# is enabled. Mac link/run remains NOT_VERIFIED.
+if(WF_ENABLE_MOLTENVK AND NOT APPLE)
+  message(WARNING
+    "WF_MOLTENVK_IGNORED_NON_APPLE: WF_ENABLE_MOLTENVK=ON "
+    "has no effect on non-APPLE platforms; MoltenVK not enabled")
+elseif(WF_ENABLE_MOLTENVK AND APPLE)
+  find_library(WF_MOLTENVK_LIBRARY
+    NAMES MoltenVK libMoltenVK
+    HINTS
+      "${WF_MOLTENVK_ROOT}/lib"
+      "${WF_MOLTENVK_ROOT}"
+      "${WF_MOLTENVK_ROOT}/MoltenVK/dylib/macOS"
+      "${CMAKE_SOURCE_DIR}/third_party/moltenvk-local/MoltenVK/dylib/macOS"
+      "${CMAKE_SOURCE_DIR}/third_party/moltenvk-local/lib"
+      /opt/homebrew/opt/molten-vk/lib
+      /usr/local/opt/molten-vk/lib
+      /opt/homebrew/lib
+      /usr/local/lib
+      "$ENV{HOME}/VulkanSDK/macOS/lib")
+  find_path(WF_MOLTENVK_INCLUDE_DIR
+    NAMES MoltenVK/mvk_vulkan.h
+    HINTS
+      "${WF_MOLTENVK_ROOT}/include"
+      "${WF_MOLTENVK_ROOT}/MoltenVK/include"
+      "${CMAKE_SOURCE_DIR}/third_party/moltenvk-local/MoltenVK/include"
+      /opt/homebrew/opt/molten-vk/include
+      /usr/local/opt/molten-vk/include
+      "$ENV{HOME}/VulkanSDK/macOS/include")
+  if(WF_MOLTENVK_LIBRARY)
+    if(NOT TARGET wf_moltenvk)
+      add_library(wf_moltenvk UNKNOWN IMPORTED)
+      set_target_properties(wf_moltenvk PROPERTIES
+        IMPORTED_LOCATION "${WF_MOLTENVK_LIBRARY}")
+      if(WF_MOLTENVK_INCLUDE_DIR)
+        set_target_properties(wf_moltenvk PROPERTIES
+          INTERFACE_INCLUDE_DIRECTORIES
+            "${WF_MOLTENVK_INCLUDE_DIR}")
+      endif()
+    endif()
+    target_link_libraries(weftforge_graphics PUBLIC wf_moltenvk)
+    target_compile_definitions(weftforge_graphics
+      PUBLIC WF_HAVE_MOLTENVK=1)
+    message(STATUS
+      "WEFTFORGE: MoltenVK enabled (X3): ${WF_MOLTENVK_LIBRARY} "
+      "(Mac link/run NOT_VERIFIED until built and run on a real Mac)")
+  else()
+    message(WARNING
+      "WF_MOLTENVK_NOT_FOUND: WF_ENABLE_MOLTENVK=ON but no "
+      "libMoltenVK found (probed WF_MOLTENVK_ROOT, "
+      "third_party/moltenvk-local, Homebrew molten-vk, "
+      "~/VulkanSDK). MoltenVK stays DISABLED; nothing was "
+      "downloaded. Owner-approved fetch: "
+      "tools/mac-xcode/moltenvk/check_moltenvk.sh "
+      "--fetch --owner-approved (see docs/DEPENDENCIES.md X3).")
+  endif()
 endif()
 
 add_executable(weftforge_viewer apps/viewer/main.cpp)
@@ -3569,6 +3653,25 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance96_aicl_m11_tests)
   add_test(NAME weftforge_advance96_aicl_m11_tests
     COMMAND weftforge_advance96_aicl_m11_tests)
+  # ninety-seventh cut C group: advance97 tests.
+  add_executable(weftforge_advance97_m9m10_tests
+    tests/test_m8_m11_advance97_m9m10.cpp)
+  target_include_directories(weftforge_advance97_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance97_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance97_m9m10_tests)
+  add_test(NAME weftforge_advance97_m9m10_tests
+    COMMAND weftforge_advance97_m9m10_tests)
+  add_executable(weftforge_advance97_aicl_m11_tests
+    tests/test_m8_m11_advance97_aicl_m11.cpp)
+  target_include_directories(weftforge_advance97_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance97_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance97_aicl_m11_tests)
+  add_test(NAME weftforge_advance97_aicl_m11_tests
+    COMMAND weftforge_advance97_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
