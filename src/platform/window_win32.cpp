@@ -96,6 +96,15 @@ KeyCode map_vk(WPARAM vk) {
     case VK_BACK: return KeyCode::Backspace;
     case VK_RETURN: return KeyCode::Enter;
     case VK_TAB: return KeyCode::Tab;
+    case 'I': return KeyCode::I;
+    case 'L': return KeyCode::L;
+    case 'N': return KeyCode::N;
+    case 'O': return KeyCode::O;
+    case 'P': return KeyCode::P;
+    case VK_F2: return KeyCode::F2;
+    case VK_F4: return KeyCode::F4;
+    case VK_F7: return KeyCode::F7;
+    case VK_LWIN: case VK_RWIN: return KeyCode::Super;
     default: return KeyCode::Unknown;
   }
 }
