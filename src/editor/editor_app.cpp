@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ctime>
+#include <filesystem>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -25,6 +27,7 @@
 #include "weftforge/editor/editor_cmdpalette115.h"
 #include "weftforge/editor/editor_settings111.h"
 #include "weftforge/editor/editor_theme109.h"
+#include "weftforge/editor/editor_recent118.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
 #include "weftforge/assets/image_io.h"
@@ -573,11 +576,22 @@ struct EditorApp::HistoryImpl117 {
       undohistory117::kAppHistoryCapacity};
 };
 
+// Recent files / project browser (118th cut B
+// group): session recent list plus the browser
+// snapshot of the open project. Defined here so
+// editor_app.h stays ImGui-free.
+struct EditorApp::RecentImpl118 {
+  recent118::RecentList118 list;
+  recent118::ProjectBrowser118 browser;
+  std::string status;
+};
+
 EditorApp::EditorApp()
-    : panel_registry_(undohistory117::app_registry117()),
+    : panel_registry_(recent118::app_registry118()),
       settings_impl_(std::make_unique<SettingsImpl111>()),
       palette_impl_(std::make_unique<PaletteImpl115>()) {
   history_impl_ = std::make_unique<HistoryImpl117>();
+  recent_impl_ = std::make_unique<RecentImpl118>();
   refresh_localized_copy();
   // Ctrl+P alias registered in the app shortcut
   // table (115th cut): historical default 29 +
@@ -666,7 +680,7 @@ void EditorApp::refresh_localized_copy() {
   if (impl.copy_valid && impl.copy_language == tag) return;
   settings111::LocalizedCopy111 copy =
       settings111::build_localized_copy111(
-          undohistory117::app_i18n_table117(),
+          recent118::app_i18n_table118(),
           &impl.settings.language);
   if (!copy.ok()) {
     // Keep the previous copy standing; name the
@@ -905,7 +919,7 @@ std::string EditorApp::open_command_palette() {
   const std::string error = cmdpalette115::open_mount115(
       &palette_impl_->mount, settings_impl_->settings,
       panel_registry_,
-      undohistory117::app_i18n_table117());
+      recent118::app_i18n_table118());
   palette_status_ = error;
   if (!error.empty()) {
     last_error_ = error;
@@ -1583,6 +1597,7 @@ Status EditorApp::open_project(const std::string& project_root) {
   document_revision_ += 1;
   asset_scan_dirty_ = true;
   mark_saved();
+  note_recent_project118();
   status_message_ = "Opened project '" + project_info_.name + "'";
   if (interrupted_save_found_) {
     status_message_ += " (interrupted save file ignored: " +
@@ -1603,6 +1618,7 @@ Status EditorApp::save_project() {
     return status;
   }
   mark_saved();
+  note_recent_project118();
   status_message_ = "Saved";
   last_error_.clear();
   return ok_status();
@@ -1866,6 +1882,53 @@ std::size_t EditorApp::undo_history_retained_count() const {
 
 const std::string& EditorApp::undo_history_status() const {
   return history_impl_->history.last_status();
+}
+
+// ---- Recent files / project browser (118th) ----
+// Record the open project's root and rescan the
+// browser over its real directory. A refusal is
+// named in recent_status, never silent; the
+// project operation itself already succeeded.
+void EditorApp::note_recent_project118() {
+  RecentImpl118& impl = *recent_impl_;
+  const std::int64_t now =
+      static_cast<std::int64_t>(std::time(nullptr));
+  const recent118::RecordResult118 recorded =
+      recent118::record_recent118(
+          &impl.list, project_root_,
+          recent118::EntryKind118::Project, now);
+  if (!recorded.ok()) {
+    impl.status = recorded.error;
+    return;
+  }
+  impl.browser = recent118::scan_project_dir118(
+      project_root_,
+      recent118::display_path118(project_root_));
+  impl.status = impl.browser.ok() ? "" : impl.browser.error;
+}
+
+std::size_t EditorApp::recent_count() const {
+  return recent_impl_->list.entries.size();
+}
+
+std::size_t EditorApp::recent_pinned_count() const {
+  return recent118::pinned_count118(recent_impl_->list);
+}
+
+std::size_t EditorApp::recent_missing_count() const {
+  return recent118::missing_count118(recent_impl_->list);
+}
+
+std::size_t EditorApp::browser_file_count() const {
+  return recent_impl_->browser.total();
+}
+
+bool EditorApp::browser_marker_found() const {
+  return recent_impl_->browser.marker_found;
+}
+
+const std::string& EditorApp::recent_status() const {
+  return recent_impl_->status;
 }
 
 std::string EditorApp::jump_to_history(std::size_t target) {
@@ -3371,11 +3434,13 @@ void EditorApp::build_aicl_panel() {
 // scene wiring/Viewport camera/Multi viewport
 // layout) over their data layers, plus the
 // settings panel (111th cut, editor_settings111)
-// over the unified settings model and the undo
+// over the unified settings model, the undo
 // history panel (117th cut,
 // editor_undohistory117) over the live command
-// timeline. With the five
-// window75 windows that is all 67 app-registry
+// timeline and the recent files / project browser
+// panel (118th cut, editor_recent118) over the
+// session recent list. With the five
+// window75 windows that is all 68 app-registry
 // panels rendered for real; no labelled data-layer
 // stub remains (the fallback below is defensive
 // only and submits nothing).
@@ -3443,6 +3508,16 @@ void EditorApp::build_registry_stub_panels() {
       undo_history_branch_count();
   probe_.undo_history_retained =
       undo_history_retained_count();
+  probe_.recent_visible = recent_panel_visible();
+  probe_.recent_count = recent_count();
+  probe_.recent_pinned = recent_pinned_count();
+  probe_.recent_missing = recent_missing_count();
+  probe_.recent_rows = 0;
+  probe_.browser_files = browser_file_count();
+  probe_.browser_scenes = recent_impl_->browser.scene_count;
+  probe_.browser_scripts = recent_impl_->browser.script_count;
+  probe_.browser_assets = recent_impl_->browser.asset_count;
+  probe_.browser_marker_found = browser_marker_found();
   Panels76State& state = panels76_state();
   // Console ring feed: real editor status/error
   // changes only, each pushed once when it changes.
@@ -4027,6 +4102,66 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // One-hundred-eighteenth cut: the recent files
+    // / project browser panel renders the 118 body
+    // over the session recent list and the open
+    // project's browser snapshot; existence is
+    // refreshed (missing marked, never deleted),
+    // pin buttons toggle, and a project-row click
+    // reopens through open_project.
+    if (recent118::is_recent_panel118(entry.panel_id)) {
+      refresh_localized_copy();
+      RecentImpl118& impl = *recent_impl_;
+      const recent118::RefreshResult118 refreshed =
+          recent118::refresh_missing118(
+              &impl.list, [](const std::string& path) {
+                std::error_code ec;
+                return std::filesystem::exists(
+                    std::filesystem::path(path), ec);
+              });
+      if (!refreshed.ok()) impl.status = refreshed.error;
+      recent118::Probe118 recent_probe;
+      bool open = true;
+      const std::string error =
+          recent118::render_recent_window118(
+              &impl.list, impl.browser,
+              settings_impl_->copy.panel_title(entry.panel_id),
+              settings_impl_->settings.language.current, &open,
+              &recent_probe);
+      probe_.recent_rows =
+          static_cast<std::size_t>(recent_probe.recent_rows);
+      probe_.recent_count = recent_count();
+      probe_.recent_pinned = recent_pinned_count();
+      probe_.recent_missing = recent_missing_count();
+      if (!error.empty()) {
+        last_error_ = error;
+        status_message_ = error;
+      } else if (recent_probe.clicked &&
+                 recent_probe.clicked_kind ==
+                     recent118::EntryKind118::Project &&
+                 !recent_probe.clicked_missing) {
+        std::string root = recent_probe.clicked_path;
+        const std::string marker_suffix =
+            std::string("/") + recent118::kProjectMarkerFile;
+        if (root.size() > marker_suffix.size() &&
+            root.compare(root.size() - marker_suffix.size(),
+                         marker_suffix.size(), marker_suffix) ==
+                0) {
+          root = root.substr(0, root.size() -
+                                    marker_suffix.size());
+        }
+        if (root != project_root_ || !has_project_) {
+          const Status reopened = open_project(root);
+          if (!reopened.ok()) {
+            impl.status = reopened.error().message;
+          }
+        }
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -4231,13 +4366,15 @@ void EditorApp::build_menu_bar() {
         ImGui::EndMenu();
       }
       ImGui::Separator();
-      // All 67 app-registry panels (65 historical
-      // plus settings plus undo history), grouped
+      // All 68 app-registry panels (65 historical
+      // plus settings plus undo history plus recent
+      // files), grouped
       // by their 14 categories with localized
       // titles. The check mark is the visibility
       // state; every panel renders for real
       // (window75 five, panels76-86 sixty, settings,
-      // undo history), so no item carries a (stub)
+      // undo history, recent files), so no item
+      // carries a (stub)
       // suffix.
       ImGui::TextDisabled("%s (%zu)",
                           label("menu_item.panels", "Panels")
@@ -4258,7 +4395,7 @@ void EditorApp::build_menu_bar() {
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
             const bool rendered =
-                undohistory117::is_rendered117(item.panel_id);
+                recent118::is_rendered118(item.panel_id);
             std::string item_label = copy.panel_title(item.panel_id);
             if (item_label.empty()) item_label = item.title;
             if (!rendered) item_label += " (stub)";
