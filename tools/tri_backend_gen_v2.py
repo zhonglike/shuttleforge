@@ -374,12 +374,12 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     col = mix(col, face_col, clamp(face_lift, 0.0, 1.0)) + sss;
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w);
     rough = rough * mix(1.0, mix(1.0 - 0.22, 1.0 + 0.55, near_patch), sea_near_w);
-    rough = max(rough, 0.37);
+    rough = max(rough, 0.39);
     float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.72;
     float sea_spec_wide_norm = pow(0.16 / max(rough, 0.16), 1.0);
-    col = col + SUN_COL * 2.65 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
+    col = col + SUN_COL * 2.55 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
-    col = col + SUN_COL * 0.79 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4) *
+    col = col + SUN_COL * 0.76 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
     float lace = fbm(vec3(p.x * 1.7, 5.0, p.z * 1.7), 3);
     float bubble = fbm(vec3(p.x * 6.0, 5.0, p.z * 6.0), 2);
@@ -632,6 +632,35 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v51 look pass (2026-12-26 fifty-third cut B group,
+# preset v49): bright fringe + mirror press, band held
+# at span 1.24. Fringe: cloud_thin_center 0.760->0.765,
+# cloud_lens_lit_center 0.795->0.800 amp 1.68->1.64,
+# wing lo 0.56->0.57 span 0.88->0.86 (UL pale
+# 5.96->5.95, lens 0.27->0.26, ll210 0.469->0.463,
+# whitehole 8px held; fringe fragments remain).
+# Mirror: sea_rough_floor 0.37->0.39,
+# sea_glitter_strength 2.65->2.55, wide 0.79->0.76
+# (nearshore bright>=230 4.386->4.127, >=210
+# 7.685->7.567, central >=230 4.477->4.183, central
+# dark 12.05->12.04; mirror slabs still visible).
+# Trials base/t1..t4 (t1 FINAL; t2 band span 1.26
+# REJECTED no band gain 1.09 held; t3 half-step fringe
+# REJECTED gains negligible pale/lens/ll held; t4
+# half-step+span REJECTED cr-edge within3 worse).
+# Gates (1080 Vulkan llvmpipe vs v50): cream
+# 6.40->6.41 worse disclosed (<=12), lavender 0.0
+# (<0.5), gradient 3.572->3.565 worse disclosed
+# (>=2.4), teal 0.0/0.0 (<1), dark central
+# 12.05->12.04 (<=15); cloud-top dark<90 9.66->9.69
+# and cr-edge within3 62.07->62.61 worse disclosed,
+# centre-band 1.09 held, base-edge held. 0 new preset
+# fields, 8 changed values, sync --preset-v49 zero
+# drift tri+Metal. Still NOT photo-real; owner judges
+# v51, 4K not rendered. MSL/WGSL text only
+# NOT_VERIFIED, native Shader.metal synced as text
+# not compiled, real GPU NOT_VERIFIED. Metrics
+# advance53 m8_v51_metrics.json.
 # v50 look pass (2026-12-26 fifty-second cut D group,
 # preset v48): centre suspended detached band +
 # bright fringe + mirror press, small steps only.
@@ -2823,7 +2852,7 @@ float cloud_density(vec3 p) {
   dens = dens + lens_band * (lens_n - 0.55) * 1.10 * (1.0 - smoothstep(0.40, 0.75, hf));
   float wing_band = smoothstep(-0.05, 0.08, dens) * (1.0 - smoothstep(0.30, 0.58, dens));
   float wing_n = fbm(vec3(p.x * 0.052, p.y * 0.034 + 163.0, p.z * 0.006), 2);
-  dens = dens * mix(1.0, 0.56 + 0.88 * wing_n, wing_band * (1.0 - smoothstep(0.35, 0.70, hf)));
+  dens = dens * mix(1.0, 0.57 + 0.86 * wing_n, wing_band * (1.0 - smoothstep(0.35, 0.70, hf)));
   dens = max(dens - 0.05, 0.0) * 1.06;
   dens = clamp(dens, 0.0, 1.3);
   float base_n = fbm(vec3(p.x * 0.006, 127.0, p.z * 0.006), 2);
@@ -2941,10 +2970,10 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       lit = lit * (1.0 + (cloud_col - 0.50) * 0.80 * cloud_inner_w);
       float thin_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.30, 0.65, dens));
       float thin_n = fbm(vec3(p.x * 0.028, p.y * 0.028, p.z * 0.028) + vec3(103.0), 2);
-      lit = lit * (1.0 + (thin_n - 0.760) * 2.00 * thin_w);
+      lit = lit * (1.0 + (thin_n - 0.765) * 2.00 * thin_w);
       float lens_lit_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.55, 1.05, dens));
       float lens_lit_n = fbm(vec3(p.x * 0.048, p.y * 0.007, 137.0), 2);
-      lit = lit * (1.0 + (lens_lit_n - 0.795) * 1.68 * lens_lit_w);
+      lit = lit * (1.0 + (lens_lit_n - 0.800) * 1.64 * lens_lit_w);
       lit = lit * (1.0 + 0.34 * (cloud_vert_w - 0.32) * cloud_inner_w * (0.35 + 0.65 * cloud_lt_sharp));
       vec3 cloud_temp_tint = mix(vec3(0.995, 1.00, 1.008), vec3(1.010, 1.00, 0.990), lt);
       lit = lit * cloud_temp_tint;
