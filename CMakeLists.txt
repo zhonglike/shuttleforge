@@ -477,6 +477,24 @@ add_library(weftforge_editor STATIC
 # never links the editor library, so isolation is unaffected.
 target_link_libraries(weftforge_editor PUBLIC weftforge_editor_core weftforge_imgui weftforge_world weftforge_physics)
 wf_apply_warnings(weftforge_editor)
+# Eighty-ninth cut B group: Mac Cocoa window backend
+# first step. The Objective-C++ NSWindow +
+# CAMetalLayer source registers only on APPLE and is
+# never compiled elsewhere; the platform-independent
+# data layer (editor_cocoa_window89.h) is header-only.
+# Compilation on a real Mac is NOT_VERIFIED (the
+# preparation VM has no Mac/Xcode); static check in
+# tools/editor-cocoa89/verify_cocoa89.py.
+if(APPLE)
+  enable_language(OBJCXX)
+  target_sources(weftforge_editor PRIVATE
+    src/editor/cocoa_window.mm)
+  set_source_files_properties(src/editor/cocoa_window.mm
+    PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_link_libraries(weftforge_editor PUBLIC
+    "-framework Cocoa" "-framework QuartzCore"
+    "-framework Metal")
+endif()
 
 add_executable(weftforge_editor_app apps/editor/main.cpp)
 set_target_properties(weftforge_editor_app PROPERTIES OUTPUT_NAME weftforge_editor)
@@ -2718,6 +2736,17 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor87_tests)
   add_test(NAME weftforge_editor87_tests
     COMMAND weftforge_editor87_tests)
+  # eighty-ninth cut B group: Mac Cocoa window
+  # backend first step, platform-independent data
+  # layer tests (single TU, no native window; the
+  # APPLE-only .mm compilation is NOT_VERIFIED).
+  add_executable(weftforge_editor_cocoa89_tests
+    tests/test_editor_cocoa89.cpp)
+  target_include_directories(weftforge_editor_cocoa89_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(weftforge_editor_cocoa89_tests)
+  add_test(NAME weftforge_editor_cocoa89_tests
+    COMMAND weftforge_editor_cocoa89_tests)
   add_executable(weftforge_advance56_m9m10_tests
     tests/test_m8_m11_advance56_m9m10.cpp)
   target_include_directories(weftforge_advance56_m9m10_tests PRIVATE
@@ -3344,6 +3373,25 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance88_aicl_m11_tests)
   add_test(NAME weftforge_advance88_aicl_m11_tests
     COMMAND weftforge_advance88_aicl_m11_tests)
+  # eighty-ninth cut C group: advance89 tests.
+  add_executable(weftforge_advance89_m9m10_tests
+    tests/test_m8_m11_advance89_m9m10.cpp)
+  target_include_directories(weftforge_advance89_m9m10_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance89_m9m10_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance89_m9m10_tests)
+  add_test(NAME weftforge_advance89_m9m10_tests
+    COMMAND weftforge_advance89_m9m10_tests)
+  add_executable(weftforge_advance89_aicl_m11_tests
+    tests/test_m8_m11_advance89_aicl_m11.cpp)
+  target_include_directories(weftforge_advance89_aicl_m11_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance89_aicl_m11_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance89_aicl_m11_tests)
+  add_test(NAME weftforge_advance89_aicl_m11_tests
+    COMMAND weftforge_advance89_aicl_m11_tests)
   add_executable(adnl_ecs_snapshot_demo
     tools/adnl_ecs_snapshot_demo.cpp)
   target_include_directories(adnl_ecs_snapshot_demo PRIVATE
