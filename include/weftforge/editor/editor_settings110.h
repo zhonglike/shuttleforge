@@ -67,6 +67,35 @@
 // (prepare_settings_save110 re-parses its own
 // output before it may be written).
 //
+// One-hundred-twenty-fourth cut B group: the
+// autosave123 configuration (enabled switch,
+// interval 5..3600 whole seconds, payload cap
+// 1 KiB..64 MiB) joins this model as its sixth
+// field group, closing the 123rd cut's named
+// session-only gap. The bounds mirror
+// autosave123::validate_config123 exactly (the
+// bridge header editor_autosave_settings124.h
+// static-asserts the lockstep and applies the
+// model to the live scheduler transactionally);
+// this header cannot include editor_autosave123.h
+// (autosave123 -> toast120 -> recent118 ->
+// settings110 would cycle), so the config shape
+// is mirrored here the way the DPI bound mirrors
+// theme109. Serialization appends a fifth block
+// (begin autosave) after visibility; a pre-124
+// v1 file without that block still loads with
+// autosave defaults (legacy tail), and the next
+// clean shutdown writes the block -- a malformed
+// autosave block is refused by name and the file
+// preserved byte-identical, same four startup
+// states. The panel gains an Autosave section
+// (bilingual en/zh rows; zh copy in
+// autosave_copy110 below, listed in
+// i18n106::authored_autosave_settings_zh_copy106
+// and merged into the CJK atlas by
+// editor_cjk112.h). Behaviour, not a panel:
+// registry stays 68.
+//
 // render_settings_panel110() is the real panel
 // code (Appearance / Display / Shortcuts /
 // Layout sections) used by the headless evidence
@@ -148,6 +177,43 @@ inline constexpr int kDpiMilliMin = 250;
 inline constexpr int kDpiMilliMax = 8000;
 inline constexpr int kDpiMilliDefault = 1000;
 
+// Autosave bounds mirrored from autosave123
+// (124th cut; lockstep static-asserted in
+// editor_autosave_settings124.h). Interval is
+// whole seconds so serialization is exact, the
+// dpi_milli pattern.
+inline constexpr int kAutosaveIntervalMinSeconds110 = 5;
+inline constexpr int kAutosaveIntervalMaxSeconds110 = 3600;
+inline constexpr int kAutosaveIntervalDefaultSeconds110 = 120;
+inline constexpr std::uint64_t
+    kAutosavePayloadMinBytes110 = 1024;
+inline constexpr std::uint64_t
+    kAutosavePayloadMaxBytes110 = 64ull * 1024ull * 1024ull;
+inline constexpr std::uint64_t
+    kAutosavePayloadDefaultBytes110 = 8ull * 1024ull * 1024ull;
+
+// The autosave123 configuration as settings
+// state (124th cut). Field-for-field the
+// autosave123::Config123 shape with the interval
+// in whole seconds.
+struct AutosaveSettings110 {
+  bool enabled = true;
+  int interval_seconds =
+      kAutosaveIntervalDefaultSeconds110;
+  std::uint64_t max_payload_bytes =
+      kAutosavePayloadDefaultBytes110;
+  bool operator==(const AutosaveSettings110& other) const {
+    return enabled == other.enabled &&
+           interval_seconds == other.interval_seconds &&
+           max_payload_bytes == other.max_payload_bytes;
+  }
+};
+
+// Named bound refusals; "" when usable. Names
+// mirror autosave123::validate_config123.
+inline std::string validate_autosave110(
+    const AutosaveSettings110& autosave);
+
 namespace detail {
 inline std::string err(const char* name,
                        const std::string& ctx) {
@@ -165,6 +231,7 @@ struct EditorSettings110 {
   int dpi_milli = kDpiMilliDefault;
   shortcuts73::ShortcutTable shortcuts;
   window75::PanelVisibility visibility;
+  AutosaveSettings110 autosave;
   std::uint64_t revision = 0;
   bool window_open = false;  // report only
   bool operator==(const EditorSettings110& other) const {
@@ -180,6 +247,7 @@ struct EditorSettings110 {
            shortcuts73::sorted_shortcuts(shortcuts) ==
                shortcuts73::sorted_shortcuts(other.shortcuts) &&
            visibility == other.visibility &&
+           autosave == other.autosave &&
            revision == other.revision &&
            window_open == other.window_open;
   }
@@ -193,6 +261,51 @@ inline EditorSettings110 default_settings110() {
   settings.shortcuts = shortcuts73::default_table();
   settings.visibility = window75::default_visibility();
   return settings;
+}
+
+inline std::string validate_autosave110(
+    const AutosaveSettings110& autosave) {
+  if (autosave.interval_seconds <
+      kAutosaveIntervalMinSeconds110)
+    return detail::err(
+        "AutosaveIntervalBelowMinRefused",
+        "field=autosave_interval_seconds value=" +
+            std::to_string(autosave.interval_seconds) +
+            " supported=" +
+            std::to_string(kAutosaveIntervalMinSeconds110) +
+            ".." +
+            std::to_string(kAutosaveIntervalMaxSeconds110));
+  if (autosave.interval_seconds >
+      kAutosaveIntervalMaxSeconds110)
+    return detail::err(
+        "AutosaveIntervalAboveMaxRefused",
+        "field=autosave_interval_seconds value=" +
+            std::to_string(autosave.interval_seconds) +
+            " supported=" +
+            std::to_string(kAutosaveIntervalMinSeconds110) +
+            ".." +
+            std::to_string(kAutosaveIntervalMaxSeconds110));
+  if (autosave.max_payload_bytes <
+      kAutosavePayloadMinBytes110)
+    return detail::err(
+        "AutosavePayloadCapBelowMinRefused",
+        "field=autosave_max_payload_bytes value=" +
+            std::to_string(autosave.max_payload_bytes) +
+            " supported=" +
+            std::to_string(kAutosavePayloadMinBytes110) +
+            ".." +
+            std::to_string(kAutosavePayloadMaxBytes110));
+  if (autosave.max_payload_bytes >
+      kAutosavePayloadMaxBytes110)
+    return detail::err(
+        "AutosavePayloadCapAboveMaxRefused",
+        "field=autosave_max_payload_bytes value=" +
+            std::to_string(autosave.max_payload_bytes) +
+            " supported=" +
+            std::to_string(kAutosavePayloadMinBytes110) +
+            ".." +
+            std::to_string(kAutosavePayloadMaxBytes110));
+  return "";
 }
 
 // Whole-model validation reusing each subsystem
@@ -243,6 +356,9 @@ inline std::string validate_settings110(
   if (!visibility_error.empty())
     return detail::err("VisibilityRefused",
                        visibility_error);
+  const std::string autosave_error =
+      validate_autosave110(settings.autosave);
+  if (!autosave_error.empty()) return autosave_error;
   return "";
 }
 
@@ -571,6 +687,55 @@ inline std::string toggle_panel_visible110(
       registry);
 }
 
+// ---- Autosave config (124th cut) ------------------
+inline std::string set_autosave110(
+    EditorSettings110* settings,
+    const AutosaveSettings110& autosave,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
+  if (settings == nullptr)
+    return detail::null_target("set_autosave110");
+  EditorSettings110 candidate = *settings;
+  candidate.autosave = autosave;
+  return detail::commit(settings, std::move(candidate),
+                        registry);
+}
+
+inline std::string set_autosave_enabled110(
+    EditorSettings110* settings, bool enabled,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
+  if (settings == nullptr)
+    return detail::null_target("set_autosave_enabled110");
+  AutosaveSettings110 autosave = settings->autosave;
+  autosave.enabled = enabled;
+  return set_autosave110(settings, autosave, registry);
+}
+
+inline std::string set_autosave_interval110(
+    EditorSettings110* settings, int interval_seconds,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
+  if (settings == nullptr)
+    return detail::null_target("set_autosave_interval110");
+  AutosaveSettings110 autosave = settings->autosave;
+  autosave.interval_seconds = interval_seconds;
+  return set_autosave110(settings, autosave, registry);
+}
+
+inline std::string set_autosave_payload_cap110(
+    EditorSettings110* settings,
+    std::uint64_t max_payload_bytes,
+    const registry73::PanelRegistry& registry =
+        registry73::default_registry()) {
+  if (settings == nullptr)
+    return detail::null_target(
+        "set_autosave_payload_cap110");
+  AutosaveSettings110 autosave = settings->autosave;
+  autosave.max_payload_bytes = max_payload_bytes;
+  return set_autosave110(settings, autosave, registry);
+}
+
 // ---- Multi-field patch (all-or-nothing) -----------
 struct ShortcutRebind110 {
   std::string action_id;
@@ -588,11 +753,13 @@ struct SettingsPatch110 {
   std::optional<int> dpi_milli;
   std::vector<ShortcutRebind110> shortcut_rebinds;
   std::vector<PanelVisibilityChange110> panel_visibility;
+  std::optional<AutosaveSettings110> autosave;
   bool empty() const {
     return !theme.has_value() && !language.has_value() &&
            !dpi_milli.has_value() &&
            shortcut_rebinds.empty() &&
-           panel_visibility.empty();
+           panel_visibility.empty() &&
+           !autosave.has_value();
   }
 };
 
@@ -657,6 +824,14 @@ inline std::string apply_patch110(
       return detail::err("PatchRefused",
                          "field=panel_visibility " + error);
   }
+  if (patch.autosave.has_value()) {
+    const std::string error =
+        validate_autosave110(*patch.autosave);
+    if (!error.empty())
+      return detail::err("PatchRefused",
+                         "field=autosave " + error);
+    candidate.autosave = *patch.autosave;
+  }
   return detail::commit(settings, std::move(candidate),
                         registry);
 }
@@ -672,6 +847,13 @@ inline std::string describe_settings110(
          std::to_string(settings.shortcuts.shortcuts.size()) +
          " visible_panels=" +
          std::to_string(settings.visibility.visible_ids.size()) +
+         " autosave_enabled=" +
+         std::string(settings.autosave.enabled ? "true"
+                                               : "false") +
+         " autosave_interval_s=" +
+         std::to_string(settings.autosave.interval_seconds) +
+         " autosave_payload_cap=" +
+         std::to_string(settings.autosave.max_payload_bytes) +
          " revision=" + std::to_string(settings.revision) +
          " window_open=false"
          " real_window=NOT_VERIFIED"
@@ -747,6 +929,20 @@ inline SerializeResult110 serialize_settings110(
   out += "begin visibility\n";
   out += visibility.text;
   out += "end visibility\n";
+  // Fifth block (124th cut): the autosave config.
+  // Written always; the parser also accepts its
+  // absence as the pre-124 legacy tail.
+  out += "begin autosave\n";
+  out += std::string("enabled=") +
+         (settings.autosave.enabled ? "true" : "false") +
+         "\n";
+  out += "interval_seconds=" +
+         std::to_string(settings.autosave.interval_seconds) +
+         "\n";
+  out += "max_payload_bytes=" +
+         std::to_string(settings.autosave.max_payload_bytes) +
+         "\n";
+  out += "end autosave\n";
   return result;
 }
 
@@ -842,12 +1038,21 @@ inline std::string parse_settings110(
   if (lines[3] != "window_open=false")
     return fail(3, "window_open");
   candidate.window_open = false;
-  // Four blocks in fixed order.
-  const char* block_names[4] = {"theme", "language",
-                                "shortcuts", "visibility"};
-  std::string block_text[4];
+  // Four blocks in fixed order, then the optional
+  // autosave block (124th cut). Its absence is
+  // the pre-124 legacy tail: the file ends after
+  // visibility and autosave defaults stand. A
+  // present-but-malformed autosave block refuses
+  // by name like every other block.
+  const char* block_names[5] = {"theme", "language",
+                                "shortcuts", "visibility",
+                                "autosave"};
+  std::string block_text[5];
+  bool block_present[5] = {false, false, false, false,
+                           false};
   std::size_t cursor = 4;
-  for (int block = 0; block < 4; ++block) {
+  for (int block = 0; block < 5; ++block) {
+    if (block == 4 && cursor == lines.size()) break;
     const std::string begin =
         std::string("begin ") + block_names[block];
     const std::string end =
@@ -870,6 +1075,7 @@ inline std::string parse_settings110(
     if (block_text[block].empty())
       return fail(cursor, "block_empty " +
                               std::string(block_names[block]));
+    block_present[block] = true;
   }
   if (cursor != lines.size())
     return fail(cursor, "trailing_lines");
@@ -889,6 +1095,43 @@ inline std::string parse_settings110(
       registry, block_text[3], &candidate.visibility);
   if (!error.empty())
     return fail(4, "block_visibility") + ":" + error;
+  if (block_present[4]) {
+    const std::vector<std::string> autosave_lines =
+        detail::split_lines(block_text[4]);
+    if (autosave_lines.size() != 3)
+      return fail(4, "block_autosave line_count=" +
+                         std::to_string(
+                             autosave_lines.size()));
+    if (autosave_lines[0] == "enabled=true") {
+      candidate.autosave.enabled = true;
+    } else if (autosave_lines[0] == "enabled=false") {
+      candidate.autosave.enabled = false;
+    } else {
+      return fail(4, "block_autosave enabled");
+    }
+    std::uint64_t interval_seconds = 0;
+    if (!detail::field_u64(autosave_lines[1],
+                           "interval_seconds",
+                           &interval_seconds))
+      return fail(4, "block_autosave interval_seconds");
+    if (interval_seconds >
+        static_cast<std::uint64_t>(
+            kAutosaveIntervalMaxSeconds110))
+      return fail(4, "block_autosave "
+                     "interval_seconds_range value=" +
+                         std::to_string(interval_seconds));
+    candidate.autosave.interval_seconds =
+        static_cast<int>(interval_seconds);
+    if (!detail::field_u64(
+            autosave_lines[2], "max_payload_bytes",
+            &candidate.autosave.max_payload_bytes))
+      return fail(4, "block_autosave max_payload_bytes");
+    const std::string autosave_error =
+        validate_autosave110(candidate.autosave);
+    if (!autosave_error.empty())
+      return fail(4, "block_autosave") + ":" +
+             autosave_error;
+  }
   error = validate_settings110(candidate, registry);
   if (!error.empty())
     return fail(0, "validation") + ":" + error;
@@ -1081,6 +1324,42 @@ inline SettingsSave110 prepare_settings_save110(
   return out;
 }
 
+// ---- Autosave section copy (124th cut) ------------
+// Bilingual rows for the panel's Autosave
+// section; the rest of the panel body stays
+// English (the 111th cut's named limit). The zh
+// strings are listed in
+// i18n106::authored_autosave_settings_zh_copy106
+// and merged into the CJK atlas by
+// editor_cjk112.h; test_editor124 asserts
+// drawn-zh coverage. Enabled / interval wording
+// matches autosave123::copy123.
+struct AutosaveCopy110 {
+  std::string section = "Autosave";
+  std::string enabled = "Autosave enabled";
+  std::string interval = "Autosave interval (s)";
+  std::string payload = "Autosave payload cap (KiB)";
+};
+
+inline AutosaveCopy110 autosave_copy110(
+    i18n106::Language language) {
+  AutosaveCopy110 copy;
+  if (language != i18n106::Language::ZhCn) return copy;
+  copy.section = "自动保存";
+  copy.enabled = "启用自动保存";
+  copy.interval = "自动保存间隔（秒）";
+  copy.payload = "自动保存上限（KiB）";
+  return copy;
+}
+
+inline std::vector<std::string>
+drawn_zh_autosave_copy110() {
+  const AutosaveCopy110 copy =
+      autosave_copy110(i18n106::Language::ZhCn);
+  return {copy.section, copy.enabled, copy.interval,
+          copy.payload};
+}
+
 // ---- Settings panel (ImGui) -----------------------
 // Probe filled by render_settings_panel110 so
 // headless evidence can assert what was drawn
@@ -1105,6 +1384,23 @@ struct SettingsPanelProbe110 {
   float language_zh_y0 = 0.0f;
   float language_zh_x1 = 0.0f;
   float language_zh_y1 = 0.0f;
+  // Autosave section (124th cut).
+  std::string autosave_title;
+  bool autosave_enabled = false;
+  int autosave_interval_seconds = 0;
+  std::uint64_t autosave_payload_cap_bytes = 0;
+  float autosave_enabled_x0 = 0.0f;
+  float autosave_enabled_y0 = 0.0f;
+  float autosave_enabled_x1 = 0.0f;
+  float autosave_enabled_y1 = 0.0f;
+  float autosave_interval_x0 = 0.0f;
+  float autosave_interval_y0 = 0.0f;
+  float autosave_interval_x1 = 0.0f;
+  float autosave_interval_y1 = 0.0f;
+  float autosave_payload_x0 = 0.0f;
+  float autosave_payload_y0 = 0.0f;
+  float autosave_payload_x1 = 0.0f;
+  float autosave_payload_y1 = 0.0f;
   bool ok() const { return error.empty(); }
 };
 
@@ -1232,6 +1528,81 @@ inline std::string render_settings_body110(
               theme108::theme_id_name(settings->theme.current),
               i18n106::language_tag(
                   settings->language.current));
+
+  // Autosave (124th cut): enabled / interval /
+  // payload cap rows over the settings model,
+  // bilingual by the settings language. Edits go
+  // through the transactional setters; a refused
+  // value is named in last_error, never dropped.
+  {
+    const AutosaveCopy110 copy =
+        autosave_copy110(settings->language.current);
+    ImGui::SeparatorText(copy.section.c_str());
+    ++out.sections;
+    out.autosave_title = copy.section;
+    bool enabled = settings->autosave.enabled;
+    const std::string enabled_label =
+        copy.enabled + "###settings110_autosave_enabled";
+    if (ImGui::Checkbox(enabled_label.c_str(), &enabled)) {
+      const std::string error =
+          set_autosave_enabled110(settings, enabled,
+                                  registry);
+      if (!error.empty()) out.last_error = error;
+    }
+    detail::store_rect(ImGui::GetItemRectMin(),
+                       ImGui::GetItemRectMax(),
+                       &out.autosave_enabled_x0,
+                       &out.autosave_enabled_y0,
+                       &out.autosave_enabled_x1,
+                       &out.autosave_enabled_y1);
+    int interval = settings->autosave.interval_seconds;
+    const std::string interval_label =
+        copy.interval + "###settings110_autosave_interval";
+    if (ImGui::SliderInt(
+            interval_label.c_str(), &interval,
+            kAutosaveIntervalMinSeconds110,
+            kAutosaveIntervalMaxSeconds110, "%d")) {
+      const std::string error =
+          set_autosave_interval110(settings, interval,
+                                   registry);
+      if (!error.empty()) out.last_error = error;
+    }
+    detail::store_rect(ImGui::GetItemRectMin(),
+                       ImGui::GetItemRectMax(),
+                       &out.autosave_interval_x0,
+                       &out.autosave_interval_y0,
+                       &out.autosave_interval_x1,
+                       &out.autosave_interval_y1);
+    // Payload cap as a KiB slider (1..65536 KiB =
+    // 1 KiB..64 MiB exactly): the model/ini/API
+    // keep exact bytes; the row commits whole KiB.
+    int payload_kib = static_cast<int>(
+        settings->autosave.max_payload_bytes / 1024ull);
+    const std::string payload_label =
+        copy.payload + "###settings110_autosave_payload";
+    if (ImGui::SliderInt(payload_label.c_str(),
+                         &payload_kib, 1, 64 * 1024,
+                         "%d")) {
+      const std::string error =
+          set_autosave_payload_cap110(
+              settings,
+              static_cast<std::uint64_t>(payload_kib) *
+                  1024ull,
+              registry);
+      if (!error.empty()) out.last_error = error;
+    }
+    detail::store_rect(ImGui::GetItemRectMin(),
+                       ImGui::GetItemRectMax(),
+                       &out.autosave_payload_x0,
+                       &out.autosave_payload_y0,
+                       &out.autosave_payload_x1,
+                       &out.autosave_payload_y1);
+    out.autosave_enabled = settings->autosave.enabled;
+    out.autosave_interval_seconds =
+        settings->autosave.interval_seconds;
+    out.autosave_payload_cap_bytes =
+        settings->autosave.max_payload_bytes;
+  }
 
   // Shortcuts: binding table + conflict status.
   ImGui::SeparatorText("Shortcuts");
