@@ -458,7 +458,7 @@ TEST_CASE("b78 o4 identical-arm control","[framework][b78]"){
     for(std::size_t k=i;k<j;++k)
       if(all[k].second==1)rank_sum_ff+=avg_rank;
     i=j; }
-  double n1=aff.wallv.size(),n2=aof.wallv.size();
+  double n1=static_cast<double>(aff.wallv.size()),n2=static_cast<double>(aof.wallv.size());
   double U=rank_sum_ff-n1*(n1+1)/2;
   double mu=n1*n2/2, sd=std::sqrt(n1*n2*(n1+n2+1)/12);
   double z=(U-mu)/sd;
