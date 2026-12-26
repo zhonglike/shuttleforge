@@ -1,12 +1,13 @@
 #pragma once
 
 // Shuttleforge editor GUI shell: UE-style layout data model
-// (fifty-first cut, 2026-12-26). Header-only, no ImGui/GPU
-// dependency: the existing EditorApp (src/editor/editor_app.cpp,
-// Dear ImGui 1.91.9b vendored in third_party/imgui, main branch,
-// NO docking branch -- DockSpace absent) renders fixed panels;
-// this layer is the testable dock/layout + panel-model contract
-// the GUI binds to. Real-window GUI remains NOT_VERIFIED on the
+// (fifty-first cut, 2026-12-26; docking wired fifty-second cut).
+// Header-only, no ImGui/GPU dependency: EditorApp
+// (src/editor/editor_app.cpp, Dear ImGui 1.91.9b-docking vendored
+// in third_party/imgui, DockSpace present) builds its initial
+// dock layout from this zone model and panels dock/drag for
+// real; this layer stays the testable layout + panel-model
+// contract. Real-window GUI remains NOT_VERIFIED on the
 // headless VM (no DISPLAY); headless llvmpipe screenshot proves
 // panel layout only, software rendering labelled as such.
 // Owner target: editor UX benchmarked against Unreal Editor,
@@ -30,9 +31,9 @@
 namespace wf::editor::shell {
 
 // ---- vendored UI toolkit facts (checked in-tree) ----------------
-inline constexpr const char* kImGuiVendoredVersion = "1.91.9b";
+inline constexpr const char* kImGuiVendoredVersion = "1.91.9b-docking";
 inline constexpr bool kImGuiVendored = true;
-inline constexpr bool kImGuiDockingBranch = false;  // no DockSpace
+inline constexpr bool kImGuiDockingBranch = true;  // DockSpace present
 inline constexpr bool kImGuiTables = true;          // imgui_tables.cpp
 inline constexpr bool kImGuiWidgets = true;         // imgui_widgets.cpp
 
@@ -152,13 +153,13 @@ inline DockLayout ue_default_layout() {
   };
   return l;
 }
-// What EditorApp draws today: Hierarchy left, Inspector right,
-// Asset Browser bottom. Kept as a preset; names map 1:1.
+// What EditorApp docks initially (fifty-second cut): Hierarchy
+// left, Inspector right, Asset Browser + AICL panel bottom row,
+// Viewport centre. Names map 1:1 to EditorApp window titles.
 inline DockLayout shuttleforge_current_layout() {
   DockLayout l = ue_default_layout();
   l.move_panel(PanelId::Outliner, DockZone::Left);
   l.set_visible(PanelId::Toolbar, false);
-  l.set_visible(PanelId::AiclPanel, false);  // no AICL panel yet
   return l;
 }
 
