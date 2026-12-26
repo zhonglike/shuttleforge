@@ -3672,6 +3672,48 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance97_aicl_m11_tests)
   add_test(NAME weftforge_advance97_aicl_m11_tests
     COMMAND weftforge_advance97_aicl_m11_tests)
+  # ninety-eighth cut C group: advance98 tests.
+  add_executable(weftforge_advance98_m9m10_tests
+    tests/test_m8_m11_advance98_m9m10.cpp)
+  target_include_directories(weftforge_advance98_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance98_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance98_m9m10_tests)
+  add_test(NAME weftforge_advance98_m9m10_tests
+    COMMAND weftforge_advance98_m9m10_tests)
+  add_executable(weftforge_advance98_aicl_m11_tests
+    tests/test_m8_m11_advance98_aicl_m11.cpp)
+  target_include_directories(weftforge_advance98_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance98_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance98_aicl_m11_tests)
+  add_test(NAME weftforge_advance98_aicl_m11_tests
+    COMMAND weftforge_advance98_aicl_m11_tests)
+  # ninety-eighth cut B group (X4): native Metal RHI
+  # first step data model tests (device/queue/command
+  # buffer model, generational handles). Non-APPLE the
+  # test includes the .mm skeleton directly (named
+  # unavailable branch); on APPLE the .mm links in
+  # with -fobjc-arc + Foundation/Metal. Mac
+  # real-machine run and real GPU NOT_VERIFIED.
+  add_executable(weftforge_metal_rhi98_tests
+    tests/test_metal_rhi98.cpp)
+  if(APPLE)
+    enable_language(OBJCXX)
+    target_sources(weftforge_metal_rhi98_tests PRIVATE
+      src/render/metal_rhi98.mm)
+    set_source_files_properties(src/render/metal_rhi98.mm
+      PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(weftforge_metal_rhi98_tests
+      PRIVATE "-framework Foundation" "-framework Metal")
+  endif()
+  target_include_directories(weftforge_metal_rhi98_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  wf_apply_warnings(weftforge_metal_rhi98_tests)
+  add_test(NAME weftforge_metal_rhi98_tests
+    COMMAND weftforge_metal_rhi98_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
