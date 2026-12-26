@@ -1823,4 +1823,34 @@ authored_toast_zh_copy106() {
   return copy;
 }
 
+// ---- Drag-drop import authored zh copy ------------
+// One-hundred-twenty-first cut B group: the
+// drag-and-drop file import layer
+// (editor_dragdrop121.h) is a behaviour plus a
+// transient hover overlay, not a registered
+// panel, so it adds no table entry; its zh hover
+// labels, import-result toast titles and kind
+// labels are authored outside the validated
+// table above. Same contract as the palette /
+// undo-history / recent / toast lists: the CJK
+// atlas merge (editor_cjk112.h
+// app_codepoints112) adds these codepoints on
+// top of the table set. Keep this list in
+// lockstep with dragdrop121::copy121 /
+// drawn_zh_copy121; test_editor121 asserts
+// coverage of every drawn zh string.
+inline const std::vector<std::string>&
+authored_dragdrop_zh_copy106() {
+  static const std::vector<std::string> copy = {
+      "松开以导入",   "此处不能放置", "个文件",
+      "导入已就绪",   "导入部分被拒绝",
+      "导入失败",     "已排队",       "已就绪",
+      "已失败",       "已拒绝",       "模型",
+      "纹理",         "音频",         "场景",
+      "脚本",         "材质",         "资源包",
+      "未知",
+  };
+  return copy;
+}
+
 }  // namespace wf::editor::i18n106
