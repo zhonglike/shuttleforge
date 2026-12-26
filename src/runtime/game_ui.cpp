@@ -84,6 +84,7 @@ std::string key_name(KeyCode key) {
     case KeyCode::N: return "N";
     case KeyCode::O: return "O";
     case KeyCode::P: return "P";
+    case KeyCode::H: return "H";
     case KeyCode::F2: return "F2";
     case KeyCode::F4: return "F4";
     case KeyCode::F7: return "F7";
