@@ -683,7 +683,8 @@ cross_check_aicl_detail_merge_nav_expand(
   AiclEventTextDetailMergeConfig base_cfg;
   base_cfg.width = cfg.width;
   base_cfg.ai_policy_widened = cfg.ai_policy_widened;
-  const AiclEventTextDetailMerge expected =
+  AiclEventTextDetailMerge expected;
+  expected =
       build_aicl_event_text_detail_merge(inputs, base_cfg);
   if (!expected.ok())
     return refuse(prefix + "BASE_RERENDER_REFUSED:" +
@@ -828,7 +829,8 @@ build_aicl_detail_merge_nav_expand(
   AiclEventTextDetailMergeConfig base_cfg;
   base_cfg.width = cfg.width;
   base_cfg.ai_policy_widened = cfg.ai_policy_widened;
-  const AiclEventTextDetailMerge base =
+  AiclEventTextDetailMerge base;
+  base =
       build_aicl_event_text_detail_merge(inputs, base_cfg);
   if (!base.ok()) return refuse("BASE_REFUSED:" + base.error);
   return cross_check_aicl_detail_merge_nav_expand(base,
@@ -1180,7 +1182,8 @@ render_import_batch_hash_chain_full_verify_console_merge(
   base_cfg.formal_assets_present = cfg.formal_assets_present;
   base_cfg.toy_fixture_not_formal =
       cfg.toy_fixture_not_formal;
-  const ImportBatchConsoleTailHashChainFullVerify expected =
+  ImportBatchConsoleTailHashChainFullVerify expected;
+  expected =
       render_import_batch_console_tail_hash_chain_full_verify(
           base.base, segments, base_cfg);
   if (!expected.ok())
@@ -1328,7 +1331,8 @@ verify_import_batch_hash_chain_full_verify_console_merge_text(
         cfg = {}) {
   const std::string prefix =
       "IMPORT_BATCH_HASH_CHAIN_FULL_VERIFY_CONSOLE_MERGE_";
-  ImportBatchHashChainFullVerifyConsoleMerge expected =
+  ImportBatchHashChainFullVerifyConsoleMerge expected;
+  expected =
       render_import_batch_hash_chain_full_verify_console_merge(
           base, segments, cfg);
   if (!expected.ok()) return expected;
@@ -1426,7 +1430,8 @@ render_import_batch_hash_chain_full_verify_console_merge(
   base_cfg.formal_assets_present = cfg.formal_assets_present;
   base_cfg.toy_fixture_not_formal =
       cfg.toy_fixture_not_formal;
-  const ImportBatchConsoleTailHashChainFullVerify base =
+  ImportBatchConsoleTailHashChainFullVerify base;
+  base =
       render_import_batch_console_tail_hash_chain_full_verify(
           reports, worker_counts, base_cfg);
   if (!base.ok()) return refuse("BASE_REFUSED:" + base.error);
