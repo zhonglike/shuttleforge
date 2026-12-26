@@ -62,6 +62,20 @@ A3 未授权不做。
   字符串视图 pretty-printer）、断点预置说明、编辑器
   `--x11/--win32/--cocoa` 工作目录约定在 Xcode scheme
   参数里预填。验收：Mac 上断点命中 editor 主循环截图。
+  （第九十六刀 X2 已落地，文档/脚本层：
+  `tools/mac-xcode/lldb/`——`weftforge_lldb.py` 格式化器
+  17 项（类型/字段对源码 grep 核对；仓库无自研字符串视图
+  类型、`std::string_view` 靠 libc++ 内置格式化器，不写
+  假 printer）、`wf-breakpoints` 断点预置（core 主循环组
+  + refusals 具名拒绝组，符号逐项核对）、
+  `weftforge.lldbinit` / `breakpoints.lldb`、scheme 启动
+  参数定版表（editor `--cocoa ... --frames 1000000`，手动
+  预填、烘进 CMake 留后续刀）与崩溃日志符号化流程
+  （.ips/.crash、dSYM 生成留存、UUID 匹配校验、
+  symbolicatecrash/atos/LLDB 三路）见该目录 README；
+  静态校验 `verify_lldb_x2.py` 111 项过，VM 无 lldb
+  二进制、`lldb --batch` 试加载 SKIP 明写。Mac 真机
+  断点命中/格式化显示/符号化 NOT_VERIFIED 至验收回数。）
 - **X3 MoltenVK 真机**：依赖登记（版本/SHA/许可证进
   DEPENDENCIES.md 后才引入）、surface91/cocoa_rhi92
   真机创建 surface+swapchain+present 一帧，帧捕获留档。
