@@ -37,6 +37,33 @@ is named by value) in BOTH sources against
 docs/reports/m8-m11-advance9-20261225/
 m8_sunset_preset_v5.json; sky/cirrus checks apply to
 look_ver>=4.
+With --preset-v44, checks the v44 look (forty-eighth
+cut M8 part, preview v46: cloud-base near-straight
+dark band / base heightfield undulation --
+cloud_base_n_amp 0.10->0.16, cloud_base_frag_amp
+0.09->0.13, freqs held (lowering base_n freq
+0.006->0.0045 + frag freq_x 0.030->0.024 rejected
+t1/t2: UL pale 6.94/6.55%, gradient 3.724/3.693);
+NEW cloud_base_flat_lo/hi -0.035/0.05 widening the
+base_flat smoothstep gate from -0.01/0.025
+(cloud-top dark<90 19.20->18.48%, UR 32.29->31.30%,
+UR mean 102.92->103.49, base-edge std 11.95 held,
+within-3px 43.41->42.96%, detached base strip still
+near-straight, plate still dark slab/towers
+unreadable); UL bright fringe cloud_thin_center
+0.71->0.72, cloud_lens_lit_center 0.735->0.75 amp
+2.15->2.00, wing lo 0.45->0.48 span 1.10->1.04
+(UL pale 6.00->5.96%, bright>185 3.22->2.94%, lens
+frac>190 0.77->0.61%, whitehole235 12->10px,
+fringe remains); mirror press sea_rough_floor
+0.27->0.29, sea_glitter_strength 3.6->3.3, wide
+1.10->1.00 (bright>=230 4.998->4.931%, >=210
+7.73->7.72%, central dark 12.05 held, slabs still
+visible); cream 6.88->6.79%, lavender 0.0,
+gradient 3.765->3.709 worse disclosed; 2 new
+fields, 10 changed values) in BOTH sources against
+docs/reports/m8-m11-advance48-20261226/
+m8_sunset_preset_v44.json.
 With --preset-v43, checks the v43 look (forty-seventh
 cut M8 part, preview v45: right cloud-plate slab
 structure -- cloud-base undulation cloud_base_n_amp
@@ -1159,7 +1186,8 @@ def main():
     #    cut: cloud shape field + dark base + de-pink, shallow
     #    and rock carried from v2). Composition fields are
     #    unchanged from v1 in both, so the v1 checks still apply.
-    look_ver = 43 if "--preset-v43" in sys.argv else \
+    look_ver = 44 if "--preset-v44" in sys.argv else \
+        43 if "--preset-v43" in sys.argv else \
         42 if "--preset-v42" in sys.argv else \
         41 if "--preset-v41" in sys.argv else \
         40 if "--preset-v40" in sys.argv else \
@@ -1203,7 +1231,7 @@ def main():
         2 if "--preset-v2" in sys.argv else 0
     if look_ver:
         if look_ver >= 4:
-            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42, 39: 43, 40: 44, 41: 45, 42: 46, 43: 47}[look_ver]
+            adv = {4: 8, 5: 9, 6: 10, 7: 11, 8: 12, 9: 13, 10: 14, 11: 15, 12: 16, 13: 17, 14: 18, 15: 19, 16: 20, 17: 21, 18: 22, 19: 23, 20: 24, 21: 25, 22: 26, 23: 27, 24: 28, 25: 29, 26: 30, 27: 31, 28: 32, 29: 33, 30: 34, 31: 35, 32: 36, 33: 37, 34: 38, 35: 39, 36: 40, 37: 41, 38: 42, 39: 43, 40: 44, 41: 45, 42: 46, 43: 47, 44: 48}[look_ver]
             look = json.loads((ROOT / "docs/reports/"
                                f"m8-m11-advance{adv}-"
                                f"{20261226 if adv >= 25 else 20261225}/"
@@ -1724,6 +1752,10 @@ def main():
                        # pre-v41: tower noise
                        # y-extruded (freq_y 0)
                        ("cloud_tower_freq_y", 0.0),
+                       # pre-v44: base_flat gate
+                       # -0.01/0.025 hard-coded
+                       ("cloud_base_flat_lo", -0.01),
+                       ("cloud_base_flat_hi", 0.025),
                        ("cloud_wing_freq_z", 0.0),
                        ("cloud_wing_lo", 0.0),
                        ("cloud_wing_span", 0.0),
@@ -3445,6 +3477,13 @@ def main():
                         rf"base_n = fbm\({vec}\(p\.x "
                         r"\* ([\d.]+), 127\.0, p\.z "
                         r"\* ([\d.]+)\)", text)
+                    check_all(
+                        source,
+                        ("cloud_base_flat_lo",
+                         "cloud_base_flat_hi"),
+                        r"base_flat = smoothstep\("
+                        r"(-?[\d.]+), ([\d.]+), hf \+",
+                        text)
                     check_all(
                         source,
                         ("cloud_base_n_amp",),
