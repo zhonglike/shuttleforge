@@ -3,7 +3,14 @@
 // Shuttleforge editor step 23 (seventy-third cut,
 // 2026-12-26): full panel registry, data layer.
 // One registry summarises every editor panel data
-// layer landed in cuts 51-72 (editor steps 1-22):
+// layer landed in cuts 51-72 (editor steps 1-22);
+// the one-hundred-eleventh cut registers the first
+// panel landed after that range (the settings
+// panel, editor_settings111.h) on top of this
+// 65-panel historical registry, so the accepted
+// introduced-cut range now runs to 111 while
+// default_registry() below stays the 65 panels of
+// cuts 51-72:
 // stable id, title, category, the cut that landed
 // it, its header file and search keywords. Listing
 // is deterministically sorted (category, cut, id),
@@ -27,7 +34,11 @@ namespace wf::editor::registry73 {
 
 inline constexpr bool kRealWindowVerified = false;
 inline constexpr int kFirstCut = 51;
-inline constexpr int kLastCut = 72;
+// Last accepted introduced_cut. 72 through the
+// one-hundred-tenth cut; 111 since the settings
+// panel registered on top of the historical
+// registry (editor_settings111.h).
+inline constexpr int kLastCut = 111;
 inline constexpr std::size_t kMaxPanels = 256;
 inline constexpr std::size_t kMaxTitleLength = 96;
 inline constexpr std::size_t kMaxKeywordsLength = 160;
@@ -82,8 +93,10 @@ struct PanelEntry {
   std::string panel_id;
   std::string title;
   PanelCategory category = PanelCategory::Core;
-  // The cut (51-72) that landed this panel's data
-  // layer; editor step = cut - 50.
+  // The cut that landed this panel's data layer
+  // (51-72 for the historical registry, 111 for
+  // the settings panel); editor step = cut - 50
+  // only inside the historical range.
   int introduced_cut = 0;
   std::string header_file;
   // Space-separated lowercase search keywords.
