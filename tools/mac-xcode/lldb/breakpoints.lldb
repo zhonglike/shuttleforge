@@ -1,0 +1,41 @@
+# Shuttleforge preset breakpoints, plain-LLDB form (X2).
+# Mirror of the `wf-breakpoints` command in weftforge_lldb.py
+# for sessions where the Python module is not imported:
+#   command source tools/mac-xcode/lldb/breakpoints.lldb
+# (cwd = repository root, as pre-filled in the X1 scheme).
+#
+# Every symbol below was grep-checked against the source
+# cited next to it; verify_lldb_x2.py re-checks them.
+# Header-inline symbols may resolve to 0 locations until the
+# compiler emits an out-of-line copy -- LLDB prints that,
+# it is reported, not hidden. Mac hit NOT_VERIFIED (X2).
+
+# --- core: editor entry / bring-up / main loop -------------
+# apps/editor/main.cpp (backend-flag parse + named refusals)
+breakpoint set --name main --one-shot true
+# src/editor/editor_app.cpp
+breakpoint set --name wf::editor::EditorApp::init
+# Editor main loop, one hit per frame. Created enabled here
+# because plain .lldb has no portable "disable the one I just
+# made" by name; disable it after the first hit if it floods:
+#   breakpoint list / breakpoint disable <id>
+# (wf-breakpoints creates this one disabled instead.)
+breakpoint set --name wf::editor::EditorApp::frame
+breakpoint set --name wf::editor::EditorApp::render_ui
+# src/platform/window_headless.cpp -- window factory,
+# CocoaBackendRequiresApple / CocoaBackendNotRegistered path
+breakpoint set --name wf::create_window
+
+# --- refusals: named-refusal decision paths ----------------
+# include/weftforge/platform/window.h (header-inline)
+breakpoint set --name wf::decide_window_factory
+breakpoint set --name wf::select_window_backend
+# include/weftforge/editor/editor_cocoa_wiring90.h (inline)
+breakpoint set --name wf::editor::cocoa90::select_editor_backend
+# src/editor/cocoa_window.mm -- APPLE-only symbol, 0
+# locations on non-Mac builds is expected
+breakpoint set --name wf::editor::cocoa90::register_cocoa_window_bridge
+# src/rhi/vulkan_backend.cpp -- device + swapchain creation;
+# CocoaMetalSurfaceNotWired refusal lives in create_swapchain
+breakpoint set --name wf::rhi::Device::create
+breakpoint set --name wf::rhi::VulkanDevice::create_swapchain
