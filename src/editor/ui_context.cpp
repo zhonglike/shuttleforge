@@ -43,6 +43,15 @@ ImGuiKey map_key(KeyCode key) {
     case KeyCode::Backspace: return ImGuiKey_Backspace;
     case KeyCode::Enter: return ImGuiKey_Enter;
     case KeyCode::Tab: return ImGuiKey_Tab;
+    case KeyCode::I: return ImGuiKey_I;
+    case KeyCode::L: return ImGuiKey_L;
+    case KeyCode::N: return ImGuiKey_N;
+    case KeyCode::O: return ImGuiKey_O;
+    case KeyCode::P: return ImGuiKey_P;
+    case KeyCode::F2: return ImGuiKey_F2;
+    case KeyCode::F4: return ImGuiKey_F4;
+    case KeyCode::F7: return ImGuiKey_F7;
+    case KeyCode::Super: return ImGuiKey_LeftSuper;
     default: return ImGuiKey_None;
   }
 }
@@ -78,7 +87,11 @@ Status UiContext::init() {
   // editor_shell zone model via DockBuilder.
   io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 #endif
-  io.IniFilename = nullptr;  // deterministic layout; no settings file
+  // Deterministic by default; the real-window host
+  // opts into versioned ini persistence through
+  // set_ini_filename() before the first frame
+  // (ninety-third cut B group).
+  io.IniFilename = nullptr;
   io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
   io.BackendRendererName = "weftforge_rhi";
   ImGui::StyleColorsDark();
@@ -111,6 +124,14 @@ bool UiContext::rebuild_font_atlas(float dpi_scale) {
   }
   font_atlas_dirty_ = true;
   return true;
+}
+
+void UiContext::set_ini_filename(const std::string& path) {
+  ini_filename_ = path;
+  if (context_ != nullptr) {
+    ImGui::GetIO().IniFilename =
+        ini_filename_.empty() ? nullptr : ini_filename_.c_str();
+  }
 }
 
 void UiContext::shutdown() {
@@ -188,6 +209,7 @@ void UiContext::begin_frame(const std::vector<WindowEvent>& events, std::uint32_
         if (event.key == KeyCode::Control) io.AddKeyEvent(ImGuiMod_Ctrl, true);
         if (event.key == KeyCode::Shift) io.AddKeyEvent(ImGuiMod_Shift, true);
         if (event.key == KeyCode::Alt) io.AddKeyEvent(ImGuiMod_Alt, true);
+        if (event.key == KeyCode::Super) io.AddKeyEvent(ImGuiMod_Super, true);
         break;
       }
       case WindowEventType::KeyReleased: {
@@ -198,6 +220,7 @@ void UiContext::begin_frame(const std::vector<WindowEvent>& events, std::uint32_
         if (event.key == KeyCode::Control) io.AddKeyEvent(ImGuiMod_Ctrl, false);
         if (event.key == KeyCode::Shift) io.AddKeyEvent(ImGuiMod_Shift, false);
         if (event.key == KeyCode::Alt) io.AddKeyEvent(ImGuiMod_Alt, false);
+        if (event.key == KeyCode::Super) io.AddKeyEvent(ImGuiMod_Super, false);
         break;
       }
       case WindowEventType::TextInput:
