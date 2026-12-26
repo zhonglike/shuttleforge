@@ -1,0 +1,2239 @@
+#pragma once
+
+// Shuttleforge editor step 28 (seventy-ninth cut B
+// group, 2026-12-26): fourth batch of real ImGui
+// rendering for five registry panels that were
+// data-layer stubs after the seventy-eighth cut.
+// The five, by registry id (panel name in
+// parentheses), each drawn from its existing data
+// layer, never from invented rows:
+//
+//   vehicle (Vehicle)            -- vehicle64
+//     VehiclePanel: vehicle rows (type, mass, power,
+//     power-to-mass ratio with warning line, energy
+//     fill fractions), selected-vehicle sliders and
+//     suspension, top-down wheel-position plot.
+//     Edited through add/update/remove_vehicle;
+//     simulated=false and simulate is refused by
+//     name, real physics NOT_VERIFIED.
+//   quest (Quest / Dialogue)     -- quest64
+//     QuestPanel: quest rows with objective /
+//     prerequisite / reward rows, dialogue rows
+//     with node and choice rows, node-graph canvas
+//     with choice arrows, dialogue reachability
+//     report. Edited through add/update/remove for
+//     quests and dialogues; executed=false and
+//     execute is refused by name.
+//   ecology (Ecology / Foliage)  -- ecology65
+//     EcologyPanel: species rows (kind, density vs
+//     spacing cap, height, years to mature, bands,
+//     season/foliage), distribution-zone rows with
+//     the deterministic scatter preview (instance
+//     count, checksum) and a zone-rectangle map.
+//     Edited through add/update/remove for species
+//     and zones; applied_to_scene=false and
+//     apply_to_scene is refused by name.
+//   building (Building)          -- building65
+//     BuildingPanel: component rows (kind, material,
+//     cell, size, rotation, support, footprint,
+//     volume, world position), top-down footprint
+//     map, material bill and slenderness report,
+//     snap-grid slider. Edited through add/update/
+//     remove_component and set_snap_grid; built=
+//     false and build is refused by name, real
+//     building placement NOT_VERIFIED.
+//   replay (Replay / Photo Mode) -- replay65
+//     ReplayPanel: replay settings sliders, bookmark
+//     rows on a timeline bar with trim region and
+//     playhead preview (frame index, nearest
+//     bookmark), photo settings with exposure-value
+//     band bar and composition-grid preview. Photo
+//     edits go through a draft (as weather78) so
+//     cross-field EV-band transitions stay reachable
+//     field by field; executed=false, captured=
+//     false, play/capture refused by name.
+//
+// Window titles stay the window75 titles
+// ("Title###panel_id") so the docking seed tab
+// assignment still lands; the panel name above is
+// the in-window heading. With these five, implemented
+// panels are 20 (window75 + panels76 + panels77 +
+// panels78) + 5 = 25 of 65 and the remaining
+// data-layer stubs are 40; stub_panels79 below is
+// the stub set EditorApp still submits as labelled
+// stubs. Empty documents draw their named empty
+// state; nothing is fabricated to fill a panel
+// (replay starts at its data layer's own defaults,
+// disclosed in the window; Add buttons author new
+// rows with data-layer defaults on user action
+// only). Caliber: kRealWindowVerified stays false
+// -- the VM has no DISPLAY, real-window GUI
+// rendering is NOT_VERIFIED, and real clicks are not
+// verified either. What is verified headless
+// (tests/test_editor79.cpp) is that each draw
+// function submits real ImGui vertices/draw commands
+// for real data-layer rows in a headless ImGui
+// context. A3 stays unauthorized; no AiPolicy is
+// widened. Header-only; the vendored ImGui is the
+// docking branch (1.91.9b).
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "imgui.h"
+#include "weftforge/editor/editor_building65.h"
+#include "weftforge/editor/editor_ecology65.h"
+#include "weftforge/editor/editor_panels78.h"
+#include "weftforge/editor/editor_quest64.h"
+#include "weftforge/editor/editor_replay65.h"
+#include "weftforge/editor/editor_vehicle64.h"
+
+namespace wf::editor::panels79 {
+
+namespace reg = registry73;
+namespace win = window75;
+
+inline constexpr bool kRealWindowVerified = false;
+// A3 (AICL online channel) is not authorized and no
+// AiPolicy is widened by rendering these panels;
+// mirrors panels78's caliber flags.
+inline constexpr bool kA3OnlineAuthorized =
+    panels78::kA3OnlineAuthorized;
+inline constexpr bool kAiPolicyWidened =
+    panels78::kAiPolicyWidened;
+
+// DrawResult / FrameStats are shared with panels76 so
+// EditorApp handles every batch identically.
+using DrawResult = panels76::DrawResult;
+using FrameStats = panels76::FrameStats;
+inline FrameStats collect_frame_stats() {
+  return panels76::collect_frame_stats();
+}
+
+// ---- Rendered-panel registry -----------------------
+struct RenderedPanel {
+  const char* panel_id;
+  const char* panel_name;
+  const char* data_header;
+};
+
+inline constexpr RenderedPanel kRenderedPanels[] = {
+    {"vehicle", "Vehicle", "editor_vehicle64.h"},
+    {"quest", "Quest / Dialogue", "editor_quest64.h"},
+    {"ecology", "Ecology / Foliage",
+     "editor_ecology65.h"},
+    {"building", "Building", "editor_building65.h"},
+    {"replay", "Replay / Photo Mode",
+     "editor_replay65.h"}};
+
+inline constexpr std::size_t kRenderedCount =
+    sizeof(kRenderedPanels) / sizeof(kRenderedPanels[0]);
+
+// Implemented total after this batch: window75 five
+// plus panels76/77/78 fifteen plus these five.
+inline constexpr std::size_t kImplementedTotal =
+    panels78::kImplementedTotal + kRenderedCount;
+
+inline const RenderedPanel* find_rendered(
+    const std::string& panel_id) {
+  for (const RenderedPanel& panel : kRenderedPanels)
+    if (panel_id == panel.panel_id) return &panel;
+  return nullptr;
+}
+
+inline bool is_rendered79(const std::string& panel_id) {
+  return find_rendered(panel_id) != nullptr;
+}
+
+// True when the panel has a real window from any
+// batch so far (window75, panels76, panels77,
+// panels78 or this batch).
+inline bool is_rendered_any(const std::string& panel_id) {
+  return panels78::is_rendered_any(panel_id) ||
+         is_rendered79(panel_id);
+}
+
+// "" when every rendered id exists in the registry
+// and none collides with an earlier batch's window
+// (which would double-submit a panel).
+inline std::string validate_rendered(
+    const reg::PanelRegistry& registry) {
+  const std::string registry_error =
+      reg::validate_registry(registry);
+  if (!registry_error.empty()) return registry_error;
+  const std::string prior_error =
+      panels78::validate_rendered(registry);
+  if (!prior_error.empty()) return prior_error;
+  for (const RenderedPanel& panel : kRenderedPanels) {
+    if (reg::find_panel(registry, panel.panel_id) == nullptr)
+      return std::string("Panels79UnknownPanelRefused:id=") +
+             panel.panel_id;
+    if (panels78::is_rendered_any(panel.panel_id))
+      return std::string("Panels79AlreadyImplemented:id=") +
+             panel.panel_id;
+  }
+  return "";
+}
+
+// Data-layer stubs remaining after this batch:
+// registry panels with no real window at all.
+inline std::size_t stub_remaining_count(
+    const reg::PanelRegistry& registry) {
+  if (registry.panels.size() <= kImplementedTotal) return 0;
+  return registry.panels.size() - kImplementedTotal;
+}
+
+// Visible panels EditorApp still submits as labelled
+// data-layer stubs (panels78 stub set minus the five
+// rendered here), in registry sorted order.
+inline std::vector<reg::PanelEntry> stub_panels79(
+    const reg::PanelRegistry& registry,
+    const win::PanelVisibility& visibility) {
+  std::vector<reg::PanelEntry> out;
+  for (const reg::PanelEntry& entry :
+       panels78::stub_panels78(registry, visibility))
+    if (!is_rendered79(entry.panel_id)) out.push_back(entry);
+  return out;
+}
+
+// Visible panels drawn by this header, registry
+// sorted order.
+inline std::vector<reg::PanelEntry> rendered_visible(
+    const reg::PanelRegistry& registry,
+    const win::PanelVisibility& visibility) {
+  std::vector<reg::PanelEntry> out;
+  for (const reg::PanelEntry& entry :
+       reg::sorted_panels(registry))
+    if (win::is_visible(visibility, entry.panel_id) &&
+        is_rendered79(entry.panel_id))
+      out.push_back(entry);
+  return out;
+}
+
+inline std::string describe_panels79(
+    const reg::PanelRegistry& registry,
+    const win::PanelVisibility& visibility) {
+  return "EditorPanels79 panels=" +
+         std::to_string(registry.panels.size()) +
+         " implemented=" + std::to_string(kImplementedTotal) +
+         " rendered79=" + std::to_string(kRenderedCount) +
+         " stubs_remaining=" +
+         std::to_string(stub_remaining_count(registry)) +
+         " stubs_shown=" +
+         std::to_string(
+             stub_panels79(registry, visibility).size()) +
+         " rendered_shown=" +
+         std::to_string(
+             rendered_visible(registry, visibility).size()) +
+         " window_open=false"
+         " real_window=NOT_VERIFIED";
+}
+
+namespace detail {
+
+inline bool slider_float(const char* label, float* value,
+                         float lo, float hi,
+                         const char* fmt) {
+  ImGui::SetNextItemWidth(180.0f);
+  return ImGui::SliderFloat(label, value, lo, hi, fmt);
+}
+
+inline bool slider_double(const char* label, double* value,
+                          double lo, double hi,
+                          const char* fmt) {
+  float v = static_cast<float>(*value);
+  ImGui::SetNextItemWidth(180.0f);
+  if (ImGui::SliderFloat(label, &v, static_cast<float>(lo),
+                         static_cast<float>(hi), fmt)) {
+    *value = static_cast<double>(v);
+    return true;
+  }
+  return false;
+}
+
+inline bool slider_int(const char* label, int* value, int lo,
+                       int hi) {
+  ImGui::SetNextItemWidth(180.0f);
+  return ImGui::SliderInt(label, value, lo, hi);
+}
+
+inline void error_line(const std::string& error) {
+  if (!error.empty())
+    ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "%s",
+                       error.c_str());
+}
+
+// First "<prefix>_<n>" id (n from *next) the exists
+// predicate does not know; *next advances past it.
+template <typename Exists>
+std::string unique_id(const char* prefix, int* next,
+                      Exists&& exists) {
+  for (;;) {
+    const std::string id =
+        std::string(prefix) + "_" + std::to_string(*next);
+    ++(*next);
+    if (!exists(id)) return id;
+  }
+}
+
+}  // namespace detail
+
+// ---- Vehicle (vehicle) -----------------------------
+struct VehicleState {
+  std::string selected_id;  // empty = none
+  int next_id = 1;
+  std::string last_error;
+};
+
+struct VehicleResult {
+  DrawResult draw;  // rows_shown = vehicles drawn
+  std::size_t wheels_shown = 0;
+  std::size_t ratio_warnings_shown = 0;
+  bool simulated = false;  // no simulation runs here
+  std::string validation_error;
+};
+
+// A new vehicle of the given type with data-layer
+// defaults adjusted only where the type rules demand
+// it (wheel positions, steering, suspension, energy).
+inline vehicle64::Vehicle default_vehicle(
+    const std::string& id, vehicle64::VehicleType type) {
+  vehicle64::Vehicle vehicle;
+  vehicle.id = id;
+  vehicle.type = type;
+  switch (type) {
+    case vehicle64::VehicleType::Wheeled:
+      vehicle.wheels = {{-0.8f, 1.4f}, {0.8f, 1.4f},
+                        {-0.8f, -1.4f}, {0.8f, -1.4f}};
+      break;
+    case vehicle64::VehicleType::Tracked:
+      vehicle.mass_kg = 20000.0f;
+      vehicle.engine_power_kw = 800.0f;
+      vehicle.torque_nm = 3000.0f;
+      vehicle.top_speed_kmh = 60.0f;
+      vehicle.steering_angle_deg = 0.0f;
+      vehicle.wheel_count = 8;
+      vehicle.fuel_capacity_l = 600.0f;
+      vehicle.fuel_level_l = 300.0f;
+      break;
+    case vehicle64::VehicleType::Boat:
+      vehicle.mass_kg = 5000.0f;
+      vehicle.engine_power_kw = 300.0f;
+      vehicle.torque_nm = 900.0f;
+      vehicle.top_speed_kmh = 60.0f;
+      vehicle.steering_angle_deg = 30.0f;
+      vehicle.wheel_count = 0;
+      vehicle.suspension = vehicle64::Suspension{
+          0.0f, 0.0f, 0.0f, 0.0f};
+      vehicle.fuel_capacity_l = 400.0f;
+      vehicle.fuel_level_l = 200.0f;
+      break;
+    case vehicle64::VehicleType::Aircraft:
+      vehicle.mass_kg = 20000.0f;
+      vehicle.engine_power_kw = 5000.0f;
+      vehicle.torque_nm = 20000.0f;
+      vehicle.top_speed_kmh = 800.0f;
+      vehicle.steering_angle_deg = 20.0f;
+      vehicle.wheel_count = 0;
+      vehicle.fuel_capacity_l = 5000.0f;
+      vehicle.fuel_level_l = 2500.0f;
+      break;
+  }
+  return vehicle;
+}
+
+inline VehicleResult draw_vehicle(
+    const char* window_title, VehicleState* state,
+    vehicle64::VehiclePanel* panel) {
+  VehicleResult result;
+  if (state == nullptr || panel == nullptr) {
+    result.draw.error = "Panels79NullRefused:vehicle";
+    return result;
+  }
+  bool open = true;
+  const bool visible = ImGui::Begin(
+      window_title, &open, ImGuiWindowFlags_NoCollapse);
+  result.draw.open = open;
+  result.draw.visible = visible;
+  if (visible) {
+    ImGui::TextUnformatted("Vehicle");
+    ImGui::SameLine();
+    ImGui::TextDisabled(
+        "(%zu vehicles; simulated=false, real physics "
+        "NOT_VERIFIED)",
+        panel->vehicles.size());
+    result.validation_error = vehicle64::validate_panel(*panel);
+    result.simulated = panel->simulated;
+    detail::error_line(result.validation_error);
+
+    if (panel->vehicles.empty())
+      ImGui::TextDisabled(
+          "No vehicles in this panel (empty document; "
+          "add one below, none is invented)");
+    for (const vehicle64::Vehicle& vehicle : panel->vehicles) {
+      ImGui::PushID(vehicle.id.c_str());
+      const vehicle64::VehicleReport report =
+          vehicle64::report_vehicle(vehicle);
+      char label[320];
+      std::snprintf(
+          label, sizeof(label),
+          "%s [%s] %.3g kg %.3g kW %.3g kW/t%s top %.3g "
+          "km/h wheels %u",
+          vehicle.id.c_str(),
+          vehicle64::vehicle_type_name(vehicle.type),
+          static_cast<double>(vehicle.mass_kg),
+          static_cast<double>(vehicle.engine_power_kw),
+          static_cast<double>(
+              report.power_to_mass_kw_per_tonne),
+          report.ratio_warning ? " ratio-warning" : "",
+          static_cast<double>(vehicle.top_speed_kmh),
+          vehicle.wheel_count);
+      if (ImGui::Selectable(label,
+                            state->selected_id == vehicle.id))
+        state->selected_id = vehicle.id;
+      ImGui::TextDisabled(
+          "  torque %.3g Nm steering %.3g deg, fuel %.3g/"
+          "%.3g L (%.0f%%), battery %.3g/%.3g kWh (%.0f%%)",
+          static_cast<double>(vehicle.torque_nm),
+          static_cast<double>(vehicle.steering_angle_deg),
+          static_cast<double>(vehicle.fuel_level_l),
+          static_cast<double>(vehicle.fuel_capacity_l),
+          static_cast<double>(report.fuel_fraction * 100.0f),
+          static_cast<double>(vehicle.battery_level_kwh),
+          static_cast<double>(vehicle.battery_capacity_kwh),
+          static_cast<double>(
+              report.battery_fraction * 100.0f));
+      if (report.ratio_warning) ++result.ratio_warnings_shown;
+      result.wheels_shown += vehicle.wheels.size();
+      ++result.draw.rows_shown;
+      ImGui::PopID();
+    }
+
+    const auto add_vehicle = [&](vehicle64::VehicleType type,
+                                 const char* prefix) {
+      const std::string id = detail::unique_id(
+          prefix, &state->next_id,
+          [&](const std::string& candidate) {
+            return panel->find_vehicle(candidate) != nullptr;
+          });
+      state->last_error = vehicle64::add_vehicle(
+          panel, default_vehicle(id, type));
+      if (state->last_error.empty()) state->selected_id = id;
+    };
+    if (ImGui::SmallButton("Add Wheeled"))
+      add_vehicle(vehicle64::VehicleType::Wheeled, "wheeled");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Add Tracked"))
+      add_vehicle(vehicle64::VehicleType::Tracked, "tracked");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Add Boat"))
+      add_vehicle(vehicle64::VehicleType::Boat, "boat");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Add Aircraft"))
+      add_vehicle(vehicle64::VehicleType::Aircraft,
+                  "aircraft");
+    const vehicle64::Vehicle* selected =
+        panel->find_vehicle(state->selected_id);
+    if (selected != nullptr) {
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Remove Selected")) {
+        state->last_error = vehicle64::remove_vehicle(
+            panel, state->selected_id);
+        if (state->last_error.empty())
+          state->selected_id.clear();
+        selected = panel->find_vehicle(state->selected_id);
+      }
+    }
+
+    if (selected != nullptr) {
+      ImGui::Separator();
+      ImGui::Text("Selected: %s [%s]", selected->id.c_str(),
+                  vehicle64::vehicle_type_name(selected->type));
+      vehicle64::Vehicle edit = *selected;
+      bool edited = false;
+      // Mass/power bounded against each other through
+      // the power-to-mass cap so the pair cannot
+      // deadlock on validation.
+      const float mass_lo = std::max(
+          1.0f, edit.engine_power_kw * 1000.0f /
+                    vehicle64::kMaxPowerToMassKwPerTonne);
+      edited |= detail::slider_float("Mass (kg)", &edit.mass_kg,
+                                     mass_lo, 100000.0f,
+                                     "%.3g");
+      ImGui::SameLine();
+      const float power_hi = std::min(
+          vehicle64::kMaxEnginePowerKw,
+          edit.mass_kg *
+              vehicle64::kMaxPowerToMassKwPerTonne / 1000.0f);
+      edited |= detail::slider_float(
+          "Engine power (kW)", &edit.engine_power_kw, 0.1f,
+          std::max(0.1f, power_hi), "%.3g");
+      edited |= detail::slider_float("Torque (Nm)",
+                                     &edit.torque_nm, 0.1f,
+                                     100000.0f, "%.3g");
+      ImGui::SameLine();
+      edited |= detail::slider_float(
+          "Top speed (km/h)", &edit.top_speed_kmh, 0.1f,
+          vehicle64::top_speed_cap_kmh(edit.type), "%.3g");
+      if (edit.type == vehicle64::VehicleType::Tracked) {
+        ImGui::TextDisabled(
+            "Steering: differential (tracked, angle must "
+            "be 0)");
+      } else {
+        const float steer_cap =
+            edit.type == vehicle64::VehicleType::Wheeled
+                ? 60.0f
+                : edit.type == vehicle64::VehicleType::Boat
+                      ? 45.0f
+                      : 30.0f;
+        edited |= detail::slider_float(
+            "Steering angle (deg)", &edit.steering_angle_deg,
+            0.1f, steer_cap, "%.3g");
+      }
+      // Energy pairs bounded level <= capacity; at
+      // least one source must stay (fuel floor lifts
+      // when there is no battery).
+      const float fuel_cap_lo =
+          edit.battery_capacity_kwh > 0.0f ? 0.0f : 0.1f;
+      edited |= detail::slider_float(
+          "Fuel capacity (L)", &edit.fuel_capacity_l,
+          std::max(fuel_cap_lo, edit.fuel_level_l), 10000.0f,
+          "%.3g");
+      ImGui::SameLine();
+      edited |= detail::slider_float(
+          "Fuel level (L)", &edit.fuel_level_l, 0.0f,
+          std::max(0.0f, edit.fuel_capacity_l), "%.3g");
+      edited |= detail::slider_float(
+          "Battery capacity (kWh)", &edit.battery_capacity_kwh,
+          edit.battery_level_kwh, 1000.0f, "%.3g");
+      ImGui::SameLine();
+      edited |= detail::slider_float(
+          "Battery level (kWh)", &edit.battery_level_kwh, 0.0f,
+          std::max(0.0f, edit.battery_capacity_kwh), "%.3g");
+      if (edit.type != vehicle64::VehicleType::Boat) {
+        edited |= detail::slider_float(
+            "Suspension stiffness (N/m)",
+            &edit.suspension.stiffness_n_per_m, 100.0f,
+            200000.0f, "%.3g");
+        ImGui::SameLine();
+        edited |= detail::slider_float(
+            "Suspension damping (N s/m)",
+            &edit.suspension.damping_n_s_per_m, 0.0f,
+            20000.0f, "%.3g");
+        edited |= detail::slider_float(
+            "Suspension travel (m)", &edit.suspension.travel_m,
+            0.01f,
+            std::max(0.01f,
+                     edit.suspension.rest_length_m - 0.01f),
+            "%.3g");
+        ImGui::SameLine();
+        edited |= detail::slider_float(
+            "Suspension rest length (m)",
+            &edit.suspension.rest_length_m,
+            edit.suspension.travel_m + 0.01f, 3.0f, "%.3g");
+      } else {
+        ImGui::TextDisabled(
+            "Suspension: none (boat, all zero by rule)");
+      }
+      if (edited)
+        state->last_error =
+            vehicle64::update_vehicle(panel, edit);
+
+      // Top-down wheel plot of the selection (authored
+      // positions only; tracked/boat author none).
+      const vehicle64::Vehicle* current =
+          panel->find_vehicle(state->selected_id);
+      if (current != nullptr && !current->wheels.empty()) {
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const float width =
+            std::min(ImGui::GetContentRegionAvail().x, 300.0f);
+        const float height = 150.0f;
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(
+            origin, ImVec2(origin.x + width, origin.y + height),
+            IM_COL32(26, 28, 34, 255));
+        float extent = 1.0f;
+        for (const vehicle64::WheelPosition& wheel :
+             current->wheels)
+          extent = std::max(
+              extent, std::max(std::fabs(wheel.lateral_m),
+                               std::fabs(wheel.longitudinal_m)));
+        const ImVec2 centre(origin.x + width * 0.5f,
+                            origin.y + height * 0.5f);
+        draw->AddLine(ImVec2(centre.x, origin.y),
+                      ImVec2(centre.x, origin.y + height),
+                      IM_COL32(60, 64, 76, 255));
+        draw->AddText(ImVec2(centre.x + 4.0f, origin.y + 2.0f),
+                      IM_COL32(160, 165, 178, 255), "front");
+        for (const vehicle64::WheelPosition& wheel :
+             current->wheels) {
+          const ImVec2 point(
+              centre.x + wheel.lateral_m / extent * width * 0.42f,
+              centre.y -
+                  wheel.longitudinal_m / extent * height * 0.42f);
+          draw->AddCircleFilled(point, 7.0f,
+                                IM_COL32(120, 200, 240, 255));
+          draw->AddCircle(point, 7.0f,
+                          IM_COL32(220, 225, 235, 255));
+        }
+        draw->AddRect(
+            origin, ImVec2(origin.x + width, origin.y + height),
+            IM_COL32(90, 95, 110, 255));
+        ImGui::Dummy(ImVec2(width, height));
+        ImGui::TextDisabled(
+            "Wheel positions top-down (%zu authored, "
+            "extent %.3g m)",
+            current->wheels.size(),
+            static_cast<double>(extent));
+      } else if (current != nullptr) {
+        ImGui::TextDisabled(
+            "No authored wheel positions for this type "
+            "(%s)",
+            vehicle64::vehicle_type_name(current->type));
+      }
+    }
+    if (ImGui::SmallButton("Simulate"))
+      state->last_error = vehicle64::simulate(*panel);
+    ImGui::SameLine();
+    ImGui::TextDisabled("(refused by name in the data layer)");
+    detail::error_line(state->last_error);
+    ImGui::TextDisabled("%s",
+                        vehicle64::describe_panel(*panel)
+                            .c_str());
+  }
+  ImGui::End();
+  return result;
+}
+
+// ---- Quest / Dialogue (quest) ----------------------
+struct QuestState {
+  std::string selected_quest;     // empty = none
+  std::string selected_dialogue;  // empty = none
+  int next_id = 1;
+  std::string last_error;
+};
+
+struct QuestResult {
+  DrawResult draw;  // rows_shown = quests + dialogues
+  std::size_t quests_shown = 0;
+  std::size_t objectives_shown = 0;
+  std::size_t rewards_shown = 0;
+  std::size_t dialogues_shown = 0;
+  std::size_t nodes_shown = 0;
+  std::size_t choices_shown = 0;
+  std::size_t unreachable_shown = 0;
+  bool executed = false;  // nothing executes here
+  std::string validation_error;
+};
+
+inline QuestResult draw_quest(const char* window_title,
+                              QuestState* state,
+                              quest64::QuestPanel* panel) {
+  QuestResult result;
+  if (state == nullptr || panel == nullptr) {
+    result.draw.error = "Panels79NullRefused:quest";
+    return result;
+  }
+  bool open = true;
+  const bool visible = ImGui::Begin(
+      window_title, &open, ImGuiWindowFlags_NoCollapse);
+  result.draw.open = open;
+  result.draw.visible = visible;
+  if (visible) {
+    ImGui::TextUnformatted("Quest / Dialogue");
+    ImGui::SameLine();
+    ImGui::TextDisabled(
+        "(%zu quests, %zu dialogues; executed=false, "
+        "quest/dialogue execution NOT_VERIFIED)",
+        panel->quests.size(), panel->dialogues.size());
+    result.validation_error = quest64::validate_panel(*panel);
+    result.executed = panel->executed;
+    detail::error_line(result.validation_error);
+
+    ImGui::TextUnformatted("Quests");
+    if (panel->quests.empty())
+      ImGui::TextDisabled(
+          "No quests in this panel (empty document; "
+          "none is invented)");
+    for (const quest64::Quest& quest : panel->quests) {
+      ImGui::PushID(quest.id.c_str());
+      char label[320];
+      std::snprintf(label, sizeof(label),
+                    "%s \"%s\" objectives %zu prerequisites "
+                    "%zu rewards %zu",
+                    quest.id.c_str(), quest.title.c_str(),
+                    quest.objectives.size(),
+                    quest.prerequisite_quest_ids.size(),
+                    quest.rewards.size());
+      if (ImGui::Selectable(label,
+                            state->selected_quest == quest.id))
+        state->selected_quest = quest.id;
+      for (const quest64::Objective& objective :
+           quest.objectives) {
+        ImGui::TextDisabled(
+            "  objective %s [%s] target %s count %u",
+            objective.id.c_str(),
+            quest64::objective_type_name(objective.type),
+            objective.target_id.c_str(),
+            objective.required_count);
+        ++result.objectives_shown;
+      }
+      for (const std::string& prereq :
+           quest.prerequisite_quest_ids)
+        ImGui::TextDisabled("  prerequisite %s",
+                            prereq.c_str());
+      for (const quest64::Reward& reward : quest.rewards) {
+        ImGui::TextDisabled(
+            "  reward [%s] amount %lld%s%s",
+            quest64::reward_kind_name(reward.kind),
+            static_cast<long long>(reward.amount),
+            reward.item_id.empty() ? "" : " item ",
+            reward.item_id.c_str());
+        ++result.rewards_shown;
+      }
+      ++result.quests_shown;
+      ++result.draw.rows_shown;
+      ImGui::PopID();
+    }
+
+    if (ImGui::SmallButton("Add Quest")) {
+      quest64::Quest quest;
+      quest.id = detail::unique_id(
+          "quest", &state->next_id,
+          [&](const std::string& id) {
+            return panel->find_quest(id) != nullptr;
+          });
+      quest.title = "New quest " + quest.id;
+      quest64::Objective objective;
+      objective.id = "objective_1";
+      objective.type = quest64::ObjectiveType::Reach;
+      objective.target_id = "reach_target";
+      objective.required_count = 1;
+      quest.objectives.push_back(objective);
+      state->last_error = quest64::add_quest(panel, quest);
+      if (state->last_error.empty())
+        state->selected_quest = quest.id;
+    }
+    const quest64::Quest* selected_quest =
+        panel->find_quest(state->selected_quest);
+    if (selected_quest != nullptr) {
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Remove Quest")) {
+        state->last_error = quest64::remove_quest(
+            panel, state->selected_quest);
+        if (state->last_error.empty())
+          state->selected_quest.clear();
+        selected_quest = panel->find_quest(state->selected_quest);
+      }
+    }
+    if (selected_quest != nullptr) {
+      ImGui::Separator();
+      ImGui::Text("Selected quest: %s \"%s\"",
+                  selected_quest->id.c_str(),
+                  selected_quest->title.c_str());
+      quest64::Quest edit = *selected_quest;
+      bool edited = false;
+      // Count sliders for collect/kill objectives only;
+      // single objectives must stay at count 1 by rule.
+      for (std::size_t i = 0; i < edit.objectives.size();
+           ++i) {
+        quest64::Objective& objective = edit.objectives[i];
+        if (objective.type == quest64::ObjectiveType::Collect ||
+            objective.type == quest64::ObjectiveType::Kill) {
+          ImGui::PushID(static_cast<int>(i));
+          int count = static_cast<int>(objective.required_count);
+          char count_label[128];
+          std::snprintf(count_label, sizeof(count_label),
+                        "%s count", objective.id.c_str());
+          if (detail::slider_int(count_label, &count, 1, 1000)) {
+            objective.required_count =
+                static_cast<std::uint32_t>(count);
+            edited = true;
+          }
+          ImGui::PopID();
+        }
+      }
+      for (std::size_t i = 0; i < edit.rewards.size(); ++i) {
+        ImGui::PushID(1000 + static_cast<int>(i));
+        int amount = static_cast<int>(std::min<std::int64_t>(
+            edit.rewards[i].amount, 100000));
+        char amount_label[128];
+        std::snprintf(amount_label, sizeof(amount_label),
+                      "%s reward amount",
+                      quest64::reward_kind_name(
+                          edit.rewards[i].kind));
+        if (detail::slider_int(amount_label, &amount, 1,
+                               100000)) {
+          edit.rewards[i].amount = amount;
+          edited = true;
+        }
+        ImGui::PopID();
+      }
+      if (ImGui::SmallButton("Add Collect Objective")) {
+        quest64::Objective objective;
+        objective.id = detail::unique_id(
+            "objective", &state->next_id,
+            [&](const std::string& id) {
+              for (const quest64::Objective& entry :
+                   edit.objectives)
+                if (entry.id == id) return true;
+              return false;
+            });
+        objective.type = quest64::ObjectiveType::Collect;
+        objective.target_id = "collect_target";
+        objective.required_count = 3;
+        edit.objectives.push_back(objective);
+        edited = true;
+      }
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Add XP Reward")) {
+        quest64::Reward reward;
+        reward.kind = quest64::RewardKind::Xp;
+        reward.amount = 100;
+        edit.rewards.push_back(reward);
+        edited = true;
+      }
+      if (edited)
+        state->last_error = quest64::update_quest(panel, edit);
+    }
+
+    ImGui::Separator();
+    ImGui::TextUnformatted("Dialogues");
+    if (panel->dialogues.empty())
+      ImGui::TextDisabled(
+          "No dialogue trees in this panel (empty "
+          "document; none is invented)");
+    for (const quest64::DialogueTree& tree : panel->dialogues) {
+      ImGui::PushID(tree.id.c_str());
+      char label[320];
+      std::snprintf(label, sizeof(label),
+                    "%s quest %s start %s nodes %zu",
+                    tree.id.c_str(),
+                    tree.quest_id.empty() ? "(standalone)"
+                                          : tree.quest_id.c_str(),
+                    tree.start_node_id.c_str(),
+                    tree.nodes.size());
+      if (ImGui::Selectable(
+              label, state->selected_dialogue == tree.id))
+        state->selected_dialogue = tree.id;
+      for (const quest64::DialogueNode& node : tree.nodes) {
+        ImGui::TextDisabled(
+            "  node %s %s: \"%s\"%s", node.id.c_str(),
+            node.speaker.c_str(), node.text.c_str(),
+            node.is_terminal ? " [terminal]" : "");
+        ++result.nodes_shown;
+        for (const quest64::DialogueChoice& choice :
+             node.choices) {
+          ImGui::TextDisabled(
+              "    choice %s \"%s\" -> %s [%s%s%s]",
+              choice.id.c_str(), choice.text.c_str(),
+              choice.next_node_id.c_str(),
+              quest64::condition_kind_name(
+                  choice.condition.kind),
+              choice.condition.ref_id.empty() ? "" : " ",
+              choice.condition.ref_id.c_str());
+          ++result.choices_shown;
+        }
+      }
+      ++result.dialogues_shown;
+      ++result.draw.rows_shown;
+      ImGui::PopID();
+    }
+
+    if (ImGui::SmallButton("Add Dialogue")) {
+      quest64::DialogueTree tree;
+      tree.id = detail::unique_id(
+          "dialogue", &state->next_id,
+          [&](const std::string& id) {
+            return panel->find_dialogue(id) != nullptr;
+          });
+      tree.start_node_id = "start";
+      quest64::DialogueNode start;
+      start.id = "start";
+      start.speaker = "Speaker";
+      start.text = "Opening line.";
+      quest64::DialogueChoice choice;
+      choice.id = "continue";
+      choice.text = "Continue";
+      choice.next_node_id = "end";
+      start.choices.push_back(choice);
+      quest64::DialogueNode end;
+      end.id = "end";
+      end.speaker = "Speaker";
+      end.text = "Closing line.";
+      end.is_terminal = true;
+      tree.nodes = {start, end};
+      state->last_error = quest64::add_dialogue(panel, tree);
+      if (state->last_error.empty())
+        state->selected_dialogue = tree.id;
+    }
+    const quest64::DialogueTree* selected_dialogue =
+        panel->find_dialogue(state->selected_dialogue);
+    if (selected_dialogue != nullptr) {
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Remove Dialogue")) {
+        state->last_error = quest64::remove_dialogue(
+            panel, state->selected_dialogue);
+        if (state->last_error.empty())
+          state->selected_dialogue.clear();
+        selected_dialogue =
+            panel->find_dialogue(state->selected_dialogue);
+      }
+    }
+
+    // Node-graph canvas + reachability for the
+    // selected dialogue (authored nodes/choices only).
+    if (selected_dialogue != nullptr) {
+      const quest64::DialogueReport report =
+          quest64::report_dialogue(*panel,
+                                   selected_dialogue->id);
+      if (!report.ok()) {
+        detail::error_line(report.error);
+      } else {
+        result.unreachable_shown =
+            report.unreachable_node_ids.size();
+        std::string line =
+            "Dialogue " + selected_dialogue->id +
+            ": reachable " +
+            std::to_string(report.reachable_nodes) + "/" +
+            std::to_string(selected_dialogue->nodes.size()) +
+            ", terminal " +
+            std::to_string(report.terminal_nodes) +
+            ", unreachable";
+        if (report.unreachable_node_ids.empty())
+          line += " (none)";
+        for (const std::string& id :
+             report.unreachable_node_ids)
+          line += " " + id;
+        line += "; executed=false (report only)";
+        ImGui::TextWrapped("%s", line.c_str());
+      }
+      const std::size_t node_count =
+          selected_dialogue->nodes.size();
+      if (node_count > 0) {
+        const int columns =
+            static_cast<int>(std::ceil(std::sqrt(
+                static_cast<double>(node_count))));
+        const float cell_w = 130.0f;
+        const float cell_h = 54.0f;
+        const int rows = static_cast<int>(
+            (node_count + static_cast<std::size_t>(columns) - 1) /
+            static_cast<std::size_t>(columns));
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const float width = columns * cell_w;
+        const float height = rows * cell_h;
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(
+            origin, ImVec2(origin.x + width, origin.y + height),
+            IM_COL32(26, 28, 34, 255));
+        const auto node_centre = [&](std::size_t index) {
+          const int col =
+              static_cast<int>(index) % columns;
+          const int row =
+              static_cast<int>(index) / columns;
+          return ImVec2(origin.x + col * cell_w + cell_w * 0.5f,
+                        origin.y + row * cell_h + cell_h * 0.5f);
+        };
+        const auto index_of = [&](const std::string& id) {
+          for (std::size_t i = 0; i < node_count; ++i)
+            if (selected_dialogue->nodes[i].id == id)
+              return static_cast<int>(i);
+          return -1;
+        };
+        for (std::size_t i = 0; i < node_count; ++i)
+          for (const quest64::DialogueChoice& choice :
+               selected_dialogue->nodes[i].choices) {
+            const int target = index_of(choice.next_node_id);
+            if (target < 0) continue;
+            draw->AddLine(
+                node_centre(i),
+                node_centre(static_cast<std::size_t>(target)),
+                IM_COL32(120, 200, 240, 255), 1.5f);
+          }
+        for (std::size_t i = 0; i < node_count; ++i) {
+          const quest64::DialogueNode& node =
+              selected_dialogue->nodes[i];
+          const ImVec2 centre = node_centre(i);
+          const ImVec2 lo(centre.x - cell_w * 0.42f,
+                          centre.y - cell_h * 0.38f);
+          const ImVec2 hi(centre.x + cell_w * 0.42f,
+                          centre.y + cell_h * 0.38f);
+          const bool is_start =
+              node.id == selected_dialogue->start_node_id;
+          draw->AddRectFilled(
+              lo, hi,
+              node.is_terminal ? IM_COL32(70, 60, 90, 255)
+                               : IM_COL32(45, 58, 78, 255));
+          draw->AddRect(lo, hi,
+                        is_start
+                            ? IM_COL32(255, 210, 90, 255)
+                            : IM_COL32(120, 130, 150, 255),
+                        0.0f, 0, is_start ? 2.0f : 1.0f);
+          draw->AddText(ImVec2(lo.x + 5.0f, lo.y + 4.0f),
+                        IM_COL32(225, 230, 240, 255),
+                        node.id.c_str());
+          draw->AddText(ImVec2(lo.x + 5.0f, lo.y + 20.0f),
+                        IM_COL32(160, 165, 178, 255),
+                        node.speaker.c_str());
+        }
+        ImGui::Dummy(ImVec2(width, height));
+        ImGui::TextDisabled(
+            "Dialogue graph (yellow = start, purple = "
+            "terminal, arrows = choices)");
+      }
+    }
+    if (ImGui::SmallButton("Execute"))
+      state->last_error = quest64::execute(*panel);
+    ImGui::SameLine();
+    ImGui::TextDisabled("(refused by name in the data layer)");
+    detail::error_line(state->last_error);
+    ImGui::TextDisabled("%s",
+                        quest64::describe_panel(*panel)
+                            .c_str());
+  }
+  ImGui::End();
+  return result;
+}
+
+// ---- Ecology / Foliage (ecology) -------------------
+struct EcologyState {
+  std::string selected_species;  // empty = none
+  std::string selected_zone;     // empty = none
+  int seed = 1;
+  int next_id = 1;
+  std::string last_error;
+};
+
+struct EcologyResult {
+  DrawResult draw;  // rows_shown = species + zones
+  std::size_t species_shown = 0;
+  std::size_t zones_shown = 0;
+  std::uint64_t preview_instances = 0;
+  bool applied_to_scene = false;  // data-layer caliber
+  std::string validation_error;
+};
+
+inline EcologyResult draw_ecology(
+    const char* window_title, EcologyState* state,
+    ecology65::EcologyPanel* panel) {
+  EcologyResult result;
+  if (state == nullptr || panel == nullptr) {
+    result.draw.error = "Panels79NullRefused:ecology";
+    return result;
+  }
+  bool open = true;
+  const bool visible = ImGui::Begin(
+      window_title, &open, ImGuiWindowFlags_NoCollapse);
+  result.draw.open = open;
+  result.draw.visible = visible;
+  if (visible) {
+    ImGui::TextUnformatted("Ecology / Foliage");
+    ImGui::SameLine();
+    ImGui::TextDisabled(
+        "(%zu species, %zu zones; applied_to_scene=false, "
+        "real ecology simulation NOT_VERIFIED)",
+        panel->species.size(), panel->zones.size());
+    result.validation_error = ecology65::validate_panel(*panel);
+    result.applied_to_scene = panel->applied_to_scene;
+    detail::error_line(result.validation_error);
+
+    ImGui::TextUnformatted("Species");
+    if (panel->species.empty())
+      ImGui::TextDisabled(
+          "No species in this panel (empty document; "
+          "none is invented)");
+    for (const ecology65::Species& species : panel->species) {
+      ImGui::PushID(species.id.c_str());
+      char label[384];
+      std::snprintf(
+          label, sizeof(label),
+          "%s [%s] density %.3g/ha (cap %.3g) spacing "
+          "%.3g m height %.3g m season %s foliage %s",
+          species.id.c_str(),
+          ecology65::species_kind_name(species.kind),
+          static_cast<double>(species.density_per_hectare),
+          static_cast<double>(
+              ecology65::density_cap_per_hectare(species)),
+          static_cast<double>(species.min_spacing_m),
+          static_cast<double>(species.mature_height_m),
+          ecology65::season_name(species.season),
+          ecology65::foliage_name(species.foliage));
+      if (ImGui::Selectable(label,
+                            state->selected_species ==
+                                species.id))
+        state->selected_species = species.id;
+      ImGui::TextDisabled(
+          "  growth %.3g m/yr lifespan %.3g yr (mature "
+          "in %.3g yr), moisture %.2f..%.2f elevation "
+          "%.3g..%.3g m temperature %.3g..%.3g C sunlight "
+          "%.2f",
+          static_cast<double>(species.growth_rate_m_per_year),
+          static_cast<double>(species.lifespan_years),
+          static_cast<double>(
+              ecology65::years_to_mature(species)),
+          static_cast<double>(species.moisture_min),
+          static_cast<double>(species.moisture_max),
+          static_cast<double>(species.elevation_min_m),
+          static_cast<double>(species.elevation_max_m),
+          static_cast<double>(species.temperature_min_c),
+          static_cast<double>(species.temperature_max_c),
+          static_cast<double>(species.sunlight_need));
+      ++result.species_shown;
+      ++result.draw.rows_shown;
+      ImGui::PopID();
+    }
+
+    if (ImGui::SmallButton("Add Tree Species")) {
+      ecology65::Species species;
+      species.id = detail::unique_id(
+          "species", &state->next_id,
+          [&](const std::string& id) {
+            return panel->find_species(id) != nullptr;
+          });
+      state->last_error =
+          ecology65::add_species(panel, species);
+      if (state->last_error.empty())
+        state->selected_species = species.id;
+    }
+    const ecology65::Species* selected_species =
+        panel->find_species(state->selected_species);
+    if (selected_species != nullptr) {
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Remove Species")) {
+        state->last_error = ecology65::remove_species(
+            panel, state->selected_species);
+        if (state->last_error.empty())
+          state->selected_species.clear();
+        selected_species =
+            panel->find_species(state->selected_species);
+      }
+    }
+    if (selected_species != nullptr) {
+      ImGui::Separator();
+      ImGui::Text("Selected species: %s [%s]",
+                  selected_species->id.c_str(),
+                  ecology65::species_kind_name(
+                      selected_species->kind));
+      ecology65::Species edit = *selected_species;
+      bool edited = false;
+      // Density/spacing bounded against the spacing cap
+      // in both directions (no validation deadlock).
+      edited |= detail::slider_float(
+          "Density (/ha)", &edit.density_per_hectare, 0.1f,
+          std::max(0.1f,
+                   ecology65::density_cap_per_hectare(edit)),
+          "%.3g");
+      ImGui::SameLine();
+      const float spacing_lo = std::sqrt(
+          10000.0f /
+          std::max(0.1f, edit.density_per_hectare));
+      edited |= detail::slider_float(
+          "Min spacing (m)", &edit.min_spacing_m, spacing_lo,
+          100.0f, "%.3g");
+      edited |= detail::slider_float(
+          "Mature height (m)", &edit.mature_height_m, 0.1f,
+          ecology65::height_cap_m(edit.kind), "%.3g");
+      ImGui::SameLine();
+      const float growth_lo =
+          edit.mature_height_m /
+          std::max(0.1f, edit.lifespan_years);
+      edited |= detail::slider_float(
+          "Growth (m/yr)", &edit.growth_rate_m_per_year,
+          growth_lo, ecology65::kMaxGrowthRateMPerYear,
+          "%.3g");
+      edited |= detail::slider_float(
+          "Lifespan (yr)", &edit.lifespan_years,
+          std::max(0.1f, ecology65::years_to_mature(edit)),
+          1000.0f, "%.3g");
+      ImGui::SameLine();
+      edited |= detail::slider_float(
+          "Sunlight need", &edit.sunlight_need, 0.0f, 1.0f,
+          "%.2f");
+      edited |= detail::slider_float(
+          "Moisture min", &edit.moisture_min, 0.0f,
+          edit.moisture_max, "%.2f");
+      ImGui::SameLine();
+      edited |= detail::slider_float(
+          "Moisture max", &edit.moisture_max, edit.moisture_min,
+          1.0f, "%.2f");
+      edited |= detail::slider_float(
+          "Elevation min (m)", &edit.elevation_min_m,
+          ecology65::kMinElevationM, edit.elevation_max_m,
+          "%.3g");
+      ImGui::SameLine();
+      edited |= detail::slider_float(
+          "Elevation max (m)", &edit.elevation_max_m,
+          edit.elevation_min_m, ecology65::kMaxElevationM,
+          "%.3g");
+      if (edited)
+        state->last_error =
+            ecology65::update_species(panel, edit);
+    }
+
+    ImGui::Separator();
+    ImGui::TextUnformatted("Distribution zones");
+    if (panel->zones.empty())
+      ImGui::TextDisabled(
+          "No distribution zones in this panel (empty "
+          "document; none is invented)");
+    for (const ecology65::DistributionZone& zone :
+         panel->zones) {
+      ImGui::PushID(zone.id.c_str());
+      const ecology65::ScatterPreview preview =
+          ecology65::preview_scatter(
+              *panel, zone.id,
+              static_cast<std::uint64_t>(state->seed));
+      char label[384];
+      std::snprintf(
+          label, sizeof(label),
+          "%s -> %s x %.3g..%.3g z %.3g..%.3g area %.3g "
+          "m2 moisture %.2f season %s scale %.2f",
+          zone.id.c_str(), zone.species_id.c_str(),
+          static_cast<double>(zone.min_x_m),
+          static_cast<double>(zone.max_x_m),
+          static_cast<double>(zone.min_z_m),
+          static_cast<double>(zone.max_z_m),
+          ecology65::zone_area_m2(zone),
+          static_cast<double>(zone.moisture),
+          ecology65::season_name(zone.season),
+          static_cast<double>(zone.density_scale));
+      if (ImGui::Selectable(label,
+                            state->selected_zone == zone.id))
+        state->selected_zone = zone.id;
+      if (!preview.ok()) {
+        detail::error_line(preview.error);
+      } else {
+        ImGui::TextDisabled(
+            "  scatter preview: %llu instances at %.3g/ha "
+            "effective, checksum %016llx, "
+            "applied_to_scene=false (preview only)",
+            static_cast<unsigned long long>(
+                preview.instance_count),
+            static_cast<double>(
+                preview.effective_density_per_hectare),
+            static_cast<unsigned long long>(
+                preview.position_checksum));
+        result.preview_instances += preview.instance_count;
+      }
+      ++result.zones_shown;
+      ++result.draw.rows_shown;
+      ImGui::PopID();
+    }
+    detail::slider_int("Preview seed", &state->seed, 0, 100000);
+
+    if (selected_species != nullptr &&
+        ImGui::SmallButton("Add Zone For Selected Species")) {
+      ecology65::DistributionZone zone;
+      zone.id = detail::unique_id(
+          "zone", &state->next_id, [&](const std::string& id) {
+            return panel->find_zone(id) != nullptr;
+          });
+      zone.species_id = selected_species->id;
+      // Author inside the species envelope so the new
+      // zone validates as authored.
+      zone.moisture = std::clamp(
+          0.5f * (selected_species->moisture_min +
+                  selected_species->moisture_max),
+          selected_species->moisture_min,
+          selected_species->moisture_max);
+      zone.elevation_min_m = selected_species->elevation_min_m;
+      zone.elevation_max_m = std::min(
+          selected_species->elevation_max_m,
+          selected_species->elevation_min_m + 100.0f);
+      zone.season = selected_species->season;
+      const float cap =
+          ecology65::density_cap_per_hectare(*selected_species);
+      zone.density_scale = std::clamp(
+          cap / std::max(0.1f,
+                         selected_species->density_per_hectare),
+          0.01f, 1.0f);
+      state->last_error = ecology65::add_zone(panel, zone);
+      if (state->last_error.empty())
+        state->selected_zone = zone.id;
+    }
+    const ecology65::DistributionZone* selected_zone =
+        panel->find_zone(state->selected_zone);
+    if (selected_zone != nullptr) {
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Remove Zone")) {
+        state->last_error =
+            ecology65::remove_zone(panel, state->selected_zone);
+        if (state->last_error.empty())
+          state->selected_zone.clear();
+        selected_zone = panel->find_zone(state->selected_zone);
+      }
+    }
+    if (selected_zone != nullptr) {
+      ImGui::Separator();
+      ImGui::Text("Selected zone: %s -> %s",
+                  selected_zone->id.c_str(),
+                  selected_zone->species_id.c_str());
+      ecology65::DistributionZone edit = *selected_zone;
+      bool edited = false;
+      edited |= detail::slider_float(
+          "Density scale", &edit.density_scale, 0.01f,
+          ecology65::kMaxDensityScale, "%.2f");
+      ImGui::SameLine();
+      edited |= detail::slider_float("Zone moisture",
+                                     &edit.moisture, 0.0f,
+                                     1.0f, "%.2f");
+      edited |= detail::slider_float(
+          "Zone min X (m)", &edit.min_x_m, -1000.0f,
+          edit.max_x_m - 0.1f, "%.3g");
+      ImGui::SameLine();
+      edited |= detail::slider_float(
+          "Zone max X (m)", &edit.max_x_m, edit.min_x_m + 0.1f,
+          1000.0f, "%.3g");
+      edited |= detail::slider_float(
+          "Zone min Z (m)", &edit.min_z_m, -1000.0f,
+          edit.max_z_m - 0.1f, "%.3g");
+      ImGui::SameLine();
+      edited |= detail::slider_float(
+          "Zone max Z (m)", &edit.max_z_m, edit.min_z_m + 0.1f,
+          1000.0f, "%.3g");
+      if (edited)
+        state->last_error = ecology65::update_zone(panel, edit);
+    }
+
+    // Zone-rectangle map (authored rectangles only).
+    if (!panel->zones.empty()) {
+      float min_x = panel->zones.front().min_x_m;
+      float max_x = panel->zones.front().max_x_m;
+      float min_z = panel->zones.front().min_z_m;
+      float max_z = panel->zones.front().max_z_m;
+      for (const ecology65::DistributionZone& zone :
+           panel->zones) {
+        min_x = std::min(min_x, zone.min_x_m);
+        max_x = std::max(max_x, zone.max_x_m);
+        min_z = std::min(min_z, zone.min_z_m);
+        max_z = std::max(max_z, zone.max_z_m);
+      }
+      const float span_x = std::max(1.0f, max_x - min_x);
+      const float span_z = std::max(1.0f, max_z - min_z);
+      const ImVec2 origin = ImGui::GetCursorScreenPos();
+      const float width =
+          std::min(ImGui::GetContentRegionAvail().x, 420.0f);
+      const float height = 160.0f;
+      ImDrawList* draw = ImGui::GetWindowDrawList();
+      draw->AddRectFilled(
+          origin, ImVec2(origin.x + width, origin.y + height),
+          IM_COL32(26, 28, 34, 255));
+      const ImU32 shades[] = {IM_COL32(90, 170, 90, 160),
+                              IM_COL32(70, 160, 140, 160),
+                              IM_COL32(140, 190, 80, 160),
+                              IM_COL32(90, 140, 200, 160)};
+      for (std::size_t i = 0; i < panel->zones.size(); ++i) {
+        const ecology65::DistributionZone& zone =
+            panel->zones[i];
+        const ImVec2 lo(
+            origin.x + (zone.min_x_m - min_x) / span_x * width,
+            origin.y + (zone.min_z_m - min_z) / span_z * height);
+        const ImVec2 hi(
+            origin.x + (zone.max_x_m - min_x) / span_x * width,
+            origin.y + (zone.max_z_m - min_z) / span_z * height);
+        draw->AddRectFilled(lo, hi, shades[i % 4]);
+        draw->AddRect(lo, hi,
+                      zone.id == state->selected_zone
+                          ? IM_COL32(255, 210, 90, 255)
+                          : IM_COL32(200, 210, 200, 255));
+        draw->AddText(ImVec2(lo.x + 4.0f, lo.y + 3.0f),
+                      IM_COL32(20, 24, 20, 255), zone.id.c_str());
+      }
+      draw->AddRect(
+          origin, ImVec2(origin.x + width, origin.y + height),
+          IM_COL32(90, 95, 110, 255));
+      ImGui::Dummy(ImVec2(width, height));
+      ImGui::TextDisabled(
+          "Zone map top-down (x %.3g..%.3g m, z %.3g..%.3g "
+          "m; yellow = selected)",
+          static_cast<double>(min_x),
+          static_cast<double>(max_x),
+          static_cast<double>(min_z),
+          static_cast<double>(max_z));
+    }
+    if (ImGui::SmallButton("Apply To Scene"))
+      state->last_error = ecology65::apply_to_scene(*panel);
+    ImGui::SameLine();
+    ImGui::TextDisabled("(refused by name in the data layer)");
+    detail::error_line(state->last_error);
+    ImGui::TextDisabled("%s",
+                        ecology65::describe_panel(*panel)
+                            .c_str());
+  }
+  ImGui::End();
+  return result;
+}
+
+// ---- Building (building) ---------------------------
+struct BuildingState {
+  std::string selected_id;  // empty = none
+  int next_id = 1;
+  std::string last_error;
+};
+
+struct BuildingResult {
+  DrawResult draw;  // rows_shown = components drawn
+  std::size_t components_shown = 0;
+  std::size_t foundations_shown = 0;
+  std::size_t bill_entries_shown = 0;
+  bool built = false;  // nothing is placed here
+  std::string validation_error;
+};
+
+inline BuildingResult draw_building(
+    const char* window_title, BuildingState* state,
+    building65::BuildingPanel* panel) {
+  BuildingResult result;
+  if (state == nullptr || panel == nullptr) {
+    result.draw.error = "Panels79NullRefused:building";
+    return result;
+  }
+  bool open = true;
+  const bool visible = ImGui::Begin(
+      window_title, &open, ImGuiWindowFlags_NoCollapse);
+  result.draw.open = open;
+  result.draw.visible = visible;
+  if (visible) {
+    ImGui::TextUnformatted("Building");
+    ImGui::SameLine();
+    ImGui::TextDisabled(
+        "(%zu components, snap grid %.3g m; built=false, "
+        "real building placement NOT_VERIFIED)",
+        panel->components.size(),
+        static_cast<double>(panel->snap_grid_m));
+    result.validation_error =
+        building65::validate_panel(*panel);
+    result.built = panel->built;
+    detail::error_line(result.validation_error);
+
+    {
+      float snap = panel->snap_grid_m;
+      if (detail::slider_float("Snap grid (m)", &snap,
+                               building65::kMinSnapGridM,
+                               building65::kMaxSnapGridM,
+                               "%.3g"))
+        state->last_error =
+            building65::set_snap_grid(panel, snap);
+    }
+
+    if (panel->components.empty())
+      ImGui::TextDisabled(
+          "No components in this panel (empty document; "
+          "add a foundation below, none is invented)");
+    for (const building65::Component& component :
+         panel->components) {
+      ImGui::PushID(component.id.c_str());
+      float world_x = 0.0f, world_y = 0.0f, world_z = 0.0f;
+      building65::world_position_m(*panel, component, &world_x,
+                                   &world_y, &world_z);
+      char label[384];
+      std::snprintf(
+          label, sizeof(label),
+          "%s [%s/%s] cell (%d, %d, %d) size %dx%dx%d "
+          "rot %d support %s",
+          component.id.c_str(),
+          building65::component_kind_name(component.kind),
+          building65::material_name(component.material),
+          component.cell_x, component.cell_y, component.cell_z,
+          component.size_x, component.size_y, component.size_z,
+          component.rotation_deg,
+          component.support_id.empty()
+              ? "(ground)"
+              : component.support_id.c_str());
+      if (ImGui::Selectable(label,
+                            state->selected_id == component.id))
+        state->selected_id = component.id;
+      ImGui::TextDisabled(
+          "  footprint %dx%d cells, volume %lld cells, "
+          "top cell %d, world (%.3g, %.3g, %.3g) m",
+          building65::footprint_x(component),
+          building65::footprint_z(component),
+          static_cast<long long>(
+              building65::volume_cells(component)),
+          building65::top_cell(component),
+          static_cast<double>(world_x),
+          static_cast<double>(world_y),
+          static_cast<double>(world_z));
+      if (component.kind ==
+          building65::ComponentKind::Foundation)
+        ++result.foundations_shown;
+      ++result.components_shown;
+      ++result.draw.rows_shown;
+      ImGui::PopID();
+    }
+
+    // Add searches free cells through the transactional
+    // API itself: a refused candidate (overlap etc.)
+    // leaves the panel untouched, so probing is safe
+    // and the last refusal stays named if none fits.
+    if (ImGui::SmallButton("Add Foundation")) {
+      building65::Component component;
+      component.id = detail::unique_id(
+          "foundation", &state->next_id,
+          [&](const std::string& id) {
+            return panel->find_component(id) != nullptr;
+          });
+      component.kind = building65::ComponentKind::Foundation;
+      component.material = building65::Material::Stone;
+      component.size_x = 4;
+      component.size_y = 1;
+      component.size_z = 4;
+      std::string error;
+      for (int slot = 0; slot < 16; ++slot) {
+        component.cell_x = slot * 5;
+        component.cell_z = 0;
+        error = building65::add_component(panel, component);
+        if (error.empty()) break;
+      }
+      state->last_error = error;
+      if (error.empty()) state->selected_id = component.id;
+    }
+    const building65::Component* selected =
+        panel->find_component(state->selected_id);
+    if (selected != nullptr &&
+        selected->kind ==
+            building65::ComponentKind::Foundation) {
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Add Wall On Selected")) {
+        building65::Component component;
+        component.id = detail::unique_id(
+            "wall", &state->next_id,
+            [&](const std::string& id) {
+              return panel->find_component(id) != nullptr;
+            });
+        component.kind = building65::ComponentKind::Wall;
+        component.material = building65::Material::Wood;
+        component.size_x = std::max(1, selected->size_x);
+        component.size_y = 3;
+        component.size_z = 1;
+        component.cell_y = building65::top_cell(*selected);
+        component.support_id = selected->id;
+        std::string error;
+        for (int dz = 0; dz < selected->size_z; ++dz) {
+          component.cell_x = selected->cell_x;
+          component.cell_z = selected->cell_z + dz;
+          error = building65::add_component(panel, component);
+          if (error.empty()) break;
+        }
+        state->last_error = error;
+        if (error.empty()) state->selected_id = component.id;
+        selected = panel->find_component(state->selected_id);
+      }
+    }
+    if (selected != nullptr) {
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Remove Selected")) {
+        state->last_error = building65::remove_component(
+            panel, state->selected_id);
+        if (state->last_error.empty())
+          state->selected_id.clear();
+        selected = panel->find_component(state->selected_id);
+      }
+    }
+
+    if (selected != nullptr) {
+      ImGui::Separator();
+      ImGui::Text("Selected: %s [%s/%s]", selected->id.c_str(),
+                  building65::component_kind_name(
+                      selected->kind),
+                  building65::material_name(selected->material));
+      building65::Component edit = *selected;
+      bool edited = false;
+      int material = static_cast<int>(edit.material);
+      const char* materials[] = {"wood",  "stone", "brick",
+                                 "concrete", "steel", "glass",
+                                 "thatch"};
+      ImGui::SetNextItemWidth(150.0f);
+      if (ImGui::Combo("Material", &material, materials, 7)) {
+        edit.material =
+            static_cast<building65::Material>(material);
+        edited = true;
+      }
+      ImGui::SameLine();
+      int rotation_index = edit.rotation_deg / 90;
+      const char* rotations[] = {"0", "90", "180", "270"};
+      ImGui::SetNextItemWidth(110.0f);
+      if (ImGui::Combo("Rotation (deg)", &rotation_index,
+                       rotations, 4)) {
+        edit.rotation_deg = rotation_index * 90;
+        edited = true;
+      }
+      int cell_x = edit.cell_x;
+      if (detail::slider_int("Cell X", &cell_x, -64, 64)) {
+        edit.cell_x = cell_x;
+        edited = true;
+      }
+      ImGui::SameLine();
+      int cell_z = edit.cell_z;
+      if (detail::slider_int("Cell Z", &cell_z, -64, 64)) {
+        edit.cell_z = cell_z;
+        edited = true;
+      }
+      int size_x = edit.size_x;
+      if (detail::slider_int("Size X (cells)", &size_x, 1,
+                             16)) {
+        edit.size_x = size_x;
+        edited = true;
+      }
+      ImGui::SameLine();
+      int size_y = edit.size_y;
+      if (detail::slider_int("Size Y (cells)", &size_y, 1,
+                             16)) {
+        edit.size_y = size_y;
+        edited = true;
+      }
+      int size_z = edit.size_z;
+      if (detail::slider_int("Size Z (cells)", &size_z, 1,
+                             16)) {
+        edit.size_z = size_z;
+        edited = true;
+      }
+      ImGui::SameLine();
+      ImGui::TextDisabled(
+          "cell Y %d (support %s; height moves only with "
+          "its support)",
+          edit.cell_y,
+          edit.support_id.empty() ? "ground"
+                                  : edit.support_id.c_str());
+      if (edited)
+        state->last_error =
+            building65::update_component(panel, edit);
+    }
+
+    // Report: foundations, height, slenderness, bill.
+    const building65::BuildingReport report =
+        building65::report_building(*panel);
+    if (!report.ok()) {
+      detail::error_line(report.error);
+    } else if (!panel->components.empty()) {
+      ImGui::TextDisabled(
+          "Report: %zu foundations (footprint %lld cells), "
+          "height %.3g m (top cell %d), slenderness %.2f%s; "
+          "built=false (arithmetic only)",
+          report.foundation_count,
+          static_cast<long long>(
+              report.foundation_footprint_cells),
+          report.height_m, report.max_top_cell,
+          static_cast<double>(report.slenderness),
+          report.slenderness_warning ? " slenderness-warning"
+                                     : "");
+      for (const building65::MaterialBillEntry& entry :
+           report.material_bill) {
+        ImGui::TextDisabled(
+            "  bill %s: %zu components, %lld cells, %.3g m3",
+            building65::material_name(entry.material),
+            entry.component_count,
+            static_cast<long long>(entry.volume_cells),
+            entry.volume_m3);
+        ++result.bill_entries_shown;
+      }
+    }
+
+    // Top-down footprint map (authored cells only).
+    if (!panel->components.empty()) {
+      std::int32_t min_x = panel->components.front().cell_x;
+      std::int32_t max_x = min_x;
+      std::int32_t min_z = panel->components.front().cell_z;
+      std::int32_t max_z = min_z;
+      for (const building65::Component& component :
+           panel->components) {
+        min_x = std::min(min_x, component.cell_x);
+        max_x = std::max(
+            max_x, component.cell_x +
+                       building65::footprint_x(component));
+        min_z = std::min(min_z, component.cell_z);
+        max_z = std::max(
+            max_z, component.cell_z +
+                       building65::footprint_z(component));
+      }
+      const float span_x =
+          static_cast<float>(std::max(1, max_x - min_x));
+      const float span_z =
+          static_cast<float>(std::max(1, max_z - min_z));
+      const ImVec2 origin = ImGui::GetCursorScreenPos();
+      const float width =
+          std::min(ImGui::GetContentRegionAvail().x, 420.0f);
+      const float height = 180.0f;
+      ImDrawList* draw = ImGui::GetWindowDrawList();
+      draw->AddRectFilled(
+          origin, ImVec2(origin.x + width, origin.y + height),
+          IM_COL32(26, 28, 34, 255));
+      for (const building65::Component& component :
+           panel->components) {
+        const ImVec2 lo(
+            origin.x + static_cast<float>(component.cell_x -
+                                          min_x) /
+                           span_x * width,
+            origin.y + static_cast<float>(component.cell_z -
+                                          min_z) /
+                           span_z * height);
+        const ImVec2 hi(
+            origin.x + static_cast<float>(
+                           component.cell_x +
+                           building65::footprint_x(component) -
+                           min_x) /
+                           span_x * width,
+            origin.y + static_cast<float>(
+                           component.cell_z +
+                           building65::footprint_z(component) -
+                           min_z) /
+                           span_z * height);
+        const ImU32 fill =
+            component.kind ==
+                    building65::ComponentKind::Foundation
+                ? IM_COL32(110, 115, 125, 200)
+                : component.kind ==
+                          building65::ComponentKind::Roof
+                      ? IM_COL32(180, 90, 70, 200)
+                      : IM_COL32(170, 135, 90, 200);
+        draw->AddRectFilled(lo, hi, fill);
+        draw->AddRect(lo, hi,
+                      component.id == state->selected_id
+                          ? IM_COL32(255, 210, 90, 255)
+                          : IM_COL32(220, 225, 235, 255));
+        draw->AddText(ImVec2(lo.x + 3.0f, lo.y + 2.0f),
+                      IM_COL32(20, 22, 28, 255),
+                      component.id.c_str());
+      }
+      draw->AddRect(
+          origin, ImVec2(origin.x + width, origin.y + height),
+          IM_COL32(90, 95, 110, 255));
+      ImGui::Dummy(ImVec2(width, height));
+      ImGui::TextDisabled(
+          "Footprint map top-down (cells x %d..%d, z "
+          "%d..%d; yellow = selected)",
+          min_x, max_x, min_z, max_z);
+    }
+    if (ImGui::SmallButton("Build"))
+      state->last_error = building65::build(*panel);
+    ImGui::SameLine();
+    ImGui::TextDisabled("(refused by name in the data layer)");
+    detail::error_line(state->last_error);
+    ImGui::TextDisabled("%s",
+                        building65::describe_panel(*panel)
+                            .c_str());
+  }
+  ImGui::End();
+  return result;
+}
+
+// ---- Replay / Photo Mode (replay) ------------------
+struct ReplayState {
+  // Draft photo settings the sliders edit. Each edit
+  // tries set_photo; a refusal keeps the draft (panel
+  // untouched) so cross-field transitions such as a
+  // scene-light change (EV band moves) stay reachable
+  // field by field, as in weather78.
+  replay65::PhotoSettings draft;
+  bool draft_initialized = false;
+  bool draft_dirty = false;
+  std::string selected_bookmark;  // empty = none
+  float preview_time = 0.0f;
+  int next_id = 1;
+  std::string last_error;
+};
+
+struct ReplayResult {
+  DrawResult draw;  // rows_shown = bookmarks drawn
+  std::size_t bookmarks_shown = 0;
+  bool executed = false;  // nothing plays here
+  bool captured = false;  // nothing is captured here
+  bool draft_valid = true;
+  std::uint64_t preview_frame = 0;
+  std::string validation_error;
+};
+
+// Try to commit the photo draft through set_photo. On
+// refusal the named error is kept and the panel is
+// untouched; the draft stays dirty for the next edit.
+inline std::string apply_photo_draft(
+    ReplayState* state, replay65::ReplayPanel* panel) {
+  if (state == nullptr || panel == nullptr)
+    return "Panels79NullRefused:replay_apply";
+  const std::string error =
+      replay65::set_photo(panel, state->draft);
+  state->last_error = error;
+  if (error.empty()) state->draft_dirty = false;
+  return error;
+}
+
+inline ReplayResult draw_replay(
+    const char* window_title, ReplayState* state,
+    replay65::ReplayPanel* panel) {
+  ReplayResult result;
+  if (state == nullptr || panel == nullptr) {
+    result.draw.error = "Panels79NullRefused:replay";
+    return result;
+  }
+  bool open = true;
+  const bool visible = ImGui::Begin(
+      window_title, &open, ImGuiWindowFlags_NoCollapse);
+  result.draw.open = open;
+  result.draw.visible = visible;
+  if (visible) {
+    if (!state->draft_initialized ||
+        (!state->draft_dirty &&
+         !(state->draft == panel->photo))) {
+      state->draft = panel->photo;
+      state->draft_initialized = true;
+      state->draft_dirty = false;
+    }
+    ImGui::TextUnformatted("Replay / Photo Mode");
+    ImGui::SameLine();
+    ImGui::TextDisabled(
+        "(duration %.3g s, %zu bookmarks; data-layer "
+        "defaults until edited, executed=false "
+        "captured=false, real replay/capture "
+        "NOT_VERIFIED)",
+        panel->replay.duration_seconds,
+        panel->bookmarks.size());
+    result.validation_error = replay65::validate_panel(*panel);
+    result.executed = panel->executed;
+    result.captured = panel->captured;
+    detail::error_line(result.validation_error);
+
+    // Replay settings through set_replay (transactional;
+    // bounds keep trim/bookmarks inside duration).
+    ImGui::TextUnformatted("Replay");
+    {
+      replay65::ReplaySettings edit = panel->replay;
+      bool edited = false;
+      double latest_bookmark = 0.0;
+      for (const replay65::Bookmark& bookmark :
+           panel->bookmarks)
+        latest_bookmark =
+            std::max(latest_bookmark, bookmark.time_seconds);
+      const double duration_lo =
+          std::max(edit.trim_end_seconds, latest_bookmark);
+      edited |= detail::slider_double(
+          "Duration (s)", &edit.duration_seconds,
+          std::max(0.1, duration_lo), 3600.0, "%.3g");
+      ImGui::SameLine();
+      int tick_rate = static_cast<int>(edit.tick_rate_hz);
+      if (detail::slider_int(
+              "Tick rate (Hz)", &tick_rate,
+              static_cast<int>(replay65::kMinTickRateHz),
+              static_cast<int>(replay65::kMaxTickRateHz))) {
+        edit.tick_rate_hz = static_cast<std::uint32_t>(tick_rate);
+        edited = true;
+      }
+      edited |= detail::slider_double(
+          "Trim start (s)", &edit.trim_start_seconds, 0.0,
+          std::max(0.0, edit.trim_end_seconds - 0.1), "%.3g");
+      ImGui::SameLine();
+      edited |= detail::slider_double(
+          "Trim end (s)", &edit.trim_end_seconds,
+          edit.trim_start_seconds + 0.1, edit.duration_seconds,
+          "%.3g");
+      const float speed_lo =
+          edit.tick_rate_hz >=
+                  replay65::kSlowMotionMinTickRateHz
+              ? replay65::kMinPlaybackSpeed
+              : 0.5f;
+      edited |= detail::slider_float(
+          "Playback speed", &edit.playback_speed, speed_lo,
+          replay65::kMaxPlaybackSpeed, "%.3g");
+      ImGui::SameLine();
+      edited |= ImGui::Checkbox("Loop", &edit.loop);
+      if (edited)
+        state->last_error = replay65::set_replay(panel, edit);
+    }
+
+    // Timeline bar: trim region, bookmark ticks,
+    // playhead at the preview time.
+    state->preview_time = std::clamp(
+        state->preview_time,
+        static_cast<float>(panel->replay.trim_start_seconds),
+        static_cast<float>(panel->replay.trim_end_seconds));
+    {
+      const ImVec2 origin = ImGui::GetCursorScreenPos();
+      const float width =
+          std::min(ImGui::GetContentRegionAvail().x, 560.0f);
+      const float height = ImGui::GetFrameHeight() * 1.6f;
+      ImDrawList* draw = ImGui::GetWindowDrawList();
+      const double duration =
+          std::max(0.1, panel->replay.duration_seconds);
+      const auto x_at = [&](double time) {
+        return origin.x + width * static_cast<float>(
+            std::clamp(time / duration, 0.0, 1.0));
+      };
+      draw->AddRectFilled(
+          origin, ImVec2(origin.x + width, origin.y + height),
+          IM_COL32(26, 28, 34, 255));
+      draw->AddRectFilled(
+          ImVec2(x_at(panel->replay.trim_start_seconds),
+                 origin.y),
+          ImVec2(x_at(panel->replay.trim_end_seconds),
+                 origin.y + height),
+          IM_COL32(45, 70, 95, 255));
+      for (const replay65::Bookmark& bookmark :
+           panel->bookmarks) {
+        const float x = x_at(bookmark.time_seconds);
+        draw->AddLine(
+            ImVec2(x, origin.y), ImVec2(x, origin.y + height),
+            bookmark.id == state->selected_bookmark
+                ? IM_COL32(255, 210, 90, 255)
+                : IM_COL32(150, 220, 150, 255),
+            2.0f);
+        draw->AddText(ImVec2(x + 3.0f, origin.y + 2.0f),
+                      IM_COL32(200, 215, 200, 255),
+                      bookmark.id.c_str());
+      }
+      const float playhead = x_at(state->preview_time);
+      draw->AddLine(ImVec2(playhead, origin.y),
+                    ImVec2(playhead, origin.y + height),
+                    IM_COL32(240, 120, 110, 255), 2.0f);
+      draw->AddRect(
+          origin, ImVec2(origin.x + width, origin.y + height),
+          IM_COL32(90, 95, 110, 255));
+      ImGui::Dummy(ImVec2(width, height));
+      ImGui::TextDisabled(
+          "Timeline 0..%.3g s (blue = trim %.3g..%.3g s, "
+          "green = bookmarks, red = preview playhead)",
+          panel->replay.duration_seconds,
+          panel->replay.trim_start_seconds,
+          panel->replay.trim_end_seconds);
+    }
+    ImGui::SetNextItemWidth(260.0f);
+    ImGui::SliderFloat(
+        "Preview time (s)", &state->preview_time,
+        static_cast<float>(panel->replay.trim_start_seconds),
+        static_cast<float>(panel->replay.trim_end_seconds),
+        "%.3g");
+    const replay65::TimelinePreview preview =
+        replay65::preview_at(*panel, state->preview_time);
+    if (!preview.ok()) {
+      detail::error_line(preview.error);
+    } else {
+      result.preview_frame = preview.frame_index;
+      ImGui::TextDisabled(
+          "preview t=%.3g s: frame %llu/%llu, trim "
+          "progress %.1f%%, wall %.3g s from trim start, "
+          "nearest bookmark %s (%.3g s away); "
+          "executed=false captured=false (preview only)",
+          preview.time_seconds,
+          static_cast<unsigned long long>(
+              preview.frame_index),
+          static_cast<unsigned long long>(
+              preview.total_frames),
+          preview.trim_progress * 100.0,
+          preview.wall_seconds_from_trim_start,
+          preview.nearest_bookmark_id.empty()
+              ? "(none)"
+              : preview.nearest_bookmark_id.c_str(),
+          preview.nearest_bookmark_distance_seconds);
+    }
+
+    ImGui::TextUnformatted("Bookmarks");
+    if (panel->bookmarks.empty())
+      ImGui::TextDisabled(
+          "No bookmarks in this panel (empty list; none "
+          "is invented)");
+    for (const replay65::Bookmark& bookmark :
+         panel->bookmarks) {
+      ImGui::PushID(bookmark.id.c_str());
+      char label[256];
+      std::snprintf(label, sizeof(label), "%s at %.3g s \"%s\"",
+                    bookmark.id.c_str(), bookmark.time_seconds,
+                    bookmark.label.c_str());
+      if (ImGui::Selectable(
+              label, state->selected_bookmark == bookmark.id))
+        state->selected_bookmark = bookmark.id;
+      ++result.bookmarks_shown;
+      ++result.draw.rows_shown;
+      ImGui::PopID();
+    }
+    if (ImGui::SmallButton("Add Bookmark At Preview")) {
+      replay65::Bookmark bookmark;
+      bookmark.id = detail::unique_id(
+          "bookmark", &state->next_id,
+          [&](const std::string& id) {
+            return panel->find_bookmark(id) != nullptr;
+          });
+      bookmark.time_seconds = state->preview_time;
+      bookmark.label = "Bookmark " + bookmark.id;
+      state->last_error =
+          replay65::add_bookmark(panel, bookmark);
+      if (state->last_error.empty())
+        state->selected_bookmark = bookmark.id;
+    }
+    const replay65::Bookmark* selected_bookmark =
+        panel->find_bookmark(state->selected_bookmark);
+    if (selected_bookmark != nullptr) {
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Remove Bookmark")) {
+        state->last_error = replay65::remove_bookmark(
+            panel, state->selected_bookmark);
+        if (state->last_error.empty())
+          state->selected_bookmark.clear();
+        selected_bookmark =
+            panel->find_bookmark(state->selected_bookmark);
+      }
+    }
+    if (selected_bookmark != nullptr) {
+      replay65::Bookmark edit = *selected_bookmark;
+      if (detail::slider_double(
+              "Bookmark time (s)", &edit.time_seconds, 0.0,
+              panel->replay.duration_seconds, "%.3g"))
+        state->last_error =
+            replay65::update_bookmark(panel, edit);
+    }
+
+    // Photo settings through the draft.
+    ImGui::Separator();
+    ImGui::TextUnformatted("Photo mode (draft edits)");
+    replay65::PhotoSettings& draft = state->draft;
+    bool edited = false;
+    int scene_light = static_cast<int>(draft.scene_light);
+    const char* lights[] = {"daylight", "dusk", "night",
+                            "indoor"};
+    ImGui::SetNextItemWidth(140.0f);
+    if (ImGui::Combo("Scene light", &scene_light, lights, 4)) {
+      draft.scene_light =
+          static_cast<replay65::SceneLight>(scene_light);
+      edited = true;
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled(
+        "authored EV %.2f (%s)%s",
+        static_cast<double>(
+            replay65::exposure_value(panel->photo)),
+        replay65::scene_light_name(panel->photo.scene_light),
+        state->draft_dirty ? " (draft not yet valid)" : "");
+    edited |= detail::slider_float(
+        "Exposure compensation (EV)", &draft.exposure_ev,
+        replay65::kMinExposureEv, replay65::kMaxExposureEv,
+        "%.2f");
+    ImGui::SameLine();
+    edited |= detail::slider_float(
+        "Aperture (f/)", &draft.aperture_f,
+        replay65::kMinApertureF, replay65::kMaxApertureF,
+        "%.3g");
+    ImGui::SetNextItemWidth(180.0f);
+    if (ImGui::InputDouble("Shutter (s)", &draft.shutter_seconds,
+                           0.0, 0.0, "%.6g"))
+      edited = true;
+    ImGui::SameLine();
+    int iso = static_cast<int>(draft.iso);
+    if (detail::slider_int(
+            "ISO", &iso,
+            static_cast<int>(replay65::kMinIso),
+            static_cast<int>(replay65::kMaxIso))) {
+      draft.iso = static_cast<std::uint32_t>(iso);
+      edited = true;
+    }
+    edited |= detail::slider_float(
+        "Focal length (mm)", &draft.focal_length_mm,
+        replay65::kMinFocalLengthMm,
+        replay65::kMaxFocalLengthMm, "%.3g");
+    ImGui::SameLine();
+    edited |= detail::slider_float(
+        "Focus distance (m)", &draft.focus_distance_m,
+        replay65::min_focus_distance_m(draft), 100.0f, "%.3g");
+    int grid = static_cast<int>(draft.grid);
+    const char* grids[] = {"none", "rule_of_thirds",
+                           "golden_ratio", "center",
+                           "diagonal"};
+    ImGui::SetNextItemWidth(160.0f);
+    if (ImGui::Combo("Composition grid", &grid, grids, 5)) {
+      draft.grid =
+          static_cast<replay65::CompositionGrid>(grid);
+      // Grid/opacity contradiction resolved in the same
+      // edit so the pair cannot deadlock.
+      if (draft.grid == replay65::CompositionGrid::None)
+        draft.grid_opacity = 0.0f;
+      else if (draft.grid_opacity <= 0.0f)
+        draft.grid_opacity = 0.5f;
+      edited = true;
+    }
+    ImGui::SameLine();
+    if (draft.grid != replay65::CompositionGrid::None)
+      edited |= detail::slider_float(
+          "Grid opacity", &draft.grid_opacity, 0.01f, 1.0f,
+          "%.2f");
+    int aspect = static_cast<int>(draft.aspect);
+    const char* aspects[] = {"1:1", "4:3", "3:2", "16:9",
+                             "9:16"};
+    ImGui::SetNextItemWidth(110.0f);
+    if (ImGui::Combo("Aspect ratio", &aspect, aspects, 5)) {
+      draft.aspect =
+          static_cast<replay65::AspectRatio>(aspect);
+      // Resolution follows the aspect in the same edit
+      // (authored pair, disclosed below).
+      const std::uint32_t resolutions[5][2] = {
+          {3000, 3000}, {4000, 3000}, {4500, 3000},
+          {3840, 2160}, {2160, 3840}};
+      draft.resolution_width_px = resolutions[aspect][0];
+      draft.resolution_height_px = resolutions[aspect][1];
+      edited = true;
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("resolution %ux%u px (draft)",
+                        draft.resolution_width_px,
+                        draft.resolution_height_px);
+    if (edited) {
+      state->draft_dirty = true;
+      (void)apply_photo_draft(state, panel);
+    }
+    result.draft_valid =
+        replay65::validate_photo(state->draft).empty();
+    if (state->draft_dirty) {
+      ImGui::TextColored(
+          ImVec4(1.0f, 0.75f, 0.4f, 1.0f),
+          "Draft not applied (panel unchanged): %s",
+          replay65::validate_photo(state->draft).c_str());
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Reset Draft")) {
+        state->draft = panel->photo;
+        state->draft_dirty = false;
+        state->last_error.clear();
+      }
+    }
+
+    // EV band bar + composition grid preview, from the
+    // authored photo settings.
+    {
+      float ev_lo = 0.0f, ev_hi = 0.0f;
+      replay65::ev_band(panel->photo.scene_light, &ev_lo,
+                        &ev_hi);
+      const float ev =
+          replay65::exposure_value(panel->photo);
+      const ImVec2 origin = ImGui::GetCursorScreenPos();
+      const float width =
+          std::min(ImGui::GetContentRegionAvail().x, 420.0f);
+      const float height = ImGui::GetFrameHeight();
+      ImDrawList* draw = ImGui::GetWindowDrawList();
+      const float scale_lo = -5.0f, scale_hi = 20.0f;
+      const auto x_at = [&](float value) {
+        return origin.x + width * std::clamp(
+            (value - scale_lo) / (scale_hi - scale_lo), 0.0f,
+            1.0f);
+      };
+      draw->AddRectFilled(
+          origin, ImVec2(origin.x + width, origin.y + height),
+          IM_COL32(26, 28, 34, 255));
+      draw->AddRectFilled(
+          ImVec2(x_at(ev_lo), origin.y),
+          ImVec2(x_at(ev_hi), origin.y + height),
+          IM_COL32(60, 110, 70, 255));
+      draw->AddLine(ImVec2(x_at(ev), origin.y),
+                    ImVec2(x_at(ev), origin.y + height),
+                    IM_COL32(255, 210, 90, 255), 2.0f);
+      draw->AddRect(
+          origin, ImVec2(origin.x + width, origin.y + height),
+          IM_COL32(90, 95, 110, 255));
+      ImGui::Dummy(ImVec2(width, height));
+      ImGui::TextDisabled(
+          "Exposure value %.2f in %s band %.3g..%.3g "
+          "(yellow = authored EV)",
+          static_cast<double>(ev),
+          replay65::scene_light_name(panel->photo.scene_light),
+          static_cast<double>(ev_lo),
+          static_cast<double>(ev_hi));
+    }
+    if (panel->photo.grid != replay65::CompositionGrid::None) {
+      const ImVec2 origin = ImGui::GetCursorScreenPos();
+      const float width =
+          std::min(ImGui::GetContentRegionAvail().x, 320.0f);
+      const double ratio =
+          replay65::aspect_ratio_value(panel->photo.aspect);
+      const float height = static_cast<float>(
+          std::clamp(width / std::max(0.1, ratio), 60.0, 320.0));
+      ImDrawList* draw = ImGui::GetWindowDrawList();
+      draw->AddRectFilled(
+          origin, ImVec2(origin.x + width, origin.y + height),
+          IM_COL32(26, 28, 34, 255));
+      const int alpha = static_cast<int>(
+          std::clamp(panel->photo.grid_opacity, 0.0f, 1.0f) *
+          255.0f);
+      const ImU32 line = IM_COL32(220, 225, 235, alpha);
+      switch (panel->photo.grid) {
+        case replay65::CompositionGrid::RuleOfThirds:
+          for (int i = 1; i <= 2; ++i) {
+            draw->AddLine(
+                ImVec2(origin.x + width * i / 3.0f, origin.y),
+                ImVec2(origin.x + width * i / 3.0f,
+                       origin.y + height),
+                line);
+            draw->AddLine(
+                ImVec2(origin.x, origin.y + height * i / 3.0f),
+                ImVec2(origin.x + width,
+                       origin.y + height * i / 3.0f),
+                line);
+          }
+          break;
+        case replay65::CompositionGrid::GoldenRatio: {
+          const float a = 0.382f, b = 0.618f;
+          for (float f : {a, b}) {
+            draw->AddLine(ImVec2(origin.x + width * f, origin.y),
+                          ImVec2(origin.x + width * f,
+                                 origin.y + height),
+                          line);
+            draw->AddLine(
+                ImVec2(origin.x, origin.y + height * f),
+                ImVec2(origin.x + width, origin.y + height * f),
+                line);
+          }
+          break;
+        }
+        case replay65::CompositionGrid::Center:
+          draw->AddLine(
+              ImVec2(origin.x + width * 0.5f, origin.y),
+              ImVec2(origin.x + width * 0.5f,
+                     origin.y + height),
+              line);
+          draw->AddLine(
+              ImVec2(origin.x, origin.y + height * 0.5f),
+              ImVec2(origin.x + width,
+                     origin.y + height * 0.5f),
+              line);
+          break;
+        case replay65::CompositionGrid::Diagonal:
+          draw->AddLine(origin,
+                        ImVec2(origin.x + width,
+                               origin.y + height),
+                        line);
+          draw->AddLine(ImVec2(origin.x + width, origin.y),
+                        ImVec2(origin.x, origin.y + height),
+                        line);
+          break;
+        case replay65::CompositionGrid::None:
+          break;
+      }
+      draw->AddRect(
+          origin, ImVec2(origin.x + width, origin.y + height),
+          IM_COL32(90, 95, 110, 255));
+      ImGui::Dummy(ImVec2(width, height));
+      ImGui::TextDisabled(
+          "Composition grid %s at %s (opacity %.2f; "
+          "preview only, nothing captured)",
+          replay65::composition_grid_name(panel->photo.grid),
+          replay65::aspect_ratio_name(panel->photo.aspect),
+          static_cast<double>(panel->photo.grid_opacity));
+    } else {
+      ImGui::TextDisabled(
+          "Composition grid none (no overlay preview)");
+    }
+    if (ImGui::SmallButton("Play"))
+      state->last_error = replay65::play(*panel);
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Capture"))
+      state->last_error = replay65::capture(*panel);
+    ImGui::SameLine();
+    ImGui::TextDisabled("(refused by name in the data layer)");
+    detail::error_line(state->last_error);
+    ImGui::TextDisabled("%s",
+                        replay65::describe_panel(*panel)
+                            .c_str());
+  }
+  ImGui::End();
+  return result;
+}
+
+}  // namespace wf::editor::panels79
