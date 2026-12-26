@@ -150,6 +150,10 @@ inline constexpr std::size_t kMaxCommands = 512;
 inline constexpr const char* kPrimaryChord = "Ctrl+Shift+P";
 inline constexpr const char* kAliasChord = "Ctrl+P";
 inline constexpr const char* kSelfActionId = "command_palette";
+// 115th cut: Ctrl+P alias action registered in
+// the app table; excluded from the catalog too.
+inline constexpr const char* kAliasActionId =
+    "command_palette_alias";
 
 namespace detail {
 inline std::string err(const char* name,
@@ -270,7 +274,8 @@ inline Catalog114 build_catalog114(
       actions54::builtin_action_descs();
   for (const shortcuts73::ShortcutEntry& entry :
        shortcuts73::sorted_shortcuts(settings.shortcuts)) {
-    if (entry.action_id == kSelfActionId) {
+    if (entry.action_id == kSelfActionId ||
+        entry.action_id == kAliasActionId) {
       ++out.excluded_self;
       continue;
     }
@@ -664,6 +669,9 @@ struct ChordCheck114 {
   std::string alias_chord = kAliasChord;
   std::string alias_holder;
   bool alias_free = false;
+  // 115th cut: Ctrl+P already registered to the
+  // palette alias in the app table.
+  bool alias_is_palette = false;
   // Dry-run: registering Ctrl+P for the palette
   // on a copy of the table would succeed.
   bool alias_registrable = false;
@@ -692,6 +700,13 @@ inline ChordCheck114 check_chords114(
           shortcuts73::ShortcutContext::Global);
   if (alias.found) out.alias_holder = alias.entry.action_id;
   out.alias_free = !alias.found;
+  out.alias_is_palette = out.alias_holder == kAliasActionId;
+  if (out.alias_is_palette) {
+    // Already registered (115th cut app table):
+    // registrable in the sense the toggle works.
+    out.alias_registrable = true;
+    return out;
+  }
   shortcuts73::ShortcutTable copy = table;
   shortcuts73::ShortcutEntry entry;
   entry.action_id = "command_palette_alias";
@@ -1018,7 +1033,8 @@ inline KeyResult114 key114(PaletteState114* state,
           primary ? chords.primary_holder : chords.alias_holder;
       const bool ours =
           primary ? chords.primary_is_palette
-                  : chords.alias_free;
+                  : (chords.alias_free ||
+                     chords.alias_is_palette);
       if (!ours) {
         out.error = detail::err(
             "ChordHeldRefused",
@@ -1177,18 +1193,23 @@ inline std::string render_palette_body114(
   }
   const bool zh =
       settings.language.current == i18n106::Language::ZhCn;
-  ImGui::TextUnformatted("Command Palette");
+  // 115th cut: overlay chrome follows the settings
+  // language; zh copy is the authored palette copy
+  // whose codepoints the UiContext atlas merges
+  // (i18n106::authored_palette_zh_copy106).
+  ImGui::TextUnformatted(zh ? "命令面板" : "Command Palette");
   ImGui::SameLine();
-  ImGui::TextDisabled("%s / %s  hits=%d", kPrimaryChord,
-                      kAliasChord,
+  ImGui::TextDisabled("%s / %s  %s=%d", kPrimaryChord,
+                      kAliasChord, zh ? "结果" : "hits",
                       static_cast<int>(state->total_matches));
   char buffer[256];
   std::snprintf(buffer, sizeof(buffer), "%s",
                 state->query.c_str());
   ImGui::SetNextItemWidth(-1.0f);
-  ImGui::InputTextWithHint("##cmdpalette114_query",
-                           "Type a command...", buffer,
-                           sizeof(buffer));
+  ImGui::InputTextWithHint(
+      "##cmdpalette114_query",
+      zh ? "输入命令搜索" : "Type a command...", buffer,
+      sizeof(buffer));
   out.search_x0 = ImGui::GetItemRectMin().x;
   out.search_y0 = ImGui::GetItemRectMin().y;
   out.search_x1 = ImGui::GetItemRectMax().x;
@@ -1209,10 +1230,17 @@ inline std::string render_palette_body114(
     const std::string title =
         (zh && !command->title_zh.empty()) ? command->title_zh
                                            : command->title_en;
+    const char* kind_tag = command_kind_name(command->kind);
+    if (zh) {
+      kind_tag = command->kind == CommandKind::Action
+                     ? "动作"
+                     : command->kind == CommandKind::Panel
+                           ? "面板"
+                           : "设置";
+    }
     const std::string label =
-        std::string("[") + command_kind_name(command->kind) +
-        "] " + title + "###cmdpalette114_" +
-        std::to_string(index);
+        std::string("[") + kind_tag + "] " + title +
+        "###cmdpalette114_" + std::to_string(index);
     const bool selected = index == state->selected;
     if (ImGui::Selectable(label.c_str(), selected) &&
         state->open)
@@ -1227,17 +1255,23 @@ inline std::string render_palette_body114(
     }
     if (!command->detail.empty()) {
       ImGui::SameLine();
-      ImGui::TextDisabled("%s", command->detail.c_str());
+      const char* detail = command->detail.c_str();
+      if (zh && command->detail == "current")
+        detail = "当前";
+      ImGui::TextDisabled("%s", detail);
     }
     ++out.rows_drawn;
   }
   if (state->hits.empty())
-    ImGui::TextDisabled("no matching command");
+    ImGui::TextDisabled(zh ? "无匹配命令"
+                           : "no matching command");
   ImGui::Separator();
   ImGui::TextDisabled(
-      "Up/Down move (wrap)  Enter run  Esc close");
+      zh ? "上下移动（循环）  回车运行  Esc 关闭"
+         : "Up/Down move (wrap)  Enter run  Esc close");
   if (!state->last_error.empty())
-    ImGui::TextWrapped("refused: %s", state->last_error.c_str());
+    ImGui::TextWrapped("%s %s", zh ? "已拒绝：" : "refused:",
+                       state->last_error.c_str());
   return "";
 }
 
