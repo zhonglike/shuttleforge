@@ -18,8 +18,14 @@ OUT = ROOT / "docs/reports/day-beach-replica-20261226"
 # tuning toward the reference (cumulus towers/dark bases/gold rims,
 # stronger god rays, deeper teal sea + gold glitter path, warmer sand,
 # wider foam lace). Default invocation regenerates v1 unchanged.
-V2 = len(sys.argv) > 1 and sys.argv[1] == "v2"
-if V2:
+# v3 (2026-12-26, fifty-fourth cut B): `day_beach_gen.py v3` writes
+# OUT/v3/ = v2 + iteration-12 small step (taller/narrower cloud
+# towers, wider foam swash/breaker lace). v1/v2 outputs unchanged.
+V3 = len(sys.argv) > 1 and sys.argv[1] == "v3"
+V2 = V3 or (len(sys.argv) > 1 and sys.argv[1] == "v2")
+if V3:
+    OUT = OUT / "v3"
+elif V2:
     OUT = OUT / "v2"
 s = SRC.read_text()
 
@@ -387,6 +393,31 @@ if V2:
     sub("col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.20);",
         "col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.26);")
     sub("float exposure = 0.96 *", "float exposure = 1.00 *")
+
+if V3:
+    # --- iteration 12 (v3): cloud towers + foam, small step ---
+    # towers: main tower narrower/taller, secondary tower
+    # lifted, tower weight up, density threshold up so blue
+    # gaps survive the extra tower mass; top lighting steeper
+    sub("float tower = exp(-pow((vx + 0.85) / 0.32, 2.0)) * smoothstep(0.02, 0.30, vy)\n"
+        "                + 0.7 * exp(-pow((vx - 0.55) / 0.30, 2.0)) * smoothstep(0.05, 0.35, vy);",
+        "float tower = exp(-pow((vx + 0.85) / 0.27, 2.0)) * smoothstep(0.01, 0.42, vy)\n"
+        "                + 0.75 * exp(-pow((vx - 0.55) / 0.26, 2.0)) * smoothstep(0.03, 0.45, vy);")
+    sub("float cover = shape + tower * 0.58 + band * 0.22 + deck * 0.08 - topgap * 0.42;",
+        "float cover = shape + tower * 0.64 + band * 0.22 + deck * 0.06 - topgap * 0.46;")
+    sub("float dens = smoothstep(0.52, 0.68, cover);",
+        "float dens = smoothstep(0.54, 0.70, cover);")
+    sub("float lit_top = clamp(0.12 + grad * 6.0 + vy * 0.7, 0.0, 1.0);",
+        "float lit_top = clamp(0.10 + grad * 6.5 + vy * 0.75, 0.0, 1.0);")
+    # foam: wider swash lead + breaker/streak lace, wash up
+    sub("float lead = exp(-abs(depth - 0.18) * 1.1) *",
+        "float lead = exp(-abs(depth - 0.18) * 0.85) *")
+    sub("float foam = clamp(lead + breaker * 1.0 + streak * 0.8 +",
+        "float foam = clamp(lead + breaker * 1.15 + streak * 0.95 +")
+    sub("float wash = clamp(lead * 0.8 + riv * 0.18, 0.0, 1.0);",
+        "float wash = clamp(lead * 0.9 + riv * 0.22, 0.0, 1.0);")
+    sub("smoothstep(0.10, 0.55, lace + 0.50 * bubble);",
+        "smoothstep(0.06, 0.48, lace + 0.50 * bubble);")
 
 OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "day_beach_vulkan.frag").write_text(s)
