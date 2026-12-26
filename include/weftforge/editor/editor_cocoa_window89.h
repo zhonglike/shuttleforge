@@ -42,8 +42,11 @@
 // until a renderer (MoltenVK VK_EXT_metal_surface
 // over the CAMetalLayer) is wired in a later step.
 // Wiring wf::WindowBackend::Cocoa into create_window
-// and apps/editor --cocoa is also a later step; this
-// step lands the editor-side adapter + native source.
+// and apps/editor --cocoa landed in the ninetieth
+// cut B group (editor_cocoa_wiring90.h); this step
+// landed the editor-side adapter + native source.
+// The gap name above still stands until a real Mac
+// run passes.
 // A3 stays unauthorized, AiPolicy not widened.
 // carrier 0/4, template 0/7, READY NONE, formal 0.
 // Header-only data layer.
