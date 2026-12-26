@@ -35,6 +35,10 @@
 #include "weftforge/rhi/rhi.h"
 #include "weftforge/scene/scene.h"
 
+namespace wf::aicl_host {
+class AiclConsoleModel;
+}  // namespace wf::aicl_host
+
 namespace wf::editor {
 
 struct UiRect {
@@ -76,6 +80,14 @@ struct UiProbe {
   float gizmo_tip_x[3] = {0.0f, 0.0f, 0.0f};
   float gizmo_tip_y[3] = {0.0f, 0.0f, 0.0f};
   bool gizmo_visible = false;
+  // Fifty-second cut: docking + panel-adapter evidence.
+  UiRect dockspace;
+  UiRect aicl_panel;
+  bool aicl_visible = false;
+  std::size_t outliner_rows_shown = 0;
+  std::size_t details_rows_shown = 0;
+  std::size_t content_entries_shown = 0;
+  std::size_t aicl_scripts_shown = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -147,6 +159,15 @@ class EditorApp {
   void set_viewport_open(bool open) { viewport_open_ = open; }
   void set_history_visible(bool visible) { show_history_ = visible; }
   bool history_visible() const { return show_history_; }
+  // AICL panel (fifty-second cut): renders the attached console
+  // registry (non-owning; host polls, panel never executes or
+  // widens online policy -- A3 denied) or, unattached, scripts
+  // discovered in the asset scan as Unloaded.
+  void attach_aicl_console(aicl_host::AiclConsoleModel* console) {
+    aicl_console_ = console;
+  }
+  void set_aicl_panel_visible(bool visible) { show_aicl_ = visible; }
+  bool aicl_panel_visible() const { return show_aicl_; }
   bool viewport_open() const { return viewport_open_; }
   std::uint32_t viewport_width() const { return viewport_width_; }
   std::uint32_t viewport_height() const { return viewport_height_; }
@@ -243,6 +264,8 @@ class EditorApp {
   void build_viewport_panel(rhi::Device& device);
   void build_asset_panel(rhi::Device& device);
   void build_history_panel();
+  void build_aicl_panel();
+  void build_dockspace();
   void build_minimap_panel();
   void build_physics_panel();
   void draw_physics_overlay();
@@ -316,6 +339,11 @@ class EditorApp {
   bool gizmo_preview_active_ = false;
 
   bool show_history_ = false;
+  bool show_aicl_ = true;
+  aicl_host::AiclConsoleModel* aicl_console_ = nullptr;
+  bool dock_layout_built_ = false;
+  float dock_layout_dpi_ = 0.0f;
+  char hierarchy_filter_[64] = {};
   bool minimap_visible_ = false;
   const world::WorldPartition* minimap_partition_ = nullptr;
   const world::WorldInstance* minimap_instance_ = nullptr;
@@ -336,7 +364,7 @@ class EditorApp {
   ObjectId renaming_id_ = kInvalidObjectId;
   char rename_buffer_[128] = {};
   char asset_search_[128] = {};
-  int asset_kind_filter_ = 0;  // 0 = all, else AssetKind + 1
+  int asset_kind_filter_ = 0;  // 0 = all, else shell::AssetKind2 + 1
   AssetId selected_asset_ = kInvalidAssetId;
   std::vector<AssetFileInfo> asset_scan_cache_;
   bool asset_scan_dirty_ = true;
