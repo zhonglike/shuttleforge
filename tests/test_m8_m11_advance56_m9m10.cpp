@@ -1,0 +1,484 @@
+// M8-M11 advance fifty-sixth-cut C-group tests
+// (2026-12-26): M9 rotating spot-check seventh
+// round beach_v17 class at rotation_index=26
+// (advance55 index 25 camera_motion; default_2m
+// pinned, VBV bound 3000000 == cap 3000000,
+// guarantees_window_cap=true dual-checked against
+// bound + dry summary, guarantees downgrade and
+// tight_2p5m refuse by name, never downgraded;
+// observation replayed explicitly
+// real_encode=false -- the numbers are this cut's
+// real ffmpeg+libx264 strict-VBV encode over
+// synthetic derived pan-crop frames,
+// 640x360/96f/24fps, worst sliding-1s window
+// 1373984 bps, avg 1220516 bps, PSNR 45.50 dB,
+// held=true, replayed here and never claimed as a
+// live encode; synthetic+derived+pan_crop+
+// not-capture disclosure required, capture / fresh
+// claims and replay impersonation refuse by name,
+// legacy red 3031632 retained held=false, measured
+// misses are held=false verdicts), M10 advance55
+// fifty stages joined to the summary-audit-
+// digest-audit read-back layer (fifty-two stages,
+// digest-audit manifest exported to its own
+// directory and read back, handed bytes crossed
+// byte for byte, held prev digest manifest rebuilt
+// and crossed, mismatched=3 unaffected=2; forged
+// digest-audit/prev and an existing target refuse
+// by name with no lines/stages/JSON, no half
+// product). Held-result fixtures are shape
+// fixtures joined through the real advance53/54/55
+// layers. Self-contained main (single TU, no
+// Catch). CPU software layer only; real GPU /
+// vsync / audio / hardware encode NOT_VERIFIED,
+// carrier 0/4, template 0/7, READY NONE,
+// formal_assets=0.
+//
+// Build: g++ -std=c++20 -Iinclude -O0 -Wall -Wextra
+//   tests/test_m8_m11_advance56_m9m10.cpp -pthread
+//   -o /tmp/t56m9m10
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "weftforge/render/m8_m11_advance56_m9m10.h"
+
+using namespace wf::milestone;
+namespace fs = std::filesystem;
+
+namespace {
+int g_checks = 0;
+int g_failures = 0;
+void check(bool cond, const char* expr, int line) {
+  ++g_checks;
+  if (!cond) {
+    ++g_failures;
+    std::printf("FAIL line %d: %s\n", line, expr);
+  }
+}
+#define CHECK(cond) check(static_cast<bool>(cond), #cond, __LINE__)
+
+bool contains(const std::string& hay, const char* needle) {
+  return hay.find(needle) != std::string::npos;
+}
+bool any_contains(const std::vector<std::string>& lines,
+                  const char* needle) {
+  for (const std::string& l : lines)
+    if (contains(l, needle)) return true;
+  return false;
+}
+
+// ---- M9 rotating seventh-round synthetic encode ----
+VbvFourCategoryDryBatchInput dry_input(const char* label) {
+  VbvFourCategoryDryBatchInput in;
+  in.label = label;
+  in.cases =
+      vbv_multi_content_regression_cases_four_categories();
+  return in;
+}
+std::vector<VbvFourCategoryDryBatchInput> dry_inputs() {
+  return {dry_input("dry-a"), dry_input("dry-b"),
+          dry_input("dry-c")};
+}
+// Observation replay (real_encode=false) of this
+// cut's real ffmpeg strict-VBV synthetic encode;
+// never claimed as a live encode here.
+VbvRotateEncodeObservation beach_replay_obs() {
+  VbvRotateEncodeObservation obs;
+  obs.category = "beach_v17";
+  obs.frame_source =
+      "beach_v17_synthetic_derived_pan_crop_ppm_"
+      "640x360_not_original_capture_not_fresh_per_frame_"
+      "rerender";
+  obs.real_encode = false;
+  obs.encoder = "observation_replay";
+  obs.bitrate_bps = 2'000'000;  // default_2m
+  obs.maxrate_bps = 2'400'000;
+  obs.bufsize_bits = 600'000;  // bound 3000000 == cap
+  obs.window_cap_bps = 3'000'000;
+  obs.measured_window_bps = 1'373'984;
+  obs.measured_avg_bps = 1'220'516;
+  obs.measured_psnr_db = 45.50;
+  obs.psnr_floor_db = 30.0;
+  obs.frames = 96;
+  obs.width = 640;
+  obs.height = 360;
+  obs.fps = 24;
+  obs.guarantees_window_cap = true;  // bound == cap
+  return obs;
+}
+
+void test_m9_rotate7_beach() {
+  CHECK(vbv_rotate_category(26) == "beach_v17");
+  CHECK(vbv_rotate_category(25) == "camera_motion");
+  CHECK(kVbvRotate7BeachBoundBps == 3'000'000);
+  CHECK(kVbvRotate7BeachBoundBps ==
+        kVbvRotateWindowCapBps);
+  CHECK(std::string(kVbvRotate7BeachProfile) ==
+        "default_2m");
+  const auto obs = beach_replay_obs();
+  const auto r =
+      run_vbv_rotate7_beach_encode(dry_inputs(), obs);
+  CHECK(r.ok());
+  if (!r.ok())
+    std::printf("m9 rotate7 beach error: %s\n",
+                r.error.c_str());
+  CHECK(r.rotate.ok());
+  CHECK(r.rotation_index == 26);
+  CHECK(r.rotation_round == 7);
+  CHECK(r.rotate.rotation_index == 26);
+  CHECK(r.rotate.selected_category == "beach_v17");
+  CHECK(!r.real_encode);  // replay, explicit
+  CHECK(r.profile_name == "default_2m");
+  CHECK(r.window_within_cap);
+  CHECK(r.psnr_above_floor);
+  CHECK(r.held);
+  CHECK(r.guarantees_window_cap);  // bound == cap
+  CHECK(r.rotate.guarantees_window_cap);
+  CHECK(r.vbv_bound_bps == 3'000'000);
+  CHECK(r.window_cap_bps == 3'000'000);
+  CHECK(r.legacy_failure_window_bps == 3'031'632);
+  CHECK(!r.legacy_held);
+  CHECK(r.legacy_retained);
+  for (const std::string& line : r.lines)
+    std::printf("%s\n", line.c_str());
+  CHECK(any_contains(r.lines, "M9_ROTATE7_BEACH_ENCODE "));
+  CHECK(any_contains(r.lines, "rotation_index=26"));
+  CHECK(any_contains(r.lines, "rotation_round=7"));
+  CHECK(any_contains(
+      r.lines, "selected_category=beach_v17"));
+  CHECK(any_contains(r.lines, "profile=default_2m"));
+  CHECK(any_contains(r.lines, "synthetic=true derived=true pan_crop=true"));
+  CHECK(any_contains(
+      r.lines,
+      "original_capture=false camera_capture=false"));
+  CHECK(any_contains(r.lines,
+                     "original_beach_v17_frames=false"));
+  CHECK(any_contains(r.lines,
+                     "fresh_per_frame_rerender=false"));
+  CHECK(any_contains(r.lines, "vbv_bound_bps=3000000"));
+  CHECK(any_contains(r.lines, "bound_equals_cap=true"));
+  CHECK(any_contains(r.lines, "guarantees_window_cap=true"));
+  CHECK(any_contains(r.lines,
+                     "guarantees_dual_checked="
+                     "bound+dry_summary"));
+  CHECK(any_contains(r.lines, "never_downgraded=true"));
+  CHECK(any_contains(r.lines,
+                     "measured_window_bps=1373984"));
+  CHECK(any_contains(r.lines, "measured_avg_bps=1220516"));
+  CHECK(any_contains(r.lines, "measured_psnr_db=45.50"));
+  CHECK(any_contains(r.lines, "real_encode=false"));
+  CHECK(any_contains(r.lines, "held=true"));
+  CHECK(any_contains(r.lines,
+                     "legacy_failure_window_bps=3031632"));
+  CHECK(any_contains(r.lines, "legacy_held=false"));
+  CHECK(any_contains(r.lines, "legacy_retained=true"));
+  CHECK(any_contains(r.lines,
+                     "hardware_encode=NOT_VERIFIED"));
+  CHECK(any_contains(r.lines, "real_gpu=NOT_VERIFIED"));
+  CHECK(r.hash != 0);
+  const auto again =
+      run_vbv_rotate7_beach_encode(dry_inputs(), obs);
+  CHECK(again.ok() && again.hash == r.hash &&
+        again.lines == r.lines);
+  // Measured window miss: verdict, not refusal.
+  auto over = obs;
+  over.measured_window_bps = 3'031'632;
+  const auto v_over =
+      run_vbv_rotate7_beach_encode(dry_inputs(), over);
+  CHECK(v_over.ok() && !v_over.window_within_cap &&
+        !v_over.held);
+  CHECK(v_over.guarantees_window_cap);
+  CHECK(v_over.legacy_retained && !v_over.legacy_held);
+  // At cap exactly: held.
+  auto at_cap = obs;
+  at_cap.measured_window_bps = 3'000'000;
+  const auto v_cap =
+      run_vbv_rotate7_beach_encode(dry_inputs(), at_cap);
+  CHECK(v_cap.ok() && v_cap.held && v_cap.window_within_cap);
+  // PSNR below floor: verdict, not refusal.
+  auto low_psnr = obs;
+  low_psnr.measured_psnr_db = 29.99;
+  const auto v_psnr =
+      run_vbv_rotate7_beach_encode(dry_inputs(), low_psnr);
+  CHECK(v_psnr.ok() && !v_psnr.psnr_above_floor &&
+        !v_psnr.held);
+}
+
+void test_m9_refusals() {
+  const auto obs = beach_replay_obs();
+  auto expect_refuse = [](VbvRotateEncodeObservation o,
+                          const char* needle) {
+    const auto out =
+        run_vbv_rotate7_beach_encode(dry_inputs(), o);
+    CHECK(!out.ok());
+    CHECK(contains(out.error, needle));
+    CHECK(out.lines.empty());
+    CHECK(out.hash == 0);
+    CHECK(!out.guarantees_window_cap);  // no verdict
+    CHECK(out.legacy_failure_window_bps == 3'031'632);
+    CHECK(!out.legacy_held && out.legacy_retained);
+  };
+  auto bad = obs;
+  bad.category = "camera_motion";
+  expect_refuse(bad, "CATEGORY_MISMATCH");
+  bad = obs;  // tight_2p5m profile refused by name
+  bad.bitrate_bps = 2'500'000;
+  bad.maxrate_bps = 2'800'000;
+  bad.bufsize_bits = 560'000;
+  expect_refuse(bad, "PROFILE_MISMATCH");
+  bad = obs;  // guarantees downgrade never accepted
+  bad.guarantees_window_cap = false;
+  expect_refuse(bad, "GUARANTEES_MUST_BE_TRUE");
+  bad = obs;  // replay posing as real
+  bad.real_encode = true;
+  expect_refuse(bad, "REPLAY_POSES_AS_REAL");
+  bad = obs;  // real encoder name without real encode
+  bad.encoder = "ffmpeg_libx264_strict_vbv";
+  expect_refuse(bad, "REAL_ENCODER_WITHOUT_REAL_ENCODE");
+  bad = obs;  // capture impersonation
+  bad.frame_source =
+      "synthetic_derived_pan_crop_original_beach_v17";
+  expect_refuse(bad, "FRAME_SOURCE_CAPTURE_CLAIM");
+  bad = obs;  // fresh-rerender impersonation
+  bad.frame_source =
+      "synthetic_derived_pan_crop_fresh_per_frame_"
+      "rerender_not_original_capture";
+  expect_refuse(bad, "FRAME_SOURCE_FRESH_CLAIM");
+  bad = obs;  // undisclosed source
+  bad.frame_source = "frames_from_somewhere";
+  expect_refuse(bad, "FRAME_SOURCE_UNDISCLOSED");
+}
+
+// Held advance52 result shape fixture (44 stages),
+// joined through the real advance53 summary layer.
+AvOffsetSvgBatchMulti3FortyTwoStageBatchIndexAuditExportFullExport
+base52_fixture() {
+  AvOffsetSvgBatchMulti3FortyTwoStageBatchIndexAuditExportFullExport
+      base;
+  base.stages =
+      av_offset_svg_batch_multi3_fortytwo_stage_batch_index_audit_export_full_export_stages();
+  base.document_count = 5;
+  base.localized_ids = {"doc_a", "doc_b", "doc_c"};
+  base.localized_index_positions = {0, 2, 4};
+  base.mismatched = 3;
+  base.unaffected = 2;
+  base.total_bytes = 12345;
+  base.verify_hash = 0x1111;
+  base.audit_hash = 0x2222;
+  base.index_hash = 0x3333;
+  base.batch_hash = 0x4444;
+  base.chain_hash = 0x5555;
+  base.prev_chain_hash = 0x6666;
+  base.hash = 0x7777;
+  base.base.document_count = 5;
+  base.base.localized_ids = base.localized_ids;
+  base.base.localized_index_positions =
+      base.localized_index_positions;
+  base.base.mismatched = 3;
+  base.base.unaffected = 2;
+  base.base.total_bytes = 12345;
+  base.base.verify_hash = 0x1111;
+  base.base.audit_hash = 0x2222;
+  base.base.index_hash = 0x3333;
+  base.base.batch_hash = 0x4444;
+  base.base.chain_hash = 0x6666;
+  base.chain_json =
+      build_av_offset_svg_batch_multi3_batch_index_audit_export_full_manifest(
+          base.base);
+  return base;
+}
+
+AvOffsetSvgBatchMulti3FortyFourStageBatchIndexAuditExportFullSummaryExport
+base53_fixture() {
+  const auto base52 = base52_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fortyfour_stage_batch_index_audit_export_full_summary_export(
+          base52,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_manifest(
+              base52));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 46);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3FortySixStageBatchIndexAuditExportFullSummaryAuditExport
+base54_fixture() {
+  const auto base53 = base53_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fortysix_stage_batch_index_audit_export_full_summary_audit_export(
+          base53,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_manifest(
+              base53));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 48);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3FortyEightStageBatchIndexAuditExportFullSummaryAuditDigestExport
+base55_fixture() {
+  const auto base54 = base54_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fortyeight_stage_batch_index_audit_export_full_summary_audit_digest_export(
+          base54,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_manifest(
+              base54));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 50);
+  return out;
+}
+
+void test_m10_summary_audit_digest_audit() {
+  const auto base = base55_fixture();
+  const std::string manifest =
+      build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_manifest(
+          base);
+  CHECK(contains(manifest, "\"stage_count\": 52"));
+  CHECK(contains(manifest, "summary_audit_digest_audit_readback"));
+  CHECK(contains(manifest, "summary_audit_digest_audit_cross_check"));
+  const auto out =
+      cross_check_av_offset_svg_batch_multi3_fifty_stage_batch_index_audit_export_full_summary_audit_digest_audit_export(
+          base, manifest);
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 52);
+  CHECK(out.stages[50] ==
+        "batch_index_audit_export_full_summary_audit_digest_"
+        "audit_readback");
+  CHECK(out.stages[51] ==
+        "batch_index_audit_export_full_summary_audit_digest_"
+        "audit_cross_check");
+  CHECK(out.document_count == 5);
+  CHECK(out.mismatched == 3);
+  CHECK(out.unaffected == 2);
+  CHECK(out.prev_chain_hash == base.chain_hash);
+  CHECK(out.chain_hash != 0);
+  CHECK(out.summary_audit_digest_audit_json == manifest);
+  CHECK(out.prev_summary_audit_digest_json == base.summary_audit_digest_json);
+  CHECK(out.lines.size() == 1);
+  CHECK(contains(out.lines[0], "stages=52"));
+  CHECK(contains(out.lines[0], "mismatched=3"));
+  CHECK(contains(out.lines[0], "unaffected=2"));
+  CHECK(contains(out.lines[0], "real_vsync=NOT_VERIFIED"));
+  CHECK(contains(out.lines[0], "real_audio=NOT_VERIFIED"));
+  CHECK(contains(out.lines[0], "real_gpu=NOT_VERIFIED"));
+  CHECK(out.hash != 0);
+}
+
+void test_m10_export_and_refusals() {
+  const fs::path dir =
+      fs::temp_directory_path() / "wf_advance56_m10_digest_audit";
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  const auto base = base55_fixture();
+  const auto out =
+      export_av_offset_svg_batch_multi3_fifty_stage_batch_index_audit_export_full_summary_audit_digest_audit(
+          base, dir);
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 52);
+  const fs::path file =
+      dir / "batch_index_audit_export_full_summary_audit_digest_audit.json";
+  CHECK(fs::exists(file));
+  {
+    std::ifstream in(file, std::ios::binary);
+    const std::string on_disk(
+        (std::istreambuf_iterator<char>(in)),
+        std::istreambuf_iterator<char>());
+    CHECK(on_disk == out.summary_audit_digest_audit_json);
+  }
+  // Existing target never clobbered.
+  const auto again =
+      export_av_offset_svg_batch_multi3_fifty_stage_batch_index_audit_export_full_summary_audit_digest_audit(
+          base, dir);
+  CHECK(!again.ok());
+  CHECK(contains(again.error, "SUMMARY_AUDIT_DIGEST_AUDIT_TARGET_EXISTS"));
+  CHECK(again.lines.empty() && again.stages.empty());
+  fs::remove_all(dir, ec);
+
+  // Forged digest-audit bytes.
+  std::string forged =
+      build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_manifest(
+          base);
+  forged[forged.find("52")] = '9';
+  const auto bad =
+      cross_check_av_offset_svg_batch_multi3_fifty_stage_batch_index_audit_export_full_summary_audit_digest_audit_export(
+          base, forged);
+  CHECK(!bad.ok());
+  CHECK(contains(bad.error, "SUMMARY_AUDIT_DIGEST_AUDIT_BYTES_DISAGREE"));
+  CHECK(bad.lines.empty() && bad.stages.empty() &&
+        bad.summary_audit_digest_audit_json.empty());
+  // Empty digest-audit.
+  const auto empty =
+      cross_check_av_offset_svg_batch_multi3_fifty_stage_batch_index_audit_export_full_summary_audit_digest_audit_export(
+          base, "");
+  CHECK(!empty.ok() &&
+        contains(empty.error, "SUMMARY_AUDIT_DIGEST_AUDIT_EMPTY"));
+  // Tampered held prev digest manifest.
+  auto tampered = base;
+  tampered.summary_audit_digest_json += " ";
+  const std::string manifest =
+      build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_manifest(
+          tampered);
+  const auto bad_prev =
+      cross_check_av_offset_svg_batch_multi3_fifty_stage_batch_index_audit_export_full_summary_audit_digest_audit_export(
+          tampered, manifest);
+  CHECK(!bad_prev.ok());
+  CHECK(contains(bad_prev.error,
+                 "PREV_SUMMARY_AUDIT_DIGEST_BYTES_DISAGREE"));
+  CHECK(bad_prev.lines.empty() && bad_prev.stages.empty());
+  // Base shape drift.
+  auto drift = base;
+  drift.mismatched = 2;
+  const auto bad_shape =
+      cross_check_av_offset_svg_batch_multi3_fifty_stage_batch_index_audit_export_full_summary_audit_digest_audit_export(
+          drift,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_manifest(
+              drift));
+  CHECK(!bad_shape.ok() &&
+        contains(bad_shape.error, "BASE_SHAPE"));
+  auto drift2 = base;
+  drift2.unaffected = 3;
+  const auto bad_shape2 =
+      cross_check_av_offset_svg_batch_multi3_fifty_stage_batch_index_audit_export_full_summary_audit_digest_audit_export(
+          drift2,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_manifest(
+              drift2));
+  CHECK(!bad_shape2.ok() &&
+        contains(bad_shape2.error, "BASE_SHAPE"));
+  // Refused base.
+  auto refused = base;
+  refused.error = "M10_X_REFUSED";
+  const auto bad_base =
+      cross_check_av_offset_svg_batch_multi3_fifty_stage_batch_index_audit_export_full_summary_audit_digest_audit_export(
+          refused, manifest);
+  CHECK(!bad_base.ok() &&
+        contains(bad_base.error, "BASE_REFUSED"));
+  // Export with tampered base removes the file it wrote.
+  const fs::path dir2 =
+      fs::temp_directory_path() / "wf_advance56_m10_tamper";
+  fs::remove_all(dir2, ec);
+  const auto bad_export =
+      export_av_offset_svg_batch_multi3_fifty_stage_batch_index_audit_export_full_summary_audit_digest_audit(
+          tampered, dir2);
+  CHECK(!bad_export.ok());
+  CHECK(!fs::exists(
+      dir2 /
+      "batch_index_audit_export_full_summary_audit_digest_audit.json"));
+  fs::remove_all(dir2, ec);
+}
+}  // namespace
+
+int main() {
+  test_m9_rotate7_beach();
+  test_m9_refusals();
+  test_m10_summary_audit_digest_audit();
+  test_m10_export_and_refusals();
+  std::printf(
+      "advance56_m9m10 checks=%d failures=%d "
+      "carrier=0/4 template=0/7 READY=NONE "
+      "real_gpu=NOT_VERIFIED formal_assets=0\n",
+      g_checks, g_failures);
+  return g_failures == 0 ? 0 : 1;
+}
