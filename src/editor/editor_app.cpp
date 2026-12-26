@@ -12,6 +12,7 @@
 #include "weftforge/editor/editor_panels76.h"
 #include "weftforge/editor/editor_panels77.h"
 #include "weftforge/editor/editor_panels78.h"
+#include "weftforge/editor/editor_panels79.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
 #include "weftforge/editor/scene_builder.h"
@@ -101,6 +102,35 @@ struct Panels78State {
 
 Panels78State& panels78_state() {
   static Panels78State state;
+  return state;
+}
+
+// View state and documents for the five panels
+// rendered by editor_panels79 (seventy-ninth cut):
+// vehicle / quest / ecology / building documents
+// start empty and draw their named empty states;
+// replay starts at its data layer's own defaults
+// (120 s, no bookmarks, daylight photo) -- nothing
+// is invented for them. Vehicle simulated=false,
+// quest executed=false, ecology applied_to_scene=
+// false, building built=false, replay executed=
+// false captured=false; A3 stays unauthorized and
+// no AiPolicy is widened.
+struct Panels79State {
+  panels79::VehicleState vehicle;
+  vehicle64::VehiclePanel vehicle_panel;
+  panels79::QuestState quest;
+  quest64::QuestPanel quest_panel;
+  panels79::EcologyState ecology;
+  ecology65::EcologyPanel ecology_panel;
+  panels79::BuildingState building;
+  building65::BuildingPanel building_panel;
+  panels79::ReplayState replay;
+  replay65::ReplayPanel replay_panel;
+};
+
+Panels79State& panels79_state() {
+  static Panels79State state;
   return state;
 }
 
@@ -1235,16 +1265,19 @@ void EditorApp::build_aicl_panel() {
 
 // ---------------------------------------------------------------------------
 // Registry panels (seventy-fifth cut, extended by the
-// seventy-sixth, seventy-seventh and seventy-eighth):
-// View menu over the 65-panel registry, docking seed
-// from the same model, fifteen panels rendered for
-// real by editor_panels76 (Outliner/Details/Content
-// Browser/Console/Sequencer), editor_panels77
-// (Blueprint/Material Editor/Niagara System/
-// Landscape/Animation Blueprint) and editor_panels78
-// (Lighting/Physics/Audio/Input Mapping/Weather)
-// over their data layers, and labelled data-layer
-// stub windows for the remaining 45.
+// seventy-sixth, seventy-seventh, seventy-eighth and
+// seventy-ninth): View menu over the 65-panel
+// registry, docking seed from the same model, twenty
+// panels rendered for real by editor_panels76
+// (Outliner/Details/Content Browser/Console/
+// Sequencer), editor_panels77 (Blueprint/Material
+// Editor/Niagara System/Landscape/Animation
+// Blueprint), editor_panels78 (Lighting/Physics/
+// Audio/Input Mapping/Weather) and editor_panels79
+// (Vehicle/Quest / Dialogue/Ecology / Foliage/
+// Building/Replay / Photo Mode) over their data
+// layers, and labelled data-layer stub windows for
+// the remaining 40.
 // Real-window GUI rendering is NOT_VERIFIED (no
 // DISPLAY on the VM); nothing here claims otherwise.
 // ---------------------------------------------------------------------------
@@ -1449,6 +1482,43 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // Seventy-ninth cut: five more panels render for
+    // real from their data layers; the rest stay
+    // labelled stubs and are the only ones counted.
+    if (panels79::is_rendered79(entry.panel_id)) {
+      Panels79State& state79 = panels79_state();
+      bool open = true;
+      if (entry.panel_id == "vehicle") {
+        open = panels79::draw_vehicle(
+                   title.c_str(), &state79.vehicle,
+                   &state79.vehicle_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "quest") {
+        open = panels79::draw_quest(title.c_str(),
+                                    &state79.quest,
+                                    &state79.quest_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "ecology") {
+        open = panels79::draw_ecology(
+                   title.c_str(), &state79.ecology,
+                   &state79.ecology_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "building") {
+        open = panels79::draw_building(
+                   title.c_str(), &state79.building,
+                   &state79.building_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "replay") {
+        open = panels79::draw_replay(title.c_str(),
+                                     &state79.replay,
+                                     &state79.replay_panel)
+                   .draw.open;
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -1533,8 +1603,9 @@ void EditorApp::build_menu_bar() {
       // categories. The check mark is the visibility
       // state; implemented windows (five window75 plus
       // five panels76 plus five panels77 plus five
-      // panels78) follow it directly, the other 45
-      // open as labelled data-layer stubs.
+      // panels78 plus five panels79) follow it
+      // directly, the other 40 open as labelled
+      // data-layer stubs.
       ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
       for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
         char group_label[96];
@@ -1546,7 +1617,7 @@ void EditorApp::build_menu_bar() {
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
             const bool rendered =
-                panels78::is_rendered_any(item.panel_id);
+                panels79::is_rendered_any(item.panel_id);
             const std::string item_label =
                 rendered ? item.title : item.title + " (stub)";
             if (ImGui::MenuItem(item_label.c_str(), cut_label, item.visible)) {
