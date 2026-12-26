@@ -10,7 +10,29 @@
 
 namespace wf {
 
-enum class WindowBackend { Headless, X11, Win32 };
+// Cocoa joined in the ninetieth cut B group: the
+// eighty-ninth cut landed the editor-side NSWindow +
+// CAMetalLayer source (src/editor/cocoa_window.mm),
+// this cut wires it into create_window and the editor
+// app's --cocoa flag. Mac compilation, the real
+// NSWindow, clicks, CAMetalLayer drawable present and
+// real GPU are NOT_VERIFIED (no Mac/Xcode in the
+// preparation VM); the acceptance gap
+// MacCocoaWindowBackendMissing stays open until a
+// real Mac run passes.
+enum class WindowBackend { Headless, X11, Win32, Cocoa };
+
+// Named Cocoa refusals, shared by the factory, the
+// editor app and the RHI so every layer refuses by
+// the same name instead of falling back silently.
+inline constexpr const char* kCocoaBackendRequiresApple =
+    "CocoaBackendRequiresApple";
+inline constexpr const char* kCocoaBackendNotRegistered =
+    "CocoaBackendNotRegistered";
+inline constexpr const char* kCocoaBackendConflict =
+    "CocoaBackendConflict";
+inline constexpr const char* kCocoaMetalSurfaceNotWired =
+    "CocoaMetalSurfaceNotWired";
 
 enum class KeyCode {
   Unknown,
@@ -158,6 +180,10 @@ class Window {
   //  - Headless: both null (RHI uses VK_EXT_headless_surface)
   //  - X11: display = Display*, window = (void*)(uintptr_t)Window
   //  - Win32: display = HINSTANCE, window = HWND
+  //  - Cocoa: display = null, window = CAMetalLayer*
+  //    (the handle VK_EXT_metal_surface will consume;
+  //    that RHI wiring is not done yet and refuses by
+  //    name, CocoaMetalSurfaceNotWired)
   virtual void* native_display() const = 0;
   virtual void* native_window() const = 0;
 
@@ -174,5 +200,138 @@ Result<std::unique_ptr<Window>> create_window(const WindowDesc& desc);
 
 // Whether the X11 backend is compiled in and a display is reachable.
 bool x11_available();
+
+// ---- Backend flag selection (editor --win32/--x11/
+// --cocoa) -------------------------------------------
+// Platform-independent data layer so the selection is
+// testable without a Mac. Existing precedence is
+// unchanged (Win32 over X11 over Headless); --cocoa is
+// new: combined with --win32/--x11 it is a named
+// conflict, and off APPLE it is refused by name
+// (CocoaBackendRequiresApple) instead of silently
+// falling back to headless.
+struct WindowBackendFlags {
+  bool win32 = false;
+  bool x11 = false;
+  bool cocoa = false;
+};
+struct WindowBackendSelection {
+  WindowBackend backend = WindowBackend::Headless;
+  std::string error;  // empty means selected
+};
+inline WindowBackendSelection select_window_backend(
+    const WindowBackendFlags& flags, bool platform_apple) {
+  WindowBackendSelection out;
+  if (flags.cocoa && (flags.win32 || flags.x11)) {
+    out.error = std::string(kCocoaBackendConflict) +
+                ": --cocoa cannot be combined with "
+                "--win32/--x11";
+    return out;
+  }
+  if (flags.cocoa && !platform_apple) {
+    out.error = std::string(kCocoaBackendRequiresApple) +
+                ": --cocoa is only available on macOS "
+                "(APPLE); this build is not APPLE, "
+                "refusing instead of falling back to "
+                "headless";
+    return out;
+  }
+  if (flags.cocoa) {
+    out.backend = WindowBackend::Cocoa;
+  } else if (flags.win32) {
+    out.backend = WindowBackend::Win32;
+  } else if (flags.x11) {
+    out.backend = WindowBackend::X11;
+  } else {
+    out.backend = WindowBackend::Headless;
+  }
+  return out;
+}
+
+// ---- create_window factory decision -----------------
+// The factory's routing as a pure function of the
+// requested backend and what this build/platform
+// actually has, so every branch (including the Cocoa
+// refusals) is testable on any platform. create_window
+// is a thin switch over this decision; the X11/Win32
+// refusal messages are the pre-existing ones,
+// unchanged.
+enum class WindowFactoryRoute {
+  Headless,
+  X11,
+  Win32,
+  CocoaBridge,
+  Refused,
+};
+struct WindowFactoryDecision {
+  WindowFactoryRoute route = WindowFactoryRoute::Refused;
+  ErrorCode error_code = ErrorCode::Unavailable;
+  std::string error;  // set only when route == Refused
+};
+inline WindowFactoryDecision decide_window_factory(
+    WindowBackend backend, bool platform_apple,
+    bool cocoa_factory_registered, bool x11_compiled_in,
+    bool win32_platform) {
+  WindowFactoryDecision out;
+  switch (backend) {
+    case WindowBackend::Headless:
+      out.route = WindowFactoryRoute::Headless;
+      return out;
+    case WindowBackend::X11:
+      if (x11_compiled_in) {
+        out.route = WindowFactoryRoute::X11;
+      } else {
+        out.error = "X11 backend not compiled in";
+      }
+      return out;
+    case WindowBackend::Win32:
+      if (win32_platform) {
+        out.route = WindowFactoryRoute::Win32;
+      } else {
+        out.error = "Win32 backend not compiled in";
+      }
+      return out;
+    case WindowBackend::Cocoa:
+      if (!platform_apple) {
+        out.error = std::string(kCocoaBackendRequiresApple) +
+                    ": Cocoa backend not compiled in "
+                    "(APPLE only)";
+      } else if (!cocoa_factory_registered) {
+        // The Cocoa implementation lives in the editor
+        // library (src/editor/cocoa_window.mm); the
+        // platform factory must not link editor code
+        // (ADR-0007), so the editor registers its
+        // bridge factory at startup. A target that
+        // never registers gets this named refusal,
+        // never a fake window.
+        out.error = std::string(kCocoaBackendNotRegistered) +
+                    ": no Cocoa window factory registered "
+                    "(editor bridge not linked/registered)";
+      } else {
+        out.route = WindowFactoryRoute::CocoaBridge;
+      }
+      return out;
+  }
+  out.error_code = ErrorCode::InvalidArgument;
+  out.error = "unknown window backend";
+  return out;
+}
+
+// Cocoa bridge registration. The editor library's
+// Objective-C++ TU (APPLE only) registers its
+// wf::Window factory here; see
+// editor_cocoa_wiring90.h. Registration is a startup
+// action (main thread, before create_window), not
+// thread-safe against concurrent create_window calls.
+// Returns false for a null factory or when a
+// different factory is already registered (the first
+// registration wins); re-registering the same factory
+// is a no-op success.
+using CocoaWindowFactory =
+    Result<std::unique_ptr<Window>> (*)(const WindowDesc& desc);
+bool register_cocoa_window_factory(CocoaWindowFactory factory);
+// APPLE build with a registered bridge factory.
+// Always false off APPLE.
+bool cocoa_available();
 
 }  // namespace wf
