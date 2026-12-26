@@ -679,7 +679,7 @@ void test_copy_atlas() {
   // multidoc tab / confirmation zh copy adds
   // four more glyphs (356 total); the 124th-cut
   // historical record stands.
-  check(codepoints.merge_codepoints.size() == 356,
+  check(codepoints.merge_codepoints.size() == 359 /* 126th cut session zh +3 */,
         "atlas merge 356 multidoc zh over 124");
   std::printf(
       "EVIDENCE atlas merge=%zu authored_extra=%zu "
