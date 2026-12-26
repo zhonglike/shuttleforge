@@ -180,27 +180,86 @@ Result<std::unique_ptr<Window>> create_x11_window(const WindowDesc& desc);
 Result<std::unique_ptr<Window>> create_win32_window(const WindowDesc& desc);
 #endif
 
+namespace {
+
+// Registered by the editor library's Cocoa bridge
+// (src/editor/cocoa_window.mm, APPLE only) at startup;
+// see register_cocoa_window_factory in window.h. The
+// platform layer never links editor code directly.
+CocoaWindowFactory g_cocoa_window_factory = nullptr;
+
+constexpr bool kPlatformApple =
+#if defined(__APPLE__)
+    true;
+#else
+    false;
+#endif
+constexpr bool kX11CompiledIn =
+#if defined(WF_HAVE_X11)
+    true;
+#else
+    false;
+#endif
+constexpr bool kWin32Platform =
+#if defined(_WIN32)
+    true;
+#else
+    false;
+#endif
+
+}  // namespace
+
+bool register_cocoa_window_factory(CocoaWindowFactory factory) {
+  if (factory == nullptr) {
+    return false;
+  }
+  if (g_cocoa_window_factory != nullptr) {
+    return g_cocoa_window_factory == factory;
+  }
+  g_cocoa_window_factory = factory;
+  return true;
+}
+
+bool cocoa_available() {
+  return kPlatformApple && g_cocoa_window_factory != nullptr;
+}
+
 Result<std::unique_ptr<Window>> create_window(const WindowDesc& desc) {
   if (desc.width == 0 || desc.height == 0) {
     return make_error(ErrorCode::InvalidArgument, "window size must be non-zero");
   }
-  switch (desc.backend) {
-    case WindowBackend::Headless:
+  // Routing (including every named refusal) is the
+  // pure decide_window_factory data layer in window.h;
+  // this switch only executes the decision. Headless /
+  // X11 / Win32 behaviour is unchanged; Cocoa routes
+  // to the registered editor bridge on APPLE and is
+  // refused by name elsewhere (CocoaBackendRequiresApple
+  // / CocoaBackendNotRegistered), never faked.
+  const WindowFactoryDecision decision = decide_window_factory(
+      desc.backend, kPlatformApple,
+      g_cocoa_window_factory != nullptr, kX11CompiledIn,
+      kWin32Platform);
+  switch (decision.route) {
+    case WindowFactoryRoute::Headless:
       return std::unique_ptr<Window>(std::make_unique<HeadlessWindow>(desc));
-    case WindowBackend::X11:
+    case WindowFactoryRoute::X11:
 #if defined(WF_HAVE_X11)
       return create_x11_window(desc);
 #else
-      return make_error(ErrorCode::Unavailable, "X11 backend not compiled in");
+      break;  // unreachable: decision refuses first
 #endif
-    case WindowBackend::Win32:
+    case WindowFactoryRoute::Win32:
 #if defined(_WIN32)
       return create_win32_window(desc);
 #else
-      return make_error(ErrorCode::Unavailable, "Win32 backend not compiled in");
+      break;  // unreachable: decision refuses first
 #endif
+    case WindowFactoryRoute::CocoaBridge:
+      return g_cocoa_window_factory(desc);
+    case WindowFactoryRoute::Refused:
+      break;
   }
-  return make_error(ErrorCode::InvalidArgument, "unknown window backend");
+  return make_error(decision.error_code, decision.error);
 }
 
 }  // namespace wf
