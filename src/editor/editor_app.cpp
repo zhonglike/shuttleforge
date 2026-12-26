@@ -41,6 +41,7 @@
 #include "weftforge/editor/editor_outlinemap129.h"
 #include "weftforge/editor/editor_camerabookmark130.h"
 #include "weftforge/editor/editor_measure131.h"
+#include "weftforge/editor/editor_measure132.h"
 #include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
@@ -685,9 +686,11 @@ struct EditorApp::CameraBookmarkImpl130 {
 // Measure tool mount (131st cut B group): the
 // measure131 state behind a pimpl so
 // editor_app.h stays ImGui-free. Session state
-// only, not persisted.
+// only, not persisted. The 132nd cut adds the
+// click-placement state beside it.
 struct EditorApp::MeasureImpl131 {
   measure131::State131 state;
+  measure132::ClickState132 click;
 };
 
 struct EditorApp::MultidocImpl125 {
@@ -1941,13 +1944,15 @@ void EditorApp::build_camerabookmark_section130() {
 // Point source: the live camera target, snapped
 // to document entity world positions / grid as
 // configured in the section. Viewport click
-// picking is NOT_VERIFIED and not wired.
+// placement is wired by the 132nd cut below.
 void EditorApp::sync_measure_probe131() {
   probe_.measure_count = measure_impl_->state.items.size();
   probe_.measure_pending =
       measure_impl_->state.pending.size();
   probe_.measure_selected_id =
       measure_impl_->state.selected_id;
+  probe_.measure_click_armed = measure_impl_->click.armed;
+  probe_.measure_click_placed = measure_impl_->click.placed;
 }
 
 std::string EditorApp::add_measure_point131() {
@@ -2017,6 +2022,118 @@ std::string EditorApp::measure_describe131() const {
   return measure131::describe131(measure_impl_->state);
 }
 
+// --- Measure click placement (132nd cut B) -------
+// Armed viewport clicks place points through
+// measure132: ray from the live camera and the
+// viewport rectangle, nearest entity-box /
+// ground hit, 131 snap, pending list. Entity
+// boxes are transform-scaled unit-cube proxies
+// (document has no per-entity mesh bounds);
+// hidden objects excluded, locked measurable.
+namespace {
+void fold_measure_click132(const std::string& error,
+                           std::string* status,
+                           std::string* last_error,
+                           std::string* status_message) {
+  *status = error;
+  if (!error.empty()) {
+    *last_error = error;
+    *status_message = error;
+  }
+}
+}  // namespace
+
+std::string EditorApp::set_measure_click_armed132(bool armed) {
+  const measure132::Op132 result = measure132::set_armed132(
+      &measure_impl_->click, &measure_impl_->state, armed);
+  fold_measure_click132(result.error, &measure_status_,
+                        &last_error_, &status_message_);
+  sync_measure_probe131();
+  return result.error;
+}
+
+bool EditorApp::measure_click_armed132() const {
+  return measure_impl_->click.armed;
+}
+
+std::string EditorApp::place_measure_click132(float screen_x,
+                                              float screen_y) {
+  std::vector<measure132::EntityBox132> boxes;
+  std::vector<measure131::SnapTarget131> targets;
+  for (const auto& entry : document_.objects()) {
+    if (entry.second.hidden) continue;
+    const Mat4 world = object_world_matrix(entry.first);
+    const Vec3 center =
+        world.transform_point(Vec3{0.0f, 0.0f, 0.0f});
+    const auto column_length = [&world](int col) {
+      const float cx = world.m[col * 4 + 0];
+      const float cy = world.m[col * 4 + 1];
+      const float cz = world.m[col * 4 + 2];
+      return std::sqrt(cx * cx + cy * cy + cz * cz);
+    };
+    const Vec3 half{0.5f * column_length(0),
+                    0.5f * column_length(1),
+                    0.5f * column_length(2)};
+    measure132::EntityBox132 box;
+    box.min = Vec3{center.x - half.x, center.y - half.y,
+                   center.z - half.z};
+    box.max = Vec3{center.x + half.x, center.y + half.y,
+                   center.z + half.z};
+    box.label = entry.second.name;
+    boxes.push_back(box);
+    measure131::SnapTarget131 target;
+    target.pos = center;
+    target.label = entry.second.name;
+    targets.push_back(target);
+  }
+  measure132::Rect132 rect;
+  rect.x = probe_.viewport.x;
+  rect.y = probe_.viewport.y;
+  rect.width = probe_.viewport.width;
+  rect.height = probe_.viewport.height;
+  rect.valid = probe_.viewport.valid;
+  const double aspect =
+      static_cast<double>(std::max(viewport_width_, 1u)) /
+      static_cast<double>(std::max(viewport_height_, 1u));
+  measure132::PickOptions132 options;
+  options.ground_y = measure132::kDefaultGroundY132;
+  options.max_distance =
+      static_cast<double>(camera_.far_plane);
+  options.use_ground = true;
+  const measure132::Op132 result = measure132::click_place132(
+      &measure_impl_->click, &measure_impl_->state, camera_,
+      rect, aspect, screen_x, screen_y, boxes, targets,
+      options);
+  fold_measure_click132(result.error, &measure_status_,
+                        &last_error_, &status_message_);
+  sync_measure_probe131();
+  return result.error;
+}
+
+std::string EditorApp::cancel_measure_click132() {
+  const measure132::Op132 result =
+      measure132::cancel_or_disarm132(&measure_impl_->click,
+                                      &measure_impl_->state);
+  fold_measure_click132(result.error, &measure_status_,
+                        &last_error_, &status_message_);
+  sync_measure_probe131();
+  return result.error;
+}
+
+std::string EditorApp::finish_measure_click132() {
+  const measure132::Op132 result = measure132::finish_click132(
+      &measure_impl_->click, &measure_impl_->state);
+  fold_measure_click132(result.error, &measure_status_,
+                        &last_error_, &status_message_);
+  sync_measure_probe131();
+  return result.error;
+}
+
+std::string EditorApp::measure_click_describe132() const {
+  return measure132::describe132(measure_impl_->click,
+                                 measure_impl_->state);
+}
+
 void EditorApp::build_measure_section131() {
   theme108::Theme theme = theme108::dark_theme();
   theme108::ThemeState theme_state;
@@ -2055,11 +2172,27 @@ void EditorApp::build_measure_section131() {
       measure_probe.items_drawn > 0};
   probe_.measure_drawn =
       static_cast<std::size_t>(measure_probe.items_drawn);
+  // Click-placement row (132nd cut B group):
+  // arming toggle + hint + last-hit footer under
+  // the 131 section, same Viewport panel.
+  measure132::Probe132 click_probe;
+  const std::string click_error = measure132::render_click132(
+      &measure_impl_->click, &measure_impl_->state, theme,
+      settings_impl_->settings.language.current, &click_probe);
+  probe_.measure_click_toggle = UiRect{
+      click_probe.toggle_x0, click_probe.toggle_y0,
+      click_probe.toggle_x1 - click_probe.toggle_x0,
+      click_probe.toggle_y1 - click_probe.toggle_y0,
+      click_probe.drawn};
   sync_measure_probe131();
   if (!error.empty()) {
     measure_status_ = error;
     last_error_ = error;
     status_message_ = error;
+  } else if (!click_error.empty()) {
+    measure_status_ = click_error;
+    last_error_ = click_error;
+    status_message_ = click_error;
   }
 }
 
@@ -2081,6 +2214,12 @@ void EditorApp::draw_measure_overlay131() {
       [this](const Vec3& world, float* sx, float* sy) {
         return project_to_viewport(world, *sx, *sy);
       });
+  // Armed click cursor ring (132nd cut B group).
+  (void)measure132::draw_cursor132(
+      measure_impl_->click, theme, last_input_.mouse_x,
+      last_input_.mouse_y,
+      probe_.viewport.contains(last_input_.mouse_x,
+                               last_input_.mouse_y));
 }
 
 // Fold a palette execution outcome into the
@@ -6687,6 +6826,26 @@ void EditorApp::handle_shortcuts(const InputState& input) {
     }
     return;
   }
+  // Measure click placement keyboard (132nd cut
+  // B group): while armed, the viewport focused
+  // and no text field wanting input, Escape
+  // cancels/disarm and Enter finishes, consumed
+  // here so Escape does not also dispatch the
+  // global stop_play chord. The find-replace and
+  // palette overlays above keep priority (they
+  // return before this point).
+  if (measure_impl_->click.armed && viewport_focused_ &&
+      !ui_.wants_text_input()) {
+    if (pressed_edge(input, previous_input_,
+                     KeyCode::Escape)) {
+      (void)cancel_measure_click132();
+      return;
+    }
+    if (pressed_edge(input, previous_input_, KeyCode::Enter)) {
+      (void)finish_measure_click132();
+      return;
+    }
+  }
   dispatch93::ShortcutContext context = shortcut_context_;
   if (viewport_focused_) {
     context = dispatch93::ShortcutContext::Viewport;
@@ -9202,8 +9361,38 @@ void EditorApp::handle_viewport_mouse(const InputState& input) {
   if (hovered && input.wheel != 0.0f) {
     orbit_camera(0.0f, 0.0f, input.wheel);
   }
+  // Measure click placement (132nd cut B group):
+  // while armed the route owns the left press
+  // inside the viewport and the right press
+  // cancels/disarm; gizmo drag start and orbit
+  // drag are suppressed so a placement click
+  // never also drags the gizmo or orbits. A
+  // gizmo drag already in progress keeps the
+  // mouse (decide_route132). Wheel zoom above
+  // and WASD/QE below stay live while armed.
+  // Escape/Enter route in handle_shortcuts,
+  // gated there. There is no entity click-
+  // selection in the viewport to conflict with.
+  const bool measure_armed = measure_impl_->click.armed;
+  const bool right_pressed =
+      input.mouse_right && !previous_input_.mouse_right;
+  const measure132::Route132 measure_route =
+      measure132::decide_route132(
+          measure_armed, hovered, gizmo_drag_axis_ >= 0,
+          pressed, right_pressed, false, false);
+  if (measure_route == measure132::Route132::Place) {
+    (void)place_measure_click132(input.mouse_x, input.mouse_y);
+  } else if (measure_route ==
+             measure132::Route132::CancelOrDisarm) {
+    (void)cancel_measure_click132();
+  }
+  const bool measure_owns_left =
+      measure132::suppress_gizmo_orbit132(measure_armed,
+                                          hovered) ||
+      (measure_armed && viewport_focused_);
   // Gizmo drag start: nearest axis within threshold.
-  if (pressed && hovered && probe_.gizmo_visible && gizmo_drag_axis_ < 0) {
+  if (pressed && hovered && !measure_owns_left &&
+      probe_.gizmo_visible && gizmo_drag_axis_ < 0) {
     float best = 10.0f;
     int best_axis = -1;
     for (int axis = 0; axis < 3; ++axis) {
@@ -9303,8 +9492,11 @@ void EditorApp::handle_viewport_mouse(const InputState& input) {
     }
     return;
   }
-  // Orbit drag (left button, not on a gizmo axis).
-  if (hovered && input.mouse_left && previous_input_.mouse_left) {
+  // Orbit drag (left button, not on a gizmo axis;
+  // suppressed while measure click placement is
+  // armed, 132nd cut).
+  if (hovered && !measure_owns_left && input.mouse_left &&
+      previous_input_.mouse_left) {
     orbit_camera(input.mouse_dx * 0.005f, input.mouse_dy * 0.005f, 0.0f);
   }
   if (viewport_focused_) {
