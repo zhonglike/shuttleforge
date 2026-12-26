@@ -9,6 +9,7 @@
 // tests and with a real X11 window.
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "weftforge/core/result.h"
@@ -40,6 +41,19 @@ class UiContext {
 
   Status init();
   void shutdown();
+  // Ninety-third cut B group: ini layout persistence
+  // wiring. Empty path keeps io.IniFilename=nullptr
+  // (deterministic headless layout); a non-empty
+  // versioned path is owned here so io.IniFilename
+  // stays valid for the context lifetime. Must be
+  // set before the first frame to take effect on
+  // load; ImGui saves to it on DestroyContext.
+  // The version gate itself lives in
+  // editor_dispatch93.h (decide_ini_startup): on a
+  // named refusal EditorApp never calls this with a
+  // path, so neither ini file is overwritten.
+  void set_ini_filename(const std::string& path);
+  const std::string& ini_filename() const { return ini_filename_; }
   bool initialized() const { return context_ != nullptr; }
 
   // Font atlas pixels (RGBA32) for the UI renderer to upload. Valid after
@@ -69,6 +83,7 @@ class UiContext {
  private:
   bool rebuild_font_atlas(float dpi_scale);
   void* context_ = nullptr;  // ImGuiContext*
+  std::string ini_filename_;  // owned io.IniFilename storage
   float dpi_scale_ = 1.0f;
   bool style_scaled_ = false;
   bool font_atlas_dirty_ = false;
