@@ -41,9 +41,13 @@
 //    the host (EditorApp action / panel toggle),
 //    executed natively by ImGui (text select-all),
 //    or refused by name where no real backend
-//    exists (save-as, play-in-editor, import, node
-//    palette, keyframe value source, text find,
-//    focused-field reset). Reserved OS chords
+//    exists. (Ninety-fourth cut B group: the eight
+//    actions this cut refused -- save-as, play, stop,
+//    import, add-node, keyframe, find, reset-details
+//    -- gained real backends in editor_actions94.h
+//    and are RealAction below; the NoBackendRefused
+//    route remains for any future uncovered action.)
+//    Reserved OS chords
 //    (Alt+F4, Super+L, Ctrl+Alt+Delete,
 //    Ctrl+Shift+Escape) and conflicting tables are
 //    refused by name before any host call. The
@@ -339,14 +343,17 @@ struct CoverageEntry93 {
   const char* note;
 };
 
-// One entry per master-table action (29). The
-// no-backend notes are the refusal reasons shown
-// in the status bar; nothing here pretends to run.
+// One entry per master-table action (29). Notes name
+// the executing backend (ninety-fourth cut B group:
+// all 29 execute -- 25 real + 3 panel + 1 native
+// ImGui; no-backend refusals are state-dependent and
+// named by the backends themselves).
 inline constexpr CoverageEntry93 kCoverage93[] = {
     {"save_scene", DispatchBackend::RealAction,
      "EditorApp::save_project"},
-    {"save_scene_as", DispatchBackend::NoBackendRefused,
-     "no save-as/file-dialog backend"},
+    {"save_scene_as", DispatchBackend::RealAction,
+     "actions94 save-as dialog data layer + atomic write; "
+     "native dialog NOT_VERIFIED"},
     {"open_scene", DispatchBackend::RealAction,
      "menu action: reopen current project; no file dialog"},
     {"new_scene", DispatchBackend::RealAction,
@@ -355,10 +362,12 @@ inline constexpr CoverageEntry93 kCoverage93[] = {
     {"redo", DispatchBackend::RealAction, "command stack redo"},
     {"redo_alt", DispatchBackend::RealAction,
      "command stack redo"},
-    {"play_in_editor", DispatchBackend::NoBackendRefused,
-     "no play-in-editor runtime backend"},
-    {"stop_play", DispatchBackend::NoBackendRefused,
-     "not playing; no play-in-editor runtime backend"},
+    {"play_in_editor", DispatchBackend::RealAction,
+     "actions94 PlayMode state machine + sequencer "
+     "transport; PIE runtime NOT_VERIFIED"},
+    {"stop_play", DispatchBackend::RealAction,
+     "actions94 PlayMode stop + sequencer transport; "
+     "PIE runtime NOT_VERIFIED"},
     {"command_palette", DispatchBackend::PanelAction,
      "opens actions panel; no palette overlay backend"},
     {"toggle_console", DispatchBackend::PanelAction,
@@ -383,22 +392,22 @@ inline constexpr CoverageEntry93 kCoverage93[] = {
      "delete_selected via command stack"},
     {"search_content", DispatchBackend::PanelAction,
      "shows asset browser, focuses search field"},
-    {"import_content", DispatchBackend::NoBackendRefused,
-     "no file-dialog/path backend for import"},
-    {"add_node", DispatchBackend::NoBackendRefused,
-     "no node palette backend"},
+    {"import_content", DispatchBackend::RealAction,
+     "actions94 import55 queue session, failure isolation"},
+    {"add_node", DispatchBackend::RealAction,
+     "actions94 blueprint56 palette add, title validation"},
     {"compile_graph", DispatchBackend::RealAction,
      "graph validate + execution order; no codegen backend"},
     {"sequencer_play", DispatchBackend::RealAction,
      "sequencer panel play/pause toggle"},
-    {"sequencer_keyframe", DispatchBackend::NoBackendRefused,
-     "no keyframe channel/value source"},
+    {"sequencer_keyframe", DispatchBackend::RealAction,
+     "actions94 keyframe at playhead, curve-sampled value"},
     {"select_all_text", DispatchBackend::NativeImGui,
      "ImGui InputText owns Ctrl+A while editing"},
-    {"find_in_text", DispatchBackend::NoBackendRefused,
-     "no text find backend"},
-    {"reset_details", DispatchBackend::NoBackendRefused,
-     "no focused-field tracking to reset"},
+    {"find_in_text", DispatchBackend::RealAction,
+     "actions94 Outliner/Content find session + locate"},
+    {"reset_details", DispatchBackend::RealAction,
+     "actions94 focused-field reset via command stack"},
 };
 
 inline const CoverageEntry93* coverage_for(
