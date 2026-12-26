@@ -190,6 +190,25 @@ struct UiProbe {
   std::size_t toast_evicted_total = 0;
   std::size_t toast_expired_total = 0;
   UiRect toast_overlay;
+  // One-hundred-twenty-first cut: drag-and-drop
+  // file import (editor_dragdrop121.h). A
+  // behaviour plus a transient hover overlay,
+  // not a registered panel: the app registry
+  // stays at 68 panels. content_browser is the
+  // Content Browser window rect captured each
+  // frame (the primary import drop zone);
+  // drag_hovering / drag_zone_rect mirror the
+  // hover state machine; the drop counts are
+  // the drop queue summary. Real window / real
+  // OS drag-and-drop / GPU NOT_VERIFIED.
+  UiRect content_browser;
+  bool drag_hovering = false;
+  bool drag_accept = false;
+  UiRect drag_zone_rect;
+  std::size_t drop_queued = 0;
+  std::size_t drop_ready = 0;
+  std::size_t drop_failed = 0;
+  std::size_t drop_cancelled = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -530,6 +549,49 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::size_t toast_expired_total() const;
   const std::string& toast_status() const;
 
+  // --- Drag-and-drop file import (121st cut B) --------------------------
+  // The dragdrop121 layer mounted as a behaviour
+  // plus hover overlay. It is not a registered
+  // panel (no dock slot / View toggle /
+  // visibility state, the toast120 precedent),
+  // so the app registry stays at 68 panels and
+  // the View menu / dock seed / settings rows /
+  // i18n table / palette catalog do not ripple;
+  // only the authored zh copy merges into the
+  // CJK atlas. drag_enter121 / drag_over121 /
+  // drag_leave121 feed the hover state machine
+  // with zone rects from the frame probe
+  // (Content Browser window, viewport); every
+  // refusal is named with the hover state
+  // untouched. drop_files121 is the drop path
+  // API entry a platform drag source calls with
+  // OS paths: the app stats each file, reads
+  // its head, classifies by extension + magic,
+  // enqueues the batch (failure-isolated,
+  // duplicate / capacity named; .wmfproj packs
+  // delegate to the actions94 import55 queue
+  // and refuse by name without a validated
+  // manifest), drains the queue and pushes the
+  // toast120 import result. It returns "" when
+  // every file queued and readied, otherwise
+  // the first named refusal / failure (accepted
+  // files still import-plan; ready is
+  // classified+planned, registered=false, real
+  // import NOT_VERIFIED). Real OS drag-and-drop
+  // / window / GPU NOT_VERIFIED.
+  std::string drag_enter121(std::size_t file_count,
+                            float x, float y);
+  std::string drag_over121(float x, float y);
+  std::string drag_leave121();
+  std::string drop_files121(
+      const std::vector<std::string>& paths,
+      const std::string& dest_folder);
+  bool drag_hovering121() const;
+  std::size_t drop_queued121() const;
+  std::size_t drop_ready121() const;
+  std::size_t drop_failed121() const;
+  const std::string& drop_status121() const;
+
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
     return actions94_;
@@ -808,6 +870,12 @@ class EditorApp : public dispatch93::ShortcutHost93 {
                            const std::string& action_id,
                            const std::string& action_label);
   void sync_toast_probe120();
+  // Drag-drop hover overlay (121st cut): draw
+  // the zone highlight + label above the toast
+  // stack, under the command palette; sync the
+  // probe mirror of hover + queue counts.
+  void build_dragdrop_overlay121();
+  void sync_drop_probe121();
   // Actions94 helpers (ninety-fourth cut B): write a
   // validated save-as plan atomically; locate the
   // current find match in Outliner/Content.
@@ -999,6 +1067,15 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::string toast_status_;
   double toast_clock_s_ = 0.0;
   std::string last_toasted_error_;
+  // Drag-drop import mount (121st cut B group).
+  // The queue / hover types live in
+  // editor_dragdrop121.h, which includes ImGui;
+  // this header stays ImGui-free behind a pimpl
+  // defined in editor_app.cpp. Session state
+  // only, not persisted.
+  struct DragDropImpl121;
+  std::unique_ptr<DragDropImpl121> dragdrop_impl_;
+  std::string drop_status_;
   // Ninety-fourth cut B group backend sessions.
   actions94::Actions94State actions94_{};
   std::string inspector_error_;
