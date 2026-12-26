@@ -272,6 +272,22 @@ struct UiProbe {
   std::size_t recovery_prompts = 0;
   std::size_t session_restored_tabs = 0;
   std::size_t session_restore_refusals = 0;
+  // One-hundred-twenty-eighth cut: global
+  // find/replace overlay mounted
+  // (editor_findreplace128.h over the 127th cut
+  // data layer). An overlay, not a registered
+  // panel: the app registry stays at 68 panels.
+  // findreplace_hits is the true total,
+  // findreplace_rows the preview rows drawn last
+  // frame. Real window / click / key / GPU
+  // NOT_VERIFIED.
+  bool findreplace_open = false;
+  std::size_t findreplace_hits = 0;
+  std::size_t findreplace_rows = 0;
+  int findreplace_selected = -1;
+  UiRect findreplace_overlay;
+  UiRect findreplace_query;
+  UiRect findreplace_replace_all;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -810,6 +826,50 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::string persist_session126();
   const std::string& session_status126() const;
 
+  // Global find/replace (128th cut B group,
+  // editor_findreplace128.h over the 127th cut
+  // data layer) mounted as a transient overlay:
+  // no dock slot, no View toggle, no visibility
+  // state (the toast120 precedent), registry
+  // stays 68. Ctrl+H and Ctrl+Shift+H are
+  // registered in the app shortcut table (32
+  // chords over the historical 29 + Ctrl+P
+  // alias; a chord held by a user rebind refuses
+  // by name in findreplace_status128 and the
+  // other chord still toggles). The corpus is
+  // collected from the real sources -- live
+  // document entity names, script file contents
+  // under the project assets/, manifest asset
+  // names -- and replace-all lands the whole
+  // batch as one History116 entry on the live
+  // timeline (entity renames + atomic script
+  // writes + asset file renames with manifest
+  // paths), undoable/redoable as one step with
+  // stale-state refusals by name. While open the
+  // keyboard belongs to the overlay (Escape /
+  // toggle closes, Up/Down wrap, Enter jumps to
+  // the hit, typed text edits the focused field,
+  // other chords consumed); closing restores
+  // normal dispatch. Registered scripts are
+  // read-only (content-addressed identity).
+  // Real window / real click / real key / GPU
+  // NOT_VERIFIED. All return "" or a named
+  // refusal.
+  std::string open_find_replace128();
+  std::string close_find_replace128();
+  std::string toggle_find_replace128();
+  bool find_replace_open128() const;
+  std::string set_find_replace_query128(
+      const std::string& query);
+  std::string set_find_replace_replacement128(
+      const std::string& replacement);
+  std::string replace_all_find_replace128();
+  std::string find_replace_query128() const;
+  std::size_t find_replace_hits128() const;
+  int find_replace_selected128() const;
+  const std::string& findreplace_status128() const;
+  std::string findreplace_describe128() const;
+
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
     return actions94_;
@@ -1136,6 +1196,19 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // view, stash swap helpers, probe sync.
   void build_tab_bar125();
   void build_close_confirm125();
+  // Global find/replace overlay (128th cut):
+  // drawn last so it floats over the dock,
+  // status bar, toasts and palette; corpus
+  // refresh when the document revision or active
+  // tab moved under the open card; host jump /
+  // replace-all over the live document, manifest
+  // and project files.
+  void build_findreplace_overlay128();
+  void ensure_findreplace_chords128();
+  std::string jump_findreplace128(int source,
+                                  std::size_t item_index,
+                                  const std::string& label);
+
   void sync_active_tab125();
   void sync_multidoc_probe125();
   void stash_tab125(std::uint64_t id);
@@ -1376,6 +1449,18 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   bool session_persistence_active_ = false;
   std::size_t session_restored_tabs_ = 0;
   std::size_t session_restore_refusals_ = 0;
+  // Global find/replace mount (128th cut B
+  // group). The mount type lives in
+  // editor_findreplace128.h, which includes
+  // ImGui; this header stays ImGui-free behind a
+  // pimpl defined in editor_app.cpp. The
+  // collected revision / tab pair is the corpus
+  // freshness stamp frame() refreshes against.
+  struct FindReplaceImpl128;
+  std::unique_ptr<FindReplaceImpl128> findreplace_impl_;
+  std::string findreplace_status_;
+  std::uint64_t findreplace_collected_revision_ = 0;
+  std::uint64_t findreplace_collected_tab_ = 0;
   // Ninety-fourth cut B group backend sessions.
   actions94::Actions94State actions94_{};
   std::string inspector_error_;
