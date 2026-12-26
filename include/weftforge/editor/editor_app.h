@@ -219,6 +219,13 @@ struct UiProbe {
   // observation. Real window / real click / GPU
   // / real crash-recovery flow NOT_VERIFIED.
   bool autosave_enabled = true;
+  // One-hundred-twenty-fourth cut: the persisted
+  // autosave config mirrored from the settings
+  // model / live scheduler (kept in sync
+  // transactionally, see set_autosave_config124).
+  int autosave_interval_seconds = 120;
+  std::size_t autosave_payload_cap_bytes =
+      8u * 1024u * 1024u;
   bool autosave_dirty = false;
   bool recovery_prompt = false;
   UiRect recovery_prompt_rect;
@@ -642,8 +649,9 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // prompt (recover / discard / later, resolved
   // transactionally); a malformed recovery file
   // is a named refusal, preserved byte-identical.
-  // The interval config is session state (not in
-  // settings110 / its ini -- named gap). Action
+  // The interval config was session state in the
+  // 123rd cut; the 124th cut folds it into the
+  // settings110 model + ini (below). Action
   // ints at this ImGui-free boundary: 0 recover /
   // 1 discard / 2 later; anything else refuses
   // by name with the prompt standing. Real
@@ -653,6 +661,38 @@ class EditorApp : public dispatch93::ShortcutHost93 {
                                      double interval_s);
   bool autosave_enabled123() const;
   double autosave_interval123() const;
+  // --- Autosave config in settings (124th cut B) ----------------------
+  // The config (enabled / interval 5..3600 whole
+  // seconds / payload cap 1 KiB..64 MiB) lives in
+  // the settings110 model, persists in the
+  // shuttleforge_editor_settings.v1.ini autosave
+  // block (four startup states; malformed file
+  // preserved byte-identical, shutdown writes
+  // only on a clean seed/load; a pre-124 file
+  // without the block loads defaults), shows as
+  // bilingual rows in the settings panel's
+  // Autosave section, and applies transactionally
+  // to the live scheduler: panel edits, the
+  // startup load and these setters all move the
+  // model and the live config together or neither
+  // (illegal values refused by name, both ends
+  // untouched). set_autosave_config123 above now
+  // routes through the same path, so its interval
+  // must be whole seconds (fractional refuses by
+  // name instead of silently rounding) and it
+  // keeps the model's payload cap. Behaviour,
+  // not a panel: registry stays 68. Real window /
+  // click / GPU NOT_VERIFIED.
+  std::string set_autosave_config124(
+      bool enabled, int interval_seconds,
+      std::size_t max_payload_bytes);
+  std::size_t autosave_payload_cap124() const;
+  // Settings-model view of the same config (the
+  // persisted truth; in sync with the live
+  // scheduler after every accepted change).
+  bool settings_autosave_enabled124() const;
+  int settings_autosave_interval124() const;
+  std::size_t settings_autosave_payload_cap124() const;
   bool autosave_dirty123() const;
   bool recovery_prompt_active123() const;
   std::string resolve_recovery123(int action);
