@@ -115,8 +115,24 @@ Vec3 等 17 项，类型/字段对源码核对；仓库无自研字符串
 符号化流程（.ips/.crash + dSYM + UUID 校验）。
 静态校验 `python3 tools/mac-xcode/lldb/verify_lldb_x2.py`。
 Mac 真机断点命中 editor 主循环仍 NOT_VERIFIED（X2 验收），
-不冒充调试联动已通。X3 MoltenVK 真机、X4 原生
-Metal 后端、X5 打包公证见计划文件，互不阻塞。
+不冒充调试联动已通。X4 原生 Metal 后端、X5 打包
+公证见计划文件，互不阻塞。
+
+## MoltenVK 依赖登记（X3，第九十七刀已落地登记/脚本层）
+
+入口：[`moltenvk/README.md`](moltenvk/README.md)。
+KhronosGroup/MoltenVK 钉版 v1.2.11 登记进
+`docs/DEPENDENCIES.md`（Apache-2.0、SHA 待获取时
+记录不编造、官方 release 主推 / Homebrew 备选 /
+源码构建最后手段）；CMake `WF_ENABLE_MOLTENVK`
+默认 OFF、APPLE 本地查找、找不到具名 WARNING、
+不自动下载无 FetchContent；获取脚本
+`moltenvk/check_moltenvk.sh` 默认 `--check` 只探查，
+真实下载须 `--fetch --owner-approved` 所有者点头。
+静态校验 `python3 tools/mac-xcode/moltenvk/verify_moltenvk_x3.py`。
+未下载、未链接、未运行，Mac 真机 NOT_VERIFIED
+（X3 验收：点头获取+回填 SHA+surface 一帧回数）；
+MoltenVK 是短期过渡，长期原生 Metal 后端（X4）。
 
 ## 红线
 
