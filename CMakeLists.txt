@@ -2613,6 +2613,19 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor79_tests)
   add_test(NAME weftforge_editor79_tests
     COMMAND weftforge_editor79_tests)
+  # eightieth cut B group: editor step29 real
+  # ImGui panel rendering fifth batch tests
+  # (headless context).
+  add_executable(weftforge_editor80_tests
+    tests/test_editor80.cpp)
+  target_include_directories(weftforge_editor80_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui)
+  target_link_libraries(weftforge_editor80_tests PRIVATE
+    weftforge_editor_core weftforge_imgui)
+  wf_apply_warnings(weftforge_editor80_tests)
+  add_test(NAME weftforge_editor80_tests
+    COMMAND weftforge_editor80_tests)
   add_executable(weftforge_advance56_m9m10_tests
     tests/test_m8_m11_advance56_m9m10.cpp)
   target_include_directories(weftforge_advance56_m9m10_tests PRIVATE
@@ -3068,6 +3081,25 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance79_aicl_m11_tests)
   add_test(NAME weftforge_advance79_aicl_m11_tests
     COMMAND weftforge_advance79_aicl_m11_tests)
+  # eightieth cut C group: advance80 tests.
+  add_executable(weftforge_advance80_m9m10_tests
+    tests/test_m8_m11_advance80_m9m10.cpp)
+  target_include_directories(weftforge_advance80_m9m10_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance80_m9m10_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance80_m9m10_tests)
+  add_test(NAME weftforge_advance80_m9m10_tests
+    COMMAND weftforge_advance80_m9m10_tests)
+  add_executable(weftforge_advance80_aicl_m11_tests
+    tests/test_m8_m11_advance80_aicl_m11.cpp)
+  target_include_directories(weftforge_advance80_aicl_m11_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance80_aicl_m11_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance80_aicl_m11_tests)
+  add_test(NAME weftforge_advance80_aicl_m11_tests
+    COMMAND weftforge_advance80_aicl_m11_tests)
   add_executable(adnl_ecs_snapshot_demo
     tools/adnl_ecs_snapshot_demo.cpp)
   target_include_directories(adnl_ecs_snapshot_demo PRIVATE
