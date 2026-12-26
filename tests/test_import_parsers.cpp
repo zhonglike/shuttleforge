@@ -38,7 +38,8 @@ std::vector<std::uint8_t> quad_bin() {
   for (int i = 0; i < 4; ++i) { put_f32le(b,0); put_f32le(b,0); put_f32le(b,1); }
   const float uv[4][2] = {{0,0},{1,0},{1,1},{0,1}};
   for (auto& t : uv) for (float f : t) put_f32le(b, f);
-  for (std::uint16_t i : {0,1,2,0,2,3}) put_u16le(b, i);
+  const std::uint16_t idx[6] = {0,1,2,0,2,3};
+  for (std::uint16_t i : idx) put_u16le(b, i);
   return b;
 }
 std::string quad_json(const std::string& buffer_decl,
@@ -307,7 +308,9 @@ TEST_CASE("WAV PCM16/24/float decode + audio validator feed",
           "[import][wav]") {
   // Stereo PCM16: 4 frames, one full-scale clip.
   std::vector<std::uint8_t> pcm;
-  for (std::int16_t s : {0, 16384, -16384, 32767, 8192, -8192, 0, 0})
+  const std::int16_t pcm16[8] = {0, 16384, -16384, 32767,
+                                 8192, -8192, 0, 0};
+  for (std::int16_t s : pcm16)
     put_u16le(pcm, static_cast<std::uint16_t>(s));
   auto wav = make_wav(1, 2, 48000, 16, pcm, true);
   auto r = parse_wav(wav.data(), wav.size(), "a.wav");
