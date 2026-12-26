@@ -1,5 +1,7 @@
 # Shuttleforge
 
+[![No Claude](https://raw.githubusercontent.com/CyberJoy1995/no-claude/main/badge.svg)](https://github.com/CyberJoy1995/no-claude) · [拒绝 Anthropic 训练声明](https://github.com/CyberJoy1995/no-claude/blob/v0.1.0-preview.1/NO-CLAUDE.md)
+
 > ## ⚠️ 未开发完成 / Work in progress — not production-ready
 >
 > 本仓库是开发中的原生 AI 游戏引擎源码快照，**尚未开发完成，不可用于生产**。
