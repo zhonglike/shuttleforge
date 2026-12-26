@@ -27,7 +27,7 @@
 #include "weftforge/editor/editor_cmdpalette115.h"
 #include "weftforge/editor/editor_settings111.h"
 #include "weftforge/editor/editor_theme109.h"
-#include "weftforge/editor/editor_recent118.h"
+#include "weftforge/editor/editor_recent119.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
 #include "weftforge/assets/image_io.h"
@@ -577,13 +577,18 @@ struct EditorApp::HistoryImpl117 {
 };
 
 // Recent files / project browser (118th cut B
-// group): session recent list plus the browser
-// snapshot of the open project. Defined here so
-// editor_app.h stays ImGui-free.
+// group): recent list plus the browser snapshot
+// of the open project. 119th cut B group adds
+// the ini persistence startup decision, the last
+// persistence status and the atomic-write count.
+// Defined here so editor_app.h stays ImGui-free.
 struct EditorApp::RecentImpl118 {
   recent118::RecentList118 list;
   recent118::ProjectBrowser118 browser;
   std::string status;
+  recent119::RecentStartup119 startup;
+  std::string ini_status;
+  std::size_t writes = 0;
 };
 
 EditorApp::EditorApp()
@@ -1240,6 +1245,74 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
     impl.copy_valid = false;
     refresh_localized_copy();
   }
+  // Recent-list persistence (119th cut B group):
+  // decide alongside the theme/settings decisions.
+  // Same opt-in host config/directory; the file is
+  // the fifth versioned sibling
+  // shuttleforge_editor_recent.v1.ini. On a clean
+  // load the restored list wins, with any entries
+  // recorded before init (a project opened first)
+  // merged over it transactionally and written
+  // back at once; on seed the session list stands
+  // and is written if it already holds entries.
+  // A malformed file is a named refusal (surfaced
+  // after the layout decision below): the session
+  // list stands, the file is preserved
+  // byte-identical, and no write ever lands on
+  // it. A read error on an existing file is
+  // likewise a refusal, never a seed-overwrite.
+  {
+    RecentImpl118& impl = *recent_impl_;
+    std::optional<std::string> existing;
+    std::string read_refusal;
+    if (ini_config_.enabled) {
+      const recent119::RecentIniPath119 path =
+          recent119::recent_ini_path119(
+              ini_config_.directory);
+      if (path.ok() && fs::file_exists(path.path)) {
+        auto text = fs::read_text_file(path.path);
+        if (text.ok()) {
+          existing = text.value();
+        } else {
+          read_refusal = "RecentIniReadFailed:path=" +
+                         path.path + ":" +
+                         text.error().message +
+                         ":recent_persistence_disabled"
+                         ":file_preserved";
+        }
+      }
+    }
+    impl.startup = recent119::decide_recent_startup119(
+        ini_config_.enabled, ini_config_.directory,
+        existing);
+    if (!read_refusal.empty()) {
+      impl.startup.decision =
+          recent119::RecentStartupDecision119::RefusedNamed;
+      impl.startup.status = read_refusal;
+      impl.startup.list = recent118::RecentList118();
+    }
+    impl.ini_status = impl.startup.status;
+    if (impl.startup.persistence_active()) {
+      const recent118::RecentList118 session = impl.list;
+      impl.list = impl.startup.list;
+      if (!session.entries.empty()) {
+        const recent119::MergeResult119 merged =
+            recent119::merge_recent119(&impl.list, session);
+        if (!merged.ok()) {
+          // Restored list kept; the session entries
+          // that could not fold in are named, never
+          // silently dropped.
+          impl.ini_status =
+              merged.error +
+              ":session_merge_refused:restored_list_kept";
+          impl.status = impl.ini_status;
+        } else {
+          persist_recent119("startup_merge");
+        }
+      }
+    }
+    sync_recent_probe119();
+  }
   if (Status status = ui_.init(); !status.ok()) {
     return status;
   }
@@ -1334,6 +1407,21 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
       } else {
         last_error_ += " | " + impl.status;
       }
+    }
+  }
+  // A refused recent-list startup is named in
+  // the status bar next to the layout/theme/
+  // settings statuses, never silent: the
+  // malformed file stays byte-identical for the
+  // user to fix, and no record/pin/shutdown write
+  // will overwrite it.
+  if (recent_impl_->startup.decision ==
+      recent119::RecentStartupDecision119::RefusedNamed) {
+    status_message_ += " | " + recent_impl_->ini_status;
+    if (last_error_.empty()) {
+      last_error_ = recent_impl_->ini_status;
+    } else {
+      last_error_ += " | " + recent_impl_->ini_status;
     }
   }
   // Command palette alias (115th cut): a loaded
@@ -1474,6 +1562,15 @@ void EditorApp::shutdown(rhi::Device& device) {
       status_message_ = last_error_;
     }
   }
+  // Recent-list persistence (119th cut B group):
+  // write the recent ini only on a clean seed/load
+  // startup, folding back pin toggles and missing
+  // marks made since the last record write.
+  // Disabled/refused startups write nothing, so a
+  // malformed file stays byte-identical. The save
+  // preparation re-parses its own text before it
+  // may land on disk; the write itself is atomic.
+  persist_recent119("shutdown");
   release_viewport(device);
   release_thumbnails(device);
   ui_renderer_.shutdown(device);
@@ -1889,6 +1986,11 @@ const std::string& EditorApp::undo_history_status() const {
 // browser over its real directory. A refusal is
 // named in recent_status, never silent; the
 // project operation itself already succeeded.
+// 119th cut: a successful record is written to
+// the recent ini at once (open/create/save), so
+// a crash does not lose the just-recorded entry;
+// the write is atomic and only lands on a clean
+// seed/load startup.
 void EditorApp::note_recent_project118() {
   RecentImpl118& impl = *recent_impl_;
   const std::int64_t now =
@@ -1899,12 +2001,71 @@ void EditorApp::note_recent_project118() {
           recent118::EntryKind118::Project, now);
   if (!recorded.ok()) {
     impl.status = recorded.error;
+    sync_recent_probe119();
     return;
   }
   impl.browser = recent118::scan_project_dir118(
       project_root_,
       recent118::display_path118(project_root_));
   impl.status = impl.browser.ok() ? "" : impl.browser.error;
+  persist_recent119("record");
+  sync_recent_probe119();
+}
+
+// Atomic recent-ini write-back (119th cut). Only
+// a clean seed/load startup writes; disabled and
+// refused startups return without touching any
+// file, so a malformed ini stays byte-identical.
+// A prepare/write failure is named in
+// recent_ini_status, recent_status and the
+// status bar, never silent; the in-memory list
+// stands either way.
+void EditorApp::persist_recent119(const char* reason) {
+  RecentImpl118& impl = *recent_impl_;
+  if (!impl.startup.persistence_active()) return;
+  const recent119::RecentSave119 save =
+      recent119::prepare_recent_save119(impl.startup,
+                                        impl.list);
+  if (!save.ok()) {
+    impl.ini_status =
+        save.error + ":reason=" + reason;
+    impl.status = impl.ini_status;
+    last_error_ = impl.ini_status;
+    status_message_ = impl.ini_status;
+    sync_recent_probe119();
+    return;
+  }
+  if (Status status =
+          fs::write_text_file_atomic(save.path, save.text);
+      !status.ok()) {
+    impl.ini_status = "RecentIniWriteFailed:path=" +
+                      save.path + ":" +
+                      status.error().message +
+                      ":reason=" + reason;
+    impl.status = impl.ini_status;
+    last_error_ = impl.ini_status;
+    status_message_ = impl.ini_status;
+    sync_recent_probe119();
+    return;
+  }
+  ++impl.writes;
+  impl.ini_status =
+      "RecentIniWritten:path=" + save.path +
+      ":recent=" + std::to_string(impl.list.entries.size()) +
+      ":reason=" + reason;
+  sync_recent_probe119();
+}
+
+void EditorApp::sync_recent_probe119() {
+  probe_.recent_count = recent_count();
+  probe_.recent_pinned = recent_pinned_count();
+  probe_.recent_missing = recent_missing_count();
+  probe_.recent_persisted =
+      recent_impl_->startup.persistence_active();
+  probe_.recent_ini_decision =
+      recent119::recent_startup_decision_name119(
+          recent_impl_->startup.decision);
+  probe_.recent_ini_writes = recent_impl_->writes;
 }
 
 std::size_t EditorApp::recent_count() const {
@@ -1929,6 +2090,23 @@ bool EditorApp::browser_marker_found() const {
 
 const std::string& EditorApp::recent_status() const {
   return recent_impl_->status;
+}
+
+bool EditorApp::recent_persistence_active() const {
+  return recent_impl_->startup.persistence_active();
+}
+
+std::string EditorApp::recent_ini_decision() const {
+  return recent119::recent_startup_decision_name119(
+      recent_impl_->startup.decision);
+}
+
+const std::string& EditorApp::recent_ini_status() const {
+  return recent_impl_->ini_status;
+}
+
+std::size_t EditorApp::recent_ini_writes() const {
+  return recent_impl_->writes;
 }
 
 std::string EditorApp::jump_to_history(std::size_t target) {
@@ -3509,9 +3687,7 @@ void EditorApp::build_registry_stub_panels() {
   probe_.undo_history_retained =
       undo_history_retained_count();
   probe_.recent_visible = recent_panel_visible();
-  probe_.recent_count = recent_count();
-  probe_.recent_pinned = recent_pinned_count();
-  probe_.recent_missing = recent_missing_count();
+  sync_recent_probe119();
   probe_.recent_rows = 0;
   probe_.browser_files = browser_file_count();
   probe_.browser_scenes = recent_impl_->browser.scene_count;
@@ -4104,11 +4280,15 @@ void EditorApp::build_registry_stub_panels() {
     }
     // One-hundred-eighteenth cut: the recent files
     // / project browser panel renders the 118 body
-    // over the session recent list and the open
-    // project's browser snapshot; existence is
-    // refreshed (missing marked, never deleted),
-    // pin buttons toggle, and a project-row click
-    // reopens through open_project.
+    // over the recent list and the open project's
+    // browser snapshot; existence is refreshed
+    // (missing marked, never deleted), pin buttons
+    // toggle, and a project-row click reopens
+    // through open_project. 119th cut: the list is
+    // the ini-restored one, the footer names the
+    // persistence decision, and a pin toggle is
+    // written back at once (missing marks fold
+    // back at the next record / shutdown write).
     if (recent118::is_recent_panel118(entry.panel_id)) {
       refresh_localized_copy();
       RecentImpl118& impl = *recent_impl_;
@@ -4123,16 +4303,17 @@ void EditorApp::build_registry_stub_panels() {
       recent118::Probe118 recent_probe;
       bool open = true;
       const std::string error =
-          recent118::render_recent_window118(
+          recent119::render_recent_window119(
               &impl.list, impl.browser,
               settings_impl_->copy.panel_title(entry.panel_id),
-              settings_impl_->settings.language.current, &open,
-              &recent_probe);
+              settings_impl_->settings.language.current,
+              impl.startup, &open, &recent_probe);
       probe_.recent_rows =
           static_cast<std::size_t>(recent_probe.recent_rows);
-      probe_.recent_count = recent_count();
-      probe_.recent_pinned = recent_pinned_count();
-      probe_.recent_missing = recent_missing_count();
+      if (recent_probe.pin_toggles > 0) {
+        persist_recent119("pin_toggle");
+      }
+      sync_recent_probe119();
       if (!error.empty()) {
         last_error_ = error;
         status_message_ = error;
