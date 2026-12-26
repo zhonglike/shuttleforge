@@ -11,6 +11,7 @@
 #include "weftforge/assets/gltf_loader.h"
 #include "weftforge/editor/editor_panels76.h"
 #include "weftforge/editor/editor_panels77.h"
+#include "weftforge/editor/editor_panels78.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
 #include "weftforge/editor/scene_builder.h"
@@ -73,6 +74,33 @@ struct Panels77State {
 
 Panels77State& panels77_state() {
   static Panels77State state;
+  return state;
+}
+
+// View state and documents for the five panels
+// rendered by editor_panels78 (seventy-eighth cut):
+// physics / audio / input documents start empty and
+// draw their named empty states; lighting / weather
+// start at their data layers' own defaults (no
+// lights, clear noon, no presets) -- nothing is
+// invented for them. Physics simulated=false,
+// weather applied_to_scene=false; A3 stays
+// unauthorized and no AiPolicy is widened.
+struct Panels78State {
+  panels78::LightingState lighting;
+  lighting59::LightingPanel lighting_panel;
+  panels78::PhysicsState physics;
+  physics60::PhysicsPanel physics_panel;
+  panels78::AudioState audio;
+  audio60::AudioPanel audio_panel;
+  panels78::InputState input;
+  input60::InputMap input_map;
+  panels78::WeatherState78 weather;
+  weather64::WeatherPanel weather_panel;
+};
+
+Panels78State& panels78_state() {
+  static Panels78State state;
   return state;
 }
 
@@ -1207,14 +1235,16 @@ void EditorApp::build_aicl_panel() {
 
 // ---------------------------------------------------------------------------
 // Registry panels (seventy-fifth cut, extended by the
-// seventy-sixth and seventy-seventh): View menu over
-// the 65-panel registry, docking seed from the same
-// model, ten panels rendered for real by
-// editor_panels76 (Outliner/Details/Content Browser/
-// Console/Sequencer) and editor_panels77 (Blueprint/
-// Material Editor/Niagara System/Landscape/Animation
-// Blueprint) over their data layers, and labelled
-// data-layer stub windows for the remaining 50.
+// seventy-sixth, seventy-seventh and seventy-eighth):
+// View menu over the 65-panel registry, docking seed
+// from the same model, fifteen panels rendered for
+// real by editor_panels76 (Outliner/Details/Content
+// Browser/Console/Sequencer), editor_panels77
+// (Blueprint/Material Editor/Niagara System/
+// Landscape/Animation Blueprint) and editor_panels78
+// (Lighting/Physics/Audio/Input Mapping/Weather)
+// over their data layers, and labelled data-layer
+// stub windows for the remaining 45.
 // Real-window GUI rendering is NOT_VERIFIED (no
 // DISPLAY on the VM); nothing here claims otherwise.
 // ---------------------------------------------------------------------------
@@ -1382,6 +1412,43 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // Seventy-eighth cut: five more panels render for
+    // real from their data layers; the rest stay
+    // labelled stubs and are the only ones counted.
+    if (panels78::is_rendered78(entry.panel_id)) {
+      Panels78State& state78 = panels78_state();
+      bool open = true;
+      if (entry.panel_id == "lighting") {
+        open = panels78::draw_lighting(
+                   title.c_str(), &state78.lighting,
+                   &state78.lighting_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "physics") {
+        open = panels78::draw_physics(
+                   title.c_str(), &state78.physics,
+                   &state78.physics_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "audio") {
+        open = panels78::draw_audio(title.c_str(),
+                                    &state78.audio,
+                                    &state78.audio_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "input") {
+        open = panels78::draw_input_mapping(
+                   title.c_str(), &state78.input,
+                   &state78.input_map)
+                   .draw.open;
+      } else if (entry.panel_id == "weather") {
+        open = panels78::draw_weather(
+                   title.c_str(), &state78.weather,
+                   &state78.weather_panel)
+                   .draw.open;
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -1465,9 +1532,9 @@ void EditorApp::build_menu_bar() {
       // All 65 registry panels, grouped by their 14
       // categories. The check mark is the visibility
       // state; implemented windows (five window75 plus
-      // five panels76 plus five panels77) follow it
-      // directly, the other 50 open as labelled
-      // data-layer stubs.
+      // five panels76 plus five panels77 plus five
+      // panels78) follow it directly, the other 45
+      // open as labelled data-layer stubs.
       ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
       for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
         char group_label[96];
@@ -1479,7 +1546,7 @@ void EditorApp::build_menu_bar() {
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
             const bool rendered =
-                panels77::is_rendered_any(item.panel_id);
+                panels78::is_rendered_any(item.panel_id);
             const std::string item_label =
                 rendered ? item.title : item.title + " (stub)";
             if (ImGui::MenuItem(item_label.c_str(), cut_label, item.visible)) {
