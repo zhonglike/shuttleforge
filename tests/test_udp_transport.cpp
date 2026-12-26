@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <cstring>
+#include <stdexcept>
 #include <string>
 #include <thread>
 
@@ -25,11 +26,31 @@ struct Pair {
   UdpSession server;
   UdpSession client;
   std::vector<SessionEvent> server_events, client_events;
+  // Never .value() an unchecked Result here: on Windows the
+  // socket layer used to return Unavailable, and moving a
+  // session out of the disengaged optional segfaulted the
+  // whole suite (Windows-host reverify 2026-12-26, SIGSEGV in
+  // "udp handshake reliable 200..."). Fail the test case
+  // by name instead; the case is not skipped or weakened.
+  static UdpSession make_server(SessionConfig cfg) {
+    auto r = UdpSession::listen(UdpAddress::loopback(0), cfg);
+    if (!r.ok()) {
+      FAIL("udp listen failed: " << r.error().message);
+      throw std::runtime_error("udp listen failed");
+    }
+    return std::move(r.value());
+  }
+  static UdpSession make_client(UdpAddress server_addr, SessionConfig cfg) {
+    auto r = UdpSession::connect_to(server_addr, cfg);
+    if (!r.ok()) {
+      FAIL("udp connect_to failed: " << r.error().message);
+      throw std::runtime_error("udp connect_to failed");
+    }
+    return std::move(r.value());
+  }
   explicit Pair(SessionConfig cfg = {})
-      : server(std::move(UdpSession::listen(UdpAddress::loopback(0), cfg)
-                             .value())),
-        client(std::move(
-            UdpSession::connect_to(server.local_address(), cfg).value())) {}
+      : server(make_server(cfg)),
+        client(make_client(server.local_address(), cfg)) {}
   // Pump both ends until pred() or deadline; returns pred().
   template <typename Pred>
   bool pump_until(Pred pred, std::uint64_t budget_ms = 5000) {
