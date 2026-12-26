@@ -34,6 +34,7 @@
 #include "weftforge/editor/editor_dragsource122.h"
 #include "weftforge/editor/editor_autosave123.h"
 #include "weftforge/editor/editor_autosave_settings124.h"
+#include "weftforge/editor/editor_multidoc125.h"
 #include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
@@ -639,6 +640,33 @@ struct EditorApp::AutosaveImpl123 {
   bool has_pending = false;
 };
 
+// Multi-document tabs (125th cut B group): the
+// multidoc125 tab state plus one stash per
+// inactive tab. The active tab's document /
+// manifest / project / timeline / selection live
+// in the EditorApp members; switching swaps the
+// stash with the live members. The 116 timeline
+// closures capture &document_ (a stable member
+// address), so swapping document content keeps
+// every tab's undo/redo valid. Defined here so
+// editor_app.h stays ImGui-free.
+struct EditorApp::MultidocImpl125 {
+  struct Stash125 {
+    EditorDocument document;
+    AssetManifest manifest;
+    ProjectInfo info;
+    std::string root;
+    bool has_project = false;
+    undohistory116::History116 history{
+        undohistory117::kAppHistoryCapacity};
+    std::set<ObjectId> selection;
+    ObjectId primary = kInvalidObjectId;
+    bool interrupted_save_found = false;
+  };
+  multidoc125::State125 state;
+  std::map<std::uint64_t, Stash125> stashes;
+};
+
 EditorApp::EditorApp()
     : panel_registry_(recent118::app_registry118()),
       settings_impl_(std::make_unique<SettingsImpl111>()),
@@ -648,6 +676,15 @@ EditorApp::EditorApp()
   toast_impl_ = std::make_unique<ToastImpl120>();
   dragdrop_impl_ = std::make_unique<DragDropImpl121>();
   autosave_impl_ = std::make_unique<AutosaveImpl123>();
+  multidoc_impl_ = std::make_unique<MultidocImpl125>();
+  // The editor starts on one pristine untitled
+  // tab (125th cut); the first project open
+  // reuses it instead of leaving a stray tab.
+  (void)multidoc125::create_untitled125(
+      &multidoc_impl_->state, "Untitled");
+  multidoc_status_ =
+      multidoc125::describe125(multidoc_impl_->state,
+                               panel_registry_);
   refresh_localized_copy();
   // Ctrl+P alias registered in the app shortcut
   // table (115th cut): historical default 29 +
@@ -2196,6 +2233,461 @@ void EditorApp::build_autosave_overlay123() {
   sync_autosave_probe123();
 }
 
+
+// ---- Multi-document tabs (125th cut B group) ----
+// Chrome + modal confirmation overlay, not a
+// registered panel (registry stays 68). Each
+// inactive tab stashes its document / manifest /
+// project / 116 timeline / selection; the active
+// tab lives in the EditorApp members. Autosave
+// recovery stays one slot per project root: only
+// the active project is tracked, switching
+// re-tracks (recovery check included), and an
+// inactive dirty tab has no recovery file.
+namespace {
+std::string recovery_prompt_refusal125() {
+  return "Multidoc125:RecoveryPromptPendingRefused:"
+         "resolve_recovery_first";
+}
+}  // namespace
+
+void EditorApp::sync_active_tab125() {
+  MultidocImpl125& impl = *multidoc_impl_;
+  const std::uint64_t active = impl.state.active_id;
+  if (active == 0) return;
+  const undohistory116::View116 view =
+      history_impl_->history.view();
+  multidoc125::SavePointRef125 save;
+  save.cursor = view.cursor;
+  save.saved_cursor = view.saved_cursor;
+  save.save_valid = view.save_valid;
+  save.save_superseded = view.save_superseded;
+  const multidoc125::Result125 synced =
+      multidoc125::sync_save_point125(
+          &impl.state, active, save, document_revision_);
+  if (!synced.ok()) multidoc_status_ = synced.error;
+}
+
+void EditorApp::sync_multidoc_probe125() {
+  const multidoc125::State125& state = multidoc_impl_->state;
+  probe_.multidoc_count = state.docs.size();
+  probe_.multidoc_dirty = state.dirty_count();
+  probe_.multidoc_active_id = state.active_id;
+  probe_.close_confirm = state.pending.active;
+  if (!state.pending.active)
+    probe_.close_confirm_rect = UiRect{};
+}
+
+void EditorApp::stash_tab125(std::uint64_t id) {
+  MultidocImpl125& impl = *multidoc_impl_;
+  MultidocImpl125::Stash125 stash;
+  stash.document = document_;
+  stash.manifest = manifest_;
+  stash.info = project_info_;
+  stash.root = project_root_;
+  stash.has_project = has_project_;
+  stash.history = std::move(history_impl_->history);
+  stash.selection = selection_;
+  stash.primary = primary_selection_;
+  stash.interrupted_save_found = interrupted_save_found_;
+  impl.stashes[id] = std::move(stash);
+}
+
+std::string EditorApp::load_tab125(std::uint64_t id) {
+  MultidocImpl125& impl = *multidoc_impl_;
+  const auto found = impl.stashes.find(id);
+  if (found == impl.stashes.end())
+    return "Multidoc125:TabStashMissingRefused:id=" +
+           std::to_string(id);
+  MultidocImpl125::Stash125 stash = std::move(found->second);
+  impl.stashes.erase(found);
+  document_ = std::move(stash.document);
+  manifest_ = std::move(stash.manifest);
+  project_info_ = std::move(stash.info);
+  project_root_ = std::move(stash.root);
+  has_project_ = stash.has_project;
+  history_impl_->history = std::move(stash.history);
+  selection_ = std::move(stash.selection);
+  primary_selection_ = stash.primary;
+  interrupted_save_found_ = stash.interrupted_save_found;
+  document_revision_ += 1;
+  asset_scan_dirty_ = true;
+  sync_active_tab125();
+  return "";
+}
+
+void EditorApp::retrack_autosave125() {
+  if (autosave_impl_->state.tracking)
+    (void)autosave123::end_tracking123(
+        &autosave_impl_->state);
+  autosave_impl_->has_pending = false;
+  if (has_project_) {
+    (void)autosave123::begin_tracking123(
+        &autosave_impl_->state);
+    check_recovery123();
+  }
+  sync_autosave_probe123();
+}
+
+std::string EditorApp::ensure_untitled_tab125() {
+  MultidocImpl125& impl = *multidoc_impl_;
+  if (!impl.state.docs.empty()) return "";
+  const multidoc125::Result125 created =
+      multidoc125::create_untitled125(&impl.state,
+                                      "Untitled");
+  if (!created.ok()) return created.error;
+  document_ = EditorDocument::create("Untitled");
+  manifest_ = AssetManifest();
+  project_info_ = ProjectInfo();
+  project_root_.clear();
+  has_project_ = false;
+  (void)history_impl_->history.reset_for_new_document116(
+      "discard_all_history");
+  selection_.clear();
+  primary_selection_ = kInvalidObjectId;
+  interrupted_save_found_ = false;
+  document_revision_ += 1;
+  asset_scan_dirty_ = true;
+  sync_active_tab125();
+  retrack_autosave125();
+  return "";
+}
+
+std::string EditorApp::switch_document125(
+    std::uint64_t id) {
+  MultidocImpl125& impl = *multidoc_impl_;
+  sync_active_tab125();
+  if (id == impl.state.active_id) {
+    sync_multidoc_probe125();
+    return "";
+  }
+  if (autosave_impl_->state.prompt.active) {
+    multidoc_status_ = recovery_prompt_refusal125();
+    return multidoc_status_;
+  }
+  if (impl.state.find(id) != nullptr &&
+      impl.stashes.find(id) == impl.stashes.end()) {
+    multidoc_status_ =
+        "Multidoc125:TabStashMissingRefused:id=" +
+        std::to_string(id);
+    return multidoc_status_;
+  }
+  const std::uint64_t old_active = impl.state.active_id;
+  const multidoc125::Result125 switched =
+      multidoc125::switch_document125(&impl.state, id);
+  if (!switched.ok()) {
+    multidoc_status_ = switched.error;
+    sync_multidoc_probe125();
+    return switched.error;
+  }
+  if (old_active != 0) stash_tab125(old_active);
+  const std::string loaded = load_tab125(id);
+  if (!loaded.empty()) {
+    // Stash invariant broken after the data switch:
+    // name it and keep the old document live by
+    // reloading its stash under the new active id
+    // is wrong, so surface the refusal standing.
+    multidoc_status_ = loaded;
+    last_error_ = loaded;
+    sync_multidoc_probe125();
+    return loaded;
+  }
+  retrack_autosave125();
+  const multidoc125::Entry125* entry = impl.state.find(id);
+  status_message_ =
+      "Switched to '" +
+      multidoc125::display_title125(impl.state, id) + "'";
+  (void)entry;
+  last_error_.clear();
+  multidoc_status_ = multidoc125::describe125(
+      impl.state, panel_registry_);
+  sync_multidoc_probe125();
+  return "";
+}
+
+std::string EditorApp::open_document125(
+    const std::string& project_root) {
+  if (project_root.empty()) {
+    multidoc_status_ =
+        "Multidoc125:PathEmptyRefused:open_document125";
+    return multidoc_status_;
+  }
+  MultidocImpl125& impl = *multidoc_impl_;
+  const std::string norm =
+      multidoc125::normalize_path125(project_root);
+  for (const multidoc125::Entry125& entry :
+       impl.state.docs) {
+    if (entry.path.empty() ||
+        multidoc125::normalize_path125(entry.path) !=
+            norm)
+      continue;
+    if (entry.id == impl.state.active_id) {
+      sync_multidoc_probe125();
+      return "";
+    }
+    return switch_document125(entry.id);
+  }
+  const Status opened = open_project(project_root);
+  return opened.ok() ? std::string()
+                     : opened.error().message;
+}
+
+std::string EditorApp::new_document125(
+    const std::string& title) {
+  MultidocImpl125& impl = *multidoc_impl_;
+  sync_active_tab125();
+  if (autosave_impl_->state.prompt.active) {
+    multidoc_status_ = recovery_prompt_refusal125();
+    return multidoc_status_;
+  }
+  const std::uint64_t old_active = impl.state.active_id;
+  const std::string resolved =
+      title.empty() ? std::string("Untitled") : title;
+  const multidoc125::Result125 created =
+      multidoc125::create_untitled125(&impl.state,
+                                      resolved);
+  if (!created.ok()) {
+    multidoc_status_ = created.error;
+    sync_multidoc_probe125();
+    return created.error;
+  }
+  if (old_active != 0) stash_tab125(old_active);
+  document_ = EditorDocument::create(resolved);
+  manifest_ = AssetManifest();
+  project_info_ = ProjectInfo();
+  project_root_.clear();
+  has_project_ = false;
+  (void)history_impl_->history.reset_for_new_document116(
+      "discard_all_history");
+  selection_.clear();
+  primary_selection_ = kInvalidObjectId;
+  interrupted_save_found_ = false;
+  document_revision_ += 1;
+  asset_scan_dirty_ = true;
+  sync_active_tab125();
+  retrack_autosave125();
+  status_message_ = "New document '" + resolved + "'";
+  last_error_.clear();
+  multidoc_status_ = multidoc125::describe125(
+      impl.state, panel_registry_);
+  sync_multidoc_probe125();
+  return "";
+}
+
+std::string EditorApp::request_close125(std::uint64_t id) {
+  MultidocImpl125& impl = *multidoc_impl_;
+  sync_active_tab125();
+  if (autosave_impl_->state.prompt.active) {
+    multidoc_status_ = recovery_prompt_refusal125();
+    return multidoc_status_;
+  }
+  const bool was_active = id == impl.state.active_id;
+  const multidoc125::Result125 result =
+      multidoc125::request_close125(&impl.state, id);
+  if (!result.ok()) {
+    multidoc_status_ = result.error;
+    sync_multidoc_probe125();
+    return result.error;
+  }
+  if (result.needs_confirm) {
+    multidoc_status_ = multidoc125::describe125(
+        impl.state, panel_registry_);
+    sync_multidoc_probe125();
+    return "";
+  }
+  impl.stashes.erase(id);
+  if (was_active) {
+    if (impl.state.docs.empty()) {
+      const std::string ensured = ensure_untitled_tab125();
+      if (!ensured.empty()) {
+        multidoc_status_ = ensured;
+        return ensured;
+      }
+    } else {
+      const std::string loaded =
+          load_tab125(impl.state.active_id);
+      if (!loaded.empty()) {
+        multidoc_status_ = loaded;
+        last_error_ = loaded;
+        sync_multidoc_probe125();
+        return loaded;
+      }
+      retrack_autosave125();
+    }
+  }
+  status_message_ = "Closed document";
+  multidoc_status_ = multidoc125::describe125(
+      impl.state, panel_registry_);
+  sync_multidoc_probe125();
+  return "";
+}
+
+std::string EditorApp::resolve_close125(int action) {
+  MultidocImpl125& impl = *multidoc_impl_;
+  if (action < 0 || action > 2) {
+    multidoc_status_ =
+        "Multidoc125:CloseActionInvalidRefused:action=" +
+        std::to_string(action);
+    return multidoc_status_;
+  }
+  if (autosave_impl_->state.prompt.active) {
+    multidoc_status_ = recovery_prompt_refusal125();
+    return multidoc_status_;
+  }
+  const std::uint64_t pending_id = impl.state.pending.doc_id;
+  const bool was_active =
+      impl.state.pending.active &&
+      pending_id == impl.state.active_id;
+  const multidoc125::CloseAction125 close_action =
+      static_cast<multidoc125::CloseAction125>(action);
+  const multidoc125::Result125 result =
+      multidoc125::resolve_close125(
+          &impl.state, close_action,
+          [this, &impl](const multidoc125::Entry125& entry)
+              -> std::string {
+            if (entry.id == impl.state.active_id) {
+              if (!has_project_)
+                return "Multidoc125:"
+                       "SaveUntitledRefused:doc=" +
+                       std::to_string(entry.id) +
+                       ":save_as_not_wired";
+              const Status saved = save_project();
+              return saved.ok()
+                         ? std::string()
+                         : saved.error().message;
+            }
+            const auto found = impl.stashes.find(entry.id);
+            if (found == impl.stashes.end())
+              return "Multidoc125:"
+                     "TabStashMissingRefused:id=" +
+                     std::to_string(entry.id);
+            if (!found->second.has_project)
+              return "Multidoc125:"
+                     "SaveUntitledRefused:doc=" +
+                     std::to_string(entry.id) +
+                     ":save_as_not_wired";
+            const Status saved = ::wf::editor::save_project(
+                found->second.root, found->second.info,
+                found->second.manifest,
+                found->second.document);
+            return saved.ok() ? std::string()
+                              : saved.error().message;
+          });
+  if (!result.ok()) {
+    multidoc_status_ = result.error;
+    sync_multidoc_probe125();
+    return result.error;
+  }
+  if (result.closed) {
+    impl.stashes.erase(pending_id);
+    if (was_active) {
+      if (impl.state.docs.empty()) {
+        const std::string ensured =
+            ensure_untitled_tab125();
+        if (!ensured.empty()) {
+          multidoc_status_ = ensured;
+          return ensured;
+        }
+      } else {
+        const std::string loaded =
+            load_tab125(impl.state.active_id);
+        if (!loaded.empty()) {
+          multidoc_status_ = loaded;
+          last_error_ = loaded;
+          sync_multidoc_probe125();
+          return loaded;
+        }
+        retrack_autosave125();
+      }
+    }
+    status_message_ = "Closed document";
+  }
+  multidoc_status_ = multidoc125::describe125(
+      impl.state, panel_registry_);
+  sync_multidoc_probe125();
+  return "";
+}
+
+std::size_t EditorApp::multidoc_count125() const {
+  return multidoc_impl_->state.docs.size();
+}
+std::size_t EditorApp::multidoc_dirty_count125() const {
+  return multidoc_impl_->state.dirty_count();
+}
+std::uint64_t EditorApp::multidoc_active_id125() const {
+  return multidoc_impl_->state.active_id;
+}
+bool EditorApp::close_confirm_active125() const {
+  return multidoc_impl_->state.pending.active;
+}
+const std::string& EditorApp::multidoc_status125() const {
+  return multidoc_status_;
+}
+
+void EditorApp::build_tab_bar125() {
+  sync_active_tab125();
+  theme108::Theme theme = theme108::dark_theme();
+  theme108::ThemeState theme_state;
+  if (theme109::make_state(ui_.theme_name(),
+                           ui_.theme_switch_count(),
+                           &theme_state)
+          .empty()) {
+    (void)theme108::current_theme(theme_state, &theme);
+  }
+  multidoc125::TabBarProbe125 bar;
+  const std::string error = multidoc125::render_tab_bar125(
+      multidoc_impl_->state, theme,
+      settings_impl_->settings.language.current,
+      ImGui::GetFrameHeight(), &bar);
+  probe_.tab_bar =
+      bar.drawn ? UiRect{bar.x0, bar.y0, bar.x1 - bar.x0,
+                         bar.y1 - bar.y0, true}
+                : UiRect{};
+  probe_.multidoc_tabs_drawn = bar.tabs.size();
+  if (!error.empty()) {
+    multidoc_status_ = error;
+    sync_multidoc_probe125();
+    return;
+  }
+  if (bar.clicked_close_id != 0)
+    (void)request_close125(bar.clicked_close_id);
+  else if (bar.clicked_tab_id != 0)
+    (void)switch_document125(bar.clicked_tab_id);
+  sync_multidoc_probe125();
+}
+
+void EditorApp::build_close_confirm125() {
+  theme108::Theme theme = theme108::dark_theme();
+  theme108::ThemeState theme_state;
+  if (theme109::make_state(ui_.theme_name(),
+                           ui_.theme_switch_count(),
+                           &theme_state)
+          .empty()) {
+    (void)theme108::current_theme(theme_state, &theme);
+  }
+  multidoc125::ConfirmProbe125 confirm;
+  const std::string error =
+      multidoc125::render_close_confirm125(
+          multidoc_impl_->state, theme,
+          settings_impl_->settings.language.current,
+          &confirm);
+  probe_.close_confirm_rect =
+      confirm.drawn
+          ? UiRect{confirm.x0, confirm.y0,
+                   confirm.x1 - confirm.x0,
+                   confirm.y1 - confirm.y0, true}
+          : UiRect{};
+  if (!error.empty()) {
+    multidoc_status_ = error;
+    sync_multidoc_probe125();
+    return;
+  }
+  if (confirm.clicked)
+    (void)resolve_close125(
+        static_cast<int>(confirm.clicked_action));
+  sync_multidoc_probe125();
+}
+
 Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
   color_format_ = color_format;
   // Theme persistence (109th cut B group): decide
@@ -2818,6 +3310,73 @@ Status EditorApp::new_project(const std::string& project_root, const std::string
 }
 
 Status EditorApp::open_project(const std::string& project_root) {
+  // Multi-document tabs (125th cut): opening a
+  // project registers / focuses its tab instead
+  // of replacing the current document. An
+  // already-open inactive project focuses (its
+  // unsaved edits and timeline stand); the active
+  // project reloads from disk as before; a new
+  // project reuses a pristine untitled tab or
+  // takes a fresh tab, stashing the current one.
+  // A standing close confirmation or recovery
+  // prompt is modal: the open refuses by name
+  // and nothing moves.
+  sync_active_tab125();
+  MultidocImpl125& multidoc = *multidoc_impl_;
+  if (multidoc.state.pending.active) {
+    last_error_ =
+        "Multidoc125:CloseConfirmPendingRefused:open "
+        "pending_doc=" +
+        std::to_string(multidoc.state.pending.doc_id);
+    multidoc_status_ = last_error_;
+    return make_error(ErrorCode::InvalidArgument,
+                      last_error_);
+  }
+  if (autosave_impl_->state.prompt.active) {
+    last_error_ = recovery_prompt_refusal125();
+    multidoc_status_ = last_error_;
+    return make_error(ErrorCode::InvalidArgument,
+                      last_error_);
+  }
+  const std::string norm_root =
+      multidoc125::normalize_path125(project_root);
+  std::uint64_t existing_id = 0;
+  for (const multidoc125::Entry125& entry :
+       multidoc.state.docs) {
+    if (!entry.path.empty() &&
+        multidoc125::normalize_path125(entry.path) ==
+            norm_root)
+      existing_id = entry.id;
+  }
+  if (existing_id != 0 &&
+      existing_id != multidoc.state.active_id) {
+    const std::string switched =
+        switch_document125(existing_id);
+    if (!switched.empty())
+      return make_error(ErrorCode::InvalidArgument,
+                        switched);
+    note_recent_project118();
+    return ok_status();
+  }
+  const multidoc125::Entry125* active_entry =
+      multidoc.state.active();
+  const bool reuse_untitled =
+      existing_id == 0 && active_entry != nullptr &&
+      active_entry->untitled && !has_project_ &&
+      !dirty() && history_impl_->history.total() == 0;
+  if (existing_id == 0 && !reuse_untitled &&
+      multidoc.state.docs.size() >=
+          multidoc.state.capacity) {
+    last_error_ =
+        "Multidoc125:CapacityFullRefused:docs=" +
+        std::to_string(multidoc.state.docs.size()) +
+        " capacity=" +
+        std::to_string(multidoc.state.capacity) +
+        " path=" + norm_root;
+    multidoc_status_ = last_error_;
+    return make_error(ErrorCode::InvalidArgument,
+                      last_error_);
+  }
   auto opened = ::wf::editor::open_project(project_root);
   if (!opened.ok()) {
     last_error_ = opened.error().message;
@@ -2828,6 +3387,41 @@ Status EditorApp::open_project(const std::string& project_root) {
         "error:" + toast_clip120(last_error_, 100), 0.0,
         "open_recent_projects", copy.open_recent);
     return opened.error();
+  }
+  const std::uint64_t old_active = multidoc.state.active_id;
+  if (existing_id == 0 && !reuse_untitled) {
+    // Fresh tab for the new project; the current
+    // document stashes under its own tab. The
+    // capacity pre-check above means creation
+    // cannot refuse here.
+    const multidoc125::Result125 created =
+        multidoc125::open_document125(
+            &multidoc.state, opened.value().info.name,
+            project_root);
+    if (!created.ok()) {
+      last_error_ = created.error;
+      multidoc_status_ = created.error;
+      return make_error(ErrorCode::InvalidArgument,
+                        last_error_);
+    }
+    if (old_active != 0) stash_tab125(old_active);
+  } else if (reuse_untitled) {
+    const multidoc125::Result125 retitled =
+        multidoc125::retitle125(
+            &multidoc.state, old_active,
+            opened.value().info.name, project_root);
+    if (!retitled.ok()) {
+      last_error_ = retitled.error;
+      multidoc_status_ = retitled.error;
+      return make_error(ErrorCode::InvalidArgument,
+                        last_error_);
+    }
+  } else {
+    // Reload of the active project: refresh the
+    // tab title, the path already stands.
+    (void)multidoc125::retitle125(
+        &multidoc.state, existing_id,
+        opened.value().info.name, project_root);
   }
   project_root_ = project_root;
   project_info_ = opened.value().info;
@@ -2868,14 +3462,12 @@ Status EditorApp::open_project(const std::string& project_root) {
   // Autosave tracking + crash-recovery check
   // (123rd cut B group): a recovery file left by
   // a dirty-ended session raises the prompt over
-  // the just-opened saved scene.
-  if (autosave_impl_->state.tracking)
-    (void)autosave123::end_tracking123(
-        &autosave_impl_->state);
-  (void)autosave123::begin_tracking123(
-      &autosave_impl_->state);
-  check_recovery123();
-  sync_autosave_probe123();
+  // the just-opened saved scene. One recovery
+  // slot per project root (125th cut gap note).
+  retrack_autosave125();
+  multidoc_status_ = multidoc125::describe125(
+      multidoc.state, panel_registry_);
+  sync_multidoc_probe125();
   return ok_status();
 }
 
@@ -2918,6 +3510,7 @@ Status EditorApp::save_project() {
 
 void EditorApp::mark_saved() {
   history_impl_->history.mark_saved();
+  sync_active_tab125();
 }
 
 bool EditorApp::dirty() const {
@@ -2945,6 +3538,7 @@ Status EditorApp::execute(std::unique_ptr<Command> command) {
                       last_error_);
   }
   document_revision_ += 1;
+  sync_active_tab125();
   // Prune selection entries that no longer exist.
   for (auto it = selection_.begin(); it != selection_.end();) {
     if (!document_.contains(*it)) {
@@ -3130,6 +3724,7 @@ Status EditorApp::undo() {
                       last_error_);
   }
   document_revision_ += 1;
+  sync_active_tab125();
   prune_selection_after_jump(document_, &selection_,
                              &primary_selection_);
   last_error_.clear();
@@ -3149,6 +3744,7 @@ Status EditorApp::redo() {
                       last_error_);
   }
   document_revision_ += 1;
+  sync_active_tab125();
   prune_selection_after_jump(document_, &selection_,
                              &primary_selection_);
   last_error_.clear();
@@ -3819,6 +4415,11 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
   sync_visibility_from_bools();
   build_menu_bar();
   sync_bools_from_visibility();
+  // Multi-document tab bar (125th cut) in the
+  // strip build_dockspace reserves below the
+  // menu bar; click requests switch / close
+  // through the multidoc transactions.
+  build_tab_bar125();
   build_dockspace();
   if (show_hierarchy_) {
     build_hierarchy_panel();
@@ -3894,6 +4495,9 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
   // standing.
   tick_autosave123();
   build_autosave_overlay123();
+  // Close-confirmation card (125th cut) above
+  // the autosave prompt, under the palette.
+  build_close_confirm125();
   // Command palette overlay last (115th cut) so
   // it floats over the dock, status bar and
   // toasts.
@@ -4639,8 +5243,12 @@ void EditorApp::build_dockspace() {
   const ImVec2 display = ImGui::GetIO().DisplaySize;
   const float menu_height = ImGui::GetFrameHeight();
   const float status_height = 24.0f * last_dpi_;
-  const ImVec2 pos(0.0f, menu_height);
-  const ImVec2 size(display.x, std::max(display.y - menu_height - status_height, 1.0f));
+  // The multidoc125 tab bar owns the strip
+  // directly under the menu bar (125th cut).
+  const float tab_bar_height =
+      multidoc125::kTabBarHeight125;
+  const ImVec2 pos(0.0f, menu_height + tab_bar_height);
+  const ImVec2 size(display.x, std::max(display.y - menu_height - tab_bar_height - status_height, 1.0f));
   probe_.dockspace = UiRect{pos.x, pos.y, size.x, size.y, true};
   ImGui::SetNextWindowPos(pos, ImGuiCond_Always);
   ImGui::SetNextWindowSize(size, ImGuiCond_Always);
