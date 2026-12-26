@@ -209,7 +209,8 @@ TEST_CASE("M11 ice editor fields set undo redo named refusals",
           "ICE_EDITOR_UNKNOWN_FIELD:nope");
   REQUIRE(ed.set("thickness_m", 99.0f) ==
           "ICE_EDITOR_VALUE_OUT_OF_RANGE:thickness_m");
-  REQUIRE(ed.set("roughness", std::nan("")) ==
+  REQUIRE(ed.set("roughness",
+                 static_cast<float>(std::nan(""))) ==
           "ICE_EDITOR_VALUE_NON_FINITE:roughness");
   REQUIRE(ed.params().thickness_m == 1.20f);
   REQUIRE(ed.undo_depth() == 2);
