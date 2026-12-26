@@ -2325,7 +2325,8 @@ void test_aicl_event_text_detail_expand_verify() {
   const std::vector<AiclNavDetailMergedPruneStepInput> steps =
       prune_steps();
   CHECK(steps.size() == 15);
-  const AiclEventTextDetailExpandVerify r =
+  AiclEventTextDetailExpandVerify r;
+  r =
       build_aicl_event_text_detail_expand_verify(steps);
   CHECK(r.ok());
   if (!r.ok()) {
@@ -2426,7 +2427,8 @@ void test_aicl_event_text_detail_expand_verify() {
   CHECK(any_contains(r.lines, "ai_policy_widened=false"));
   CHECK(any_contains(r.lines, "a3_online_authorized=false"));
   CHECK(any_contains(r.lines, "gui=false"));
-  const AiclEventTextDetailExpandVerify again =
+  AiclEventTextDetailExpandVerify again;
+  again =
       cross_check_aicl_event_text_detail_expand_verify(
           r.base, steps);
   CHECK(again.ok() && again.hash == r.hash &&
@@ -2436,14 +2438,16 @@ void test_aicl_event_text_detail_expand_verify() {
 void test_aicl_event_text_detail_expand_verify_refusals() {
   const std::vector<AiclNavDetailMergedPruneStepInput> steps =
       prune_steps();
-  const AiclEventTextDetailExpandVerify good =
+  AiclEventTextDetailExpandVerify good;
+  good =
       build_aicl_event_text_detail_expand_verify(steps);
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [&steps](
                      const AiclNavDetailEventTextMerge& base,
                      const char* needle) {
-    const AiclEventTextDetailExpandVerify r =
+    AiclEventTextDetailExpandVerify r;
+    r =
         cross_check_aicl_event_text_detail_expand_verify(
             base, steps);
     CHECK(!r.ok());
@@ -2510,7 +2514,8 @@ void test_aicl_event_text_detail_expand_verify_refusals() {
   {
     AiclEventTextDetailExpandVerifyConfig widened;
     widened.ai_policy_widened = true;
-    const AiclEventTextDetailExpandVerify r =
+    AiclEventTextDetailExpandVerify r;
+    r =
         build_aicl_event_text_detail_expand_verify(steps,
                                                    widened);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -2524,7 +2529,8 @@ void test_m11_console_tail_hash_chain_full() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
-  const ImportBatchConsoleTailHashChainFull r =
+  ImportBatchConsoleTailHashChainFull r;
+  r =
       render_import_batch_console_tail_hash_chain_full(
           {serial, reversed}, {1, 4});
   CHECK(r.ok());
@@ -2624,19 +2630,22 @@ void test_m11_console_tail_hash_chain_full() {
   CHECK(any_contains(r.lines, "toy_fixture_not_formal=true"));
   CHECK(any_contains(r.lines, "formal_assets_present=0"));
   CHECK(any_contains(r.lines, "real_gpu=NOT_VERIFIED"));
-  const ImportBatchConsoleTailHashChainFull explicit_r =
+  ImportBatchConsoleTailHashChainFull explicit_r;
+  explicit_r =
       render_import_batch_console_tail_hash_chain_full(
           r.base, r.segments);
   CHECK(explicit_r.ok() && explicit_r.hash == r.hash &&
         explicit_r.text == r.text &&
         explicit_r.segment_lines == r.segment_lines &&
         explicit_r.footer_line == r.footer_line);
-  const ImportBatchConsoleTailHashChainFull verified =
+  ImportBatchConsoleTailHashChainFull verified;
+  verified =
       verify_import_batch_console_tail_hash_chain_full_text(
           r.base, r.segments, r.text);
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
-  const ImportBatchConsoleTailHashChainFull swapped =
+  ImportBatchConsoleTailHashChainFull swapped;
+  swapped =
       render_import_batch_console_tail_hash_chain_full(
           {reversed, serial}, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
@@ -2649,7 +2658,8 @@ void test_m11_console_tail_hash_chain_full_refusals() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
-  const ImportBatchConsoleTailHashChainFull good =
+  ImportBatchConsoleTailHashChainFull good;
+  good =
       render_import_batch_console_tail_hash_chain_full(
           {serial, reversed}, {1, 4});
   CHECK(good.ok());
@@ -2660,7 +2670,8 @@ void test_m11_console_tail_hash_chain_full_refusals() {
                      const std::vector<
                          ImportBatchHashChainSegment>& segs,
                      const char* needle) {
-    const ImportBatchConsoleTailHashChainFull r =
+    ImportBatchConsoleTailHashChainFull r;
+    r =
         render_import_batch_console_tail_hash_chain_full(
             base, segs);
     CHECK(!r.ok());
@@ -2730,7 +2741,8 @@ void test_m11_console_tail_hash_chain_full_refusals() {
         forged.rfind("formal_assets_present=0");
     CHECK(at != std::string::npos);
     if (at != std::string::npos) forged[at + 22] = '1';
-    const ImportBatchConsoleTailHashChainFull r =
+    ImportBatchConsoleTailHashChainFull r;
+    r =
         verify_import_batch_console_tail_hash_chain_full_text(
             good.base, good.segments, forged);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -2740,14 +2752,16 @@ void test_m11_console_tail_hash_chain_full_refusals() {
         forged2.rfind("hash_chain_segment index=4");
     CHECK(at2 != std::string::npos);
     if (at2 != std::string::npos) forged2[at2] = 'H';
-    const ImportBatchConsoleTailHashChainFull r2 =
+    ImportBatchConsoleTailHashChainFull r2;
+    r2 =
         verify_import_batch_console_tail_hash_chain_full_text(
             good.base, good.segments, forged2);
     CHECK(!r2.ok() && r2.text.empty() && r2.lines.empty());
     CHECK(contains(r2.error, "SEGMENT_LINE_MISMATCH"));
     std::string forged3 = good.text;
     forged3[10] = forged3[10] == 'x' ? 'y' : 'x';
-    const ImportBatchConsoleTailHashChainFull r3 =
+    ImportBatchConsoleTailHashChainFull r3;
+    r3 =
         verify_import_batch_console_tail_hash_chain_full_text(
             good.base, good.segments, forged3);
     CHECK(!r3.ok() && r3.text.empty() && r3.lines.empty());
@@ -2756,14 +2770,16 @@ void test_m11_console_tail_hash_chain_full_refusals() {
   {
     ImportBatchConsoleTailHashChainFullConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
-    const ImportBatchConsoleTailHashChainFull r =
+    ImportBatchConsoleTailHashChainFull r;
+    r =
         render_import_batch_console_tail_hash_chain_full(
             {serial, reversed}, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
-    const ImportBatchConsoleTailHashChainFull r =
+    ImportBatchConsoleTailHashChainFull r;
+    r =
         render_import_batch_console_tail_hash_chain_full(
             {serial, reversed}, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
