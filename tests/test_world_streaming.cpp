@@ -162,8 +162,10 @@ TEST_CASE("streaming state machine named rejects",
 TEST_CASE("streaming movement path deterministic",
           "[streaming]") {
   const std::vector<std::pair<float, float>> path = {
-      {-800, -800}, {-400, -600}, {0, -200}, {300, 100},
-      {700, 500},   {900, 900},   {0, 0},    {-900, 800}};
+      {-800.0f, -800.0f}, {-400.0f, -600.0f},
+      {0.0f, -200.0f},    {300.0f, 100.0f},
+      {700.0f, 500.0f},   {900.0f, 900.0f},
+      {0.0f, 0.0f},       {-900.0f, 800.0f}};
   std::vector<std::vector<CellCoord>> runs[2];
   for (int r = 0; r < 2; ++r) {
     StreamingPlanner p(StreamingConfig{});
