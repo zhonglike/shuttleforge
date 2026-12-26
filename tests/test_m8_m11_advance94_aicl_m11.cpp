@@ -87,7 +87,8 @@ AiclDetailMergeNavExpand aicl52_fixture() {
 }
 
 AiclFourWaySummary aicl53_fixture() {
-  auto out = cross_check_aicl_four_way_summary(aicl52_fixture());
+  AiclFourWaySummary out;
+  out = cross_check_aicl_four_way_summary(aicl52_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
   CHECK(out.event_count == 6);
@@ -110,7 +111,8 @@ void test_ai_policy_offline_real() {
 }
 
 AiclFourWaySummaryAudit aicl54_fixture() {
-  auto out = cross_check_aicl_four_way_summary_audit(aicl53_fixture());
+  AiclFourWaySummaryAudit out;
+  out = cross_check_aicl_four_way_summary_audit(aicl53_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
   CHECK(out.detail_blocks == 17);
@@ -118,7 +120,8 @@ AiclFourWaySummaryAudit aicl54_fixture() {
 }
 
 AiclFourWaySummaryAuditDigest aicl55_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest(aicl54_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
@@ -127,7 +130,8 @@ AiclFourWaySummaryAuditDigest aicl55_fixture() {
 }
 
 AiclFourWaySummaryAuditDigestAudit aicl56_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAudit out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit(
           aicl55_fixture());
   CHECK(out.ok());
@@ -138,7 +142,8 @@ AiclFourWaySummaryAuditDigestAudit aicl56_fixture() {
 
 
 AiclFourWaySummaryAuditDigestAuditDigest aicl57_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest(
           aicl56_fixture());
   CHECK(out.ok());
@@ -149,7 +154,8 @@ AiclFourWaySummaryAuditDigestAuditDigest aicl57_fixture() {
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAudit aicl58_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAudit out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit(
           aicl57_fixture());
   CHECK(out.ok());
@@ -160,7 +166,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAudit aicl58_fixture() {
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigest aicl59_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest(
           aicl58_fixture());
   CHECK(out.ok());
@@ -170,7 +177,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigest aicl59_fixture() {
 }
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAudit aicl60_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit(
           aicl59_fixture());
   CHECK(out.ok());
@@ -180,7 +188,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAudit aicl60_fixture() {
 }
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigest aicl61_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest(
           aicl60_fixture());
   CHECK(out.ok());
@@ -191,7 +200,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigest aicl61_fixture() 
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl62_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_audit(
           aicl61_fixture());
   CHECK(out.ok());
@@ -202,7 +212,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl62_fixtu
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl63_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(
           aicl62_fixture());
   CHECK(out.ok());
@@ -212,7 +223,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl63
 }
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl64_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(
           aicl63_fixture());
   CHECK(out.ok());
@@ -223,7 +235,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit a
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl65_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(
           aicl64_fixture());
   CHECK(out.ok());
@@ -235,7 +248,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDi
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl66_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(
           aicl65_fixture());
   CHECK(out.ok());
@@ -246,7 +260,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDi
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl67_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(
           aicl66_fixture());
   CHECK(out.ok());
@@ -257,7 +272,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDi
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl68_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(aicl67_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
@@ -266,7 +282,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDi
 }
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl69_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(aicl68_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
@@ -275,7 +292,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDi
 }
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl70_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(aicl69_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
@@ -285,7 +303,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDi
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl71_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest(aicl70_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
@@ -295,7 +314,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDi
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit aicl72_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit(aicl71_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
@@ -304,7 +324,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDi
 }
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl73_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest(aicl72_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
@@ -314,7 +335,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDi
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest aicl74_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest(aicl73_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
@@ -325,122 +347,143 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDi
 
 
 Advance75AiclResult aicl75_fixture() {
-  auto out = cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest(aicl74_fixture());
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out = cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest(aicl74_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance76AiclResult aicl76_fixture() {
-  auto out = cross_check_aicl_advance76_digest(aicl75_fixture());
+  Advance76AiclResult out;
+  out = cross_check_aicl_advance76_digest(aicl75_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance77AiclResult aicl77_fixture() {
-  auto out = cross_check_aicl_advance77_digest(aicl76_fixture());
+  Advance77AiclResult out;
+  out = cross_check_aicl_advance77_digest(aicl76_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance78AiclResult aicl78_fixture() {
-  auto out = cross_check_aicl_advance78_digest(aicl77_fixture());
+  Advance78AiclResult out;
+  out = cross_check_aicl_advance78_digest(aicl77_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance79AiclResult aicl79_fixture() {
-  auto out = cross_check_aicl_advance79_digest(aicl78_fixture());
+  Advance79AiclResult out;
+  out = cross_check_aicl_advance79_digest(aicl78_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance80AiclResult aicl80_fixture() {
-  auto out = cross_check_aicl_advance80_digest(aicl79_fixture());
+  Advance80AiclResult out;
+  out = cross_check_aicl_advance80_digest(aicl79_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance81AiclResult aicl81_fixture() {
-  auto out = cross_check_aicl_advance81_digest(aicl80_fixture());
+  Advance81AiclResult out;
+  out = cross_check_aicl_advance81_digest(aicl80_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance82AiclResult aicl82_fixture() {
-  auto out = cross_check_aicl_advance82_digest(aicl81_fixture());
+  Advance82AiclResult out;
+  out = cross_check_aicl_advance82_digest(aicl81_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance83AiclResult aicl83_fixture() {
-  auto out = cross_check_aicl_advance83_digest(aicl82_fixture());
+  Advance83AiclResult out;
+  out = cross_check_aicl_advance83_digest(aicl82_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance84AiclResult aicl84_fixture() {
-  auto out = cross_check_aicl_advance84_digest(aicl83_fixture());
+  Advance84AiclResult out;
+  out = cross_check_aicl_advance84_digest(aicl83_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance85AiclResult aicl85_fixture() {
-  auto out = cross_check_aicl_advance85_digest(aicl84_fixture());
+  Advance85AiclResult out;
+  out = cross_check_aicl_advance85_digest(aicl84_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance86AiclResult aicl86_fixture() {
-  auto out = cross_check_aicl_advance86_digest(aicl85_fixture());
+  Advance86AiclResult out;
+  out = cross_check_aicl_advance86_digest(aicl85_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance87AiclResult aicl87_fixture() {
-  auto out = cross_check_aicl_advance87_digest(aicl86_fixture());
+  Advance87AiclResult out;
+  out = cross_check_aicl_advance87_digest(aicl86_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance88AiclResult aicl88_fixture() {
-  auto out = cross_check_aicl_advance88_digest(aicl87_fixture());
+  Advance88AiclResult out;
+  out = cross_check_aicl_advance88_digest(aicl87_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance89AiclResult aicl89_fixture() {
-  auto out = cross_check_aicl_advance89_digest(aicl88_fixture());
+  Advance89AiclResult out;
+  out = cross_check_aicl_advance89_digest(aicl88_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance90AiclResult aicl90_fixture() {
-  auto out = cross_check_aicl_advance90_digest(aicl89_fixture());
+  Advance90AiclResult out;
+  out = cross_check_aicl_advance90_digest(aicl89_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance91AiclResult aicl91_fixture() {
-  auto out = cross_check_aicl_advance91_digest(aicl90_fixture());
+  Advance91AiclResult out;
+  out = cross_check_aicl_advance91_digest(aicl90_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance92AiclResult aicl92_fixture() {
-  auto out = cross_check_aicl_advance92_digest(aicl91_fixture());
+  Advance92AiclResult out;
+  out = cross_check_aicl_advance92_digest(aicl91_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance93AiclResult aicl93_fixture() {
-  auto out = cross_check_aicl_advance93_digest(aicl92_fixture());
+  Advance93AiclResult out;
+  out = cross_check_aicl_advance93_digest(aicl92_fixture());
   CHECK(out.ok());
   return out;
 }
 
 void test_aicl_advance94_digest() {
-  const auto base = aicl93_fixture();
-  const auto out = cross_check_aicl_advance94_digest(base);
+  Advance93AiclResult base;
+  base = aicl93_fixture();
+  Advance94AiclResult out;
+  out = cross_check_aicl_advance94_digest(base);
   CHECK(out.ok());
   CHECK(out.step_count == 22);
   CHECK(out.event_count == 6);
@@ -464,10 +507,12 @@ void test_aicl_advance94_digest() {
 }
 
 void test_aicl_advance94_refusals() {
-  const auto base = aicl93_fixture();
+  Advance93AiclResult base;
+  base = aicl93_fixture();
   Advance94AiclConfig cfg;
   cfg.a3_online_authorized = true;
-  const auto denied =
+  Advance94AiclResult denied;
+  denied =
       cross_check_aicl_advance94_digest(base, cfg);
   CHECK(!denied.ok());
   CHECK(contains(denied.error, "A3_ONLINE_DENIED"));
@@ -483,7 +528,8 @@ void test_aicl_advance94_refusals() {
   CHECK(contains(
       cross_check_aicl_advance94_digest(base, cfg).error,
       "WIDTH_TOO_SMALL"));
-  auto bad = base;
+  Advance93AiclResult bad;
+  bad = base;
   bad.a3_online_authorized = true;
   CHECK(contains(
       cross_check_aicl_advance94_digest(bad).error,
@@ -554,7 +600,8 @@ ImportBatchHashChainFullVerifyConsoleMerge m11_52_fixture() {
 }
 
 ImportBatchConsoleMergeSummary m11_53_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummary out;
+  out =
       render_import_batch_console_merge_summary(m11_52_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -562,7 +609,8 @@ ImportBatchConsoleMergeSummary m11_53_fixture() {
 }
 
 ImportBatchConsoleMergeSummaryAudit m11_54_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAudit out;
+  out =
       render_import_batch_console_merge_summary_audit(m11_53_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -571,7 +619,8 @@ ImportBatchConsoleMergeSummaryAudit m11_54_fixture() {
 }
 
 ImportBatchConsoleMergeSummaryAuditDigest m11_55_fixture() {
-  auto out = render_import_batch_console_merge_summary_audit_digest(
+  ImportBatchConsoleMergeSummaryAuditDigest out;
+  out = render_import_batch_console_merge_summary_audit_digest(
       m11_54_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -581,7 +630,8 @@ ImportBatchConsoleMergeSummaryAuditDigest m11_55_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAudit
 m11_56_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAudit out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit(
           m11_55_fixture());
   CHECK(out.ok());
@@ -592,7 +642,8 @@ m11_56_fixture() {
 
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigest m11_57_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest(
           m11_56_fixture());
   CHECK(out.ok());
@@ -601,7 +652,8 @@ ImportBatchConsoleMergeSummaryAuditDigestAuditDigest m11_57_fixture() {
 
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAudit m11_58_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAudit out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit(
           m11_57_fixture());
   CHECK(out.ok());
@@ -610,7 +662,8 @@ ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAudit m11_58_fixture() {
 
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigest m11_59_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest(
           m11_58_fixture());
   CHECK(out.ok());
@@ -620,7 +673,8 @@ ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigest m11_59_fixture()
 }
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAudit m11_60_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit(
           m11_59_fixture());
   CHECK(out.ok());
@@ -631,7 +685,8 @@ ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAudit m11_60_fixt
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigest
 m11_61_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest(
           m11_60_fixture());
   CHECK(out.ok());
@@ -643,7 +698,8 @@ m11_61_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAudit
 m11_62_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_audit(
           m11_61_fixture());
   CHECK(out.ok());
@@ -655,7 +711,8 @@ m11_62_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
 m11_63_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(
           m11_62_fixture());
   CHECK(out.ok());
@@ -666,7 +723,8 @@ m11_63_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit
 m11_64_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(
           m11_63_fixture());
   CHECK(out.ok());
@@ -678,7 +736,8 @@ m11_64_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
 m11_65_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(
           m11_64_fixture());
   CHECK(out.ok());
@@ -691,7 +750,8 @@ m11_65_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit
 m11_66_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(
           m11_65_fixture());
   CHECK(out.ok());
@@ -701,7 +761,8 @@ m11_66_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
 m11_67_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(
           m11_66_fixture());
   CHECK(out.ok());
@@ -710,7 +771,8 @@ m11_67_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit
 m11_68_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(m11_67_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -720,7 +782,8 @@ m11_68_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
 m11_69_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit(m11_68_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -730,7 +793,8 @@ m11_69_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit
 m11_70_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest(m11_69_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -741,7 +805,8 @@ m11_70_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
 m11_71_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest(m11_70_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -752,7 +817,8 @@ m11_71_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit
 m11_72_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit(m11_71_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -762,7 +828,8 @@ m11_72_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
 m11_73_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest(m11_72_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -773,7 +840,8 @@ m11_73_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest
 m11_74_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest(m11_73_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -784,122 +852,143 @@ m11_74_fixture() {
 
 
 Advance75M11Result m11_75_fixture() {
-  auto out = render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest(m11_74_fixture());
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out = render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest(m11_74_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance76M11Result m11_76_fixture() {
-  auto out = render_m11_advance76_merge_digest(m11_75_fixture());
+  Advance76M11Result out;
+  out = render_m11_advance76_merge_digest(m11_75_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance77M11Result m11_77_fixture() {
-  auto out = render_m11_advance77_merge_digest(m11_76_fixture());
+  Advance77M11Result out;
+  out = render_m11_advance77_merge_digest(m11_76_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance78M11Result m11_78_fixture() {
-  auto out = render_m11_advance78_merge_digest(m11_77_fixture());
+  Advance78M11Result out;
+  out = render_m11_advance78_merge_digest(m11_77_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance79M11Result m11_79_fixture() {
-  auto out = render_m11_advance79_merge_digest(m11_78_fixture());
+  Advance79M11Result out;
+  out = render_m11_advance79_merge_digest(m11_78_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance80M11Result m11_80_fixture() {
-  auto out = render_m11_advance80_merge_digest(m11_79_fixture());
+  Advance80M11Result out;
+  out = render_m11_advance80_merge_digest(m11_79_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance81M11Result m11_81_fixture() {
-  auto out = render_m11_advance81_merge_digest(m11_80_fixture());
+  Advance81M11Result out;
+  out = render_m11_advance81_merge_digest(m11_80_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance82M11Result m11_82_fixture() {
-  auto out = render_m11_advance82_merge_digest(m11_81_fixture());
+  Advance82M11Result out;
+  out = render_m11_advance82_merge_digest(m11_81_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance83M11Result m11_83_fixture() {
-  auto out = render_m11_advance83_merge_digest(m11_82_fixture());
+  Advance83M11Result out;
+  out = render_m11_advance83_merge_digest(m11_82_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance84M11Result m11_84_fixture() {
-  auto out = render_m11_advance84_merge_digest(m11_83_fixture());
+  Advance84M11Result out;
+  out = render_m11_advance84_merge_digest(m11_83_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance85M11Result m11_85_fixture() {
-  auto out = render_m11_advance85_merge_digest(m11_84_fixture());
+  Advance85M11Result out;
+  out = render_m11_advance85_merge_digest(m11_84_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance86M11Result m11_86_fixture() {
-  auto out = render_m11_advance86_merge_digest(m11_85_fixture());
+  Advance86M11Result out;
+  out = render_m11_advance86_merge_digest(m11_85_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance87M11Result m11_87_fixture() {
-  auto out = render_m11_advance87_merge_digest(m11_86_fixture());
+  Advance87M11Result out;
+  out = render_m11_advance87_merge_digest(m11_86_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance88M11Result m11_88_fixture() {
-  auto out = render_m11_advance88_merge_digest(m11_87_fixture());
+  Advance88M11Result out;
+  out = render_m11_advance88_merge_digest(m11_87_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance89M11Result m11_89_fixture() {
-  auto out = render_m11_advance89_merge_digest(m11_88_fixture());
+  Advance89M11Result out;
+  out = render_m11_advance89_merge_digest(m11_88_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance90M11Result m11_90_fixture() {
-  auto out = render_m11_advance90_merge_digest(m11_89_fixture());
+  Advance90M11Result out;
+  out = render_m11_advance90_merge_digest(m11_89_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance91M11Result m11_91_fixture() {
-  auto out = render_m11_advance91_merge_digest(m11_90_fixture());
+  Advance91M11Result out;
+  out = render_m11_advance91_merge_digest(m11_90_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance92M11Result m11_92_fixture() {
-  auto out = render_m11_advance92_merge_digest(m11_91_fixture());
+  Advance92M11Result out;
+  out = render_m11_advance92_merge_digest(m11_91_fixture());
   CHECK(out.ok());
   return out;
 }
 
 Advance93M11Result m11_93_fixture() {
-  auto out = render_m11_advance93_merge_digest(m11_92_fixture());
+  Advance93M11Result out;
+  out = render_m11_advance93_merge_digest(m11_92_fixture());
   CHECK(out.ok());
   return out;
 }
 
 void test_m11_advance94_digest() {
-  const auto base = m11_93_fixture();
-  const auto out = render_m11_advance94_merge_digest(base);
+  Advance93M11Result base;
+  base = m11_93_fixture();
+  Advance94M11Result out;
+  out = render_m11_advance94_merge_digest(base);
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
   CHECK(out.deterministic_verdict);
@@ -922,10 +1011,12 @@ void test_m11_advance94_digest() {
 }
 
 void test_m11_advance94_refusals() {
-  const auto base = m11_93_fixture();
+  Advance93M11Result base;
+  base = m11_93_fixture();
   Advance94M11Config cfg;
   cfg.formal_assets_present = 1;
-  const auto formal =
+  Advance94M11Result formal;
+  formal =
       render_m11_advance94_merge_digest(base, cfg);
   CHECK(!formal.ok());
   CHECK(contains(formal.error, "FORMAL_ASSETS_REFUSED"));
@@ -941,7 +1032,8 @@ void test_m11_advance94_refusals() {
   CHECK(contains(
       render_m11_advance94_merge_digest(base, cfg).error,
       "WIDTH_TOO_SMALL"));
-  auto bad = base;
+  Advance93M11Result bad;
+  bad = base;
   bad.formal_assets_present = 1;
   CHECK(contains(
       render_m11_advance94_merge_digest(bad).error,
