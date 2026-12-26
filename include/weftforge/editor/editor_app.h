@@ -102,6 +102,16 @@ struct UiProbe {
   std::size_t registry_stub_panels_submitted = 0;
   std::size_t view_menu_categories = 0;
   std::size_t view_menu_items = 0;
+  // One-hundred-ninth cut: View > Theme submenu
+  // evidence. theme_name is the current persisted
+  // theme name ("dark" / "light" /
+  // "high_contrast"); theme_menu_items is the
+  // submenu item count (3) whether or not the menu
+  // is open this frame. Real-window GUI rendering
+  // is NOT_VERIFIED (no DISPLAY).
+  std::string theme_name = "dark";
+  std::size_t theme_menu_items = 0;
+  std::uint64_t theme_switch_count = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -148,6 +158,40 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   }
   const shell::DockLayout& current_layout() const {
     return current_layout_;
+  }
+
+  // --- Theme (one-hundred-ninth cut B) -----------------------------------
+  // The 108th cut's theme token layer wired in:
+  // UiContext owns the current theme and every
+  // style rebuild (init, DPI reset) applies it --
+  // a DPI change never resets back to a hard-coded
+  // default. The View menu's Theme submenu
+  // (Dark / Light / High Contrast) calls
+  // set_theme(); an illegal name is refused by
+  // name with the theme untouched and the refusal
+  // in last_error_/status bar. Persistence rides
+  // the same opt-in host config as the layout ini
+  // (set_layout_ini_config): init() loads the
+  // versioned theme ini sibling, shutdown() writes
+  // it back; an illegal persisted value is a
+  // named refusal in
+  // theme_status(), the file is preserved and
+  // never overwritten. Headless/scripted runs stay
+  // deterministic (dark default, no file). Real
+  // window GUI is NOT_VERIFIED headless (no
+  // DISPLAY).
+  std::string set_theme(const std::string& name);
+  const std::string& theme_name() const {
+    return ui_.theme_name();
+  }
+  std::uint64_t theme_switch_count() const {
+    return ui_.theme_switch_count();
+  }
+  const std::string& theme_status() const {
+    return theme_status_;
+  }
+  bool theme_persistence_active() const {
+    return theme_persistence_active_;
   }
 
   // --- Shortcut dispatch (ninety-third cut B) ------------------------------
@@ -550,6 +594,19 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   dispatch93::ShortcutContext shortcut_context_ =
       dispatch93::ShortcutContext::Outliner;
   dispatch93::DispatchResult93 last_shortcut_dispatch_{};
+  // One-hundred-ninth cut B group theme persistence
+  // state. The decision itself is computed by
+  // editor_theme109.h in editor_app.cpp; only the
+  // ImGui-free residue is stored here so this
+  // header stays ImGui-free. theme_persistence_
+  // active_ is true only on a clean seed/load --
+  // a refused startup never writes the theme file.
+  std::string theme_status_;
+  std::string theme_ini_path_;
+  // theme109::ThemeStartupDecision109 as int
+  // (0 disabled / 1 seed / 2 load / 3 refused).
+  int theme_startup_decision_ = 0;
+  bool theme_persistence_active_ = false;
   bool focus_asset_search_ = false;
   // Ninety-fourth cut B group backend sessions.
   actions94::Actions94State actions94_{};
