@@ -18,6 +18,7 @@
 #include "weftforge/editor/editor_panels82.h"
 #include "weftforge/editor/editor_panels83.h"
 #include "weftforge/editor/editor_panels84.h"
+#include "weftforge/editor/editor_panels85.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
 #include "weftforge/editor/scene_builder.h"
@@ -323,6 +324,47 @@ struct Panels84State {
 
 Panels84State& panels84_state() {
   static Panels84State state;
+  return state;
+}
+
+// View state and documents for the seven panels
+// rendered by editor_panels85 (eighty-fifth cut,
+// the first seven remaining stubs in registry sorted
+// order): the CJK font plan starts unprobed on the
+// linux candidate list, localization/scene-doc
+// documents start empty with their named gaps
+// (reference locale not listed, document unnamed),
+// build/save/plugin documents start empty, and the
+// network panel starts at its data layer defaults
+// (offline, no entries). CJK bundled=false
+// redistributed=false merged=false, localization
+// exported=false written=false applied=false, build
+// built=false packaged=false, network
+// transport_attached=false socket_opened=false,
+// scene written=false loaded_from_file=false
+// uploaded=false, save written_to_disk=false
+// loaded=false, plugin loaded=false executed=false;
+// A3 stays unauthorized and no AiPolicy is widened.
+// Implemented goes 53 -> 60 of 65 and stubs 12 -> 5
+// (none of the seven was already implemented).
+struct Panels85State {
+  panels85::CjkFontState cjk_font;
+  panels85::LocalizationState localization;
+  l10n62::LocPanel localization_panel;
+  panels85::BuildState build;
+  build61::BuildPanel build_panel;
+  panels85::NetworkState network;
+  network63::NetworkPanel network_panel;
+  panels85::SceneDocState scene_doc;
+  scenedoc59::SceneDocument scene_document;
+  panels85::SaveState save;
+  save63::SavePanel save_panel;
+  panels85::PluginState plugin;
+  panels85::PluginDocument plugin_document;
+};
+
+Panels85State& panels85_state() {
+  static Panels85State state;
   return state;
 }
 
@@ -1467,9 +1509,10 @@ void EditorApp::build_aicl_panel() {
 // Registry panels (seventy-fifth cut, extended by the
 // seventy-sixth, seventy-seventh, seventy-eighth,
 // seventy-ninth, eightieth, eighty-first,
-// eighty-second, eighty-third and eighty-fourth):
+// eighty-second, eighty-third, eighty-fourth and
+// eighty-fifth):
 // View menu over the 65-panel registry, docking seed
-// from the same model, forty-eight panels rendered
+// from the same model, fifty-five panels rendered
 // for real by
 // editor_panels76 (Outliner/Details/Content Browser/
 // Console/Sequencer), editor_panels77 (Blueprint/
@@ -1490,9 +1533,12 @@ void EditorApp::build_aicl_panel() {
 // (VRM)/Behaviour Tree/UI Editor) and
 // editor_panels84 (AI Assistant/Navmesh Bake/
 // Prefab/Editor Shell Layout/Panel Data Adapters/
-// Layout Persistence/Menu Toolbar Actions) over
+// Layout Persistence/Menu Toolbar Actions) and
+// editor_panels85 (CJK font gap plan/Localization/
+// Build packaging/Network session/Scene document/
+// Save slots/Plugin manifests) over
 // their data layers, and labelled data-layer stub
-// windows for the remaining 12.
+// windows for the remaining 5.
 // Real-window GUI rendering is NOT_VERIFIED (no
 // DISPLAY on the VM); nothing here claims otherwise.
 // ---------------------------------------------------------------------------
@@ -1968,6 +2014,52 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // Eighty-fifth cut: seven more panels render for
+    // real from their data layers; the rest stay
+    // labelled stubs and are the only ones counted.
+    if (panels85::is_rendered85(entry.panel_id)) {
+      Panels85State& state85 = panels85_state();
+      bool open = true;
+      if (entry.panel_id == "cjk_font") {
+        open = panels85::draw_cjk_font_gap_plan(
+                   title.c_str(), &state85.cjk_font)
+                   .draw.open;
+      } else if (entry.panel_id == "localization") {
+        open = panels85::draw_localization(
+                   title.c_str(), &state85.localization,
+                   &state85.localization_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "build") {
+        open = panels85::draw_build_packaging(
+                   title.c_str(), &state85.build,
+                   &state85.build_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "network") {
+        open = panels85::draw_network_session(
+                   title.c_str(), &state85.network,
+                   &state85.network_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "scene_doc") {
+        open = panels85::draw_scene_document(
+                   title.c_str(), &state85.scene_doc,
+                   &state85.scene_document)
+                   .draw.open;
+      } else if (entry.panel_id == "save") {
+        open = panels85::draw_save_slots(
+                   title.c_str(), &state85.save,
+                   &state85.save_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "plugin") {
+        open = panels85::draw_plugin_manifests(
+                   title.c_str(), &state85.plugin,
+                   &state85.plugin_document)
+                   .draw.open;
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -2055,7 +2147,8 @@ void EditorApp::build_menu_bar() {
       // panels78 plus five panels79 plus five
       // panels80 plus four panels81 plus six
       // panels82 plus six panels83 plus seven
-      // panels84) follow it directly, the other 12
+      // panels84 plus seven panels85) follow it
+      // directly, the other 5
       // open as labelled data-layer stubs.
       ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
       for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
@@ -2068,7 +2161,7 @@ void EditorApp::build_menu_bar() {
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
             const bool rendered =
-                panels84::is_rendered_any(item.panel_id);
+                panels85::is_rendered_any(item.panel_id);
             const std::string item_label =
                 rendered ? item.title : item.title + " (stub)";
             if (ImGui::MenuItem(item_label.c_str(), cut_label, item.visible)) {
