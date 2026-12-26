@@ -52,6 +52,7 @@
 
 #include "weftforge/editor/editor_cocoa_window89.h"
 #include "weftforge/editor/editor_cocoa_wiring90.h"
+#include "weftforge/platform/dragsource122.h"
 
 namespace cocoa89 = wf::editor::cocoa89;
 
@@ -91,6 +92,64 @@ bool on_main_thread() { return [NSThread isMainThread] == YES; }
 
 }  // namespace
 
+namespace {
+
+// Drag-and-drop (122nd cut B group): build the
+// platform/dragsource122.h Cocoa model from a
+// live NSDraggingInfo. The parse (file-URL
+// decoding, operation-mask and location checks)
+// is the pure data layer; this segment only
+// extracts. Coordinates stay in view points
+// (origin bottom-left); the adapter inject flips
+// them, and the parse flips its own copy for the
+// verdict, both against the same view height.
+// Real Mac drag-and-drop NOT_VERIFIED (no
+// Mac/Xcode in the preparation VM).
+wf::dragsource122::CocoaDragMessage122
+cocoa_drag_message122(
+    id<NSDraggingInfo> sender, NSView* view,
+    wf::dragsource122::CocoaPhase122 phase) {
+  wf::dragsource122::CocoaDragMessage122 message;
+  message.phase = phase;
+  NSPasteboard* pasteboard = [sender draggingPasteboard];
+  for (NSPasteboardItem* item in [pasteboard pasteboardItems]) {
+    wf::dragsource122::CocoaItem122 out;
+    for (NSPasteboardType type in [item types]) {
+      out.types.emplace_back([type UTF8String]);
+    }
+    NSString* url =
+        [item stringForType:NSPasteboardTypeFileURL];
+    if (url != nil) out.file_url = [url UTF8String];
+    message.items.push_back(std::move(out));
+  }
+  id legacy = [pasteboard
+      propertyListForType:@"NSFilenamesPboardType"];
+  if ([legacy isKindOfClass:[NSArray class]]) {
+    message.has_legacy = true;
+    for (id entry in (NSArray*)legacy) {
+      if ([entry isKindOfClass:[NSString class]]) {
+        message.legacy_paths.emplace_back(
+            [(NSString*)entry UTF8String]);
+      } else {
+        message.legacy_paths.emplace_back("");
+      }
+    }
+  }
+  message.source_operation_mask = static_cast<std::uint32_t>(
+      [sender draggingSourceOperationMask]);
+  const NSPoint view_point =
+      [view convertPoint:[sender draggingLocation]
+                fromView:nil];
+  message.has_location = true;
+  message.location_x = static_cast<double>(view_point.x);
+  message.location_y = static_cast<double>(view_point.y);
+  message.view_height =
+      static_cast<double>([view bounds].size.height);
+  return message;
+}
+
+}  // namespace
+
 // Content view: first responder, tracking area for
 // mouseMoved, and the NSEvent -> adapter mapping.
 // isFlipped stays NO (Cocoa default): view
@@ -105,6 +164,19 @@ bool on_main_thread() { return [NSThread isMainThread] == YES; }
 @end
 
 @implementation WFCocoaContentView
+
+- (instancetype)initWithFrame:(NSRect)frame {
+  self = [super initWithFrame:frame];
+  if (self != nil) {
+    // Drag-and-drop file import (122nd cut B
+    // group): file URLs plus the legacy filenames
+    // type the data layer falls back to.
+    [self registerForDraggedTypes:@[
+      NSPasteboardTypeFileURL, @"NSFilenamesPboardType"
+    ]];
+  }
+  return self;
+}
 
 - (BOOL)acceptsFirstResponder {
   return YES;
@@ -246,6 +318,86 @@ bool on_main_thread() { return [NSThread isMainThread] == YES; }
       static_cast<float>([event scrollingDeltaY]),
       [event hasPreciseScrollingDeltas] == YES,
       static_cast<float>(p.x), static_cast<float>(p.y));
+}
+
+// NSDraggingDestination (122nd cut B group). The
+// operation verdict here is parse-level only
+// (file URLs present, Copy offered); the editor
+// zone verdict happens downstream in EditorApp,
+// so a drag over a rejecting zone still answers
+// Copy at this layer and is refused by name at
+// drop time (named gap). A malformed drag queues
+// its named refusal and answers None / NO.
+- (NSDragOperation)draggingEntered:
+    (id<NSDraggingInfo>)sender {
+  if (adapter == nullptr) return NSDragOperationNone;
+  const wf::dragsource122::CocoaDragMessage122 message =
+      cocoa_drag_message122(
+          sender, self,
+          wf::dragsource122::CocoaPhase122::Entered);
+  const wf::dragsource122::ParsedDrop122 parsed =
+      wf::dragsource122::parse_cocoa_drag122(message);
+  const std::string error = adapter->inject_drag122(
+      wf::WindowEventType::DragEntered, parsed.paths,
+      parsed.source_count,
+      static_cast<float>(message.location_x),
+      static_cast<float>(message.location_y),
+      parsed.error.empty() ? parsed.first_refusal()
+                           : parsed.error);
+  if (!error.empty() || !parsed.ok())
+    return NSDragOperationNone;
+  return NSDragOperationCopy;
+}
+
+- (NSDragOperation)draggingUpdated:
+    (id<NSDraggingInfo>)sender {
+  if (adapter == nullptr) return NSDragOperationNone;
+  const wf::dragsource122::CocoaDragMessage122 message =
+      cocoa_drag_message122(
+          sender, self,
+          wf::dragsource122::CocoaPhase122::Updated);
+  const wf::dragsource122::ParsedDrop122 parsed =
+      wf::dragsource122::parse_cocoa_drag122(message);
+  const std::string error = adapter->inject_drag122(
+      wf::WindowEventType::DragOver, parsed.paths,
+      parsed.source_count,
+      static_cast<float>(message.location_x),
+      static_cast<float>(message.location_y),
+      parsed.error.empty() ? parsed.first_refusal()
+                           : parsed.error);
+  if (!error.empty() || !parsed.ok())
+    return NSDragOperationNone;
+  return NSDragOperationCopy;
+}
+
+- (void)draggingExited:(id<NSDraggingInfo>)sender {
+  if (adapter == nullptr) return;
+  const NSPoint view_point =
+      [self convertPoint:[sender draggingLocation]
+                fromView:nil];
+  adapter->inject_drag122(
+      wf::WindowEventType::DragLeft, {}, 0,
+      static_cast<float>(view_point.x),
+      static_cast<float>(view_point.y), "");
+}
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
+  if (adapter == nullptr) return NO;
+  const wf::dragsource122::CocoaDragMessage122 message =
+      cocoa_drag_message122(
+          sender, self,
+          wf::dragsource122::CocoaPhase122::PerformDrop);
+  const wf::dragsource122::ParsedDrop122 parsed =
+      wf::dragsource122::parse_cocoa_drag122(message);
+  const std::string error = adapter->inject_drag122(
+      wf::WindowEventType::FilesDropped, parsed.paths,
+      parsed.source_count,
+      static_cast<float>(message.location_x),
+      static_cast<float>(message.location_y),
+      parsed.error.empty() ? parsed.first_refusal()
+                           : parsed.error);
+  if (!error.empty() || !parsed.ok()) return NO;
+  return YES;
 }
 
 @end
