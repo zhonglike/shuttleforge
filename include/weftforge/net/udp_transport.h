@@ -30,10 +30,15 @@
 // listen socket: AF_UNSPEC disconnect was observed to
 // break later receives in this environment).
 // The server side holds ONE session;
-// multi-client hosting is not implemented. The Windows
-// socket path is declared but returns Unavailable
-// (NOT_VERIFIED); POSIX is the tested path, loopback
-// 127.0.0.1 only in tests.
+// multi-client hosting is not implemented. POSIX is the
+// tested path, loopback 127.0.0.1 only in tests. The
+// Windows path uses Winsock2 (WSAStartup once, FIONBIO
+// nonblocking, closesocket, WSA error codes); it was
+// added 2026-12-26 after the Windows-host reverify crashed
+// here (the old stub returned Unavailable and the test
+// fixture dereferenced the error Result). Windows
+// runtime behaviour is NOT_VERIFIED until a Windows-host
+// re-run passes; do not claim it from the POSIX evidence.
 
 #include <algorithm>
 #include <array>
@@ -53,7 +58,19 @@
 #include "weftforge/core/result.h"
 #include "weftforge/net/replication.h"
 
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#if defined(_MSC_VER)
+#pragma comment(lib, "ws2_32.lib")
+#endif
+#else
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netinet/in.h>
@@ -359,12 +376,20 @@ struct Datagram {
 
 class UdpSocket {
  public:
+#if defined(_WIN32)
+  using Handle = SOCKET;
+  static constexpr Handle kInvalidHandle = INVALID_SOCKET;
+#else
+  using Handle = int;
+  static constexpr Handle kInvalidHandle = -1;
+#endif
+
   UdpSocket() = default;
   UdpSocket(const UdpSocket&) = delete;
   UdpSocket& operator=(const UdpSocket&) = delete;
   UdpSocket(UdpSocket&& o) noexcept
       : fd_(o.fd_), local_(o.local_), connected_peer_(o.connected_peer_) {
-    o.fd_ = -1;
+    o.fd_ = kInvalidHandle;
     o.connected_peer_.reset();
   }
   UdpSocket& operator=(UdpSocket&& o) noexcept {
@@ -373,7 +398,7 @@ class UdpSocket {
       fd_ = o.fd_;
       local_ = o.local_;
       connected_peer_ = o.connected_peer_;
-      o.fd_ = -1;
+      o.fd_ = kInvalidHandle;
       o.connected_peer_.reset();
     }
     return *this;
@@ -381,172 +406,219 @@ class UdpSocket {
   ~UdpSocket() { close(); }
 
   static Result<UdpSocket> bind_to(UdpAddress addr) {
-#if defined(_WIN32)
-    (void)addr;
-    return make_error(ErrorCode::Unavailable,
-                      "udp: WindowsSocketNotVerified (POSIX only)");
-#else
-    int fd = ::socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd < 0)
+    if (int e = ensure_runtime(); e != 0)
+      return make_error(ErrorCode::Unavailable,
+                        "udp: SocketRuntimeInitFailed" + err_suffix(e));
+    Handle fd = ::socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd == kInvalidHandle)
       return make_error(ErrorCode::IoError,
-                        std::string("udp: SocketCreateFailed errno=") +
-                            std::to_string(errno));
-    int flags = ::fcntl(fd, F_GETFL, 0);
-    if (flags < 0 || ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
-      int e = errno;
-      ::close(fd);
+                        "udp: SocketCreateFailed" +
+                            err_suffix(last_os_error()));
+    if (!set_nonblocking(fd)) {
+      int e = last_os_error();
+      close_handle(fd);
       return make_error(ErrorCode::IoError,
-                        "udp: SetNonblockingFailed errno=" +
-                            std::to_string(e));
+                        "udp: SetNonblockingFailed" + err_suffix(e));
     }
-    sockaddr_in sin{};
-    sin.sin_family = AF_INET;
-    sin.sin_port = htons(addr.port);
-    sin.sin_addr.s_addr = htonl(addr.ipv4_host);
-    if (::bind(fd, reinterpret_cast<sockaddr*>(&sin), sizeof(sin)) < 0) {
-      int e = errno;
-      ::close(fd);
+    sockaddr_in sin = make_sockaddr(addr);
+    if (::bind(fd, reinterpret_cast<sockaddr*>(&sin), sizeof(sin)) != 0) {
+      int e = last_os_error();
+      close_handle(fd);
       return make_error(ErrorCode::IoError,
                         "udp: BindFailed " + addr.to_string() +
-                            " errno=" + std::to_string(e));
+                            err_suffix(e));
     }
     sockaddr_in bound{};
-    socklen_t len = sizeof(bound);
-    if (::getsockname(fd, reinterpret_cast<sockaddr*>(&bound), &len) < 0) {
-      int e = errno;
-      ::close(fd);
+    AddrLen len = sizeof(bound);
+    if (::getsockname(fd, reinterpret_cast<sockaddr*>(&bound), &len) != 0) {
+      int e = last_os_error();
+      close_handle(fd);
       return make_error(ErrorCode::IoError,
-                        "udp: GetsocknameFailed errno=" + std::to_string(e));
+                        "udp: GetsocknameFailed" + err_suffix(e));
     }
     UdpSocket s;
     s.fd_ = fd;
     s.local_ = UdpAddress{ntohl(bound.sin_addr.s_addr),
                           ntohs(bound.sin_port)};
     return s;
-#endif
   }
-  bool valid() const { return fd_ >= 0; }
+  bool valid() const { return fd_ != kInvalidHandle; }
   UdpAddress local_address() const { return local_; }
   std::optional<UdpAddress> connected_peer() const {
     return connected_peer_;
   }
   void close() {
-#if !defined(_WIN32)
-    if (fd_ >= 0) ::close(fd_);
-#endif
-    fd_ = -1;
+    if (fd_ != kInvalidHandle) close_handle(fd_);
+    fd_ = kInvalidHandle;
     connected_peer_.reset();
   }
   // Connected-UDP: kernel filters inbound to this peer
   // and send() needs no destination. Required in
   // environments where unconnected sendto is blocked.
   Status connect_peer(UdpAddress to) {
-#if defined(_WIN32)
-    (void)to;
-    return make_error(ErrorCode::Unavailable,
-                      "udp: WindowsSocketNotVerified (POSIX only)");
-#else
-    if (fd_ < 0)
+    if (fd_ == kInvalidHandle)
       return make_error(ErrorCode::NotInitialized, "udp: SocketClosed");
-    sockaddr_in sin{};
-    sin.sin_family = AF_INET;
-    sin.sin_port = htons(to.port);
-    sin.sin_addr.s_addr = htonl(to.ipv4_host);
-    if (::connect(fd_, reinterpret_cast<sockaddr*>(&sin), sizeof(sin)) < 0)
+    sockaddr_in sin = make_sockaddr(to);
+    if (::connect(fd_, reinterpret_cast<sockaddr*>(&sin), sizeof(sin)) != 0)
       return make_error(ErrorCode::IoError,
-                        "udp: ConnectFailed errno=" +
-                            std::to_string(errno) + " to " + to.to_string());
+                        "udp: ConnectFailed" +
+                            err_suffix(last_os_error()) + " to " +
+                            to.to_string());
     connected_peer_ = to;
     return Status{};
-#endif
   }
   Status disconnect_peer() {
-#if defined(_WIN32)
-    return make_error(ErrorCode::Unavailable,
-                      "udp: WindowsSocketNotVerified (POSIX only)");
-#else
-    if (fd_ < 0)
+    if (fd_ == kInvalidHandle)
       return make_error(ErrorCode::NotInitialized, "udp: SocketClosed");
     sockaddr unspec{};
     unspec.sa_family = AF_UNSPEC;
-    if (::connect(fd_, &unspec, sizeof(unspec)) < 0)
+    if (::connect(fd_, &unspec, sizeof(unspec)) != 0)
       return make_error(ErrorCode::IoError,
-                        "udp: DisconnectFailed errno=" +
-                            std::to_string(errno));
+                        "udp: DisconnectFailed" +
+                            err_suffix(last_os_error()));
     connected_peer_.reset();
     return Status{};
-#endif
   }
   Status send_to(UdpAddress to, const std::vector<std::uint8_t>& bytes) {
-#if defined(_WIN32)
-    (void)to; (void)bytes;
-    return make_error(ErrorCode::Unavailable,
-                      "udp: WindowsSocketNotVerified (POSIX only)");
-#else
-    if (fd_ < 0)
+    if (fd_ == kInvalidHandle)
       return make_error(ErrorCode::NotInitialized, "udp: SocketClosed");
     if (connected_peer_ && *connected_peer_ != to)
       return make_error(ErrorCode::InvalidArgument,
                         "udp: PeerMismatch socket connected to " +
                             connected_peer_->to_string() + ", send to " +
                             to.to_string());
+#if defined(_WIN32)
+    if (bytes.size() > 0x7fffffffu)
+      return make_error(ErrorCode::InvalidArgument,
+                        "udp: DatagramTooLargeForWinsock");
+#endif
+    long long sent = 0;
     if (!connected_peer_) {
-      sockaddr_in sin{};
-      sin.sin_family = AF_INET;
-      sin.sin_port = htons(to.port);
-      sin.sin_addr.s_addr = htonl(to.ipv4_host);
-      ssize_t sent = ::sendto(fd_, bytes.data(), bytes.size(), 0,
-                              reinterpret_cast<sockaddr*>(&sin),
-                              sizeof(sin));
+      sockaddr_in sin = make_sockaddr(to);
+      sent = ::sendto(fd_,
+                      reinterpret_cast<const char*>(bytes.data()),
+                      static_cast<SendLen>(bytes.size()), 0,
+                      reinterpret_cast<sockaddr*>(&sin), sizeof(sin));
       if (sent < 0)
         return make_error(ErrorCode::IoError,
-                          "udp: SendFailed errno=" +
-                              std::to_string(errno) + " to " +
+                          "udp: SendFailed" +
+                              err_suffix(last_os_error()) + " to " +
                               to.to_string() +
                               " (unconnected sendto; connect_peer "
                               "first in restricted environments)");
-      if (static_cast<std::size_t>(sent) != bytes.size())
-        return make_error(ErrorCode::IoError, "udp: ShortSend");
-      return Status{};
+    } else {
+      sent = ::send(fd_, reinterpret_cast<const char*>(bytes.data()),
+                    static_cast<SendLen>(bytes.size()), 0);
+      if (sent < 0)
+        return make_error(ErrorCode::IoError,
+                          "udp: SendFailed" +
+                              err_suffix(last_os_error()) + " to " +
+                              to.to_string());
     }
-    ssize_t sent = ::send(fd_, bytes.data(), bytes.size(), 0);
-    if (sent < 0)
-      return make_error(ErrorCode::IoError,
-                        "udp: SendFailed errno=" + std::to_string(errno) +
-                            " to " + to.to_string());
     if (static_cast<std::size_t>(sent) != bytes.size())
       return make_error(ErrorCode::IoError, "udp: ShortSend");
     return Status{};
-#endif
   }
   // nullopt = nothing available right now (nonblocking).
   Result<std::optional<Datagram>> recv() {
-#if defined(_WIN32)
-    return make_error(ErrorCode::Unavailable,
-                      "udp: WindowsSocketNotVerified (POSIX only)");
-#else
-    if (fd_ < 0)
+    if (fd_ == kInvalidHandle)
       return make_error(ErrorCode::NotInitialized, "udp: SocketClosed");
     std::array<std::uint8_t, 2048> buf;
     sockaddr_in from{};
-    socklen_t len = sizeof(from);
-    ssize_t n = ::recvfrom(fd_, buf.data(), buf.size(), 0,
-                           reinterpret_cast<sockaddr*>(&from), &len);
+    AddrLen len = sizeof(from);
+    long long n = ::recvfrom(
+        fd_, reinterpret_cast<char*>(buf.data()),
+        static_cast<SendLen>(buf.size()), 0,
+        reinterpret_cast<sockaddr*>(&from), &len);
     if (n < 0) {
-      if (errno == EAGAIN || errno == EWOULDBLOCK)
-        return std::optional<Datagram>{};
+      int e = last_os_error();
+      if (is_would_block(e)) return std::optional<Datagram>{};
+#if defined(_WIN32)
+      // Connected UDP on Windows queues WSAECONNRESET when
+      // an ICMP port-unreachable arrives for a prior send.
+      // That is a peer-reachability signal, not a datagram
+      // and not fatal: report "nothing now" and let the
+      // session heartbeat/timeout logic judge the peer.
+      if (e == WSAECONNRESET) return std::optional<Datagram>{};
+#endif
       return make_error(ErrorCode::IoError,
-                        "udp: RecvFailed errno=" + std::to_string(errno));
+                        "udp: RecvFailed" + err_suffix(e));
     }
     Datagram d;
     d.from = UdpAddress{ntohl(from.sin_addr.s_addr), ntohs(from.sin_port)};
     d.bytes.assign(buf.begin(), buf.begin() + n);
     return std::optional<Datagram>{std::move(d)};
-#endif
   }
 
  private:
-  int fd_ = -1;
+#if defined(_WIN32)
+  using AddrLen = int;
+  using SendLen = int;
+#else
+  using AddrLen = socklen_t;
+  using SendLen = std::size_t;
+#endif
+
+  static int ensure_runtime() {
+#if defined(_WIN32)
+    // Winsock must be initialised before any socket call;
+    // once per process, intentionally never WSACleanup'd
+    // (sockets may outlive any single owner).
+    static const int init_error = [] {
+      WSADATA data{};
+      return ::WSAStartup(MAKEWORD(2, 2), &data);
+    }();
+    return init_error;
+#else
+    return 0;
+#endif
+  }
+  static int last_os_error() {
+#if defined(_WIN32)
+    return ::WSAGetLastError();
+#else
+    return errno;
+#endif
+  }
+  static std::string err_suffix(int e) {
+#if defined(_WIN32)
+    return " wsa_error=" + std::to_string(e);
+#else
+    return " errno=" + std::to_string(e);
+#endif
+  }
+  static bool is_would_block(int e) {
+#if defined(_WIN32)
+    return e == WSAEWOULDBLOCK;
+#else
+    return e == EAGAIN || e == EWOULDBLOCK;
+#endif
+  }
+  static void close_handle(Handle fd) {
+#if defined(_WIN32)
+    ::closesocket(fd);
+#else
+    ::close(fd);
+#endif
+  }
+  static bool set_nonblocking(Handle fd) {
+#if defined(_WIN32)
+    u_long nonblocking = 1;
+    return ::ioctlsocket(fd, FIONBIO, &nonblocking) == 0;
+#else
+    int flags = ::fcntl(fd, F_GETFL, 0);
+    return flags >= 0 && ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) >= 0;
+#endif
+  }
+  static sockaddr_in make_sockaddr(UdpAddress addr) {
+    sockaddr_in sin{};
+    sin.sin_family = AF_INET;
+    sin.sin_port = htons(addr.port);
+    sin.sin_addr.s_addr = htonl(addr.ipv4_host);
+    return sin;
+  }
+
+  Handle fd_ = kInvalidHandle;
   UdpAddress local_{};
   std::optional<UdpAddress> connected_peer_;
 };
