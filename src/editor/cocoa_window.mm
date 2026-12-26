@@ -7,6 +7,16 @@
 // resize/focus/backing-scale mapping, named close
 // state machine, IEditorWindow adapter).
 //
+// Ninetieth cut B group wiring: this TU also defines
+// the wf::Window wrapper (CocoaPlatformWindow) and
+// the bridge factory the platform create_window
+// routes WindowBackend::Cocoa to on APPLE (registered
+// by the editor app for --cocoa; see
+// editor_cocoa_wiring90.h). The RHI still refuses a
+// Cocoa swapchain by name (CocoaMetalSurfaceNotWired)
+// until VK_EXT_metal_surface over the CAMetalLayer
+// lands.
+//
 // CMake registers this translation unit only on
 // APPLE (with -fobjc-arc, linking Cocoa, QuartzCore
 // and Metal frameworks); it is never compiled on
@@ -41,6 +51,7 @@
 #include <utility>
 
 #include "weftforge/editor/editor_cocoa_window89.h"
+#include "weftforge/editor/editor_cocoa_wiring90.h"
 
 namespace cocoa89 = wf::editor::cocoa89;
 
@@ -518,3 +529,234 @@ std::string cocoa_native_destroy(CocoaEditorWindowAdapter& adapter) {
 }
 
 }  // namespace wf::editor::cocoa89
+
+// ---- wf::Window wrapper + bridge factory ----------
+// Ninetieth cut B group. CocoaPlatformWindow adapts
+// the eighty-ninth cut CocoaEditorWindowAdapter to
+// the platform wf::Window interface create_window
+// returns, with Win32-backend contract parity
+// (visible() is shown-and-not-minimized, logical
+// size in points, dpi_scale is the backing scale,
+// close is a recorded request the application
+// decides). native_window() is the CAMetalLayer*
+// the future VK_EXT_metal_surface wiring consumes;
+// until then the RHI refuses by name
+// (CocoaMetalSurfaceNotWired). Destruction must
+// happen on the main thread (AppKit rule, same as
+// creation). Real-window behaviour NOT_VERIFIED.
+namespace {
+
+class CocoaPlatformWindow final : public wf::Window {
+ public:
+  CocoaPlatformWindow() = default;
+  ~CocoaPlatformWindow() override {
+    if (adapter_.native_attached()) {
+      // Main-thread destruction is the contract; if
+      // destroy refuses by name (CocoaNotMainThread)
+      // the native state still points at adapter_, so
+      // do not close the adapter behind its back.
+      cocoa89::cocoa_native_destroy(adapter_);
+    } else if (adapter_.is_open()) {
+      adapter_.close();
+    }
+  }
+
+  // Empty string means created (and shown, when the
+  // descriptor asked for initially_visible; creation
+  // already refused by name if it did not show).
+  std::string create(const wf::WindowDesc& desc) {
+    cocoa89::CocoaWindowConfig cfg;
+    cfg.title = desc.title;
+    cfg.content_width_points = desc.width;
+    cfg.content_height_points = desc.height;
+    // A descriptor smaller than the editor default
+    // minimum lowers the minimum instead of failing
+    // validation for a legal small window.
+    if (cfg.min_width_points > desc.width)
+      cfg.min_width_points = desc.width;
+    if (cfg.min_height_points > desc.height)
+      cfg.min_height_points = desc.height;
+    cfg.initially_visible = desc.initially_visible;
+    return cocoa89::cocoa_native_create(adapter_, cfg);
+  }
+
+  wf::WindowBackend backend() const override {
+    return wf::WindowBackend::Cocoa;
+  }
+  std::uint32_t width() const override {
+    return adapter_.width_points();
+  }
+  std::uint32_t height() const override {
+    return adapter_.height_points();
+  }
+  float dpi_scale() const override {
+    return adapter_.backing_scale();
+  }
+  bool focused() const override { return adapter_.focused(); }
+  bool minimized() const override {
+    return adapter_.minimized();
+  }
+  bool visible() const override {
+    NSWindow* window = ns_window();
+    return window != nil && adapter_.is_open() &&
+           !adapter_.minimized() &&
+           [window isVisible] == YES &&
+           [window isMiniaturized] == NO;
+  }
+  bool close_requested() const override {
+    return adapter_.close_requested();
+  }
+  void display_size(std::uint32_t* width,
+                    std::uint32_t* height) const override {
+    if (width == nullptr || height == nullptr) return;
+    NSWindow* window = ns_window();
+    NSScreen* screen = window != nil ? [window screen] : nil;
+    if (screen != nil) {
+      const NSRect frame = [screen frame];
+      const CGFloat scale = [screen backingScaleFactor];
+      *width = static_cast<std::uint32_t>(
+          std::round(frame.size.width * scale));
+      *height = static_cast<std::uint32_t>(
+          std::round(frame.size.height * scale));
+      return;
+    }
+    *width = adapter_.backing_width_px();
+    *height = adapter_.backing_height_px();
+  }
+
+  void poll_events() override {
+    last_pump_error_ =
+        cocoa89::cocoa_native_pump_events(adapter_);
+  }
+  std::vector<wf::WindowEvent> drain_events() override {
+    return adapter_.drain_window_events();
+  }
+
+  void* native_display() const override { return nullptr; }
+  void* native_window() const override {
+    // CAMetalLayer* (VK_EXT_metal_surface handle).
+    return adapter_.native_handles().metal_layer;
+  }
+
+  bool inject_event(const wf::WindowEvent&) override {
+    return false;  // headless-only control
+  }
+  bool set_size(std::uint32_t width,
+                std::uint32_t height) override {
+    NSWindow* window = ns_window();
+    if (window == nil || width == 0 || height == 0)
+      return false;
+    [window setContentSize:NSMakeSize(
+        static_cast<CGFloat>(width),
+        static_cast<CGFloat>(height))];
+    // windowDidResize normally syncs through the
+    // delegate; sync explicitly too so an unchanged
+    // size (no notification) still reports truth.
+    // inject_resize queues nothing when size and
+    // backing scale are unchanged.
+    NSSize content = [[window contentView] bounds].size;
+    return adapter_
+        .inject_resize(static_cast<double>(content.width),
+                       static_cast<double>(content.height),
+                       static_cast<float>(
+                           [window backingScaleFactor]))
+        .empty();
+  }
+  bool set_focused(bool focused) override {
+    NSWindow* window = ns_window();
+    if (window == nil) return false;
+    if (!focused) {
+      // AppKit has no supported "resign key window"
+      // call (-resignKeyWindow is an override point,
+      // not an action); refuse instead of hiding the
+      // window to fake it.
+      return false;
+    }
+    [window makeKeyAndOrderFront:nil];
+    NSView* view = (__bridge NSView*)
+        adapter_.native_handles().content_view;
+    if (view != nil) [window makeFirstResponder:view];
+    return [window isKeyWindow] == YES;
+  }
+  bool set_minimized(bool minimized) override {
+    NSWindow* window = ns_window();
+    if (window == nil) return false;
+    if (minimized) {
+      [window miniaturize:nil];
+    } else {
+      [window deminiaturize:nil];
+    }
+    // State arrives via windowDidMiniaturize /
+    // windowDidDeminiaturize into the adapter.
+    return true;
+  }
+  bool set_visible(bool show) override {
+    NSWindow* window = ns_window();
+    if (window == nil) return false;
+    if (!show) {
+      [window orderOut:nil];
+      return true;
+    }
+    [window makeKeyAndOrderFront:nil];
+    NSView* view = (__bridge NSView*)
+        adapter_.native_handles().content_view;
+    if (view != nil) [window makeFirstResponder:view];
+    // Never report shown for an invisible window
+    // (Win32 backend parity).
+    return [window isVisible] == YES &&
+           [window isMiniaturized] == NO;
+  }
+  bool request_close() override {
+    if (!adapter_.is_open()) return false;
+    if (adapter_.close_requested()) return true;
+    // Records CloseRequested; the application decides
+    // (windowShouldClose: parity, Win32 WM_CLOSE).
+    return adapter_.inject_close_request().empty();
+  }
+
+ private:
+  NSWindow* ns_window() const {
+    return (__bridge NSWindow*)
+        adapter_.native_handles().ns_window;
+  }
+
+  cocoa89::CocoaEditorWindowAdapter adapter_;
+  std::string last_pump_error_;
+};
+
+}  // namespace
+
+namespace wf::editor::cocoa90 {
+
+Result<std::unique_ptr<Window>> cocoa_window_factory(
+    const WindowDesc& desc) {
+  if (desc.backend != WindowBackend::Cocoa) {
+    return make_error(
+        ErrorCode::InvalidArgument,
+        "CocoaWindowFactoryBackendMismatch: bridge "
+        "factory called for a non-Cocoa backend");
+  }
+  if (desc.width == 0 || desc.height == 0) {
+    return make_error(ErrorCode::InvalidArgument,
+                      "window size must be non-zero");
+  }
+  auto window = std::make_unique<CocoaPlatformWindow>();
+  const std::string err = window->create(desc);
+  if (!err.empty()) {
+    // Named bridge refusal (CocoaNotMainThread,
+    // CocoaMetalDeviceUnavailable,
+    // CocoaWindowNotVisibleAfterShow, ...), verbatim.
+    return make_error(ErrorCode::Unavailable, err);
+  }
+  return std::unique_ptr<Window>(std::move(window));
+}
+
+std::string register_cocoa_window_bridge() {
+  if (!::wf::register_cocoa_window_factory(
+          &cocoa_window_factory)) {
+    return "CocoaWindowFactoryRegistrationRefused";
+  }
+  return "";
+}
+
+}  // namespace wf::editor::cocoa90
