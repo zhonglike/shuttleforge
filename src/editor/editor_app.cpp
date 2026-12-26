@@ -15,6 +15,7 @@
 #include "weftforge/editor/editor_panels79.h"
 #include "weftforge/editor/editor_panels80.h"
 #include "weftforge/editor/editor_panels81.h"
+#include "weftforge/editor/editor_panels82.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
 #include "weftforge/editor/scene_builder.h"
@@ -194,6 +195,46 @@ struct Panels81State {
 
 Panels81State& panels81_state() {
   static Panels81State state;
+  return state;
+}
+
+// View state and documents for the six panels
+// rendered by editor_panels82 (eighty-second cut):
+// achievement / accessibility documents start empty,
+// mobile / cloud-save documents start with empty
+// rows over their data layers' default settings
+// (not the default_panel() examples, whose authored
+// controls / written slots would be invented rows),
+// XR starts at its data layer's own defaults, and
+// telemetry starts from
+// panels82::empty_telemetry_document (all category
+// rules disabled, consent off, crash spec disabled,
+// no event schemas -- a category-less panel does not
+// validate). Achievement persisted=false,
+// accessibility/mobile/xr applied=false, cloud
+// synced=false, telemetry collected=false
+// uploaded=false; A3 stays unauthorized and no
+// AiPolicy is widened. Implemented goes 34 -> 40 of
+// 65 and stubs 31 -> 25 (none of the six was already
+// implemented).
+struct Panels82State {
+  panels82::AchievementState achievement;
+  achievement69::AchievementPanel achievement_panel;
+  panels82::AccessibilityState accessibility;
+  accessibility69::AccessibilityPanel accessibility_panel;
+  panels82::MobileState mobile;
+  mobile70::MobilePanel mobile_panel;
+  panels82::XrState xr;
+  xr70::XrPanel xr_panel;
+  panels82::CloudSaveState cloud_save;
+  cloudsave70::CloudSavePanel cloud_save_panel;
+  panels82::TelemetryState telemetry;
+  telemetry71::TelemetryPanel telemetry_panel =
+      panels82::empty_telemetry_document();
+};
+
+Panels82State& panels82_state() {
+  static Panels82State state;
   return state;
 }
 
@@ -1337,9 +1378,10 @@ void EditorApp::build_aicl_panel() {
 // ---------------------------------------------------------------------------
 // Registry panels (seventy-fifth cut, extended by the
 // seventy-sixth, seventy-seventh, seventy-eighth,
-// seventy-ninth, eightieth and eighty-first): View
+// seventy-ninth, eightieth, eighty-first and
+// eighty-second): View
 // menu over the 65-panel registry, docking seed from
-// the same model, twenty-nine panels rendered for
+// the same model, thirty-five panels rendered for
 // real by
 // editor_panels76 (Outliner/Details/Content Browser/
 // Console/Sequencer), editor_panels77 (Blueprint/
@@ -1352,9 +1394,12 @@ void EditorApp::build_aicl_panel() {
 // Streaming/PCG Scatter) and editor_panels81
 // (Terrain Erosion/Water Bodies/Post Processing/Font
 // Text, plus the Script VM document as a section of
-// the AICL window) over their data layers, and
+// the AICL window) and editor_panels82
+// (Achievements / Profile/Accessibility/Mobile Touch
+// Layout/XR Comfort / Display/Cloud Save/Telemetry /
+// Crash) over their data layers, and
 // labelled data-layer stub windows for the remaining
-// 31.
+// 25.
 // Real-window GUI rendering is NOT_VERIFIED (no
 // DISPLAY on the VM); nothing here claims otherwise.
 // ---------------------------------------------------------------------------
@@ -1667,6 +1712,47 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // Eighty-second cut: six more panels render for
+    // real from their data layers; the rest stay
+    // labelled stubs and are the only ones counted.
+    if (panels82::is_rendered82(entry.panel_id)) {
+      Panels82State& state82 = panels82_state();
+      bool open = true;
+      if (entry.panel_id == "achievement") {
+        open = panels82::draw_achievements_profile(
+                   title.c_str(), &state82.achievement,
+                   &state82.achievement_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "accessibility") {
+        open = panels82::draw_accessibility(
+                   title.c_str(), &state82.accessibility,
+                   &state82.accessibility_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "mobile") {
+        open = panels82::draw_mobile_touch_layout(
+                   title.c_str(), &state82.mobile,
+                   &state82.mobile_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "xr") {
+        open = panels82::draw_xr_comfort_display(
+                   title.c_str(), &state82.xr, &state82.xr_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "cloud_save") {
+        open = panels82::draw_cloud_save(
+                   title.c_str(), &state82.cloud_save,
+                   &state82.cloud_save_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "telemetry") {
+        open = panels82::draw_telemetry_crash(
+                   title.c_str(), &state82.telemetry,
+                   &state82.telemetry_panel)
+                   .draw.open;
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -1752,8 +1838,9 @@ void EditorApp::build_menu_bar() {
       // state; implemented windows (five window75 plus
       // five panels76 plus five panels77 plus five
       // panels78 plus five panels79 plus five
-      // panels80 plus four panels81) follow it
-      // directly, the other 31 open as labelled
+      // panels80 plus four panels81 plus six
+      // panels82) follow it directly, the other 25
+      // open as labelled
       // data-layer stubs.
       ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
       for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
@@ -1766,7 +1853,7 @@ void EditorApp::build_menu_bar() {
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
             const bool rendered =
-                panels81::is_rendered_any(item.panel_id);
+                panels82::is_rendered_any(item.panel_id);
             const std::string item_label =
                 rendered ? item.title : item.title + " (stub)";
             if (ImGui::MenuItem(item_label.c_str(), cut_label, item.visible)) {
