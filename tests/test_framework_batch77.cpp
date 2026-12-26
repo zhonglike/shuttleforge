@@ -509,7 +509,7 @@ TEST_CASE("b77 o4 powered nice intervention","[framework][b77]"){
     for(std::size_t k=i;k<j;++k)
       if(all[k].second==1)rank_sum_niced+=avg_rank;
     i=j; }
-  double n1=ai.wallv.size(),n2=an.wallv.size();
+  double n1=static_cast<double>(ai.wallv.size()),n2=static_cast<double>(an.wallv.size());
   double U=rank_sum_niced-n1*(n1+1)/2;
   double mu=n1*n2/2, sd=std::sqrt(n1*n2*(n1+n2+1)/12);
   double z=(U-mu)/sd;
