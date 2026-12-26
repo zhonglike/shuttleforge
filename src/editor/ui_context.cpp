@@ -52,6 +52,7 @@ ImGuiKey map_key(KeyCode key) {
     case KeyCode::N: return ImGuiKey_N;
     case KeyCode::O: return ImGuiKey_O;
     case KeyCode::P: return ImGuiKey_P;
+    case KeyCode::H: return ImGuiKey_H;
     case KeyCode::F2: return ImGuiKey_F2;
     case KeyCode::F4: return ImGuiKey_F4;
     case KeyCode::F7: return ImGuiKey_F7;
