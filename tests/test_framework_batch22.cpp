@@ -222,7 +222,7 @@ TEST_CASE("b22 invalid migration state unchanged pause mid-drain",
       REQUIRE(s.advance().ok());
     REQUIRE(s.node().kind == GalVnNodeKind::Choice);
     const auto hash = s.state_hash();
-    REQUIRE(!s.choose(-1).ok());
+    REQUIRE(!s.choose(static_cast<std::size_t>(-1)).ok());
     REQUIRE(s.state_hash() == hash);
   }
   // RTS pause mid-drain: pending queue + hash frozen
