@@ -142,6 +142,9 @@ for needle in [
     "READY NONE",
     "1920x1080",
     "MacCocoaWindowBackendMissing",
+    "--cocoa",
+    "CocoaMetalSurfaceNotWired",
+    "CocoaBackendRequiresApple",
     "LayoutIniVersionMismatch",
     "CjkGlyphMissing",
     "ShortcutNotWiredInRealApp",
@@ -172,6 +175,17 @@ check("windows_visible_win32", "--win32" in win)
 mac = (HERE / "build_run_macos.sh").read_text(encoding="utf-8")
 check("macos_clang_clt", "clang++" in mac and "xcode-select" in mac)
 check("macos_cocoa_gap_named", "MacCocoaWindowBackendMissing" in mac)
+# Ninetieth cut B group: default Mac run is the
+# visible --cocoa window; headless/X11 are explicit
+# env opt-ins; the named Metal-surface blocker and
+# its exit code are recorded, gap stays open.
+check("macos_visible_cocoa_default",
+      '"$exe" --cocoa' in mac and "visible_cocoa" in mac)
+check("macos_cocoa_metal_blocker_named",
+      "CocoaMetalSurfaceNotWired" in mac and "exit 25" in mac)
+check("macos_headless_opt_in", "WF_ACCEPT_MAC_HEADLESS" in mac)
+check("macos_help_checks_cocoa",
+      '"$exe" --help' in mac and "help_lists_cocoa" in mac)
 
 if failures:
     print(f"EDITOR_ACCEPTANCE_VERIFY_FAIL failures={len(failures)} {failures}")
