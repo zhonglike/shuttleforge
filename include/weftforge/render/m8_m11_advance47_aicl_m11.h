@@ -147,7 +147,8 @@ cross_check_aicl_nav_event_detail_text(
   AiclNavEventDetailText out;
   auto refuse = [&out](const std::string& error) {
     out.error = error;
-    out.base = AiclDetailVerifyNavEventMerge{};
+    AiclDetailVerifyNavEventMerge fresh_base;
+    out.base = std::move(fresh_base);
     out.step_count = 0;
     out.event_count = 0;
     out.detail_steps = 0;
@@ -642,7 +643,11 @@ render_import_batch_deterministic_tail_console_merge(
   ImportBatchDeterministicTailConsoleMerge out;
   auto refuse = [&out](const std::string& error) {
     out.error = error;
-    out.base = ImportBatchHashChainFullDeterministicTail{};
+    // Default-init + move, not value-init {}: the
+    // nested base chain exceeds MSVC's initializer
+    // nesting limit (fatal C1054 under MSVC).
+    ImportBatchHashChainFullDeterministicTail fresh_base;
+    out.base = std::move(fresh_base);
     out.segments.clear();
     out.text.clear();
     out.segment_lines.clear();
