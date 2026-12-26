@@ -11,8 +11,9 @@
 // border / button / check-mark vertex colors
 // present, theme switch changes style and vertex
 // colors between frames). Real window GUI,
-// real clicking and GPU upload NOT_VERIFIED; the
-// theme layer is not wired into EditorApp yet.
+// real clicking and GPU upload NOT_VERIFIED. (The
+// 109th cut wired the layer into EditorApp /
+// UiContext; see test_editor109.cpp.)
 // Own main.
 //
 // Build: g++ -std=c++20 -Iinclude -Ithird_party/imgui
@@ -64,7 +65,9 @@ int main() {
   check(!th::kRealWindowVerified, "real window NOT_VERIFIED");
   check(!th::kRealClickVerified, "real click NOT_VERIFIED");
   check(!th::kGpuUploadVerified, "gpu upload NOT_VERIFIED");
-  check(!th::kEditorAppWired, "editor app not wired yet");
+  // 109th cut B group wired the layer into
+  // EditorApp / UiContext (editor_theme109.h).
+  check(th::kEditorAppWired, "editor app wired in 109");
   check(!th::kA3Authorized, "A3 not authorised");
   check(!th::kBeyondUeClaimed, "no beyond-UE claim");
   check(std::string(IMGUI_VERSION) == "1.91.9b",
