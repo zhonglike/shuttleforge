@@ -30,6 +30,7 @@
 #include "weftforge/editor/editor_theme109.h"
 #include "weftforge/editor/editor_recent119.h"
 #include "weftforge/editor/editor_dragdrop121.h"
+#include "weftforge/editor/editor_dragsource122.h"
 #include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
@@ -611,6 +612,17 @@ struct EditorApp::ToastImpl120 {
 struct EditorApp::DragDropImpl121 {
   dragdrop121::DropQueue121 queue;
   dragdrop121::Hover121 hover;
+  // Platform drag-source adapter (122nd cut B
+  // group): Win32 WM_DROPFILES / Cocoa
+  // NSDragging / X11 Xdnd messages parsed by
+  // platform/dragsource122.h feed this adapter,
+  // which drives the hover machine above and
+  // dispatches terminal drops into
+  // EditorApp::drop_files121. content_dest stays
+  // at the project root: EditorApp has no
+  // Content Browser current-folder state yet
+  // (named gap in editor_dragsource122.h).
+  dragsource122::PlatformDragAdapter122 adapter;
 };
 
 EditorApp::EditorApp()
@@ -1531,6 +1543,81 @@ std::size_t EditorApp::drop_failed121() const {
 }
 const std::string& EditorApp::drop_status121() const {
   return drop_status_;
+}
+
+std::string EditorApp::drag_platform_status122() const {
+  return dragdrop_impl_->adapter.describe122();
+}
+
+// Platform drag WindowEvents (122nd cut B
+// group). Zone rects come from the previous
+// frame's probe (the current frame has not built
+// its panels yet when events drain); a first
+// frame with no probe rects rejects by zone
+// name through the 121 machine, never silently.
+// Cocoa hover events carry parsed paths, so the
+// enter knows count and kinds; Xdnd hover
+// events carry neither (count 0 = unknown until
+// the selection is read at drop), so they only
+// surface a named platform refusal when one is
+// present and the terminal FilesDropped
+// synthesizes the hover enter in the adapter.
+// Win32 WM_DROPFILES is drop-only and arrives
+// as FilesDropped directly.
+void EditorApp::handle_drag_event122(
+    const WindowEvent& event) {
+  const std::vector<dragdrop121::ZoneRect121> zones =
+      drag_zones121(probe_);
+  dragsource122::DispatchResult122 result;
+  bool handled = true;
+  switch (event.type) {
+    case WindowEventType::DragEntered:
+      // Usable paths enter even when a per-entry
+      // refusal rides along in drop_error; the
+      // refusal still surfaces in the status.
+      if (!event.drop_paths.empty()) {
+        result = dragdrop_impl_->adapter.paths_entered(
+            event.drop_paths, event.mouse_x, event.mouse_y,
+            &dragdrop_impl_->hover, zones);
+        if (result.error.empty())
+          result.error = event.drop_error;
+      } else if (!event.drop_error.empty()) {
+        result.error = event.drop_error;
+      }
+      break;
+    case WindowEventType::DragOver:
+      if (dragdrop_impl_->hover.hovering()) {
+        result.error = dragdrop121::hover_over121(
+            &dragdrop_impl_->hover, zones, event.mouse_x,
+            event.mouse_y);
+      }
+      break;
+    case WindowEventType::DragLeft:
+      if (dragdrop_impl_->hover.hovering()) {
+        result.error = dragdrop121::hover_leave121(
+            &dragdrop_impl_->hover);
+      }
+      break;
+    case WindowEventType::FilesDropped:
+      result = dragdrop_impl_->adapter.paths_drop(
+          event.drop_paths, event.mouse_x, event.mouse_y,
+          event.drop_error, &dragdrop_impl_->hover, zones,
+          [this](const std::vector<std::string>& paths,
+                 const std::string& dest_folder) {
+            return drop_files121(paths, dest_folder);
+          });
+      break;
+    default:
+      handled = false;
+      break;
+  }
+  if (!handled) return;
+  if (!result.error.empty()) {
+    drop_status_ = result.error;
+    last_error_ = result.error;
+    status_message_ = result.error;
+  }
+  sync_drop_probe121();
 }
 
 void EditorApp::build_dragdrop_overlay121() {
@@ -3066,6 +3153,12 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
     return make_error(ErrorCode::NotInitialized, "editor app is not initialized");
   }
   last_input_ = input;
+  // Platform drag-and-drop events (122nd cut B
+  // group) drain before the UI build so a drop
+  // this frame queues, drains and toasts in the
+  // same frame the overlay would have shown.
+  for (const WindowEvent& event : events)
+    handle_drag_event122(event);
   // Settings DPI applied (111th cut): the DPI fed
   // to UiContext is host * settings user scale.
   // UiContext's reset rebuilds the style from the
