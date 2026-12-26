@@ -16,6 +16,7 @@
 #include "weftforge/editor/editor_panels80.h"
 #include "weftforge/editor/editor_panels81.h"
 #include "weftforge/editor/editor_panels82.h"
+#include "weftforge/editor/editor_panels83.h"
 #include "weftforge/editor/editor_panels_data.h"
 #include "weftforge/editor/editor_shell.h"
 #include "weftforge/editor/scene_builder.h"
@@ -235,6 +236,50 @@ struct Panels82State {
 
 Panels82State& panels82_state() {
   static Panels82State state;
+  return state;
+}
+
+// View state and documents for the six panels
+// rendered by editor_panels83 (eighty-third cut):
+// mod / adnl / character-asset / ui-editor documents
+// start empty and validate empty, the behaviour tree
+// starts as an empty draft (strict check names
+// BehaviorTreeEmpty), and hot update starts from
+// panels83::empty_hot_reload_document (no deltas, no
+// rollback point, no signature -- the empty manifest
+// is named in the window and a package scaffold is
+// authored only on explicit user action, never the
+// default_panel() example with its authored deltas
+// and signature). Hot update applied=false, mod
+// loaded=false, ADNL connected=false
+// checkpoint_public=false memory_public=false
+// personalized_training=false with provenance never
+// relabelled, character imported=false
+// files_public=false with no public location and a
+// private likeness never public, behaviour tree
+// executed=false, ui editor applied=false; A3 stays
+// unauthorized and no AiPolicy is widened.
+// Implemented goes 40 -> 46 of 65 and stubs 25 -> 19
+// (none of the six was already implemented; registry
+// id behaviour_tree keeps the British spelling).
+struct Panels83State {
+  panels83::HotReloadState hot_reload;
+  hotreload71::HotReloadPanel hot_reload_panel =
+      panels83::empty_hot_reload_document();
+  panels83::ModState mod;
+  mod71::ModPanel mod_panel;
+  panels83::AdnlState adnl;
+  adnl72::AdnlPanel adnl_panel;
+  panels83::CharacterAssetState character_asset;
+  character72::CharacterPanel character_asset_panel;
+  panels83::BehaviourTreeState behaviour_tree;
+  behaviortree72::BehaviorTreePanel behaviour_tree_panel;
+  panels83::UiEditorState ui_editor;
+  ui62::UiPanel ui_editor_panel;
+};
+
+Panels83State& panels83_state() {
+  static Panels83State state;
   return state;
 }
 
@@ -1378,10 +1423,10 @@ void EditorApp::build_aicl_panel() {
 // ---------------------------------------------------------------------------
 // Registry panels (seventy-fifth cut, extended by the
 // seventy-sixth, seventy-seventh, seventy-eighth,
-// seventy-ninth, eightieth, eighty-first and
-// eighty-second): View
+// seventy-ninth, eightieth, eighty-first,
+// eighty-second and eighty-third): View
 // menu over the 65-panel registry, docking seed from
-// the same model, thirty-five panels rendered for
+// the same model, forty-one panels rendered for
 // real by
 // editor_panels76 (Outliner/Details/Content Browser/
 // Console/Sequencer), editor_panels77 (Blueprint/
@@ -1397,9 +1442,11 @@ void EditorApp::build_aicl_panel() {
 // the AICL window) and editor_panels82
 // (Achievements / Profile/Accessibility/Mobile Touch
 // Layout/XR Comfort / Display/Cloud Save/Telemetry /
-// Crash) over their data layers, and
-// labelled data-layer stub windows for the remaining
-// 25.
+// Crash) and editor_panels83 (Hot Update Packages/
+// Mod Manifests/ADNL Character/Character Assets
+// (VRM)/Behaviour Tree/UI Editor) over their data
+// layers, and labelled data-layer stub windows for
+// the remaining 19.
 // Real-window GUI rendering is NOT_VERIFIED (no
 // DISPLAY on the VM); nothing here claims otherwise.
 // ---------------------------------------------------------------------------
@@ -1753,6 +1800,48 @@ void EditorApp::build_registry_stub_panels() {
       }
       continue;
     }
+    // Eighty-third cut: six more panels render for
+    // real from their data layers; the rest stay
+    // labelled stubs and are the only ones counted.
+    if (panels83::is_rendered83(entry.panel_id)) {
+      Panels83State& state83 = panels83_state();
+      bool open = true;
+      if (entry.panel_id == "hot_reload") {
+        open = panels83::draw_hot_update(
+                   title.c_str(), &state83.hot_reload,
+                   &state83.hot_reload_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "mod") {
+        open = panels83::draw_mod_manifests(
+                   title.c_str(), &state83.mod,
+                   &state83.mod_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "adnl") {
+        open = panels83::draw_adnl_character(
+                   title.c_str(), &state83.adnl,
+                   &state83.adnl_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "character_asset") {
+        open = panels83::draw_character_assets(
+                   title.c_str(), &state83.character_asset,
+                   &state83.character_asset_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "behaviour_tree") {
+        open = panels83::draw_behaviour_tree(
+                   title.c_str(), &state83.behaviour_tree,
+                   &state83.behaviour_tree_panel)
+                   .draw.open;
+      } else if (entry.panel_id == "ui_editor") {
+        open = panels83::draw_ui_editor(
+                   title.c_str(), &state83.ui_editor,
+                   &state83.ui_editor_panel)
+                   .draw.open;
+      }
+      if (!open) {
+        (void)set_registry_panel_visible(entry.panel_id, false);
+      }
+      continue;
+    }
     bool open = true;
     if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
       ImGui::TextDisabled("Data-layer panel (no real window yet)");
@@ -1839,8 +1928,8 @@ void EditorApp::build_menu_bar() {
       // five panels76 plus five panels77 plus five
       // panels78 plus five panels79 plus five
       // panels80 plus four panels81 plus six
-      // panels82) follow it directly, the other 25
-      // open as labelled
+      // panels82 plus six panels83) follow it
+      // directly, the other 19 open as labelled
       // data-layer stubs.
       ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
       for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
@@ -1853,7 +1942,7 @@ void EditorApp::build_menu_bar() {
             char cut_label[16];
             std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
             const bool rendered =
-                panels82::is_rendered_any(item.panel_id);
+                panels83::is_rendered_any(item.panel_id);
             const std::string item_label =
                 rendered ? item.title : item.title + " (stub)";
             if (ImGui::MenuItem(item_label.c_str(), cut_label, item.visible)) {
