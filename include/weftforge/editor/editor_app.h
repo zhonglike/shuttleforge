@@ -139,6 +139,18 @@ struct UiProbe {
   UiRect palette_overlay;
   UiRect palette_search;
   UiRect palette_selected_row;
+  // One-hundred-seventeenth cut: undo history
+  // panel registered as the 67th app-registry
+  // panel and mounted over the live command
+  // timeline (editor_undohistory116/117.h).
+  // Real window / click / GPU NOT_VERIFIED.
+  bool undo_history_visible = false;
+  std::size_t undo_history_cursor = 0;
+  std::size_t undo_history_total = 0;
+  std::size_t undo_history_rows = 0;
+  std::size_t undo_history_branch_rows = 0;
+  std::size_t undo_history_branches = 0;
+  std::size_t undo_history_retained = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -225,7 +237,9 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // The 110th cut's unified settings model mounted:
   // the settings panel is registered in the app
   // registry (65 historical panels + settings =
-  // 66, hidden by default, View menu visible, real
+  // 66 at the 111th cut, 67 since the undo history
+  // panel registered at the 117th, hidden by
+  // default, View menu visible, real
   // rendering, labelled stubs 0) and the four
   // application ends are wired -- language applied
   // to menu / View panel-title copy (i18n106,
@@ -342,6 +356,45 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::size_t command_palette_hits() const;
   const std::string& palette_status() const;
 
+  // --- Undo history panel (117th cut B) -----------------------------------
+  // The 116th cut's history model registered as
+  // the 67th app-registry panel (undo_history,
+  // Tools, hidden by default) and mounted: this
+  // app's live command timeline IS the model --
+  // execute() routes real Commands through the
+  // 116 adapter over the real document, undo/redo
+  // and jump-to are its transactional operations,
+  // the save point / dirty state are the model's,
+  // and a new edit after undo retains the redo
+  // suffix as a marked branch instead of clearing
+  // it. The shell History window and the registry
+  // panel draw the same body over the same model.
+  // Retained branches are evidence: not
+  // re-appliable, not persisted. Real window /
+  // click / GPU NOT_VERIFIED.
+  bool undo_history_panel_visible() const {
+    return registry_panel_visible("undo_history");
+  }
+  std::string set_undo_history_panel_visible(bool visible) {
+    return set_registry_panel_visible("undo_history",
+                                      visible);
+  }
+  std::size_t undo_history_cursor() const;
+  std::size_t undo_history_total() const;
+  std::size_t undo_history_branch_count() const;
+  std::size_t undo_history_retained_count() const;
+  const std::string& undo_history_status() const;
+  // Transactional jump to a cursor position
+  // (0 = initial state); "" on success, the named
+  // 116 refusal otherwise, state untouched on an
+  // illegal target.
+  std::string jump_to_history(std::size_t target);
+  // Labels oldest-first / in redo order, from the
+  // live timeline (retained branch labels are in
+  // the panel, not here).
+  std::vector<std::string> undo_labels() const;
+  std::vector<std::string> redo_labels() const;
+
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
     return actions94_;
@@ -402,8 +455,8 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   Status set_lights(const DirectionalLightData& directional, const PointLightData& point);
   Status undo();
   Status redo();
-  bool can_undo() const { return stack_.can_undo(); }
-  bool can_redo() const { return stack_.can_redo(); }
+  bool can_undo() const;
+  bool can_redo() const;
   bool dirty() const;
   std::string document_hash() const { return document_content_hash(document_); }
 
@@ -445,16 +498,19 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   void set_aicl_panel_visible(bool visible) { show_aicl_ = visible; }
   bool aicl_panel_visible() const { return show_aicl_; }
   // Registry panels (seventy-fifth cut; 111th cut
-  // adds the settings panel): the View menu lists
-  // all 66 app-registry panels (the 65 historical
-  // registry73 panels plus settings) under 14
-  // categories and toggles this visibility state,
-  // which is the settings model's visibility. The
-  // five implemented windows (Hierarchy/Inspector/
-  // Viewport/Asset Browser/AICL) follow the same
-  // state; every other visible panel renders for
-  // real from its data layer (panels76-86 plus the
-  // settings panel), so no labelled stub remains.
+  // adds the settings panel, 117th the undo
+  // history panel): the View menu lists all 67
+  // app-registry panels (the 65 historical
+  // registry73 panels plus settings plus undo
+  // history) under 14 categories and toggles this
+  // visibility state, which is the settings
+  // model's visibility. The five implemented
+  // windows (Hierarchy/Inspector/Viewport/Asset
+  // Browser/AICL) follow the same state; every
+  // other visible panel renders for real from its
+  // data layer (panels76-86 plus the settings and
+  // undo history panels), so no labelled stub
+  // remains.
   // Returns an empty string on success, a named
   // refusal otherwise.
   std::string set_registry_panel_visible(const std::string& panel_id, bool visible);
@@ -557,7 +613,6 @@ class EditorApp : public dispatch93::ShortcutHost93 {
 
   const EditorDocument& document() const { return document_; }
   const AssetManifest& manifest() const { return manifest_; }
-  const CommandStack& command_stack() const { return stack_; }
   const UiProbe& probe() const { return probe_; }
   const std::string& last_error() const { return last_error_; }
   const std::string& status_message() const { return status_message_; }
@@ -637,15 +692,18 @@ class EditorApp : public dispatch93::ShortcutHost93 {
 
   EditorDocument document_ = EditorDocument::create("Untitled");
   AssetManifest manifest_;
-  CommandStack stack_;
+  // Live command timeline (117th cut): the 116
+  // history model behind a pimpl (its header
+  // includes ImGui; this header stays ImGui-free).
+  struct HistoryImpl117;
+  std::unique_ptr<HistoryImpl117> history_impl_;
   std::set<ObjectId> selection_;
   ObjectId primary_selection_ = kInvalidObjectId;
 
-  // Save-point tracking: dirty unless undo depth matches the depth at the
-  // last save and the save point is still reachable.
-  std::size_t saved_undo_depth_ = 0;
-  bool save_point_valid_ = true;
-
+  // Save-point tracking lives in the history model
+  // (117th cut): dirty unless the cursor is at the
+  // saved position and the save point was not
+  // superseded by a branch.
   Camera camera_{};
   bool viewport_open_ = true;
   bool viewport_focused_ = false;
@@ -678,8 +736,9 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   bool show_hierarchy_ = true;
   bool show_inspector_ = true;
   bool show_asset_browser_ = true;
-  // 66-panel app registry (111th cut): historical
-  // 65 + settings, built in the constructor.
+  // 67-panel app registry (117th cut): historical
+  // 65 + settings (111th) + undo history, built in
+  // the constructor.
   registry73::PanelRegistry panel_registry_;
   window75::PanelVisibility panel_visibility_ = window75::default_visibility();
   aicl_host::AiclConsoleModel* aicl_console_ = nullptr;
