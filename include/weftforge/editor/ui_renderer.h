@@ -30,6 +30,10 @@ class UiRenderer {
   // to UiContext::set_font_texture_id).
   Result<rhi::ImageHandle> upload_font_texture(rhi::Device& device, const std::uint8_t* rgba,
                                                std::uint32_t width, std::uint32_t height);
+  // Re-upload after a font atlas rebuild (DPI change): destroys
+  // the previous font texture and its descriptor cache entry.
+  Result<rhi::ImageHandle> replace_font_texture(rhi::Device& device, const std::uint8_t* rgba,
+                                                std::uint32_t width, std::uint32_t height);
 
   // Renders draw data into `target` (must match the init format). When
   // clear_color is non-null the target is cleared first; otherwise UI is
