@@ -70,6 +70,36 @@ Viewport=Viewport，Toolbar=（尚无），AICL Panel=（尚无，
 
 ## 差距清单（对 UE4/UE5/Unity 6，如实）
 
+**当前口径以第一百刀复评版为准**：
+`include/weftforge/editor/editor_uegap100.h`（29 项：
+rendered_headless 18 / partial 7 / missing 2 /
+not_verified 2，blocking 3；claims_superior /
+claims_parity 恒 false，publish_claim 具名拒绝，
+rendered_headless 仍至少 medium gap）。第七十三刀
+`editor_uegap73.h`（24 项）保留为历史记录。下表为
+第五十一刀快照，仅作沿革，不再代表现状。
+
+复评依据（2026-12-26 实查）：65 面板真渲染
+implemented 65/65、stub 0（`editor_panels76-86.h`）；
+整窗 docking 种子 + 核心面板组合一帧 headless 渲染
+（`editor_whole87.h` / `editor_window75.h`，真拖拽/
+浮动窗 NOT_VERIFIED）；快捷键 29 条全覆盖 dispatch
+executed 29、no-backend 0（`editor_actions94.h`，
+真按键 NOT_VERIFIED）；Mac X1–X5 脚本层齐
+（`tools/mac-xcode/`，见 `MAC_XCODE_METAL_PLAN.md`，
+Mac 真机全 NOT_VERIFIED）。
+
+缺口优先级（blocking 优先，复评表 priority 字段）：
+1. 真实窗口真机验收（Windows/Mac 开窗）NOT_VERIFIED；
+2. 真实 GPU NOT_VERIFIED（llvmpipe 软件渲染）；
+3. 正式资产 formal 0（占位图标/资产）；
+4. Mac MoltenVK / 原生 Metal 后端真机帧；
+5. Mac Xcode 工程/调试/.app 打包真机回数。
+其后为 PIE 运行时、蓝图编译调试、粒子实时预览、
+插件市场（missing）等 large 项。口径不变：carrier
+0/4、template 0/7、READY NONE、真实 GPU
+NOT_VERIFIED、formal 0、A3 未授权。
+
 | 能力 | UE5/Unity6 | Shuttleforge 现状 |
 |---|---|---|
 | 拖拽停靠/标签合并/多窗口 | 有 | 无（ImGui main 分支；本刀只有布局数据模型） |
