@@ -841,7 +841,9 @@ void test_whole_window_frames(const std::string& dir) {
             run.probe.panel_titles == 8 &&
             run.probe.view_menu_items == 66,
         "whole window menu titles view count");
-  check(run.probe.settings.sections == 4 &&
+  // Scoped update (124th cut): five sections
+  // with the Autosave rows (was four at 111).
+  check(run.probe.settings.sections == 5 &&
             run.probe.settings.panel_rows == 66 &&
             run.probe.settings.shortcut_rows == 29 &&
             run.probe.settings.shortcut_conflicts == 0,
