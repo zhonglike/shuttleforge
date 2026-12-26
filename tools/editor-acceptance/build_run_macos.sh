@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Shuttleforge editor real-machine acceptance: macOS
-# (eighty-eighth cut, B group, 2026-12-26).
+# (eighty-eighth cut, B group, 2026-12-26; Mac
+# visible-window path updated in the ninetieth cut
+# B group to run the wired --cocoa backend).
 #
 # Builds weftforge_editor_app (OUTPUT_NAME weftforge_editor)
 # with Apple clang from Xcode Command Line Tools, Release,
@@ -8,20 +10,39 @@
 # -Wpedantic -Werror for GNU|Clang), WF_BUILD_EDITOR=ON,
 # WF_ENABLE_AICL=ON, WF_SHIPPING=OFF, then runs it.
 #
-# HONEST GAP, read before recording results: there is no
-# Cocoa window backend in this tree. WindowBackend is
-# Headless | X11 | Win32 (include/weftforge/platform/
-# window.h); create_window refuses Win32 off Windows and
-# X11 when WF_HAVE_X11 was not compiled in. So on macOS
-# the default run below is a HEADLESS smoke with a
-# 1920x1080 screenshot, and the visible-window part of
-# CHECKLIST.md is BLOCKED by name
-# (MacCocoaWindowBackendMissing) until a Cocoa backend
-# exists. If XQuartz is installed and CMake found X11,
-# WF_ACCEPT_MAC_X11=1 attempts a real X11 window instead;
-# that is an X11 window, not a native Cocoa window, and
-# must be recorded as such. Metal / MoltenVK presentation
-# is NOT_VERIFIED either way.
+# COCOA PATH (ninetieth cut B group): the Cocoa
+# NSWindow + CAMetalLayer backend landed in the
+# eighty-ninth cut (src/editor/cocoa_window.mm,
+# CMake APPLE only) and is now wired:
+# wf::WindowBackend::Cocoa routes through
+# create_window to the cocoa_window.mm bridge and
+# the editor app accepts --cocoa on APPLE (named
+# refusal CocoaBackendRequiresApple elsewhere). So
+# the default run below is the VISIBLE Cocoa window:
+#   weftforge_editor --cocoa --width 1920 --height 1080
+# HONEST GAP, read before recording results: none of
+# this has run on a real Mac yet (preparation VM has
+# no Mac/Xcode), so Mac compilation, the real
+# NSWindow, real clicks, CAMetalLayer drawable
+# present and real GPU are NOT_VERIFIED, and the
+# visible-window rows of CHECKLIST.md stay BLOCKED
+# by name (MacCocoaWindowBackendMissing, the
+# eighty-eighth cut gap name, retired only by a
+# passing real Mac run). Expected current blocker:
+# the RHI refuses a Cocoa swapchain by name
+# (CocoaMetalSurfaceNotWired) until
+# VK_EXT_metal_surface over the CAMetalLayer lands,
+# so the editor may show the window and then exit
+# EDITOR_FAIL swapchain; this script records that
+# as BLOCKED with exit code 25, not as a pass.
+# WF_ACCEPT_MAC_HEADLESS=1 runs the old headless
+# smoke + 1920x1080 screenshot instead (labelled
+# headless, not real-window evidence). If XQuartz
+# is installed and CMake found X11,
+# WF_ACCEPT_MAC_X11=1 attempts a real X11 window;
+# that is an X11 window, not a native Cocoa window,
+# and must be recorded as such. Metal / MoltenVK
+# presentation is NOT_VERIFIED either way.
 #
 # NOT_VERIFIED: this script has never been run on a real
 # Mac by its author. First real run is the acceptance
@@ -44,6 +65,9 @@
 #   23 editor exited non-zero (1 = EDITOR_FAIL,
 #       2 = Vulkan validation errors; apps/editor/main.cpp)
 #   24 could not create log / build directory
+#   25 Cocoa run reached the named swapchain refusal
+#       CocoaMetalSurfaceNotWired (window wiring ran,
+#       Metal surface not wired yet; record BLOCKED)
 #   30 not running on macOS
 #
 # No credentials and no machine-specific paths are baked
@@ -55,7 +79,8 @@
 # Overrides: WF_ACCEPT_SOURCE, WF_ACCEPT_BUILD,
 # WF_ACCEPT_LOG_DIR, WF_ACCEPT_WIDTH, WF_ACCEPT_HEIGHT,
 # WF_ACCEPT_FRAMES, WF_ACCEPT_JOBS, WF_ACCEPT_MAC_X11=1,
-# WF_ACCEPT_BUILD_ONLY=1.
+# WF_ACCEPT_MAC_HEADLESS=1, WF_ACCEPT_BUILD_ONLY=1.
+# Default run mode is the visible --cocoa window.
 
 set -u
 
@@ -76,12 +101,13 @@ log_dir=${WF_ACCEPT_LOG_DIR:-"$build_dir/acceptance-logs"}
 width=${WF_ACCEPT_WIDTH:-1920}
 height=${WF_ACCEPT_HEIGHT:-1080}
 # apps/editor/main.cpp pumps --frames frames then exits.
-# Headless smoke wants few frames; a visible X11 window
-# wants many (closing the window ends the loop early).
-if [ "${WF_ACCEPT_MAC_X11:-0}" = "1" ]; then
-  frames=${WF_ACCEPT_FRAMES:-1000000}
-else
+# Headless smoke wants few frames; a visible Cocoa/X11
+# window wants many (closing the window ends the loop
+# early). Default mode is visible --cocoa.
+if [ "${WF_ACCEPT_MAC_HEADLESS:-0}" = "1" ]; then
   frames=${WF_ACCEPT_FRAMES:-6}
+else
+  frames=${WF_ACCEPT_FRAMES:-1000000}
 fi
 jobs=${WF_ACCEPT_JOBS:-2}
 
@@ -103,7 +129,7 @@ run_logged() {
 
 log "EDITOR_ACCEPTANCE platform=macos source=$source_dir build=$build_dir"
 log "EDITOR_ACCEPTANCE config=Release compiler=apple-clang-xcode-clt WF_BUILD_EDITOR=ON WF_ENABLE_AICL=ON WF_WERROR=ON WF_SHIPPING=OFF WF_BUILD_TESTS=OFF target=weftforge_editor_app jobs=$jobs"
-log "EDITOR_ACCEPTANCE real_window=NOT_VERIFIED cocoa_backend=missing real_gpu=NOT_VERIFIED carrier=0/4 template=0/7 READY=NONE formal=0"
+log "EDITOR_ACCEPTANCE real_window=NOT_VERIFIED cocoa_backend=wired90_not_verified gap=MacCocoaWindowBackendMissing real_gpu=NOT_VERIFIED carrier=0/4 template=0/7 READY=NONE formal=0"
 
 if command -v git >/dev/null 2>&1; then
   rev=$(git -C "$source_dir" rev-parse --short HEAD 2>/dev/null || printf 'unknown')
@@ -168,6 +194,16 @@ if [ "${WF_ACCEPT_BUILD_ONLY:-0}" = "1" ]; then
   exit 0
 fi
 
+# --help must list --cocoa (ninetieth cut wiring);
+# recorded in the log as acceptance evidence.
+log "EDITOR_ACCEPTANCE step=help"
+run_logged "$exe" --help
+code=$?
+[ "$code" -eq 0 ] || fail 23 "EditorHelpFailed" "exit=$code see $log_file"
+grep -q -- "--cocoa" "$log_file" ||
+  fail 23 "EditorHelpMissingCocoa" "--help output has no --cocoa line; see $log_file"
+log "EDITOR_ACCEPTANCE help_lists_cocoa=true"
+
 if [ "${WF_ACCEPT_MAC_X11:-0}" = "1" ]; then
   if [ -z "${DISPLAY:-}" ]; then
     fail 23 "MacX11DisplayMissing" "WF_ACCEPT_MAC_X11=1 but DISPLAY is empty; start XQuartz first"
@@ -182,13 +218,32 @@ if [ "${WF_ACCEPT_MAC_X11:-0}" = "1" ]; then
   exit 0
 fi
 
-shot="$log_dir/editor-headless-$stamp.png"
-log "EDITOR_ACCEPTANCE step=run mode=headless_smoke width=$width height=$height frames=$frames screenshot=$shot"
-log "EDITOR_ACCEPTANCE BLOCKED visible_window=MacCocoaWindowBackendMissing (WindowBackend has no Cocoa; headless smoke is not real-window evidence)"
-run_logged "$exe" --width "$width" --height "$height" \
-  --frames "$frames" --screenshot "$shot"
+if [ "${WF_ACCEPT_MAC_HEADLESS:-0}" = "1" ]; then
+  shot="$log_dir/editor-headless-$stamp.png"
+  log "EDITOR_ACCEPTANCE step=run mode=headless_smoke width=$width height=$height frames=$frames screenshot=$shot"
+  log "EDITOR_ACCEPTANCE BLOCKED visible_window=MacCocoaWindowBackendMissing (headless smoke is not real-window evidence; default mode is the visible --cocoa window)"
+  run_logged "$exe" --width "$width" --height "$height" \
+    --frames "$frames" --screenshot "$shot"
+  code=$?
+  [ "$code" -eq 0 ] || fail 23 "EditorRunFailed" "exit=$code see $log_file"
+  log "EDITOR_ACCEPTANCE_OK mode=headless_smoke real_window=NOT_VERIFIED screenshot=$shot log=$log_file"
+  log "EDITOR_ACCEPTANCE next=record CHECKLIST.md results; rerun without WF_ACCEPT_MAC_HEADLESS for the visible --cocoa window"
+  exit 0
+fi
+
+# Default: visible native Cocoa window (NSWindow +
+# CAMetalLayer) via the wired --cocoa backend.
+log "EDITOR_ACCEPTANCE step=run mode=visible_cocoa width=$width height=$height frames=$frames"
+log "EDITOR_ACCEPTANCE native Cocoa window; if it appears, work through CHECKLIST.md visible-window rows, then close the window to finish"
+log "EDITOR_ACCEPTANCE expected current blocker: EDITOR_FAIL swapchain CocoaMetalSurfaceNotWired (Metal surface not wired yet) records BLOCKED, not PASS; gap MacCocoaWindowBackendMissing stays open until a real Mac run passes"
+run_logged "$exe" --cocoa --width "$width" --height "$height" --frames "$frames"
 code=$?
+if [ "$code" -ne 0 ] && grep -q "CocoaMetalSurfaceNotWired" "$log_file"; then
+  log "EDITOR_ACCEPTANCE BLOCKED mode=visible_cocoa blocker=CocoaMetalSurfaceNotWired gap=MacCocoaWindowBackendMissing real_window=NOT_VERIFIED real_gpu=NOT_VERIFIED log=$log_file"
+  log "EDITOR_ACCEPTANCE next=record in CHECKLIST.md whether the Cocoa window appeared before the swapchain refusal; visible-window rows stay BLOCKED"
+  exit 25
+fi
 [ "$code" -eq 0 ] || fail 23 "EditorRunFailed" "exit=$code see $log_file"
-log "EDITOR_ACCEPTANCE_OK mode=headless_smoke real_window=NOT_VERIFIED screenshot=$shot log=$log_file"
-log "EDITOR_ACCEPTANCE next=record CHECKLIST.md results; macOS visible-window rows stay BLOCKED until a Cocoa backend exists (or rerun with WF_ACCEPT_MAC_X11=1 under XQuartz and label X11)"
+log "EDITOR_ACCEPTANCE_OK mode=visible_cocoa log=$log_file"
+log "EDITOR_ACCEPTANCE next=fill CHECKLIST.md from this run; only a passing real Mac run retires MacCocoaWindowBackendMissing"
 exit 0
