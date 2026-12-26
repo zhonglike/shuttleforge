@@ -165,6 +165,17 @@ struct UiProbe {
   std::size_t browser_scripts = 0;
   std::size_t browser_assets = 0;
   bool browser_marker_found = false;
+  // One-hundred-nineteenth cut: recent-list ini
+  // persistence (editor_recent119.h), fifth
+  // sibling under the opt-in host directory.
+  // recent_persisted is true only on a clean
+  // seed/load startup; recent_ini_decision is
+  // disabled / seed_default / load_existing /
+  // refused_named. Real window / click / GPU
+  // NOT_VERIFIED.
+  bool recent_persisted = false;
+  std::string recent_ini_decision = "disabled";
+  std::size_t recent_ini_writes = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -421,10 +432,23 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   // clicking a project row reopens it through
   // open_project, pin buttons toggle pins, and
   // vanished paths are marked missing, never
-  // silently deleted. Session state only: the
-  // list is not persisted to disk yet. Display
-  // paths are desensitized (home masked). Real
-  // window / click / GPU NOT_VERIFIED.
+  // silently deleted. Display paths are
+  // desensitized (home masked). Real window /
+  // click / GPU NOT_VERIFIED.
+  //
+  // Persistence (119th cut B, editor_recent119.h):
+  // the fifth versioned ini sibling
+  // (shuttleforge_editor_recent.v1.ini) under the
+  // same opt-in host config as the layout/theme/
+  // settings inis (set_layout_ini_config). init()
+  // restores the list on a clean load; a
+  // malformed file is a named refusal in
+  // recent_ini_status() and the status bar,
+  // preserved byte-identical and never seeded
+  // over. Open/create/save records, pin toggles
+  // and shutdown write back atomically, but only
+  // on a clean seed/load startup; disabled runs
+  // stay session-only and write no file.
   bool recent_panel_visible() const {
     return registry_panel_visible("recent_projects");
   }
@@ -438,6 +462,15 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::size_t browser_file_count() const;
   bool browser_marker_found() const;
   const std::string& recent_status() const;
+  // 119th cut persistence surface: active only on
+  // a clean seed/load startup; decision is
+  // disabled / seed_default / load_existing /
+  // refused_named; writes counts atomic ini
+  // writes this session (record / pin / shutdown).
+  bool recent_persistence_active() const;
+  std::string recent_ini_decision() const;
+  const std::string& recent_ini_status() const;
+  std::size_t recent_ini_writes() const;
 
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
@@ -749,6 +782,12 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   struct RecentImpl118;
   std::unique_ptr<RecentImpl118> recent_impl_;
   void note_recent_project118();
+  // 119th cut: atomic ini write-back (record /
+  // pin / shutdown / startup-merge reasons) and
+  // probe sync; both no-op writes unless the
+  // startup decision is a clean seed/load.
+  void persist_recent119(const char* reason);
+  void sync_recent_probe119();
   std::set<ObjectId> selection_;
   ObjectId primary_selection_ = kInvalidObjectId;
 
