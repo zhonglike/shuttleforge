@@ -2424,7 +2424,8 @@ void test_aicl_event_text_detail_expand_verify() {
   const std::vector<AiclNavDetailMergedPruneStepInput> steps =
       prune_steps();
   CHECK(steps.size() == 15);
-  const AiclEventTextDetailExpandVerify r =
+  AiclEventTextDetailExpandVerify r;
+  r =
       build_aicl_event_text_detail_expand_verify(steps);
   CHECK(r.ok());
   if (!r.ok()) {
@@ -2525,7 +2526,8 @@ void test_aicl_event_text_detail_expand_verify() {
   CHECK(any_contains(r.lines, "ai_policy_widened=false"));
   CHECK(any_contains(r.lines, "a3_online_authorized=false"));
   CHECK(any_contains(r.lines, "gui=false"));
-  const AiclEventTextDetailExpandVerify again =
+  AiclEventTextDetailExpandVerify again;
+  again =
       cross_check_aicl_event_text_detail_expand_verify(
           r.base, steps);
   CHECK(again.ok() && again.hash == r.hash &&
@@ -2535,14 +2537,16 @@ void test_aicl_event_text_detail_expand_verify() {
 void test_aicl_event_text_detail_expand_verify_refusals() {
   const std::vector<AiclNavDetailMergedPruneStepInput> steps =
       prune_steps();
-  const AiclEventTextDetailExpandVerify good =
+  AiclEventTextDetailExpandVerify good;
+  good =
       build_aicl_event_text_detail_expand_verify(steps);
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [&steps](
                      const AiclNavDetailEventTextMerge& base,
                      const char* needle) {
-    const AiclEventTextDetailExpandVerify r =
+    AiclEventTextDetailExpandVerify r;
+    r =
         cross_check_aicl_event_text_detail_expand_verify(
             base, steps);
     CHECK(!r.ok());
@@ -2609,7 +2613,8 @@ void test_aicl_event_text_detail_expand_verify_refusals() {
   {
     AiclEventTextDetailExpandVerifyConfig widened;
     widened.ai_policy_widened = true;
-    const AiclEventTextDetailExpandVerify r =
+    AiclEventTextDetailExpandVerify r;
+    r =
         build_aicl_event_text_detail_expand_verify(steps,
                                                    widened);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -2623,7 +2628,8 @@ void test_m11_console_tail_hash_chain_full() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
-  const ImportBatchConsoleTailHashChainFull r =
+  ImportBatchConsoleTailHashChainFull r;
+  r =
       render_import_batch_console_tail_hash_chain_full(
           {serial, reversed}, {1, 4});
   CHECK(r.ok());
@@ -2723,19 +2729,22 @@ void test_m11_console_tail_hash_chain_full() {
   CHECK(any_contains(r.lines, "toy_fixture_not_formal=true"));
   CHECK(any_contains(r.lines, "formal_assets_present=0"));
   CHECK(any_contains(r.lines, "real_gpu=NOT_VERIFIED"));
-  const ImportBatchConsoleTailHashChainFull explicit_r =
+  ImportBatchConsoleTailHashChainFull explicit_r;
+  explicit_r =
       render_import_batch_console_tail_hash_chain_full(
           r.base, r.segments);
   CHECK(explicit_r.ok() && explicit_r.hash == r.hash &&
         explicit_r.text == r.text &&
         explicit_r.segment_lines == r.segment_lines &&
         explicit_r.footer_line == r.footer_line);
-  const ImportBatchConsoleTailHashChainFull verified =
+  ImportBatchConsoleTailHashChainFull verified;
+  verified =
       verify_import_batch_console_tail_hash_chain_full_text(
           r.base, r.segments, r.text);
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
-  const ImportBatchConsoleTailHashChainFull swapped =
+  ImportBatchConsoleTailHashChainFull swapped;
+  swapped =
       render_import_batch_console_tail_hash_chain_full(
           {reversed, serial}, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
@@ -2748,7 +2757,8 @@ void test_m11_console_tail_hash_chain_full_refusals() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
-  const ImportBatchConsoleTailHashChainFull good =
+  ImportBatchConsoleTailHashChainFull good;
+  good =
       render_import_batch_console_tail_hash_chain_full(
           {serial, reversed}, {1, 4});
   CHECK(good.ok());
@@ -2759,7 +2769,8 @@ void test_m11_console_tail_hash_chain_full_refusals() {
                      const std::vector<
                          ImportBatchHashChainSegment>& segs,
                      const char* needle) {
-    const ImportBatchConsoleTailHashChainFull r =
+    ImportBatchConsoleTailHashChainFull r;
+    r =
         render_import_batch_console_tail_hash_chain_full(
             base, segs);
     CHECK(!r.ok());
@@ -2829,7 +2840,8 @@ void test_m11_console_tail_hash_chain_full_refusals() {
         forged.rfind("formal_assets_present=0");
     CHECK(at != std::string::npos);
     if (at != std::string::npos) forged[at + 22] = '1';
-    const ImportBatchConsoleTailHashChainFull r =
+    ImportBatchConsoleTailHashChainFull r;
+    r =
         verify_import_batch_console_tail_hash_chain_full_text(
             good.base, good.segments, forged);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -2839,14 +2851,16 @@ void test_m11_console_tail_hash_chain_full_refusals() {
         forged2.rfind("hash_chain_segment index=4");
     CHECK(at2 != std::string::npos);
     if (at2 != std::string::npos) forged2[at2] = 'H';
-    const ImportBatchConsoleTailHashChainFull r2 =
+    ImportBatchConsoleTailHashChainFull r2;
+    r2 =
         verify_import_batch_console_tail_hash_chain_full_text(
             good.base, good.segments, forged2);
     CHECK(!r2.ok() && r2.text.empty() && r2.lines.empty());
     CHECK(contains(r2.error, "SEGMENT_LINE_MISMATCH"));
     std::string forged3 = good.text;
     forged3[10] = forged3[10] == 'x' ? 'y' : 'x';
-    const ImportBatchConsoleTailHashChainFull r3 =
+    ImportBatchConsoleTailHashChainFull r3;
+    r3 =
         verify_import_batch_console_tail_hash_chain_full_text(
             good.base, good.segments, forged3);
     CHECK(!r3.ok() && r3.text.empty() && r3.lines.empty());
@@ -2855,14 +2869,16 @@ void test_m11_console_tail_hash_chain_full_refusals() {
   {
     ImportBatchConsoleTailHashChainFullConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
-    const ImportBatchConsoleTailHashChainFull r =
+    ImportBatchConsoleTailHashChainFull r;
+    r =
         render_import_batch_console_tail_hash_chain_full(
             {serial, reversed}, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
-    const ImportBatchConsoleTailHashChainFull r =
+    ImportBatchConsoleTailHashChainFull r;
+    r =
         render_import_batch_console_tail_hash_chain_full(
             {serial, reversed}, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -2874,7 +2890,8 @@ void test_aicl_detail_verify_nav_event_merge() {
   const std::vector<AiclNavDetailMergedPruneStepInput> steps =
       prune_steps();
   CHECK(steps.size() == 15);
-  const AiclDetailVerifyNavEventMerge r =
+  AiclDetailVerifyNavEventMerge r;
+  r =
       build_aicl_detail_verify_nav_event_merge(steps);
   CHECK(r.ok());
   if (!r.ok()) {
@@ -3014,7 +3031,8 @@ void test_aicl_detail_verify_nav_event_merge() {
   CHECK(any_contains(r.lines, "ai_policy_widened=false"));
   CHECK(any_contains(r.lines, "a3_online_authorized=false"));
   CHECK(any_contains(r.lines, "gui=false"));
-  const AiclDetailVerifyNavEventMerge again =
+  AiclDetailVerifyNavEventMerge again;
+  again =
       cross_check_aicl_detail_verify_nav_event_merge(
           r.base, steps);
   CHECK(again.ok() && again.hash == r.hash &&
@@ -3024,14 +3042,16 @@ void test_aicl_detail_verify_nav_event_merge() {
 void test_aicl_detail_verify_nav_event_merge_refusals() {
   const std::vector<AiclNavDetailMergedPruneStepInput> steps =
       prune_steps();
-  const AiclDetailVerifyNavEventMerge good =
+  AiclDetailVerifyNavEventMerge good;
+  good =
       build_aicl_detail_verify_nav_event_merge(steps);
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [&steps](
                      const AiclEventTextDetailExpandVerify& base,
                      const char* needle) {
-    const AiclDetailVerifyNavEventMerge r =
+    AiclDetailVerifyNavEventMerge r;
+    r =
         cross_check_aicl_detail_verify_nav_event_merge(
             base, steps);
     CHECK(!r.ok());
@@ -3047,7 +3067,8 @@ void test_aicl_detail_verify_nav_event_merge_refusals() {
                    "AICL_DETAIL_VERIFY_NAV_EVENT_MERGE_"));
   };
   {
-    auto base = good.base;  // broken focus chain
+    AiclEventTextDetailExpandVerify base;
+    base = good.base;  // broken focus chain
     auto& nav =
         base.base.base.base.verify.nav_merge.nav.nav.steps;
     CHECK(nav.size() > 3);
@@ -3055,7 +3076,8 @@ void test_aicl_detail_verify_nav_event_merge_refusals() {
     refused(base, "FOCUS_CHAIN_DISAGREE");
   }
   {
-    auto base = good.base;  // prune event on Enter class
+    AiclEventTextDetailExpandVerify base;
+    base = good.base;  // prune event on Enter class
     auto& events =
         base.base.base.base.event_merge.event_text.merge
             .events;
@@ -3070,7 +3092,8 @@ void test_aicl_detail_verify_nav_event_merge_refusals() {
     refused(base, "EVENT_KEY_CLASS_DISAGREE");
   }
   {
-    auto base = good.base;  // missing prune event
+    AiclEventTextDetailExpandVerify base;
+    base = good.base;  // missing prune event
     base.base.base.base.event_merge.event_text.merge.events
         .pop_back();
     base.event_count -= 1;
@@ -3080,7 +3103,8 @@ void test_aicl_detail_verify_nav_event_merge_refusals() {
     refused(base, "EVENT_");
   }
   {
-    auto base = good.base;  // forged detail id
+    AiclEventTextDetailExpandVerify base;
+    base = good.base;  // forged detail id
     auto& ids = base.base.base.base.verify.detail_merge
                     .detail.steps[6]
                     .detail_ids;
@@ -3089,7 +3113,8 @@ void test_aicl_detail_verify_nav_event_merge_refusals() {
     refused(base, "DETAIL_NAV_DISAGREE");
   }
   {
-    auto base = good.base;  // forged base text byte
+    AiclEventTextDetailExpandVerify base;
+    base = good.base;  // forged base text byte
     std::string& text = base.text;
     const std::size_t at = text.find(
         "event_text_detail_expand_verify_one_to_one");
@@ -3100,7 +3125,8 @@ void test_aicl_detail_verify_nav_event_merge_refusals() {
   {
     AiclDetailVerifyNavEventMergeConfig widened;
     widened.ai_policy_widened = true;
-    const AiclDetailVerifyNavEventMerge r =
+    AiclDetailVerifyNavEventMerge r;
+    r =
         build_aicl_detail_verify_nav_event_merge(steps,
                                                  widened);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -3114,7 +3140,8 @@ void test_m11_hash_chain_full_deterministic_tail() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
-  const ImportBatchHashChainFullDeterministicTail r =
+  ImportBatchHashChainFullDeterministicTail r;
+  r =
       render_import_batch_hash_chain_full_deterministic_tail(
           {serial, reversed}, {1, 4});
   CHECK(r.ok());
@@ -3212,7 +3239,8 @@ void test_m11_hash_chain_full_deterministic_tail() {
   CHECK(any_contains(r.lines, "toy_fixture_not_formal=true"));
   CHECK(any_contains(r.lines, "formal_assets_present=0"));
   CHECK(any_contains(r.lines, "real_gpu=NOT_VERIFIED"));
-  const ImportBatchHashChainFullDeterministicTail explicit_r =
+  ImportBatchHashChainFullDeterministicTail explicit_r;
+  explicit_r =
       render_import_batch_hash_chain_full_deterministic_tail(
           r.base, r.segments);
   CHECK(explicit_r.ok() && explicit_r.hash == r.hash &&
@@ -3221,12 +3249,14 @@ void test_m11_hash_chain_full_deterministic_tail() {
         explicit_r.deterministic_tail_line ==
             r.deterministic_tail_line &&
         explicit_r.footer_line == r.footer_line);
-  const ImportBatchHashChainFullDeterministicTail verified =
+  ImportBatchHashChainFullDeterministicTail verified;
+  verified =
       verify_import_batch_hash_chain_full_deterministic_tail_text(
           r.base, r.segments, r.text);
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
-  const ImportBatchHashChainFullDeterministicTail swapped =
+  ImportBatchHashChainFullDeterministicTail swapped;
+  swapped =
       render_import_batch_hash_chain_full_deterministic_tail(
           {reversed, serial}, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
@@ -3239,7 +3269,8 @@ void test_m11_hash_chain_full_deterministic_tail_refusals() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
-  const ImportBatchHashChainFullDeterministicTail good =
+  ImportBatchHashChainFullDeterministicTail good;
+  good =
       render_import_batch_hash_chain_full_deterministic_tail(
           {serial, reversed}, {1, 4});
   CHECK(good.ok());
@@ -3250,7 +3281,8 @@ void test_m11_hash_chain_full_deterministic_tail_refusals() {
                      const std::vector<
                          ImportBatchHashChainSegment>& segs,
                      const char* needle) {
-    const ImportBatchHashChainFullDeterministicTail r =
+    ImportBatchHashChainFullDeterministicTail r;
+    r =
         render_import_batch_hash_chain_full_deterministic_tail(
             base, segs);
     CHECK(!r.ok());
@@ -3282,12 +3314,14 @@ void test_m11_hash_chain_full_deterministic_tail_refusals() {
     refused(good.base, segs, "SEGMENT_NAME_DISAGREE");
   }
   {
-    auto holder = good.base;  // forged segment line
+    ImportBatchConsoleTailHashChainFull holder;
+    holder = good.base;  // forged segment line
     holder.segment_lines[4][0] = 'H';
     refused(holder, good.segments, "SEGMENT_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged footer claim
+    ImportBatchConsoleTailHashChainFull holder;
+    holder = good.base;  // forged footer claim
     holder.footer_line =
         "console_tail_hash_chain_full_footer "
         "toy_fixture_not_formal=true "
@@ -3295,7 +3329,8 @@ void test_m11_hash_chain_full_deterministic_tail_refusals() {
     refused(holder, good.segments, "FOOTER_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged deterministic
+    ImportBatchConsoleTailHashChainFull holder;
+    holder = good.base;  // forged deterministic
     holder.deterministic_hash ^= 1;
     refused(holder, good.segments, "DETERMINISTIC_DISAGREE");
   }
@@ -3307,7 +3342,8 @@ void test_m11_hash_chain_full_deterministic_tail_refusals() {
         forged.rfind("formal_assets_present=0");
     CHECK(at != std::string::npos);
     if (at != std::string::npos) forged[at + 22] = '1';
-    const ImportBatchHashChainFullDeterministicTail r =
+    ImportBatchHashChainFullDeterministicTail r;
+    r =
         verify_import_batch_hash_chain_full_deterministic_tail_text(
             good.base, good.segments, forged);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -3317,7 +3353,8 @@ void test_m11_hash_chain_full_deterministic_tail_refusals() {
         forged2.rfind("deterministic_tail hash=");
     CHECK(at2 != std::string::npos);
     if (at2 != std::string::npos) forged2[at2] = 'D';
-    const ImportBatchHashChainFullDeterministicTail r2 =
+    ImportBatchHashChainFullDeterministicTail r2;
+    r2 =
         verify_import_batch_hash_chain_full_deterministic_tail_text(
             good.base, good.segments, forged2);
     CHECK(!r2.ok() && r2.text.empty() && r2.lines.empty());
@@ -3325,7 +3362,8 @@ void test_m11_hash_chain_full_deterministic_tail_refusals() {
                    "DETERMINISTIC_TAIL_LINE_MISMATCH"));
     std::string forged3 = good.text;
     forged3[10] = forged3[10] == 'x' ? 'y' : 'x';
-    const ImportBatchHashChainFullDeterministicTail r3 =
+    ImportBatchHashChainFullDeterministicTail r3;
+    r3 =
         verify_import_batch_hash_chain_full_deterministic_tail_text(
             good.base, good.segments, forged3);
     CHECK(!r3.ok() && r3.text.empty() && r3.lines.empty());
@@ -3334,14 +3372,16 @@ void test_m11_hash_chain_full_deterministic_tail_refusals() {
   {
     ImportBatchHashChainFullDeterministicTailConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
-    const ImportBatchHashChainFullDeterministicTail r =
+    ImportBatchHashChainFullDeterministicTail r;
+    r =
         render_import_batch_hash_chain_full_deterministic_tail(
             {serial, reversed}, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
-    const ImportBatchHashChainFullDeterministicTail r =
+    ImportBatchHashChainFullDeterministicTail r;
+    r =
         render_import_batch_hash_chain_full_deterministic_tail(
             {serial, reversed}, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -3354,7 +3394,8 @@ void test_aicl_nav_event_detail_text() {
   const std::vector<AiclNavDetailMergedPruneStepInput> steps =
       prune_steps();
   CHECK(steps.size() == 15);
-  const AiclNavEventDetailText r =
+  AiclNavEventDetailText r;
+  r =
       build_aicl_nav_event_detail_text(steps);
   CHECK(r.ok());
   if (!r.ok()) {
@@ -3487,7 +3528,8 @@ void test_aicl_nav_event_detail_text() {
   CHECK(any_contains(r.lines, "ai_policy_widened=false"));
   CHECK(any_contains(r.lines, "a3_online_authorized=false"));
   CHECK(any_contains(r.lines, "gui=false"));
-  const AiclNavEventDetailText again =
+  AiclNavEventDetailText again;
+  again =
       cross_check_aicl_nav_event_detail_text(r.base, steps);
   CHECK(again.ok() && again.hash == r.hash &&
         again.text == r.text && again.lines == r.lines);
@@ -3496,14 +3538,16 @@ void test_aicl_nav_event_detail_text() {
 void test_aicl_nav_event_detail_text_refusals() {
   const std::vector<AiclNavDetailMergedPruneStepInput> steps =
       prune_steps();
-  const AiclNavEventDetailText good =
+  AiclNavEventDetailText good;
+  good =
       build_aicl_nav_event_detail_text(steps);
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [&steps](
                      const AiclDetailVerifyNavEventMerge& base,
                      const char* needle) {
-    const AiclNavEventDetailText r =
+    AiclNavEventDetailText r;
+    r =
         cross_check_aicl_nav_event_detail_text(base, steps);
     CHECK(!r.ok());
     CHECK(r.text.empty());
@@ -3523,14 +3567,16 @@ void test_aicl_nav_event_detail_text_refusals() {
         .detail.steps;
   };
   {
-    auto base = good.base;  // forged nav_event line
+    AiclDetailVerifyNavEventMerge base;
+    base = good.base;  // forged nav_event line
     CHECK(replace_once(base.text,
                        "nav_event step=poll-healed-pruned",
                        "nav_event step=poll-healed-prunedx"));
     refused(base, "NAV_EVENT_LINE_DISAGREE");
   }
   {
-    auto base = good.base;  // missing detail block
+    AiclDetailVerifyNavEventMerge base;
+    base = good.base;  // missing detail block
     bool forged = false;
     for (auto& step : detail_steps_of(base))
       if (replace_once(step.merged_text,
@@ -3543,7 +3589,8 @@ void test_aicl_nav_event_detail_text_refusals() {
     refused(base, "DETAIL_BLOCK_MISSING");
   }
   {
-    auto base = good.base;  // extra detail block
+    AiclDetailVerifyNavEventMerge base;
+    base = good.base;  // extra detail block
     bool forged = false;
     for (auto& step : detail_steps_of(base))
       if (step.detail_ids.empty()) {
@@ -3556,7 +3603,8 @@ void test_aicl_nav_event_detail_text_refusals() {
     refused(base, "DETAIL_BLOCK_EXTRA");
   }
   {
-    auto base = good.base;  // duplicate detail block
+    AiclDetailVerifyNavEventMerge base;
+    base = good.base;  // duplicate detail block
     bool forged = false;
     for (auto& step : detail_steps_of(base))
       if (step.detail_ids.size() == 2 &&
@@ -3570,7 +3618,8 @@ void test_aicl_nav_event_detail_text_refusals() {
     refused(base, "DETAIL_BLOCK_DUPLICATE");
   }
   {
-    auto base = good.base;  // out-of-order blocks
+    AiclDetailVerifyNavEventMerge base;
+    base = good.base;  // out-of-order blocks
     bool forged = false;
     for (auto& step : detail_steps_of(base))
       if (step.detail_ids.size() == 2 &&
@@ -3590,7 +3639,8 @@ void test_aicl_nav_event_detail_text_refusals() {
     refused(base, "DETAIL_BLOCK_OUT_OF_ORDER");
   }
   {
-    auto base = good.base;  // forged event target
+    AiclDetailVerifyNavEventMerge base;
+    base = good.base;  // forged event target
     auto& events =
         base.base.base.base.base.event_merge.event_text.merge
             .events;
@@ -3605,13 +3655,15 @@ void test_aicl_nav_event_detail_text_refusals() {
     refused(base, "EVENT_DETAIL_TRANSITION_DISAGREE");
   }
   {
-    auto base = good.base;  // missing prune event
+    AiclDetailVerifyNavEventMerge base;
+    base = good.base;  // missing prune event
     base.base.base.base.base.event_merge.event_text.merge
         .events.pop_back();
     refused(base, "EVENT_MISSING");
   }
   {
-    auto base = good.base;  // forged base text byte
+    AiclDetailVerifyNavEventMerge base;
+    base = good.base;  // forged base text byte
     CHECK(replace_once(
         base.text, "a3_online_authorized=false gui=false",
         "a3_online_authorized=false gui=true"));
@@ -3620,7 +3672,8 @@ void test_aicl_nav_event_detail_text_refusals() {
   {
     AiclNavEventDetailTextConfig widened;
     widened.ai_policy_widened = true;
-    const AiclNavEventDetailText r =
+    AiclNavEventDetailText r;
+    r =
         build_aicl_nav_event_detail_text(steps, widened);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "AI_POLICY_WIDENED"));
@@ -3634,7 +3687,8 @@ void test_m11_deterministic_tail_console_merge() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
-  const ImportBatchDeterministicTailConsoleMerge r =
+  ImportBatchDeterministicTailConsoleMerge r;
+  r =
       render_import_batch_deterministic_tail_console_merge(
           {serial, reversed}, {1, 4});
   CHECK(r.ok());
@@ -3744,7 +3798,8 @@ void test_m11_deterministic_tail_console_merge() {
   CHECK(any_contains(r.lines, "toy_fixture_not_formal=true"));
   CHECK(any_contains(r.lines, "formal_assets_present=0"));
   CHECK(any_contains(r.lines, "real_gpu=NOT_VERIFIED"));
-  const ImportBatchDeterministicTailConsoleMerge explicit_r =
+  ImportBatchDeterministicTailConsoleMerge explicit_r;
+  explicit_r =
       render_import_batch_deterministic_tail_console_merge(
           r.base, r.segments);
   CHECK(explicit_r.ok() && explicit_r.hash == r.hash &&
@@ -3753,12 +3808,14 @@ void test_m11_deterministic_tail_console_merge() {
         explicit_r.console_merge_lines ==
             r.console_merge_lines &&
         explicit_r.footer_line == r.footer_line);
-  const ImportBatchDeterministicTailConsoleMerge verified =
+  ImportBatchDeterministicTailConsoleMerge verified;
+  verified =
       verify_import_batch_deterministic_tail_console_merge_text(
           r.base, r.segments, r.text);
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
-  const ImportBatchDeterministicTailConsoleMerge swapped =
+  ImportBatchDeterministicTailConsoleMerge swapped;
+  swapped =
       render_import_batch_deterministic_tail_console_merge(
           {reversed, serial}, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
@@ -3771,7 +3828,8 @@ void test_m11_deterministic_tail_console_merge_refusals() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
-  const ImportBatchDeterministicTailConsoleMerge good =
+  ImportBatchDeterministicTailConsoleMerge good;
+  good =
       render_import_batch_deterministic_tail_console_merge(
           {serial, reversed}, {1, 4});
   CHECK(good.ok());
@@ -3782,7 +3840,8 @@ void test_m11_deterministic_tail_console_merge_refusals() {
                      const std::vector<
                          ImportBatchHashChainSegment>& segs,
                      const char* needle) {
-    const ImportBatchDeterministicTailConsoleMerge r =
+    ImportBatchDeterministicTailConsoleMerge r;
+    r =
         render_import_batch_deterministic_tail_console_merge(
             base, segs);
     CHECK(!r.ok());
@@ -3814,12 +3873,14 @@ void test_m11_deterministic_tail_console_merge_refusals() {
     refused(good.base, segs, "SEGMENT_NAME_DISAGREE");
   }
   {
-    auto holder = good.base;  // forged segment line
+    ImportBatchHashChainFullDeterministicTail holder;
+    holder = good.base;  // forged segment line
     holder.segment_lines[4][0] = 'H';
     refused(holder, good.segments, "SEGMENT_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged footer claim
+    ImportBatchHashChainFullDeterministicTail holder;
+    holder = good.base;  // forged footer claim
     holder.footer_line =
         "hash_chain_full_deterministic_tail_footer "
         "toy_fixture_not_formal=true "
@@ -3827,13 +3888,15 @@ void test_m11_deterministic_tail_console_merge_refusals() {
     refused(holder, good.segments, "FOOTER_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged deterministic hash
+    ImportBatchHashChainFullDeterministicTail holder;
+    holder = good.base;  // forged deterministic hash
     holder.deterministic_hash ^= 1;
     refused(holder, good.segments,
             "DETERMINISTIC_TAIL_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged per-run hash
+    ImportBatchHashChainFullDeterministicTail holder;
+    holder = good.base;  // forged per-run hash
     holder.per_run_deterministic_hashes[1] ^= 1;
     refused(holder, good.segments, "DETERMINISTIC_DISAGREE");
   }
@@ -3845,7 +3908,8 @@ void test_m11_deterministic_tail_console_merge_refusals() {
         forged.rfind("formal_assets_present=0");
     CHECK(at != std::string::npos);
     if (at != std::string::npos) forged[at + 22] = '1';
-    const ImportBatchDeterministicTailConsoleMerge r =
+    ImportBatchDeterministicTailConsoleMerge r;
+    r =
         verify_import_batch_deterministic_tail_console_merge_text(
             good.base, good.segments, forged);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -3855,14 +3919,16 @@ void test_m11_deterministic_tail_console_merge_refusals() {
         forged2.rfind("console_merge 4 verdict_footer");
     CHECK(at2 != std::string::npos);
     if (at2 != std::string::npos) forged2[at2] = 'C';
-    const ImportBatchDeterministicTailConsoleMerge r2 =
+    ImportBatchDeterministicTailConsoleMerge r2;
+    r2 =
         verify_import_batch_deterministic_tail_console_merge_text(
             good.base, good.segments, forged2);
     CHECK(!r2.ok() && r2.text.empty() && r2.lines.empty());
     CHECK(contains(r2.error, "CONSOLE_MERGE_LINE_MISMATCH"));
     std::string forged3 = good.text;
     forged3[10] = forged3[10] == 'x' ? 'y' : 'x';
-    const ImportBatchDeterministicTailConsoleMerge r3 =
+    ImportBatchDeterministicTailConsoleMerge r3;
+    r3 =
         verify_import_batch_deterministic_tail_console_merge_text(
             good.base, good.segments, forged3);
     CHECK(!r3.ok() && r3.text.empty() && r3.lines.empty());
@@ -3871,14 +3937,16 @@ void test_m11_deterministic_tail_console_merge_refusals() {
   {
     ImportBatchDeterministicTailConsoleMergeConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
-    const ImportBatchDeterministicTailConsoleMerge r =
+    ImportBatchDeterministicTailConsoleMerge r;
+    r =
         render_import_batch_deterministic_tail_console_merge(
             {serial, reversed}, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
-    const ImportBatchDeterministicTailConsoleMerge r =
+    ImportBatchDeterministicTailConsoleMerge r;
+    r =
         render_import_batch_deterministic_tail_console_merge(
             {serial, reversed}, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -3891,7 +3959,8 @@ void test_aicl_event_merge_nav_detail() {
   const std::vector<AiclNavDetailMergedPruneStepInput> steps =
       prune_steps();
   CHECK(steps.size() == 15);
-  const AiclEventMergeNavDetail r =
+  AiclEventMergeNavDetail r;
+  r =
       build_aicl_event_merge_nav_detail(steps);
   CHECK(r.ok());
   if (!r.ok()) {
@@ -3964,7 +4033,8 @@ void test_aicl_event_merge_nav_detail() {
   CHECK(any_contains(r.lines, "ai_policy_widened=false"));
   CHECK(any_contains(r.lines, "a3_online_authorized=false"));
   CHECK(any_contains(r.lines, "gui=false"));
-  const AiclEventMergeNavDetail again =
+  AiclEventMergeNavDetail again;
+  again =
       cross_check_aicl_event_merge_nav_detail(r.base, steps);
   CHECK(again.ok() && again.hash == r.hash &&
         again.text == r.text && again.lines == r.lines);
@@ -3973,13 +4043,15 @@ void test_aicl_event_merge_nav_detail() {
 void test_aicl_event_merge_nav_detail_refusals() {
   const std::vector<AiclNavDetailMergedPruneStepInput> steps =
       prune_steps();
-  const AiclEventMergeNavDetail good =
+  AiclEventMergeNavDetail good;
+  good =
       build_aicl_event_merge_nav_detail(steps);
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [&steps](const AiclDetailTextEventMerge& base,
                           const char* needle) {
-    const AiclEventMergeNavDetail r =
+    AiclEventMergeNavDetail r;
+    r =
         cross_check_aicl_event_merge_nav_detail(base, steps);
     CHECK(!r.ok());
     CHECK(r.text.empty());
@@ -3999,14 +4071,16 @@ void test_aicl_event_merge_nav_detail_refusals() {
         .detail.steps;
   };
   {
-    auto base = good.base;  // forged detail text line
+    AiclDetailTextEventMerge base;
+    base = good.base;  // forged detail text line
     CHECK(replace_once(base.text,
                        "\ndetail_event step=poll-healed-pruned",
                        "\ndetail_event step=poll-healed-prunedx"));
     refused(base, "DETAIL_EVENT_LINE_DISAGREE");
   }
   {
-    auto base = good.base;  // missing detail block
+    AiclDetailTextEventMerge base;
+    base = good.base;  // missing detail block
     bool forged = false;
     for (auto& step : detail_steps_of(base))
       if (replace_once(step.merged_text,
@@ -4019,7 +4093,8 @@ void test_aicl_event_merge_nav_detail_refusals() {
     refused(base, "DETAIL_BLOCK_MISSING");
   }
   {
-    auto base = good.base;  // extra detail block
+    AiclDetailTextEventMerge base;
+    base = good.base;  // extra detail block
     bool forged = false;
     for (auto& step : detail_steps_of(base))
       if (step.detail_ids.empty()) {
@@ -4032,7 +4107,8 @@ void test_aicl_event_merge_nav_detail_refusals() {
     refused(base, "DETAIL_BLOCK_EXTRA");
   }
   {
-    auto base = good.base;  // duplicate detail block
+    AiclDetailTextEventMerge base;
+    base = good.base;  // duplicate detail block
     bool forged = false;
     for (auto& step : detail_steps_of(base))
       if (step.detail_ids.size() == 2 &&
@@ -4046,7 +4122,8 @@ void test_aicl_event_merge_nav_detail_refusals() {
     refused(base, "DETAIL_BLOCK_DUPLICATE");
   }
   {
-    auto base = good.base;  // out-of-order blocks
+    AiclDetailTextEventMerge base;
+    base = good.base;  // out-of-order blocks
     bool forged = false;
     for (auto& step : detail_steps_of(base))
       if (step.detail_ids.size() == 2 &&
@@ -4066,7 +4143,8 @@ void test_aicl_event_merge_nav_detail_refusals() {
     refused(base, "DETAIL_BLOCK_OUT_OF_ORDER");
   }
   {
-    auto base = good.base;  // forged event target
+    AiclDetailTextEventMerge base;
+    base = good.base;  // forged event target
     auto& events =
         base.base.base.base.base.base.base.event_merge.event_text
             .merge.events;
@@ -4081,13 +4159,15 @@ void test_aicl_event_merge_nav_detail_refusals() {
     refused(base, "EVENT_DETAIL_TRANSITION_DISAGREE");
   }
   {
-    auto base = good.base;  // missing prune event
+    AiclDetailTextEventMerge base;
+    base = good.base;  // missing prune event
     base.base.base.base.base.base.base.event_merge.event_text.merge
         .events.pop_back();
     refused(base, "EVENT_MISSING");
   }
   {
-    auto base = good.base;  // forged base text byte
+    AiclDetailTextEventMerge base;
+    base = good.base;  // forged base text byte
     CHECK(replace_once(
         base.text, "a3_online_authorized=false gui=false",
         "a3_online_authorized=false gui=true"));
@@ -4096,7 +4176,8 @@ void test_aicl_event_merge_nav_detail_refusals() {
   {
     AiclEventMergeNavDetailConfig widened;
     widened.ai_policy_widened = true;
-    const AiclEventMergeNavDetail r =
+    AiclEventMergeNavDetail r;
+    r =
         build_aicl_event_merge_nav_detail(steps, widened);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "AI_POLICY_WIDENED"));
@@ -4110,7 +4191,8 @@ void test_m11_hash_chain_tail_deterministic_merge() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
-  const ImportBatchHashChainTailDeterministicMerge r =
+  ImportBatchHashChainTailDeterministicMerge r;
+  r =
       render_import_batch_hash_chain_tail_deterministic_merge(
           {serial, reversed}, {1, 4});
   CHECK(r.ok());
@@ -4211,19 +4293,22 @@ void test_m11_hash_chain_tail_deterministic_merge() {
   CHECK(any_contains(r.lines, "toy_fixture_not_formal=true"));
   CHECK(any_contains(r.lines, "formal_assets_present=0"));
   CHECK(any_contains(r.lines, "real_gpu=NOT_VERIFIED"));
-  const ImportBatchHashChainTailDeterministicMerge explicit_r =
+  ImportBatchHashChainTailDeterministicMerge explicit_r;
+  explicit_r =
       render_import_batch_hash_chain_tail_deterministic_merge(r.base,
                                                    r.segments);
   CHECK(explicit_r.ok() && explicit_r.hash == r.hash &&
         explicit_r.text == r.text &&
         explicit_r.chain_tail_line == r.chain_tail_line &&
         explicit_r.footer_line == r.footer_line);
-  const ImportBatchHashChainTailDeterministicMerge verified =
+  ImportBatchHashChainTailDeterministicMerge verified;
+  verified =
       verify_import_batch_hash_chain_tail_deterministic_merge_text(
           r.base, r.segments, r.text);
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
-  const ImportBatchHashChainTailDeterministicMerge swapped =
+  ImportBatchHashChainTailDeterministicMerge swapped;
+  swapped =
       render_import_batch_hash_chain_tail_deterministic_merge(
           {reversed, serial}, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
@@ -4236,7 +4321,8 @@ void test_m11_hash_chain_tail_deterministic_merge_refusals() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
-  const ImportBatchHashChainTailDeterministicMerge good =
+  ImportBatchHashChainTailDeterministicMerge good;
+  good =
       render_import_batch_hash_chain_tail_deterministic_merge(
           {serial, reversed}, {1, 4});
   CHECK(good.ok());
@@ -4246,7 +4332,8 @@ void test_m11_hash_chain_tail_deterministic_merge_refusals() {
                     const std::vector<
                         ImportBatchHashChainSegment>& segs,
                     const char* needle) {
-    const ImportBatchHashChainTailDeterministicMerge r =
+    ImportBatchHashChainTailDeterministicMerge r;
+    r =
         render_import_batch_hash_chain_tail_deterministic_merge(base, segs);
     CHECK(!r.ok());
     CHECK(r.text.empty());
@@ -4276,23 +4363,27 @@ void test_m11_hash_chain_tail_deterministic_merge_refusals() {
     refused(good.base, segs, "SEGMENT_NAME_DISAGREE");
   }
   {
-    auto holder = good.base;  // forged console merge row
+    ImportBatchConsoleMergeChainTail holder;
+    holder = good.base;  // forged console merge row
     holder.console_merge_lines[4][0] = 'C';
     refused(holder, good.segments,
             "CONSOLE_MERGE_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged chain tail line
+    ImportBatchConsoleMergeChainTail holder;
+    holder = good.base;  // forged chain tail line
     holder.chain_tail_line[0] = 'H';
     refused(holder, good.segments, "CHAIN_TAIL_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged segment line
+    ImportBatchConsoleMergeChainTail holder;
+    holder = good.base;  // forged segment line
     holder.segment_lines[4][0] = 'H';
     refused(holder, good.segments, "SEGMENT_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged footer claim
+    ImportBatchConsoleMergeChainTail holder;
+    holder = good.base;  // forged footer claim
     holder.footer_line =
         "console_merge_chain_tail_footer "
         "toy_fixture_not_formal=true "
@@ -4300,13 +4391,15 @@ void test_m11_hash_chain_tail_deterministic_merge_refusals() {
     refused(holder, good.segments, "FOOTER_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged deterministic hash
+    ImportBatchConsoleMergeChainTail holder;
+    holder = good.base;  // forged deterministic hash
     holder.deterministic_hash ^= 1;
     refused(holder, good.segments,
             "CONSOLE_MERGE_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged per-run hash
+    ImportBatchConsoleMergeChainTail holder;
+    holder = good.base;  // forged per-run hash
     holder.per_run_deterministic_hashes[1] ^= 1;
     refused(holder, good.segments, "DETERMINISTIC_DISAGREE");
   }
@@ -4316,7 +4409,8 @@ void test_m11_hash_chain_tail_deterministic_merge_refusals() {
         forged.rfind("formal_assets_present=0");
     CHECK(at != std::string::npos);
     if (at != std::string::npos) forged[at + 22] = '1';
-    const ImportBatchHashChainTailDeterministicMerge r =
+    ImportBatchHashChainTailDeterministicMerge r;
+    r =
         verify_import_batch_hash_chain_tail_deterministic_merge_text(
             good.base, good.segments, forged);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -4326,14 +4420,16 @@ void test_m11_hash_chain_tail_deterministic_merge_refusals() {
         forged2.rfind("deterministic_merge 0 genesis_canonical");
     CHECK(at2 != std::string::npos);
     if (at2 != std::string::npos) forged2[at2] = 'H';
-    const ImportBatchHashChainTailDeterministicMerge r2 =
+    ImportBatchHashChainTailDeterministicMerge r2;
+    r2 =
         verify_import_batch_hash_chain_tail_deterministic_merge_text(
             good.base, good.segments, forged2);
     CHECK(!r2.ok() && r2.text.empty() && r2.lines.empty());
     CHECK(contains(r2.error, "DETERMINISTIC_MERGE_LINE_MISMATCH"));
     std::string forged3 = good.text;
     forged3[10] = forged3[10] == 'x' ? 'y' : 'x';
-    const ImportBatchHashChainTailDeterministicMerge r3 =
+    ImportBatchHashChainTailDeterministicMerge r3;
+    r3 =
         verify_import_batch_hash_chain_tail_deterministic_merge_text(
             good.base, good.segments, forged3);
     CHECK(!r3.ok() && r3.text.empty() && r3.lines.empty());
@@ -4342,14 +4438,16 @@ void test_m11_hash_chain_tail_deterministic_merge_refusals() {
   {
     ImportBatchHashChainTailDeterministicMergeConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
-    const ImportBatchHashChainTailDeterministicMerge r =
+    ImportBatchHashChainTailDeterministicMerge r;
+    r =
         render_import_batch_hash_chain_tail_deterministic_merge(
             {serial, reversed}, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
-    const ImportBatchHashChainTailDeterministicMerge r =
+    ImportBatchHashChainTailDeterministicMerge r;
+    r =
         render_import_batch_hash_chain_tail_deterministic_merge(
             {serial, reversed}, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -4362,7 +4460,8 @@ void test_aicl_nav_detail_event_text() {
   const std::vector<AiclNavDetailMergedPruneStepInput> steps =
       prune_steps();
   CHECK(steps.size() == 15);
-  const AiclNavDetailEventText r =
+  AiclNavDetailEventText r;
+  r =
       build_aicl_nav_detail_event_text(steps);
   CHECK(r.ok());
   if (!r.ok()) {
@@ -4455,7 +4554,8 @@ void test_aicl_nav_detail_event_text() {
   CHECK(any_contains(r.lines, "ai_policy_widened=false"));
   CHECK(any_contains(r.lines, "a3_online_authorized=false"));
   CHECK(any_contains(r.lines, "gui=false"));
-  const AiclNavDetailEventText again =
+  AiclNavDetailEventText again;
+  again =
       cross_check_aicl_nav_detail_event_text(r.base, steps);
   CHECK(again.ok() && again.hash == r.hash &&
         again.text == r.text && again.lines == r.lines);
@@ -4464,13 +4564,15 @@ void test_aicl_nav_detail_event_text() {
 void test_aicl_nav_detail_event_text_refusals() {
   const std::vector<AiclNavDetailMergedPruneStepInput> steps =
       prune_steps();
-  const AiclNavDetailEventText good =
+  AiclNavDetailEventText good;
+  good =
       build_aicl_nav_detail_event_text(steps);
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [&steps](const AiclEventMergeNavDetail& base,
                           const char* needle) {
-    const AiclNavDetailEventText r =
+    AiclNavDetailEventText r;
+    r =
         cross_check_aicl_nav_detail_event_text(base, steps);
     CHECK(!r.ok());
     CHECK(r.text.empty());
@@ -4493,14 +4595,16 @@ void test_aicl_nav_detail_event_text_refusals() {
     return base.base.base.base.base.base.base.base;
   };
   {
-    auto base = good.base;  // forged detail text line
+    AiclEventMergeNavDetail base;
+    base = good.base;  // forged detail text line
     CHECK(replace_once(
         base.text, "\nevent_nav_detail step=poll-healed-pruned",
         "\nevent_nav_detail step=poll-healed-prunedx"));
     refused(base, "EVENT_NAV_DETAIL_LINE_DISAGREE");
   }
   {
-    auto base = good.base;  // missing detail block
+    AiclEventMergeNavDetail base;
+    base = good.base;  // missing detail block
     bool forged = false;
     for (auto& step : detail_steps_of(base))
       if (replace_once(step.merged_text,
@@ -4513,7 +4617,8 @@ void test_aicl_nav_detail_event_text_refusals() {
     refused(base, "DETAIL_BLOCK_MISSING");
   }
   {
-    auto base = good.base;  // extra detail block
+    AiclEventMergeNavDetail base;
+    base = good.base;  // extra detail block
     bool forged = false;
     for (auto& step : detail_steps_of(base))
       if (step.detail_ids.empty()) {
@@ -4526,7 +4631,8 @@ void test_aicl_nav_detail_event_text_refusals() {
     refused(base, "DETAIL_BLOCK_EXTRA");
   }
   {
-    auto base = good.base;  // duplicate detail block
+    AiclEventMergeNavDetail base;
+    base = good.base;  // duplicate detail block
     bool forged = false;
     for (auto& step : detail_steps_of(base))
       if (step.detail_ids.size() == 2 &&
@@ -4540,7 +4646,8 @@ void test_aicl_nav_detail_event_text_refusals() {
     refused(base, "DETAIL_BLOCK_DUPLICATE");
   }
   {
-    auto base = good.base;  // out-of-order blocks
+    AiclEventMergeNavDetail base;
+    base = good.base;  // out-of-order blocks
     bool forged = false;
     for (auto& step : detail_steps_of(base))
       if (step.detail_ids.size() == 2 &&
@@ -4560,7 +4667,8 @@ void test_aicl_nav_detail_event_text_refusals() {
     refused(base, "DETAIL_BLOCK_OUT_OF_ORDER");
   }
   {
-    auto base = good.base;  // forged event target
+    AiclEventMergeNavDetail base;
+    base = good.base;  // forged event target
     auto& events =
         base.base.base.base.base.base.base.base.event_merge.event_text
             .merge.events;
@@ -4575,26 +4683,30 @@ void test_aicl_nav_detail_event_text_refusals() {
     refused(base, "EVENT_DETAIL_TRANSITION_DISAGREE");
   }
   {
-    auto base = good.base;  // missing prune event
+    AiclEventMergeNavDetail base;
+    base = good.base;  // missing prune event
     base.base.base.base.base.base.base.base.event_merge.event_text.merge
         .events.pop_back();
     refused(base, "EVENT_MISSING");
   }
   {
-    auto base = good.base;  // forged base text byte
+    AiclEventMergeNavDetail base;
+    base = good.base;  // forged base text byte
     CHECK(replace_once(
         base.text, "a3_online_authorized=false gui=false",
         "a3_online_authorized=false gui=true"));
     refused(base, "BASE_TEXT_DISAGREE");
   }
   {
-    auto base = good.base;  // forged nav focus
+    AiclEventMergeNavDetail base;
+    base = good.base;  // forged nav focus
     held_of(base).verify.nav_merge.nav.nav.steps[1]
         .focused_after = "pkg:game";
     refused(base, "NAV_FOCUS_DISAGREE");
   }
   {
-    auto base = good.base;  // forged event id field only
+    AiclEventMergeNavDetail base;
+    base = good.base;  // forged event id field only
     bool forged = false;
     for (auto& e :
          held_of(base).event_merge.event_text.merge.events)
@@ -4607,7 +4719,8 @@ void test_aicl_nav_detail_event_text_refusals() {
     refused(base, "EVENT_DETAIL_TRANSITION_DISAGREE");
   }
   {
-    auto base = good.base;  // forged event-text provenance
+    AiclEventMergeNavDetail base;
+    base = good.base;  // forged event-text provenance
     bool forged = false;
     for (auto& step : held_of(base).event_merge.event_text.steps)
       if (replace_once(step.text, "sources=both",
@@ -4620,7 +4733,8 @@ void test_aicl_nav_detail_event_text_refusals() {
     refused(base, "EVENT_TEXT_LINE_DISAGREE");
   }
   {
-    auto base = good.base;  // forged event-text step header
+    AiclEventMergeNavDetail base;
+    base = good.base;  // forged event-text step header
     bool forged = false;
     for (auto& step : held_of(base).event_merge.event_text.steps)
       if (replace_once(step.text, "marker=[*]", "marker=[-]")) {
@@ -4634,7 +4748,8 @@ void test_aicl_nav_detail_event_text_refusals() {
   {
     AiclNavDetailEventTextConfig widened;
     widened.ai_policy_widened = true;
-    const AiclNavDetailEventText r =
+    AiclNavDetailEventText r;
+    r =
         build_aicl_nav_detail_event_text(steps, widened);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "AI_POLICY_WIDENED"));
@@ -4648,7 +4763,8 @@ void test_m11_deterministic_merge_console_tail() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
-  const ImportBatchDeterministicMergeConsoleTail r =
+  ImportBatchDeterministicMergeConsoleTail r;
+  r =
       render_import_batch_deterministic_merge_console_tail(
           {serial, reversed}, {1, 4});
   CHECK(r.ok());
@@ -4757,19 +4873,22 @@ void test_m11_deterministic_merge_console_tail() {
   CHECK(any_contains(r.lines, "toy_fixture_not_formal=true"));
   CHECK(any_contains(r.lines, "formal_assets_present=0"));
   CHECK(any_contains(r.lines, "real_gpu=NOT_VERIFIED"));
-  const ImportBatchDeterministicMergeConsoleTail explicit_r =
+  ImportBatchDeterministicMergeConsoleTail explicit_r;
+  explicit_r =
       render_import_batch_deterministic_merge_console_tail(r.base,
                                                    r.segments);
   CHECK(explicit_r.ok() && explicit_r.hash == r.hash &&
         explicit_r.text == r.text &&
         explicit_r.console_tail_line == r.console_tail_line &&
         explicit_r.footer_line == r.footer_line);
-  const ImportBatchDeterministicMergeConsoleTail verified =
+  ImportBatchDeterministicMergeConsoleTail verified;
+  verified =
       verify_import_batch_deterministic_merge_console_tail_text(
           r.base, r.segments, r.text);
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
-  const ImportBatchDeterministicMergeConsoleTail swapped =
+  ImportBatchDeterministicMergeConsoleTail swapped;
+  swapped =
       render_import_batch_deterministic_merge_console_tail(
           {reversed, serial}, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
@@ -4782,7 +4901,8 @@ void test_m11_deterministic_merge_console_tail_refusals() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
-  const ImportBatchDeterministicMergeConsoleTail good =
+  ImportBatchDeterministicMergeConsoleTail good;
+  good =
       render_import_batch_deterministic_merge_console_tail(
           {serial, reversed}, {1, 4});
   CHECK(good.ok());
@@ -4792,7 +4912,8 @@ void test_m11_deterministic_merge_console_tail_refusals() {
                     const std::vector<
                         ImportBatchHashChainSegment>& segs,
                     const char* needle) {
-    const ImportBatchDeterministicMergeConsoleTail r =
+    ImportBatchDeterministicMergeConsoleTail r;
+    r =
         render_import_batch_deterministic_merge_console_tail(base, segs);
     CHECK(!r.ok());
     CHECK(r.text.empty());
@@ -4822,29 +4943,34 @@ void test_m11_deterministic_merge_console_tail_refusals() {
     refused(good.base, segs, "SEGMENT_NAME_DISAGREE");
   }
   {
-    auto holder = good.base;  // forged deterministic merge row
+    ImportBatchHashChainTailDeterministicMerge holder;
+    holder = good.base;  // forged deterministic merge row
     holder.deterministic_merge_lines[4][0] = 'D';
     refused(holder, good.segments,
             "DETERMINISTIC_MERGE_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged console merge row
+    ImportBatchHashChainTailDeterministicMerge holder;
+    holder = good.base;  // forged console merge row
     holder.console_merge_lines[4][0] = 'C';
     refused(holder, good.segments,
             "CONSOLE_MERGE_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged chain tail line
+    ImportBatchHashChainTailDeterministicMerge holder;
+    holder = good.base;  // forged chain tail line
     holder.chain_tail_line[0] = 'H';
     refused(holder, good.segments, "CHAIN_TAIL_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged segment line
+    ImportBatchHashChainTailDeterministicMerge holder;
+    holder = good.base;  // forged segment line
     holder.segment_lines[4][0] = 'H';
     refused(holder, good.segments, "SEGMENT_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged footer claim
+    ImportBatchHashChainTailDeterministicMerge holder;
+    holder = good.base;  // forged footer claim
     holder.footer_line =
         "hash_chain_tail_deterministic_merge_footer "
         "toy_fixture_not_formal=true "
@@ -4852,13 +4978,15 @@ void test_m11_deterministic_merge_console_tail_refusals() {
     refused(holder, good.segments, "FOOTER_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged deterministic hash
+    ImportBatchHashChainTailDeterministicMerge holder;
+    holder = good.base;  // forged deterministic hash
     holder.deterministic_hash ^= 1;
     refused(holder, good.segments,
             "DETERMINISTIC_MERGE_LINE_MISMATCH");
   }
   {
-    auto holder = good.base;  // forged per-run hash
+    ImportBatchHashChainTailDeterministicMerge holder;
+    holder = good.base;  // forged per-run hash
     holder.per_run_deterministic_hashes[1] ^= 1;
     refused(holder, good.segments, "DETERMINISTIC_DISAGREE");
   }
@@ -4868,7 +4996,8 @@ void test_m11_deterministic_merge_console_tail_refusals() {
         forged.rfind("formal_assets_present=0");
     CHECK(at != std::string::npos);
     if (at != std::string::npos) forged[at + 22] = '1';
-    const ImportBatchDeterministicMergeConsoleTail r =
+    ImportBatchDeterministicMergeConsoleTail r;
+    r =
         verify_import_batch_deterministic_merge_console_tail_text(
             good.base, good.segments, forged);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
@@ -4878,14 +5007,16 @@ void test_m11_deterministic_merge_console_tail_refusals() {
         forged2.rfind("console_tail chain_hash=");
     CHECK(at2 != std::string::npos);
     if (at2 != std::string::npos) forged2[at2] = 'H';
-    const ImportBatchDeterministicMergeConsoleTail r2 =
+    ImportBatchDeterministicMergeConsoleTail r2;
+    r2 =
         verify_import_batch_deterministic_merge_console_tail_text(
             good.base, good.segments, forged2);
     CHECK(!r2.ok() && r2.text.empty() && r2.lines.empty());
     CHECK(contains(r2.error, "CONSOLE_TAIL_LINE_MISMATCH"));
     std::string forged3 = good.text;
     forged3[10] = forged3[10] == 'x' ? 'y' : 'x';
-    const ImportBatchDeterministicMergeConsoleTail r3 =
+    ImportBatchDeterministicMergeConsoleTail r3;
+    r3 =
         verify_import_batch_deterministic_merge_console_tail_text(
             good.base, good.segments, forged3);
     CHECK(!r3.ok() && r3.text.empty() && r3.lines.empty());
@@ -4894,14 +5025,16 @@ void test_m11_deterministic_merge_console_tail_refusals() {
   {
     ImportBatchDeterministicMergeConsoleTailConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
-    const ImportBatchDeterministicMergeConsoleTail r =
+    ImportBatchDeterministicMergeConsoleTail r;
+    r =
         render_import_batch_deterministic_merge_console_tail(
             {serial, reversed}, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
-    const ImportBatchDeterministicMergeConsoleTail r =
+    ImportBatchDeterministicMergeConsoleTail r;
+    r =
         render_import_batch_deterministic_merge_console_tail(
             {serial, reversed}, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
