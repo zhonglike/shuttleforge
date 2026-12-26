@@ -374,12 +374,12 @@ vec3 shade_ground_v2(vec3 ro, vec3 dir) {
     col = mix(col, face_col, clamp(face_lift, 0.0, 1.0)) + sss;
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w);
     rough = rough * mix(1.0, mix(1.0 - 0.22, 1.0 + 0.55, near_patch), sea_near_w);
-    rough = max(rough, 0.21);
+    rough = max(rough, 0.23);
     float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.72;
     float sea_spec_wide_norm = pow(0.16 / max(rough, 0.16), 1.0);
-    col = col + SUN_COL * 5.0 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
+    col = col + SUN_COL * 4.4 * sea_spec_norm * ggx(n, v, SUN_DIR, rough) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
-    col = col + SUN_COL * 1.55 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4) *
+    col = col + SUN_COL * 1.35 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
     float lace = fbm(vec3(p.x * 1.7, 5.0, p.z * 1.7), 3);
     float bubble = fbm(vec3(p.x * 6.0, 5.0, p.z * 6.0), 2);
@@ -632,6 +632,55 @@ FLARE_GLSL = """
 
 
 # ---- real-cumulus cloud/sky replacement (owner 16:05) ----------------
+# v43 look pass (2026-12-26 forty-fifth cut M8 part,
+# preset v41): (1) tower-density vertical structure
+# -- tower/cheap_tower noise was xz-only (constant
+# 43.0 in y), i.e. the tower column was extruded
+# vertically into the dark plate slab (same root
+# cause as the v42 wing fin); NEW
+# cloud_tower_freq_y 0.0012: tower=fbm(vec3(
+# p.x*0.0019, p.y*0.0012+43.0, p.z*0.0019),2),
+# cheap_tower same. Cloud-top dark<90
+# 23.39->20.09%, UR dark<90 36.54->33.47%, UL pale
+# 7.25->6.02%, bright>185 5.60->3.42%, lens
+# frac>190 5.5->1.1%, p90 180.6->171.5 -- smooth
+# pale fin no longer distinct (bright broken fringe
+# remains), plate still a dark slab on the right,
+# towers still unreadable as cumulus towers.
+# Rejected: t1 tower freq_y 0.0016 pale 6.03/dark
+# 20.07 but blown white holes rows0-359 lum>235
+# 1638px (v42 6px), t2 freq_y 0.0009 pale
+# 6.84/dark 21.55, t3 wing freq_y 0.034->0.052
+# pale 6.84->7.07 reverted (wing freq_y held
+# 0.034). (2) wing contrast mean-preserving softer:
+# cloud_wing_lo 0.30->0.38, cloud_wing_span
+# 1.40->1.24 (near-neutral alone pale 6.04->6.05);
+# cloud_thin_center 0.675->0.69, amp 1.88->1.95
+# (pale 6.05->5.92, dark<90 20.38->20.83);
+# cloud_ao_floor 0.53->0.56 callback (dark<90
+# 20.83->20.09, pale 5.92->6.02). (3) mirror press:
+# sea_rough_floor 0.21->0.23, sea_glitter_strength
+# 5.0->4.4, sea_glitter_wide_strength 1.55->1.35:
+# nearshore bright>=230 5.144->5.062%, bright>=210
+# 7.96->7.77%, flat 0.33 held, central dark<110
+# 12.03->12.05% slightly worse disclosed, teal-grey
+# near 0.38->0.37/central 2.13->2.12; mirror slabs
+# between rocks still visible. Cream 7.36->6.94%,
+# lavender 0.0% held, gradient 3.816->3.820,
+# bluespot400 0px held, white-hole lum>235
+# rows0-359 9px (v42 6px). Gates (1080 Vulkan
+# llvmpipe vs v42): cream 6.94 (<=12), lavender 0.0
+# (<0.5), gradient 3.820 (>=2.4), teal 0.0/0.0
+# (<1), dark central 12.05 (<=15). Trials
+# base+t1-t7 (t7 FINAL). 1 new preset field, 8
+# changed values, sync --preset-v41 zero drift
+# tri+Metal. glslangValidator vert+frag + spirv-val
+# pass, OpenGL vert+frag glslang pass not rendered.
+# Still NOT photo-real; owner judges v43, 4K not
+# rendered. MSL/WGSL generated text only
+# NOT_VERIFIED, native Shader.metal synced as text
+# not compiled, real GPU NOT_VERIFIED. Metrics
+# advance45 m8_v43_metrics.json.
 # v42 look pass (2026-12-26 forty-fourth cut M8 part,
 # preset v40): (1) pale-wing fin de-extrusion -- wing_n
 # was x/z-only noise (constant 163.0 in y), i.e. the
@@ -2479,7 +2528,7 @@ float cloud_density(vec3 p) {
   float billow2 = clamp((worley3(bq * 3.9 + vec3(5.0)) - 0.25) * 1.85, 0.0, 1.0);
   dens = dens + (billow - 0.45) * (0.40 + 2.0 * hf);
   dens = dens + (billow2 - 0.45) * 0.70 * hf;
-  float tower = fbm(vec3(p.x * 0.0019, 43.0, p.z * 0.0019), 2);
+  float tower = fbm(vec3(p.x * 0.0019, p.y * 0.0012 + 43.0, p.z * 0.0019), 2);
   dens = dens + (tower - 0.50) * 1.05 * smoothstep(0.08, 0.55, hf);
   float tower_core = smoothstep(0.60, 0.74, tower);
   dens = dens + tower_core * 0.76 * smoothstep(0.08, 0.55, hf);
@@ -2506,7 +2555,7 @@ float cloud_density(vec3 p) {
   dens = dens + lens_band * (lens_n - 0.55) * 1.10 * (1.0 - smoothstep(0.40, 0.75, hf));
   float wing_band = smoothstep(-0.05, 0.08, dens) * (1.0 - smoothstep(0.30, 0.58, dens));
   float wing_n = fbm(vec3(p.x * 0.052, p.y * 0.034 + 163.0, p.z * 0.006), 2);
-  dens = dens * mix(1.0, 0.30 + 1.40 * wing_n, wing_band * (1.0 - smoothstep(0.35, 0.70, hf)));
+  dens = dens * mix(1.0, 0.38 + 1.24 * wing_n, wing_band * (1.0 - smoothstep(0.35, 0.70, hf)));
   dens = max(dens - 0.05, 0.0) * 1.06;
   dens = clamp(dens, 0.0, 1.3);
   float base_n = fbm(vec3(p.x * 0.006, 127.0, p.z * 0.006), 2);
@@ -2526,7 +2575,7 @@ float cloud_density_cheap(vec3 p) {
   float dens_raw = (shape - thr) * 8.0;
   float cheap_hole = smoothstep(-0.30, -0.05, dens_raw) * (1.0 - smoothstep(0.05, 0.30, dens_raw));
   dens = dens + cheap_hole * 0.17 * (0.15 + 0.85 * hf);
-  float cheap_tower = fbm(vec3(p.x * 0.0019, 43.0, p.z * 0.0019), 2);
+  float cheap_tower = fbm(vec3(p.x * 0.0019, p.y * 0.0012 + 43.0, p.z * 0.0019), 2);
   float cheap_tower_core = smoothstep(0.60, 0.74, cheap_tower);
   dens = dens + cheap_hole * ((cheap_tower - 0.50) * 0.52 + cheap_tower_core * 0.35) * smoothstep(0.08, 0.55, hf);
   float cheap_lens_n = fbm(vec3(p.x * 0.028, 143.0, p.z * 0.004), 2);
@@ -2604,7 +2653,7 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       float cloud_vert_w = smoothstep(0.04, 0.80, hf);
       vec3 ambient = mix(vec3(0.065, 0.062, 0.075), vec3(0.382, 0.362, 0.366), hf);
       float ao = exp(-dens * 2.0);
-      ambient = ambient * (0.53 + 0.47 * ao);
+      ambient = ambient * (0.56 + 0.44 * ao);
       ambient = ambient * (1.0 + 0.75 * cloud_top_w * (1.0 - ao));
       ambient = ambient * mix(0.70, 1.0, cloud_vert_w);
       vec3 sun_tint = mix(vec3(0.80, 0.46, 0.30), vec3(0.99, 0.73, 0.54), hf);
@@ -2622,7 +2671,7 @@ vec4 march_clouds(vec3 ro, vec3 dir, float jitter) {
       lit = lit * (1.0 + (cloud_col - 0.50) * 0.80 * cloud_inner_w);
       float thin_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.30, 0.65, dens));
       float thin_n = fbm(vec3(p.x * 0.028, p.y * 0.028, p.z * 0.028) + vec3(103.0), 2);
-      lit = lit * (1.0 + (thin_n - 0.675) * 1.88 * thin_w);
+      lit = lit * (1.0 + (thin_n - 0.69) * 1.95 * thin_w);
       float lens_lit_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.55, 1.05, dens));
       float lens_lit_n = fbm(vec3(p.x * 0.048, p.y * 0.007, 137.0), 2);
       lit = lit * (1.0 + (lens_lit_n - 0.705) * 2.50 * lens_lit_w);
