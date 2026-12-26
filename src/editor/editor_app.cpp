@@ -37,6 +37,7 @@
 #include "weftforge/editor/editor_autosave_settings124.h"
 #include "weftforge/editor/editor_multidoc125.h"
 #include "weftforge/editor/editor_session126.h"
+#include "weftforge/editor/editor_findreplace128.h"
 #include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
@@ -651,6 +652,15 @@ struct EditorApp::AutosaveImpl123 {
 // address), so swapping document content keeps
 // every tab's undo/redo valid. Defined here so
 // editor_app.h stays ImGui-free.
+// Global find/replace mount (128th cut B
+// group): the findreplace128 mount (127 state
+// machine + real-source corpus + buffers)
+// behind a pimpl so editor_app.h stays
+// ImGui-free. Session state only, not persisted.
+struct EditorApp::FindReplaceImpl128 {
+  findreplace128::Mount128 mount;
+};
+
 struct EditorApp::MultidocImpl125 {
   struct Stash125 {
     EditorDocument document;
@@ -678,6 +688,8 @@ EditorApp::EditorApp()
   dragdrop_impl_ = std::make_unique<DragDropImpl121>();
   autosave_impl_ = std::make_unique<AutosaveImpl123>();
   multidoc_impl_ = std::make_unique<MultidocImpl125>();
+  findreplace_impl_ =
+      std::make_unique<FindReplaceImpl128>();
   // The editor starts on one pristine untitled
   // tab (125th cut); the first project open
   // reuses it instead of leaving a stray tab.
@@ -727,6 +739,20 @@ EditorApp::EditorApp()
   if (!palette_status_.empty()) {
     last_error_ = palette_status_;
     status_message_ = palette_status_;
+  }
+  // Ctrl+H / Ctrl+Shift+H registered in the app
+  // shortcut table (128th cut): app table 30 ->
+  // 32 over the historical 29. A refusal here can
+  // only mean corrupted defaults; it is named in
+  // findreplace_status, never silent. A persisted
+  // table that holds an H chord elsewhere is
+  // handled at init() load, where the rebind wins.
+  findreplace_status_ =
+      findreplace128::ensure_chords_in_settings128(
+          &settings_impl_->settings, panel_registry_);
+  if (!findreplace_status_.empty()) {
+    last_error_ = findreplace_status_;
+    status_message_ = findreplace_status_;
   }
   actions54::ActionRegistry& actions = palette_impl_->actions;
   (void)actions54::register_builtin_actions(actions);
@@ -851,6 +877,12 @@ std::string EditorApp::apply_settings_from_panel() {
               &impl.settings, panel_registry_);
     }
   }
+  // 128th cut: same for the H chords -- a panel
+  // shortcut reset lands on the historical 29;
+  // re-register whichever H chord is free. A held
+  // chord is named in findreplace_status, the
+  // panel edit itself is not reverted for it.
+  ensure_findreplace_chords128();
   const settings110::EditorSettings110& candidate =
       impl.settings;
   std::string error = settings110::validate_settings110(
@@ -1048,6 +1080,10 @@ std::string EditorApp::rebind_shortcut(
               &impl.settings, panel_registry_);
     }
   }
+  // 128th cut: if this rebind freed an H chord
+  // and that action was absent (held-refusal
+  // state), register it now.
+  ensure_findreplace_chords128();
   status_message_ = "Shortcut: " + action_id + " = " +
                     shortcut_chord(action_id);
   return "";
@@ -1070,6 +1106,15 @@ std::string EditorApp::reset_shortcuts() {
     last_error_ = palette_status_;
     status_message_ = palette_status_;
     return palette_status_;
+  }
+  // 128th cut: and both H chords (32).
+  findreplace_status_ =
+      findreplace128::ensure_chords_in_settings128(
+          &impl.settings, panel_registry_);
+  if (!findreplace_status_.empty()) {
+    last_error_ = findreplace_status_;
+    status_message_ = findreplace_status_;
+    return findreplace_status_;
   }
   status_message_ = "Shortcuts reset to defaults";
   return "";
@@ -1165,6 +1210,289 @@ const std::string& EditorApp::palette_status() const {
   return palette_status_;
 }
 
+// ---- Global find/replace (128th cut B group) --
+// Register whichever H chord is missing and free
+// (reset / rebind-freed / panel edit / palette
+// shortcut reset / persisted load). A held chord
+// is named in findreplace_status and does not
+// undo the operation that freed the other chord.
+void EditorApp::ensure_findreplace_chords128() {
+  const findreplace128::ChordAudit128 audit =
+      findreplace128::audit_chords128(
+          settings_impl_->settings.shortcuts);
+  if (!audit.ok()) {
+    findreplace_status_ = audit.error;
+    return;
+  }
+  const bool primary_missing =
+      !audit.primary_registered && audit.primary_free;
+  const bool alias_missing =
+      !audit.alias_registered && audit.alias_free;
+  if (!primary_missing && !alias_missing) return;
+  findreplace_status_ =
+      findreplace128::ensure_chords_in_settings128(
+          &settings_impl_->settings, panel_registry_);
+}
+
+std::string EditorApp::open_find_replace128() {
+  findreplace128::Mount128& mount =
+      findreplace_impl_->mount;
+  const std::string error = findreplace128::open_mount128(
+      &mount, findreplace128::collect_corpus128(
+                  document_, manifest_, project_root_,
+                  has_project_));
+  findreplace_collected_revision_ = document_revision_;
+  findreplace_collected_tab_ =
+      multidoc_impl_->state.active_id;
+  findreplace_status_ = error;
+  if (!error.empty()) {
+    last_error_ = error;
+    status_message_ = error;
+  } else {
+    status_message_ = "Find and replace opened (" +
+                      mount.notes.describe() + ")";
+  }
+  return error;
+}
+
+std::string EditorApp::close_find_replace128() {
+  const std::string error =
+      findreplace128::close_mount128(
+          &findreplace_impl_->mount);
+  if (error.empty())
+    status_message_ = "Find and replace closed";
+  return error;
+}
+
+std::string EditorApp::toggle_find_replace128() {
+  if (findreplace_impl_->mount.open())
+    return close_find_replace128();
+  return open_find_replace128();
+}
+
+bool EditorApp::find_replace_open128() const {
+  return findreplace_impl_->mount.open();
+}
+
+std::string EditorApp::set_find_replace_query128(
+    const std::string& query) {
+  const std::string error = findreplace128::set_query128(
+      &findreplace_impl_->mount, query);
+  findreplace_status_ = error;
+  if (!error.empty()) {
+    last_error_ = error;
+    status_message_ = error;
+  }
+  return error;
+}
+
+std::string EditorApp::set_find_replace_replacement128(
+    const std::string& replacement) {
+  const std::string error =
+      findreplace128::set_replacement128(
+          &findreplace_impl_->mount, replacement);
+  findreplace_status_ = error;
+  if (!error.empty()) {
+    last_error_ = error;
+    status_message_ = error;
+  }
+  return error;
+}
+
+std::string EditorApp::replace_all_find_replace128() {
+  findreplace128::Mount128& mount =
+      findreplace_impl_->mount;
+  const findreplace127::ReplaceResult127 result =
+      findreplace128::replace_all128(
+          &mount, &document_, &manifest_, project_root_,
+          has_project_, &history_impl_->history,
+          [this]() {
+            document_revision_ += 1;
+            asset_scan_dirty_ = true;
+            sync_active_tab125();
+          });
+  findreplace_collected_revision_ = document_revision_;
+  findreplace_collected_tab_ =
+      multidoc_impl_->state.active_id;
+  if (!result.ok()) {
+    findreplace_status_ = result.error;
+    last_error_ = result.error;
+    status_message_ = result.error;
+    return result.error;
+  }
+  findreplace_status_ = mount.status;
+  status_message_ =
+      "Find/replace: replaced " +
+      std::to_string(result.total_occurrences) +
+      " occurrence(s) in " +
+      std::to_string(result.items_changed) +
+      " item(s) (one undo step)";
+  last_error_.clear();
+  return "";
+}
+
+std::string EditorApp::find_replace_query128() const {
+  return findreplace_impl_->mount.state.query;
+}
+
+std::size_t EditorApp::find_replace_hits128() const {
+  return findreplace_impl_->mount.state.total;
+}
+
+int EditorApp::find_replace_selected128() const {
+  return findreplace_impl_->mount.state.selected;
+}
+
+const std::string& EditorApp::findreplace_status128()
+    const {
+  return findreplace_status_;
+}
+
+std::string EditorApp::findreplace_describe128() const {
+  return findreplace128::describe128(
+      findreplace_impl_->mount,
+      settings_impl_->settings.shortcuts,
+      panel_registry_);
+}
+
+// Jump-to-hit focus (128th cut): entity selects
+// in the hierarchy, asset selects in the asset
+// browser, script seeds the browser search with
+// its file name (no script text editor exists
+// yet; named in editor_findreplace128.h). A hit
+// whose item vanished refuses by name.
+std::string EditorApp::jump_findreplace128(
+    int source, std::size_t item_index,
+    const std::string& label) {
+  findreplace128::Mount128& mount =
+      findreplace_impl_->mount;
+  if (source == 0) {
+    if (item_index >= mount.entity_ids.size() ||
+        !document_.contains(mount.entity_ids[item_index]))
+      return "FindReplace128:JumpTargetGoneRefused:"
+             "source=entity item=" +
+             label;
+    show_hierarchy_ = true;
+    select(mount.entity_ids[item_index], false);
+    status_message_ = "Find/replace jump: entity '" +
+                      label + "'";
+    return "";
+  }
+  if (source == 2) {
+    if (item_index >= mount.asset_ids.size() ||
+        manifest_.find(mount.asset_ids[item_index]) ==
+            nullptr)
+      return "FindReplace128:JumpTargetGoneRefused:"
+             "source=asset item=" +
+             label;
+    show_asset_browser_ = true;
+    selected_asset_ = mount.asset_ids[item_index];
+    status_message_ =
+        "Find/replace jump: asset '" + label + "'";
+    return "";
+  }
+  show_asset_browser_ = true;
+  focus_asset_search_ = true;
+  std::snprintf(asset_search_, sizeof(asset_search_),
+                "%s", fs::file_name(label).c_str());
+  status_message_ =
+      "Find/replace jump: script '" + label + "'";
+  return "";
+}
+
+void EditorApp::build_findreplace_overlay128() {
+  findreplace128::Mount128& mount =
+      findreplace_impl_->mount;
+  probe_.findreplace_open = mount.open();
+  if (!mount.open()) {
+    probe_.findreplace_hits = 0;
+    probe_.findreplace_rows = 0;
+    probe_.findreplace_selected = -1;
+    probe_.findreplace_overlay = UiRect{};
+    probe_.findreplace_query = UiRect{};
+    probe_.findreplace_replace_all = UiRect{};
+    return;
+  }
+  // Corpus freshness: the document or active tab
+  // moved under the open card (edit, undo, tab
+  // switch) -- recollect and re-search so the
+  // preview never plans on a stale snapshot.
+  if (findreplace_collected_revision_ !=
+          document_revision_ ||
+      findreplace_collected_tab_ !=
+          multidoc_impl_->state.active_id) {
+    const std::string error =
+        findreplace128::refresh_mount128(
+            &mount, findreplace128::collect_corpus128(
+                        document_, manifest_,
+                        project_root_, has_project_));
+    findreplace_collected_revision_ = document_revision_;
+    findreplace_collected_tab_ =
+        multidoc_impl_->state.active_id;
+    if (!error.empty()) {
+      findreplace_status_ = error;
+      last_error_ = error;
+      status_message_ = error;
+    }
+  }
+  theme108::Theme theme = theme108::dark_theme();
+  theme108::ThemeState theme_state;
+  if (theme109::make_state(ui_.theme_name(),
+                           ui_.theme_switch_count(),
+                           &theme_state)
+          .empty()) {
+    (void)theme108::current_theme(theme_state, &theme);
+  }
+  findreplace128::Host128 host;
+  host.jump = [this](
+                  const findreplace127::Hit127& hit,
+                  const findreplace128::Mount128&) {
+    return jump_findreplace128(
+        static_cast<int>(hit.source), hit.item_index,
+        hit.item_label);
+  };
+  host.replace_all = [this]() {
+    return replace_all_find_replace128();
+  };
+  findreplace128::Probe128 overlay_probe;
+  const std::string error =
+      findreplace128::render_overlay128(
+          &mount, theme,
+          settings_impl_->settings.language.current, host,
+          &overlay_probe);
+  probe_.findreplace_open = mount.open();
+  probe_.findreplace_hits = mount.state.total;
+  probe_.findreplace_rows = static_cast<std::size_t>(
+      overlay_probe.body.rows_drawn);
+  probe_.findreplace_selected = mount.state.selected;
+  probe_.findreplace_overlay = UiRect{
+      overlay_probe.body.x0, overlay_probe.body.y0,
+      overlay_probe.body.x1 - overlay_probe.body.x0,
+      overlay_probe.body.y1 - overlay_probe.body.y0,
+      overlay_probe.body.drawn};
+  probe_.findreplace_query = UiRect{
+      overlay_probe.body.query_x0,
+      overlay_probe.body.query_y0,
+      overlay_probe.body.query_x1 -
+          overlay_probe.body.query_x0,
+      overlay_probe.body.query_y1 -
+          overlay_probe.body.query_y0,
+      overlay_probe.body.drawn};
+  probe_.findreplace_replace_all = UiRect{
+      overlay_probe.body.replace_all_x0,
+      overlay_probe.body.replace_all_y0,
+      overlay_probe.body.replace_all_x1 -
+          overlay_probe.body.replace_all_x0,
+      overlay_probe.body.replace_all_y1 -
+          overlay_probe.body.replace_all_y0,
+      overlay_probe.body.drawn};
+  if (!error.empty()) {
+    last_error_ = error;
+    status_message_ = error;
+    findreplace_status_ = error;
+  }
+}
+
 // Fold a palette execution outcome into the
 // application ends (115th cut): the 114 setters
 // already committed the settings model
@@ -1176,6 +1504,9 @@ void EditorApp::apply_palette_outcome() {
   SettingsImpl111& impl = *settings_impl_;
   palette_status_ = cmdpalette115::ensure_alias_in_settings115(
       &impl.settings, panel_registry_);
+  // 128th cut: a palette shortcut reset also
+  // re-registers the H chords.
+  ensure_findreplace_chords128();
   const std::string theme_error =
       ui_.set_theme(theme108::theme_id_name(
           impl.settings.theme.current));
@@ -3900,6 +4231,26 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
       }
     }
   }
+  // Find/replace chords (128th cut): a loaded
+  // settings table may predate them (29/30) or
+  // hold an H chord on a rebound action.
+  // Register whichever is free; when held, the
+  // rebind wins, the refusal is named in
+  // findreplace_status + status bar, and the
+  // other chord still toggles.
+  {
+    findreplace_status_ =
+        findreplace128::ensure_chords_in_settings128(
+            &settings_impl_->settings, panel_registry_);
+    if (!findreplace_status_.empty()) {
+      status_message_ += " | " + findreplace_status_;
+      if (last_error_.empty()) {
+        last_error_ = findreplace_status_;
+      } else {
+        last_error_ += " | " + findreplace_status_;
+      }
+    }
+  }
   if (Status status = ui_renderer_.init(device, color_format); !status.ok()) {
     return status;
   }
@@ -5373,10 +5724,14 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
   // Close-confirmation card (125th cut) above
   // the autosave prompt, under the palette.
   build_close_confirm125();
-  // Command palette overlay last (115th cut) so
-  // it floats over the dock, status bar and
-  // toasts.
+  // Command palette overlay (115th cut) floats
+  // over the dock, status bar and toasts.
   build_command_palette_overlay();
+  // Global find/replace overlay last (128th cut)
+  // so it floats over everything, palette
+  // included; while open it also owns the
+  // keyboard in handle_shortcuts above.
+  build_findreplace_overlay128();
   // Shortcut context for the next frame's dispatch
   // (ninety-third cut B group): the focused ImGui
   // window decides which context chords bind.
@@ -5442,6 +5797,96 @@ bool pressed_edge(const InputState& now, const InputState& before, KeyCode key) 
 // chords stay silent. Real key presses are
 // NOT_VERIFIED headless (no DISPLAY).
 void EditorApp::handle_shortcuts(const InputState& input) {
+  // Global find/replace open (128th cut): the
+  // keyboard belongs to the overlay, ahead of
+  // the palette. Toggle chords (as bound in the
+  // live table), Escape, Enter and Up/Down route
+  // to the mount; typed text and Backspace belong
+  // to the focused InputText field; every other
+  // pressed chord is consumed and never reaches
+  // dispatch93 (so Escape closes the overlay
+  // instead of stopping play, Ctrl+S does not
+  // save and Ctrl+Z does not undo underneath it).
+  // Closing restores normal dispatch; the stored
+  // shortcut context is never written here.
+  if (findreplace_impl_->mount.open()) {
+    findreplace128::Host128 host;
+    host.jump = [this](
+                    const findreplace127::Hit127& hit,
+                    const findreplace128::Mount128&) {
+      return jump_findreplace128(
+          static_cast<int>(hit.source), hit.item_index,
+          hit.item_label);
+    };
+    host.replace_all = [this]() {
+      return replace_all_find_replace128();
+    };
+    using MountKey = findreplace128::MountKey128;
+    MountKey key = MountKey::Other;
+    bool pressed = false;
+    if (pressed_edge(input, previous_input_,
+                     KeyCode::Escape)) {
+      key = MountKey::Escape;
+      pressed = true;
+    } else if (pressed_edge(input, previous_input_,
+                            KeyCode::Enter)) {
+      key = MountKey::Enter;
+      pressed = true;
+    } else if (pressed_edge(input, previous_input_,
+                            KeyCode::ArrowUp)) {
+      key = MountKey::Up;
+      pressed = true;
+    } else if (pressed_edge(input, previous_input_,
+                            KeyCode::ArrowDown)) {
+      key = MountKey::Down;
+      pressed = true;
+    } else if (pressed_edge(input, previous_input_,
+                            KeyCode::Backspace)) {
+      key = MountKey::Backspace;
+      pressed = true;
+    } else {
+      for (KeyCode main_key : dispatch93::kDispatchMainKeys) {
+        if (!pressed_edge(input, previous_input_, main_key))
+          continue;
+        pressed = true;
+        dispatch93::KeyEvent93 event;
+        event.ctrl = input.ctrl_down();
+        event.alt = input.alt_down();
+        event.shift = input.shift_down();
+        event.super = input.super_down();
+        event.main_key = dispatch93::main_key_name(main_key);
+        const shortcuts73::LookupResult lookup =
+            shortcuts73::lookup_shortcut(
+                settings_impl_->settings.shortcuts,
+                event.chord(),
+                dispatch93::ShortcutContext::Global);
+        if (lookup.found &&
+            (lookup.entry.action_id ==
+                 "find_replace_global" ||
+             lookup.entry.action_id ==
+                 "find_replace_global_alias")) {
+          key = MountKey::Toggle;
+        }
+        break;
+      }
+    }
+    if (pressed) {
+      const findreplace128::RouteResult128 routed =
+          findreplace128::route_key128(
+              &findreplace_impl_->mount, key, host);
+      if (!routed.ok()) {
+        last_error_ = routed.error;
+        status_message_ = routed.error;
+        findreplace_status_ = routed.error;
+      } else if (routed.action == "closed") {
+        status_message_ = "Find and replace closed";
+      } else if (routed.action == "jump") {
+        findreplace_status_ =
+            findreplace_impl_->mount.status;
+      }
+    }
+    return;
+  }
   // Command palette open (115th cut): the keyboard
   // belongs to the palette. Toggle chords (as
   // bound in the live table), Escape, Enter,
@@ -5852,6 +6297,18 @@ dispatch93::DispatchResult93 EditorApp::execute_shortcut_action(
     return shortcut_executed(
         action_id, was_open ? "Command palette closed"
                             : "Command palette opened");
+  }
+  if (action_id == "find_replace_global" ||
+      action_id == "find_replace_global_alias") {
+    // 128th cut: both H chords toggle the mounted
+    // overlay over the real corpus.
+    const bool was_open = find_replace_open128();
+    const std::string error = toggle_find_replace128();
+    if (!error.empty()) return refused(error);
+    return shortcut_executed(
+        action_id,
+        was_open ? "Find and replace closed"
+                 : "Find and replace opened");
   }
   if (action_id == "toggle_console") {
     const bool next = !registry_panel_visible("console_log");
