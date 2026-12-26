@@ -1794,4 +1794,33 @@ authored_recent_zh_copy106() {
   return copy;
 }
 
+// ---- Toast overlay authored zh copy ---------------
+// One-hundred-twentieth cut B group: the toast /
+// notification overlay (editor_toast120.h) is an
+// overlay, not a registered panel, so it adds no
+// table entry; its zh level labels, close /
+// retry / open-recent action labels and the
+// EditorApp event titles/details are authored
+// outside the validated table above. Same
+// contract as the palette / undo-history /
+// recent lists: the CJK atlas merge
+// (editor_cjk112.h app_codepoints112) adds these
+// codepoints on top of the table set. Keep this
+// list in lockstep with toast120::copy120 /
+// drawn_zh_copy120; test_editor120 asserts
+// coverage of every drawn zh string.
+inline const std::vector<std::string>&
+authored_toast_zh_copy106() {
+  static const std::vector<std::string> copy = {
+      "信息",           "成功",   "警告",
+      "错误",           "关闭",   "重试",
+      "打开最近项目",   "项目已保存",
+      "场景与清单已写入磁盘。", "保存失败",
+      "项目已打开",     "打开失败",
+      "已忽略中断的保存文件",   "主题已切换",
+      "语言已切换",     "通知",
+  };
+  return copy;
+}
+
 }  // namespace wf::editor::i18n106
