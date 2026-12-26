@@ -4988,7 +4988,7 @@ void test_aicl_event_text_detail_merge() {
     CHECK(contains(ev_line, "detail_expand step="));
     CHECK(contains(ev_line, steps[i].merged.nav.label.c_str()));
     CHECK(contains(ev_line, "focus="));
-    CHECK(contains(ev_line, "expanded="));
+    CHECK(contains(ev_line, "exp="));
     CHECK(contains(ev_line, "key="));
     CHECK(contains(ev_line, "ids="));
   }
