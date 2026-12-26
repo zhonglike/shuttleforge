@@ -126,17 +126,17 @@ enum class AnchorPoint { TopLeft, TopCenter, TopRight, MiddleLeft, Center,
 
 inline std::pair<float, float> anchor_factors(AnchorPoint a) {
   switch (a) {
-    case AnchorPoint::TopLeft: return {0, 0};
-    case AnchorPoint::TopCenter: return {0.5f, 0};
-    case AnchorPoint::TopRight: return {1, 0};
-    case AnchorPoint::MiddleLeft: return {0, 0.5f};
+    case AnchorPoint::TopLeft: return {0.0f, 0.0f};
+    case AnchorPoint::TopCenter: return {0.5f, 0.0f};
+    case AnchorPoint::TopRight: return {1.0f, 0.0f};
+    case AnchorPoint::MiddleLeft: return {0.0f, 0.5f};
     case AnchorPoint::Center: return {0.5f, 0.5f};
-    case AnchorPoint::MiddleRight: return {1, 0.5f};
-    case AnchorPoint::BottomLeft: return {0, 1};
-    case AnchorPoint::BottomCenter: return {0.5f, 1};
-    case AnchorPoint::BottomRight: return {1, 1};
+    case AnchorPoint::MiddleRight: return {1.0f, 0.5f};
+    case AnchorPoint::BottomLeft: return {0.0f, 1.0f};
+    case AnchorPoint::BottomCenter: return {0.5f, 1.0f};
+    case AnchorPoint::BottomRight: return {1.0f, 1.0f};
   }
-  return {0, 0};
+  return {0.0f, 0.0f};
 }
 
 // Place a w x h box so its anchor point coincides with the parent's
