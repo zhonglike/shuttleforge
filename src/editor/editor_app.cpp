@@ -28,6 +28,7 @@
 #include "weftforge/editor/editor_settings111.h"
 #include "weftforge/editor/editor_theme109.h"
 #include "weftforge/editor/editor_recent119.h"
+#include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
 #include "weftforge/assets/image_io.h"
@@ -591,12 +592,21 @@ struct EditorApp::RecentImpl118 {
   std::size_t writes = 0;
 };
 
+// Toast queue (120th cut B group): the toast120
+// bounded queue behind a pimpl so editor_app.h
+// stays ImGui-free. Session state only; the
+// frame clock in EditorApp is its time source.
+struct EditorApp::ToastImpl120 {
+  toast120::ToastQueue120 queue;
+};
+
 EditorApp::EditorApp()
     : panel_registry_(recent118::app_registry118()),
       settings_impl_(std::make_unique<SettingsImpl111>()),
       palette_impl_(std::make_unique<PaletteImpl115>()) {
   history_impl_ = std::make_unique<HistoryImpl117>();
   recent_impl_ = std::make_unique<RecentImpl118>();
+  toast_impl_ = std::make_unique<ToastImpl120>();
   refresh_localized_copy();
   // Ctrl+P alias registered in the app shortcut
   // table (115th cut): historical default 29 +
@@ -802,6 +812,14 @@ std::string EditorApp::set_language(const std::string& tag) {
   impl.copy_valid = false;
   refresh_localized_copy();
   status_message_ = "Language: " + language_tag();
+  {
+    // Authored in the newly applied language.
+    const toast120::Copy120 copy = toast120::copy120(
+        settings_impl_->settings.language.current);
+    note_toast_event120(0, copy.language_changed,
+                        language_tag(), "language.changed",
+                        3.0, "", "");
+  }
   return "";
 }
 
@@ -1098,6 +1116,213 @@ void EditorApp::build_command_palette_overlay() {
       palette_status_ = mount.status;
     }
   }
+}
+
+// ---- Toast notifications (120th cut B) ----------
+// Level ints at the ImGui-free header boundary:
+// 0 info / 1 success / 2 warning / 3 error. An
+// out-of-range level refuses by name through the
+// toast120 validator, queue untouched.
+namespace {
+toast120::Level120 toast_level120(int level) {
+  return static_cast<toast120::Level120>(level);
+}
+// Toast copy caps (toast120): long status errors
+// are truncated with an explicit marker instead
+// of being refused into silence.
+std::string toast_clip120(const std::string& text,
+                          std::size_t cap) {
+  if (text.size() <= cap) return text;
+  const std::string marker = " [truncated]";
+  return text.substr(0, cap - marker.size()) + marker;
+}
+}  // namespace
+
+std::string EditorApp::push_toast120(
+    int level, const std::string& title,
+    const std::string& message,
+    const std::string& dedup_key, double ttl_seconds,
+    const std::string& action_id,
+    const std::string& action_label) {
+  toast120::PushSpec120 spec;
+  spec.level = toast_level120(level);
+  spec.title = title;
+  spec.message = message;
+  spec.dedup_key = dedup_key;
+  spec.ttl_s = ttl_seconds;
+  spec.action_id = action_id;
+  spec.action_label = action_label;
+  const toast120::PushResult120 result =
+      toast120::push_toast120(&toast_impl_->queue, spec,
+                              toast_clock_s_);
+  if (!result.ok()) {
+    toast_status_ = result.error;
+    return result.error;
+  }
+  toast_status_ =
+      toast120::describe120(toast_impl_->queue,
+                            panel_registry_);
+  sync_toast_probe120();
+  return "";
+}
+
+void EditorApp::note_toast_event120(
+    int level, const std::string& title,
+    const std::string& message,
+    const std::string& dedup_key, double ttl_seconds,
+    const std::string& action_id,
+    const std::string& action_label) {
+  // Internal event path: a refusal is named in
+  // toast_status_ (never last_error_, so the
+  // status-error watcher cannot loop on it).
+  (void)push_toast120(level, title,
+                      toast_clip120(message, 512), dedup_key,
+                      ttl_seconds, action_id, action_label);
+}
+
+std::string EditorApp::dismiss_toast120(std::uint64_t id) {
+  const std::string error =
+      toast120::dismiss120(&toast_impl_->queue, id);
+  if (!error.empty()) toast_status_ = error;
+  sync_toast_probe120();
+  return error;
+}
+
+std::string EditorApp::clear_toasts120() {
+  const std::string error =
+      toast120::clear120(&toast_impl_->queue);
+  if (!error.empty()) toast_status_ = error;
+  sync_toast_probe120();
+  return error;
+}
+
+std::string EditorApp::invoke_toast_action120(
+    std::uint64_t id) {
+  // Transactional dispatch (toast120): the
+  // callback runs the real host action and
+  // returns its named refusal; on refusal the
+  // toast stays standing, on success it is
+  // dismissed. Unknown action ids refuse by
+  // name here, never silently no-op.
+  const toast120::ActionResult120 result =
+      toast120::invoke_action120(
+          &toast_impl_->queue, id,
+          [this](const toast120::Toast120& toast)
+              -> std::string {
+            if (toast.action_id == "retry_save") {
+              const Status status = save_project();
+              return status.ok()
+                         ? std::string()
+                         : status.error().message;
+            }
+            if (toast.action_id == "open_recent_projects")
+              return set_recent_panel_visible(true);
+            if (toast.action_id == "open_settings")
+              return set_settings_panel_visible(true);
+            return "Toast120:UnknownActionRefused:action_id=" +
+                   toast.action_id;
+          });
+  if (!result.ok()) {
+    toast_status_ = result.error;
+    status_message_ = result.error;
+  } else {
+    toast_status_ =
+        toast120::describe120(toast_impl_->queue,
+                              panel_registry_);
+  }
+  sync_toast_probe120();
+  return result.error;
+}
+
+std::size_t EditorApp::toast_count() const {
+  return toast_impl_->queue.toasts.size();
+}
+std::size_t EditorApp::toast_merged_total() const {
+  return toast_impl_->queue.merged_total;
+}
+std::size_t EditorApp::toast_evicted_total() const {
+  return toast_impl_->queue.evicted_total;
+}
+std::size_t EditorApp::toast_expired_total() const {
+  return toast_impl_->queue.expired_total;
+}
+const std::string& EditorApp::toast_status() const {
+  return toast_status_;
+}
+
+void EditorApp::sync_toast_probe120() {
+  probe_.toast_count = toast_impl_->queue.toasts.size();
+  probe_.toast_merged_total =
+      toast_impl_->queue.merged_total;
+  probe_.toast_evicted_total =
+      toast_impl_->queue.evicted_total;
+  probe_.toast_expired_total =
+      toast_impl_->queue.expired_total;
+}
+
+// Status-bar error watcher: any last_error_
+// change to a non-empty value becomes an error
+// toast de-duplicated by the message itself, so
+// the specific save/open failure toasts (same
+// dedup key shape) merge with it instead of
+// doubling, and a repeated identical error
+// merges with a repeat badge instead of
+// stacking. Clearing the error re-arms it.
+void EditorApp::watch_status_error120() {
+  if (last_error_ == last_toasted_error_) return;
+  last_toasted_error_ = last_error_;
+  if (last_error_.empty()) return;
+  const toast120::Copy120 copy = toast120::copy120(
+      settings_impl_->settings.language.current);
+  note_toast_event120(
+      3, copy.error, last_error_,
+      "error:" + toast_clip120(last_error_, 100), 8.0, "",
+      "");
+}
+
+void EditorApp::build_toast_overlay120() {
+  watch_status_error120();
+  const toast120::TickResult120 tick =
+      toast120::tick120(&toast_impl_->queue, toast_clock_s_);
+  if (!tick.ok()) {
+    toast_status_ = tick.error;
+    probe_.toast_rows = 0;
+    probe_.toast_overlay = UiRect{};
+    sync_toast_probe120();
+    return;
+  }
+  theme108::Theme theme = theme108::dark_theme();
+  theme108::ThemeState theme_state;
+  if (theme109::make_state(ui_.theme_name(),
+                           ui_.theme_switch_count(),
+                           &theme_state)
+          .empty()) {
+    (void)theme108::current_theme(theme_state, &theme);
+  }
+  toast120::OverlayProbe120 overlay;
+  const std::string error = toast120::render_overlay120(
+      toast_impl_->queue, theme,
+      settings_impl_->settings.language.current,
+      toast_clock_s_, &overlay,
+      24.0f * last_dpi_ + 16.0f);
+  probe_.toast_rows =
+      static_cast<std::size_t>(overlay.drawn);
+  probe_.toast_overlay =
+      overlay.drawn > 0
+          ? UiRect{overlay.x0, overlay.y0,
+                   overlay.x1 - overlay.x0,
+                   overlay.y1 - overlay.y0, true}
+          : UiRect{};
+  if (!error.empty()) {
+    toast_status_ = error;
+    sync_toast_probe120();
+    return;
+  }
+  if (overlay.clicked_close_id != 0)
+    (void)dismiss_toast120(overlay.clicked_close_id);
+  if (overlay.clicked_action_id != 0)
+    (void)invoke_toast_action120(overlay.clicked_action_id);
+  sync_toast_probe120();
 }
 
 Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
@@ -1606,6 +1831,13 @@ std::string EditorApp::set_theme(const std::string& name) {
     return sync_error;
   }
   status_message_ = "Theme: " + ui_.theme_name();
+  {
+    const toast120::Copy120 copy = toast120::copy120(
+        settings_impl_->settings.language.current);
+    note_toast_event120(0, copy.theme_changed,
+                        ui_.theme_name(), "theme.changed",
+                        3.0, "", "");
+  }
   return "";
 }
 
@@ -1667,6 +1899,12 @@ Status EditorApp::new_project(const std::string& project_root, const std::string
   auto info = create_project(project_root, name);
   if (!info.ok()) {
     last_error_ = info.error().message;
+    const toast120::Copy120 copy = toast120::copy120(
+        settings_impl_->settings.language.current);
+    note_toast_event120(
+        3, copy.open_failed, last_error_,
+        "error:" + toast_clip120(last_error_, 100), 0.0,
+        "open_recent_projects", copy.open_recent);
     return info.error();
   }
   return open_project(project_root);
@@ -1676,6 +1914,12 @@ Status EditorApp::open_project(const std::string& project_root) {
   auto opened = ::wf::editor::open_project(project_root);
   if (!opened.ok()) {
     last_error_ = opened.error().message;
+    const toast120::Copy120 copy = toast120::copy120(
+        settings_impl_->settings.language.current);
+    note_toast_event120(
+        3, copy.open_failed, last_error_,
+        "error:" + toast_clip120(last_error_, 100), 0.0,
+        "open_recent_projects", copy.open_recent);
     return opened.error();
   }
   project_root_ = project_root;
@@ -1701,23 +1945,55 @@ Status EditorApp::open_project(const std::string& project_root) {
                        opened.value().interrupted_save_path + ")";
   }
   last_error_.clear();
+  {
+    const toast120::Copy120 copy = toast120::copy120(
+        settings_impl_->settings.language.current);
+    note_toast_event120(1, copy.project_opened,
+                        project_info_.name,
+                        "project.open.success", 4.0, "", "");
+    if (interrupted_save_found_) {
+      note_toast_event120(
+          2, copy.interrupted_save,
+          opened.value().interrupted_save_path,
+          "project.open.interrupted_save", 0.0, "", "");
+    }
+  }
   return ok_status();
 }
 
 Status EditorApp::save_project() {
   if (!has_project_) {
     last_error_ = "no project is open";
+    const toast120::Copy120 copy = toast120::copy120(
+        settings_impl_->settings.language.current);
+    note_toast_event120(
+        3, copy.save_failed, last_error_,
+        "error:" + toast_clip120(last_error_, 100), 0.0,
+        "retry_save", copy.retry);
     return make_error(ErrorCode::NotInitialized, last_error_);
   }
   if (Status status = ::wf::editor::save_project(project_root_, project_info_, manifest_, document_);
       !status.ok()) {
     last_error_ = status.error().message;
+    const toast120::Copy120 copy = toast120::copy120(
+        settings_impl_->settings.language.current);
+    note_toast_event120(
+        3, copy.save_failed, last_error_,
+        "error:" + toast_clip120(last_error_, 100), 0.0,
+        "retry_save", copy.retry);
     return status;
   }
   mark_saved();
   note_recent_project118();
   status_message_ = "Saved";
   last_error_.clear();
+  {
+    const toast120::Copy120 copy = toast120::copy120(
+        settings_impl_->settings.language.current);
+    note_toast_event120(1, copy.project_saved,
+                        copy.project_saved_detail,
+                        "project.save.success", 4.0, "", "");
+  }
   return ok_status();
 }
 
@@ -2672,8 +2948,16 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
     build_physics_panel();
   }
   build_status_bar();
+  // Toast overlay (120th cut) above the status
+  // bar: the frame clock is the queue's
+  // monotonic time source; expiry ticks and the
+  // status-error watcher run inside the build.
+  if (std::isfinite(delta_seconds) && delta_seconds > 0.0f)
+    toast_clock_s_ += static_cast<double>(delta_seconds);
+  build_toast_overlay120();
   // Command palette overlay last (115th cut) so
-  // it floats over the dock and status bar.
+  // it floats over the dock, status bar and
+  // toasts.
   build_command_palette_overlay();
   // Shortcut context for the next frame's dispatch
   // (ninety-third cut B group): the focused ImGui
