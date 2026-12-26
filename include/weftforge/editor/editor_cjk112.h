@@ -197,13 +197,17 @@ inline AppCodepoints112 app_codepoints112(
   const std::size_t table_merge_count =
       out.merge_codepoints.size();
   // Authored zh copy outside the validated table:
-  // command palette (115th cut) and undo history
-  // panel body (117th cut). Both lists merge on
-  // top of the table codepoints.
+  // command palette (115th cut), undo history
+  // panel body (117th cut) and recent files panel
+  // body (118th cut). All lists merge on top of
+  // the table codepoints.
   std::vector<std::string> authored =
       i18n106::authored_palette_zh_copy106();
   for (const std::string& text :
        i18n106::authored_undohistory_zh_copy106())
+    authored.push_back(text);
+  for (const std::string& text :
+       i18n106::authored_recent_zh_copy106())
     authored.push_back(text);
   for (const std::string& text : authored) {
     std::vector<std::uint32_t> cps;
