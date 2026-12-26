@@ -214,7 +214,7 @@ float cloud_density(float3 p, constant Uniforms &U) {
   dens = dens + lens_band * (lens_n - 0.55) * 1.10 * (1.0 - smoothstep(0.40, 0.75, hf));
   float wing_band = smoothstep(-0.05, 0.08, dens) * (1.0 - smoothstep(0.30, 0.58, dens));
   float wing_n = fbm(float3(p.x * 0.052, p.y * 0.034 + 163.0, p.z * 0.006), 2, U);
-  dens = dens * mix(1.0, 0.63 + 0.74 * wing_n, wing_band * (1.0 - smoothstep(0.35, 0.70, hf)));
+  dens = dens * mix(1.0, 0.64 + 0.72 * wing_n, wing_band * (1.0 - smoothstep(0.35, 0.70, hf)));
   dens = max(dens - 0.05, 0.0) * 1.06;
   dens = clamp(dens, 0.0, 1.3);
   float base_n = fbm(float3(p.x * 0.006, 127.0, p.z * 0.006), 2, U);
@@ -339,10 +339,10 @@ float4 march_clouds(float3 ro, float3 dir, float jitter, constant Uniforms &U) {
       lit = lit * (1.0 + (cloud_col - 0.50) * 0.80 * cloud_inner_w);
       float thin_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.30, 0.65, dens));
       float thin_n = fbm(float3(p.x * 0.028, p.y * 0.028, p.z * 0.028) + float3(103.0), 2, U);
-      lit = lit * (1.0 + (thin_n - 0.795) * 2.00 * thin_w);
+      lit = lit * (1.0 + (thin_n - 0.800) * 2.00 * thin_w);
       float lens_lit_w = smoothstep(0.02, 0.10, dens) * (1.0 - smoothstep(0.55, 1.05, dens));
       float lens_lit_n = fbm(float3(p.x * 0.048, p.y * 0.007, 137.0), 2, U);
-      lit = lit * (1.0 + (lens_lit_n - 0.830) * 1.40 * lens_lit_w);
+      lit = lit * (1.0 + (lens_lit_n - 0.835) * 1.36 * lens_lit_w);
       lit = lit * (1.0 + 0.34 * (cloud_vert_w - 0.32) * cloud_inner_w * (0.35 + 0.65 * cloud_lt_sharp));
       float3 cloud_temp_tint = mix(float3(0.995, 1.00, 1.008), float3(1.010, 1.00, 0.990), lt);
       lit = lit * cloud_temp_tint;
@@ -840,12 +840,12 @@ float3 shade_ground_v2(float3 ro, float3 dir, constant Uniforms &U) {
     col = mix(col, shallow, shallow_mix);
     float rough = mix(0.075, 0.30, clamp(t / 900.0, 0.0, 1.0)) * mix(1.0 - 0.55, 1.0 + 0.55, rough_patch) * (1.0 + 1.35 * sea_near_w) * (0.75 + 0.50 * gust(U));
     rough = rough * mix(1.0, mix(1.0 - 0.22, 1.0 + 0.55, near_patch), sea_near_w);
-    rough = max(rough, 0.51);
+    rough = max(rough, 0.53);
     float sea_spec_norm = pow(rough / 0.21, 1.6) * pow(0.21 / max(rough, 0.21), 2.0) * 0.72;
     float sea_spec_wide_norm = pow(0.16 / max(rough, 0.16), 1.0);
-    col = col + SUN_COL * 1.95 * sea_spec_norm * ggx(n, v, SUN_DIR, rough, U) *
+    col = col + SUN_COL * 1.85 * sea_spec_norm * ggx(n, v, SUN_DIR, rough, U) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
-    col = col + SUN_COL * 0.58 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4, U) *
+    col = col + SUN_COL * 0.55 * sea_spec_wide_norm * ggx(n, v, SUN_DIR, rough * 4.4, U) *
           max(dot(n, SUN_DIR), 0.0) * shadow;
     float bubble = foam_bubbles(p.xz, 6.0, U);
     float foam_fine = fbm(float3(p.x * 13.0, 7.0, p.z * 13.0), 2, U);
