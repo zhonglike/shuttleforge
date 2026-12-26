@@ -88,7 +88,15 @@
 // apply on execute leaves the redo suffix
 // un-branched and the cursor untouched.
 //
-// Honest gaps: not mounted in EditorApp (the
+// Update (117th cut): the mounting cut landed --
+// editor_undohistory117.h registers this panel as
+// the 67th app-registry panel and EditorApp draws
+// this body over its live command timeline. The
+// counts and flags in this header stay scoped to
+// the 116th cut as written; the 117 layer carries
+// the current counts.
+//
+// Honest gaps at this cut: not mounted in EditorApp (the
 // shell History window still draws
 // CommandStack labels), real window / real
 // click / GPU upload NOT_VERIFIED (injected
@@ -640,7 +648,17 @@ inline Result116 execute_command116(
     return out;
   }
   std::shared_ptr<Command> shared(std::move(command));
-  const std::string label = shared->label();
+  std::string label = shared->label();
+  if (label.size() > kMaxLabelLength116) {
+    // A long object name must not make the edit
+    // itself refuse (117th cut EditorApp timeline):
+    // truncate the row label, disclose it in the
+    // detail, keep the command untouched.
+    if (!detail.empty()) detail += " ";
+    detail += "label_truncated_from=" +
+              std::to_string(label.size());
+    label.resize(kMaxLabelLength116);
+  }
   return history->execute(
       label, std::move(detail),
       [shared, document]() -> std::string {
@@ -705,8 +723,43 @@ struct Probe116 {
   bool ok() const { return error.empty(); }
 };
 
-inline std::string render_history_body116(History116* history,
-                                          Probe116* probe) {
+
+// Body copy, English by default (116th cut). The
+// 117th cut mounting layer passes localized copy
+// (zh body labels whose codepoints merge into the
+// UiContext CJK atlas through
+// i18n106::authored_undohistory_zh_copy106) and a
+// footer naming the current registry state; the
+// default footer stays the 116th cut's scoped
+// truth. Format fields keep their %zu/%s slots.
+struct Copy116 {
+  std::string header = "Undo History";
+  std::string undo_button = "Undo";
+  std::string redo_button = "Redo";
+  std::string unsaved = "Unsaved changes";
+  std::string saved = "Saved";
+  std::string initial_state = "(initial state)";
+  std::string saved_mark = "  --- saved ---";
+  std::string redo_mark = "  (redo)";
+  std::string no_edits = "(no edits yet)";
+  std::string save_superseded =
+      "(save point superseded by branch)";
+  // %zu branches, %zu entries.
+  std::string retained_header =
+      "Retained branches (%zu, %zu entries, not "
+      "jumpable)";
+  // [branch b%llu] label (retained)
+  std::string branch_mark = "branch";
+  std::string retained_mark = "(retained)";
+  std::string status_prefix = "status: ";
+  std::string footer =
+      "panels=66 registered=false mounted=false "
+      "real_window=NOT_VERIFIED";
+};
+
+inline std::string render_history_body116(
+    History116* history, Probe116* probe,
+    const Copy116& copy = Copy116()) {
   Probe116 local;
   Probe116& out = probe != nullptr ? *probe : local;
   out = Probe116();
@@ -729,19 +782,19 @@ inline std::string render_history_body116(History116* history,
   out.undo_enabled = view.can_undo;
   out.redo_enabled = view.can_redo;
 
-  ImGui::Text("Undo History  cursor %zu / %zu  undo %zu  "
-              "redo %zu",
-              view.cursor, view.total, view.undo_count,
-              view.redo_count);
+  ImGui::Text("%s  cursor %zu / %zu  undo %zu  redo %zu",
+              copy.header.c_str(), view.cursor, view.total,
+              view.undo_count, view.redo_count);
   ImGui::BeginDisabled(!view.can_undo);
-  if (ImGui::Button("Undo")) (void)history->undo();
+  if (ImGui::Button(copy.undo_button.c_str())) (void)history->undo();
   ImGui::EndDisabled();
   ImGui::SameLine();
   ImGui::BeginDisabled(!view.can_redo);
-  if (ImGui::Button("Redo")) (void)history->redo();
+  if (ImGui::Button(copy.redo_button.c_str())) (void)history->redo();
   ImGui::EndDisabled();
   ImGui::SameLine();
-  ImGui::Text("%s", view.dirty ? "Unsaved changes" : "Saved");
+  ImGui::Text("%s", view.dirty ? copy.unsaved.c_str()
+                               : copy.saved.c_str());
   ImGui::Separator();
 
   // Initial-state row: jump target 0.
@@ -749,10 +802,10 @@ inline std::string render_history_body116(History116* history,
     const bool selected = view.cursor == 0;
     const std::string text =
         std::string(selected ? "> " : "  ") +
-        "(initial state)" +
+        copy.initial_state +
         (view.save_valid && view.saved_cursor == 0
-             ? "  --- saved ---"
-             : "");
+             ? copy.saved_mark
+             : std::string());
     if (ImGui::Selectable(text.c_str(), selected))
       (void)history->jump_to(0);
     RowRect116 rect;
@@ -769,8 +822,8 @@ inline std::string render_history_body116(History116* history,
     if (!row.detail.empty()) text += "  (" + row.detail + ")";
     text += "  [b" + std::to_string(row.branch_id) + "]";
     if (row.state == EntryState116::RedoAvailable)
-      text += "  (redo)";
-    if (row.is_save_point) text += "  --- saved ---";
+      text += copy.redo_mark;
+    if (row.is_save_point) text += copy.saved_mark;
     text += "###hist116_" + std::to_string(row.seq);
     if (row.state == EntryState116::RedoAvailable)
       ImGui::PushStyleColor(
@@ -795,29 +848,28 @@ inline std::string render_history_body116(History116* history,
     if (row.is_current) ++out.current_rows;
   }
   if (view.rows.empty())
-    ImGui::TextDisabled("(no edits yet)");
+    ImGui::TextDisabled("%s", copy.no_edits.c_str());
   if (view.save_superseded)
     ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.3f, 1.0f),
-                       "(save point superseded by branch)");
+                       "%s", copy.save_superseded.c_str());
   if (!view.branch_rows.empty()) {
     ImGui::Separator();
-    ImGui::Text("Retained branches (%zu, %zu entries, not "
-                "jumpable)",
+    ImGui::Text(copy.retained_header.c_str(),
                 view.branch_count, view.retained_count);
     for (const Row116& row : view.branch_rows) {
-      ImGui::TextDisabled("  [branch b%llu] %s  (retained)",
+      ImGui::TextDisabled("  [%s b%llu] %s  %s",
+                          copy.branch_mark.c_str(),
                           static_cast<unsigned long long>(
                               row.branch_id),
-                          row.label.c_str());
+                          row.label.c_str(),
+                          copy.retained_mark.c_str());
       ++out.branch_rows_drawn;
     }
   }
   ImGui::Separator();
-  ImGui::TextWrapped("status: %s",
+  ImGui::TextWrapped("%s%s", copy.status_prefix.c_str(),
                      history->last_status().c_str());
-  ImGui::TextDisabled(
-      "panels=66 registered=false mounted=false "
-      "real_window=NOT_VERIFIED");
+  ImGui::TextDisabled("%s", copy.footer.c_str());
   return "";
 }
 
