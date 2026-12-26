@@ -97,7 +97,8 @@ AiclDetailMergeNavExpand aicl52_fixture() {
 }
 
 AiclFourWaySummary aicl53_fixture() {
-  auto out = cross_check_aicl_four_way_summary(aicl52_fixture());
+  AiclFourWaySummary out;
+  out = cross_check_aicl_four_way_summary(aicl52_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
   CHECK(out.event_count == 6);
@@ -120,7 +121,8 @@ void test_ai_policy_offline_real() {
 }
 
 AiclFourWaySummaryAudit aicl54_fixture() {
-  auto out = cross_check_aicl_four_way_summary_audit(aicl53_fixture());
+  AiclFourWaySummaryAudit out;
+  out = cross_check_aicl_four_way_summary_audit(aicl53_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
   CHECK(out.detail_blocks == 17);
@@ -128,7 +130,8 @@ AiclFourWaySummaryAudit aicl54_fixture() {
 }
 
 AiclFourWaySummaryAuditDigest aicl55_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest(aicl54_fixture());
   CHECK(out.ok());
   CHECK(out.step_count == 22);
@@ -137,7 +140,8 @@ AiclFourWaySummaryAuditDigest aicl55_fixture() {
 }
 
 AiclFourWaySummaryAuditDigestAudit aicl56_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAudit out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit(
           aicl55_fixture());
   CHECK(out.ok());
@@ -148,7 +152,8 @@ AiclFourWaySummaryAuditDigestAudit aicl56_fixture() {
 
 
 AiclFourWaySummaryAuditDigestAuditDigest aicl57_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest(
           aicl56_fixture());
   CHECK(out.ok());
@@ -159,7 +164,8 @@ AiclFourWaySummaryAuditDigestAuditDigest aicl57_fixture() {
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAudit aicl58_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAudit out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit(
           aicl57_fixture());
   CHECK(out.ok());
@@ -170,7 +176,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAudit aicl58_fixture() {
 
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigest aicl59_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest(
           aicl58_fixture());
   CHECK(out.ok());
@@ -180,7 +187,8 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigest aicl59_fixture() {
 }
 
 AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAudit aicl60_fixture() {
-  auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit(
           aicl59_fixture());
   CHECK(out.ok());
@@ -190,8 +198,10 @@ AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAudit aicl60_fixture() {
 }
 
 void test_aicl_summary_audit_digest_audit_digest_audit_digest_audit_digest() {
-  const auto base = aicl60_fixture();
-  const auto out =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAudit base;
+  base = aicl60_fixture();
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest(base);
   CHECK(out.ok());
   if (!out.ok())
@@ -227,10 +237,12 @@ void test_aicl_summary_audit_digest_audit_digest_audit_digest_audit_digest() {
 }
 
 void test_aicl_refusals() {
-  const auto base = aicl60_fixture();
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAudit base;
+  base = aicl60_fixture();
   AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestConfig cfg;
   cfg.a3_online_authorized = true;
-  const auto a3 =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigest a3;
+  a3 =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest(base, cfg);
   CHECK(!a3.ok());
   CHECK(contains(a3.error, "A3_ONLINE_DENIED"));
@@ -239,17 +251,20 @@ void test_aicl_refusals() {
   CHECK(!a3.a3_online_authorized);
   cfg = AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigestConfig{};
   cfg.ai_policy_widened = true;
-  const auto widened =
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAuditDigest widened;
+  widened =
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest(base, cfg);
   CHECK(!widened.ok() &&
         contains(widened.error, "AI_POLICY_WIDENED"));
-  auto drift = base;
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAudit drift;
+  drift = base;
   drift.a3_online_authorized = true;
   CHECK(contains(
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest(drift).error,
       "BASE_POLICY_DRIFT"));
   // Profile drift: steps/events/detail_blocks pinned.
-  auto bad = base;
+  AiclFourWaySummaryAuditDigestAuditDigestAuditDigestAudit bad;
+  bad = base;
   bad.step_count = 21;
   CHECK(contains(
       cross_check_aicl_four_way_summary_audit_digest_audit_digest_audit_digest_audit_digest(bad).error,
@@ -331,7 +346,8 @@ ImportBatchHashChainFullVerifyConsoleMerge m11_52_fixture() {
 }
 
 ImportBatchConsoleMergeSummary m11_53_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummary out;
+  out =
       render_import_batch_console_merge_summary(m11_52_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -339,7 +355,8 @@ ImportBatchConsoleMergeSummary m11_53_fixture() {
 }
 
 ImportBatchConsoleMergeSummaryAudit m11_54_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAudit out;
+  out =
       render_import_batch_console_merge_summary_audit(m11_53_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -348,7 +365,8 @@ ImportBatchConsoleMergeSummaryAudit m11_54_fixture() {
 }
 
 ImportBatchConsoleMergeSummaryAuditDigest m11_55_fixture() {
-  auto out = render_import_batch_console_merge_summary_audit_digest(
+  ImportBatchConsoleMergeSummaryAuditDigest out;
+  out = render_import_batch_console_merge_summary_audit_digest(
       m11_54_fixture());
   CHECK(out.ok());
   CHECK(out.segment_count == 5);
@@ -358,7 +376,8 @@ ImportBatchConsoleMergeSummaryAuditDigest m11_55_fixture() {
 
 ImportBatchConsoleMergeSummaryAuditDigestAudit
 m11_56_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAudit out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit(
           m11_55_fixture());
   CHECK(out.ok());
@@ -369,7 +388,8 @@ m11_56_fixture() {
 
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigest m11_57_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest(
           m11_56_fixture());
   CHECK(out.ok());
@@ -378,7 +398,8 @@ ImportBatchConsoleMergeSummaryAuditDigestAuditDigest m11_57_fixture() {
 
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAudit m11_58_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAudit out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit(
           m11_57_fixture());
   CHECK(out.ok());
@@ -387,7 +408,8 @@ ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAudit m11_58_fixture() {
 
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigest m11_59_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest(
           m11_58_fixture());
   CHECK(out.ok());
@@ -397,7 +419,8 @@ ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigest m11_59_fixture()
 }
 
 ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAudit m11_60_fixture() {
-  auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAudit out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit(
           m11_59_fixture());
   CHECK(out.ok());
@@ -407,8 +430,10 @@ ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAudit m11_60_fixt
 }
 
 void test_m11_summary_audit_digest_audit_digest_audit_digest_audit_digest() {
-  const auto base = m11_60_fixture();
-  const auto out =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAudit base;
+  base = m11_60_fixture();
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigest out;
+  out =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest(base);
   CHECK(out.ok());
   if (!out.ok())
@@ -439,10 +464,12 @@ void test_m11_summary_audit_digest_audit_digest_audit_digest_audit_digest() {
 }
 
 void test_m11_refusals() {
-  const auto base = m11_60_fixture();
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAudit base;
+  base = m11_60_fixture();
   ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigestConfig cfg;
   cfg.formal_assets_present = 1;
-  const auto formal =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigest formal;
+  formal =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest(base, cfg);
   CHECK(!formal.ok());
   CHECK(contains(formal.error, "FORMAL_ASSETS_REFUSED"));
@@ -454,7 +481,8 @@ void test_m11_refusals() {
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest(base, cfg)
           .error,
       "TOY_FIXTURE_CLAIM_REQUIRED"));
-  auto bad = base;
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAudit bad;
+  bad = base;
   bad.formal_assets_present = 2;
   CHECK(contains(
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest(bad).error,
@@ -477,7 +505,8 @@ void test_m11_refusals() {
   // workers=1/4 hashes disagree: named, no text.
   bad = base;
   bad.workers4_hash = 0x5555;
-  const auto workers =
+  ImportBatchConsoleMergeSummaryAuditDigestAuditDigestAuditDigestAuditDigest workers;
+  workers =
       render_import_batch_console_merge_summary_audit_digest_audit_digest_audit_digest_audit_digest(bad);
   CHECK(!workers.ok());
   CHECK(contains(workers.error, "WORKERS_HASHES_DISAGREE"));
