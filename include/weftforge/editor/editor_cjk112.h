@@ -227,6 +227,11 @@ inline AppCodepoints112 app_codepoints112(
   for (const std::string& text :
        i18n106::authored_autosave_settings_zh_copy106())
     authored.push_back(text);
+  // Multidoc tab bar + close confirmation
+  // (125th cut).
+  for (const std::string& text :
+       i18n106::authored_multidoc_zh_copy106())
+    authored.push_back(text);
   for (const std::string& text : authored) {
     std::vector<std::uint32_t> cps;
     const std::string decode_error =
