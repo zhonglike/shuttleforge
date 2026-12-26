@@ -39,6 +39,7 @@
 #include "weftforge/editor/editor_session126.h"
 #include "weftforge/editor/editor_findreplace128.h"
 #include "weftforge/editor/editor_outlinemap129.h"
+#include "weftforge/editor/editor_camerabookmark130.h"
 #include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
@@ -670,6 +671,16 @@ struct EditorApp::OutlineMapImpl129 {
   outlinemap129::State129 state;
 };
 
+// Camera bookmarks mount (130th cut B group):
+// the camerabookmark130 state plus its ini
+// startup decision behind a pimpl so
+// editor_app.h stays ImGui-free.
+struct EditorApp::CameraBookmarkImpl130 {
+  camerabookmark130::State130 state;
+  camerabookmark130::BookmarkStartup130 startup;
+  std::size_t writes = 0;
+};
+
 struct EditorApp::MultidocImpl125 {
   struct Stash125 {
     EditorDocument document;
@@ -701,6 +712,8 @@ EditorApp::EditorApp()
       std::make_unique<FindReplaceImpl128>();
   outlinemap_impl_ =
       std::make_unique<OutlineMapImpl129>();
+  camerabookmark_impl_ =
+      std::make_unique<CameraBookmarkImpl130>();
   // The editor starts on one pristine untitled
   // tab (125th cut); the first project open
   // reuses it instead of leaving a stray tab.
@@ -765,6 +778,25 @@ EditorApp::EditorApp()
     last_error_ = findreplace_status_;
     status_message_ = findreplace_status_;
   }
+  // Ctrl+1..9 / Ctrl+Shift+1..9 camera-bookmark
+  // chords registered in the app shortcut table
+  // (130th cut): app table 32 -> 50 over the
+  // historical 29. A refusal here can only mean
+  // corrupted defaults; it is named in
+  // camerabookmark_status, never silent. A
+  // persisted table that holds a digit chord
+  // elsewhere is handled at init() load, where
+  // the rebind wins.
+  camerabookmark_status_ =
+      camerabookmark130::ensure_chords_in_settings130(
+          &settings_impl_->settings, panel_registry_);
+  if (!camerabookmark_status_.empty()) {
+    last_error_ = camerabookmark_status_;
+    status_message_ = camerabookmark_status_;
+  }
+  camerabookmark_ini_status_ =
+      camerabookmark_impl_->startup.status;
+  sync_camerabookmark_probe130();
   actions54::ActionRegistry& actions = palette_impl_->actions;
   (void)actions54::register_builtin_actions(actions);
   (void)actions.bind(
@@ -894,6 +926,8 @@ std::string EditorApp::apply_settings_from_panel() {
   // chord is named in findreplace_status, the
   // panel edit itself is not reverted for it.
   ensure_findreplace_chords128();
+  // 130th cut: same for the digit chords.
+  ensure_camerabookmark_chords130();
   const settings110::EditorSettings110& candidate =
       impl.settings;
   std::string error = settings110::validate_settings110(
@@ -1095,6 +1129,8 @@ std::string EditorApp::rebind_shortcut(
   // and that action was absent (held-refusal
   // state), register it now.
   ensure_findreplace_chords128();
+  // 130th cut: same for a freed digit chord.
+  ensure_camerabookmark_chords130();
   status_message_ = "Shortcut: " + action_id + " = " +
                     shortcut_chord(action_id);
   return "";
@@ -1126,6 +1162,15 @@ std::string EditorApp::reset_shortcuts() {
     last_error_ = findreplace_status_;
     status_message_ = findreplace_status_;
     return findreplace_status_;
+  }
+  // 130th cut: and the 18 digit chords (50).
+  camerabookmark_status_ =
+      camerabookmark130::ensure_chords_in_settings130(
+          &impl.settings, panel_registry_);
+  if (!camerabookmark_status_.empty()) {
+    last_error_ = camerabookmark_status_;
+    status_message_ = camerabookmark_status_;
+    return camerabookmark_status_;
   }
   status_message_ = "Shortcuts reset to defaults";
   return "";
@@ -1592,6 +1637,294 @@ void EditorApp::build_outlinemap_section129() {
   }
 }
 
+
+// --- Camera bookmarks (130th cut B) -----------
+// Register whichever digit chords are missing
+// and free (reset / rebind-freed / panel edit /
+// palette shortcut reset / persisted load). A
+// held chord is named in camerabookmark_status
+// and does not undo the operation that freed
+// the others.
+void EditorApp::ensure_camerabookmark_chords130() {
+  const camerabookmark130::ChordAudit130 audit =
+      camerabookmark130::audit_chords130(
+          settings_impl_->settings.shortcuts);
+  if (!audit.ok()) {
+    camerabookmark_status_ = audit.error;
+    return;
+  }
+  if (audit.registered ==
+      2 * camerabookmark130::kSlotCount130)
+    return;
+  if (audit.free_chords == 0) return;
+  camerabookmark_status_ =
+      camerabookmark130::ensure_chords_in_settings130(
+          &settings_impl_->settings, panel_registry_);
+}
+
+void EditorApp::sync_camerabookmark_probe130() {
+  probe_.camerabookmark_count =
+      camerabookmark_impl_->state.bookmarks.size();
+  probe_.camerabookmark_selected =
+      camerabookmark_impl_->state.selected;
+  probe_.camerabookmark_ini_decision =
+      camerabookmark130::
+          bookmark_startup_decision_name130(
+              camerabookmark_impl_->startup.decision);
+  probe_.camerabookmark_ini_writes =
+      camerabookmark_impl_->writes;
+}
+
+// Atomic bookmarks-ini write-back (130th cut).
+// Only a clean seed/load startup writes;
+// disabled and refused startups return without
+// touching any file, so a malformed ini stays
+// byte-identical. A prepare/write failure is
+// named in camerabookmark_ini_status,
+// camerabookmark_status and the status bar,
+// never silent; the in-memory list stands.
+void EditorApp::persist_camerabookmark130(
+    const char* reason) {
+  CameraBookmarkImpl130& impl = *camerabookmark_impl_;
+  if (!impl.startup.persistence_active()) return;
+  const camerabookmark130::BookmarkSave130 save =
+      camerabookmark130::prepare_save130(impl.startup,
+                                         impl.state);
+  if (!save.ok()) {
+    camerabookmark_ini_status_ =
+        save.error + ":reason=" + reason;
+    camerabookmark_status_ = camerabookmark_ini_status_;
+    last_error_ = camerabookmark_ini_status_;
+    status_message_ = camerabookmark_ini_status_;
+    sync_camerabookmark_probe130();
+    return;
+  }
+  if (Status status =
+          fs::write_text_file_atomic(save.path, save.text);
+      !status.ok()) {
+    camerabookmark_ini_status_ =
+        "BookmarkIniWriteFailed:path=" + save.path + ":" +
+        status.error().message + ":reason=" + reason;
+    camerabookmark_status_ = camerabookmark_ini_status_;
+    last_error_ = camerabookmark_ini_status_;
+    status_message_ = camerabookmark_ini_status_;
+    sync_camerabookmark_probe130();
+    return;
+  }
+  ++impl.writes;
+  camerabookmark_ini_status_ =
+      "BookmarkIniWritten:path=" + save.path +
+      ":bookmarks=" +
+      std::to_string(impl.state.bookmarks.size()) +
+      ":reason=" + reason;
+  sync_camerabookmark_probe130();
+}
+
+namespace {
+// Fold one bookmark operation outcome into the
+// status ends; a landed mutation persists at
+// once so a crash does not lose it.
+std::string bookmark_outcome130(
+    EditorApp& app, const std::string& status_line,
+    const camerabookmark130::OpResult130& result,
+    const char* reason, std::string* status_slot,
+    std::string* last_error, std::string* status_message,
+    const std::function<void(const char*)>& persist,
+    const std::function<void()>& sync_probe) {
+  (void)app;
+  if (!result.ok()) {
+    *status_slot = result.error;
+    *last_error = result.error;
+    *status_message = result.error;
+    sync_probe();
+    return result.error;
+  }
+  *status_slot = "";
+  *status_message = status_line;
+  persist(reason);
+  sync_probe();
+  return "";
+}
+}  // namespace
+
+std::string EditorApp::save_camera_bookmark130(
+    const std::string& name) {
+  const camerabookmark130::OpResult130 result =
+      camerabookmark130::save_bookmark130(
+          &camerabookmark_impl_->state, name, camera_);
+  return bookmark_outcome130(
+      *this, "Camera bookmark saved: " + result.name,
+      result, "save", &camerabookmark_status_,
+      &last_error_, &status_message_,
+      [this](const char* reason) {
+        persist_camerabookmark130(reason);
+      },
+      [this]() { sync_camerabookmark_probe130(); });
+}
+
+std::string EditorApp::save_camera_bookmark_slot130(
+    int slot) {
+  const camerabookmark130::OpResult130 result =
+      camerabookmark130::save_slot130(
+          &camerabookmark_impl_->state, slot, camera_);
+  return bookmark_outcome130(
+      *this,
+      std::string("Camera bookmark slot ") +
+          std::to_string(slot) +
+          (result.overwritten ? " overwritten: "
+                              : " saved: ") +
+          result.name,
+      result, "save_slot", &camerabookmark_status_,
+      &last_error_, &status_message_,
+      [this](const char* reason) {
+        persist_camerabookmark130(reason);
+      },
+      [this]() { sync_camerabookmark_probe130(); });
+}
+
+std::string EditorApp::jump_camera_bookmark130(
+    const std::string& name) {
+  const camerabookmark130::OpResult130 result =
+      camerabookmark130::jump_bookmark130(
+          &camerabookmark_impl_->state, name);
+  if (result.ok()) camera_ = result.camera;
+  return bookmark_outcome130(
+      *this, "Camera bookmark: " + result.name, result,
+      "jump", &camerabookmark_status_, &last_error_,
+      &status_message_,
+      [this](const char*) {
+        // A jump mutates no list; nothing to write.
+      },
+      [this]() { sync_camerabookmark_probe130(); });
+}
+
+std::string EditorApp::jump_camera_bookmark_slot130(
+    int slot) {
+  const camerabookmark130::OpResult130 result =
+      camerabookmark130::jump_slot130(
+          &camerabookmark_impl_->state, slot);
+  if (result.ok()) camera_ = result.camera;
+  return bookmark_outcome130(
+      *this, "Camera bookmark: " + result.name, result,
+      "jump_slot", &camerabookmark_status_, &last_error_,
+      &status_message_,
+      [this](const char*) {},
+      [this]() { sync_camerabookmark_probe130(); });
+}
+
+std::string EditorApp::rename_camera_bookmark130(
+    const std::string& old_name,
+    const std::string& new_name) {
+  const camerabookmark130::OpResult130 result =
+      camerabookmark130::rename_bookmark130(
+          &camerabookmark_impl_->state, old_name, new_name);
+  return bookmark_outcome130(
+      *this, "Camera bookmark renamed: " + result.name,
+      result, "rename", &camerabookmark_status_,
+      &last_error_, &status_message_,
+      [this](const char* reason) {
+        persist_camerabookmark130(reason);
+      },
+      [this]() { sync_camerabookmark_probe130(); });
+}
+
+std::string EditorApp::remove_camera_bookmark130(
+    const std::string& name) {
+  const camerabookmark130::OpResult130 result =
+      camerabookmark130::remove_bookmark130(
+          &camerabookmark_impl_->state, name);
+  return bookmark_outcome130(
+      *this, "Camera bookmark deleted: " + result.name,
+      result, "remove", &camerabookmark_status_,
+      &last_error_, &status_message_,
+      [this](const char* reason) {
+        persist_camerabookmark130(reason);
+      },
+      [this]() { sync_camerabookmark_probe130(); });
+}
+
+std::size_t EditorApp::camera_bookmark_count130() const {
+  return camerabookmark_impl_->state.bookmarks.size();
+}
+
+const std::string& EditorApp::camerabookmark_status130()
+    const {
+  return camerabookmark_status_;
+}
+
+const std::string&
+EditorApp::camerabookmark_ini_status130() const {
+  return camerabookmark_ini_status_;
+}
+
+std::string EditorApp::camerabookmark_describe130() const {
+  return camerabookmark130::describe130(
+             camerabookmark_impl_->state) +
+         " ini_decision=" +
+         camerabookmark130::
+             bookmark_startup_decision_name130(
+                 camerabookmark_impl_->startup.decision) +
+         " ini_writes=" +
+         std::to_string(camerabookmark_impl_->writes);
+}
+
+void EditorApp::build_camerabookmark_section130() {
+  theme108::Theme theme = theme108::dark_theme();
+  theme108::ThemeState theme_state;
+  if (theme109::make_state(ui_.theme_name(),
+                           ui_.theme_switch_count(),
+                           &theme_state)
+          .empty()) {
+    (void)theme108::current_theme(theme_state, &theme);
+  }
+  camerabookmark130::Host130 host;
+  host.apply_camera = [this](const Camera& camera,
+                             const std::string& name) {
+    const std::string error =
+        camerabookmark130::validate_camera130(camera);
+    if (!error.empty()) return error;
+    camera_ = camera;
+    status_message_ = "Camera bookmark: " + name;
+    return std::string();
+  };
+  host.persist = [this]() {
+    const std::string before = camerabookmark_ini_status_;
+    persist_camerabookmark130("section");
+    sync_camerabookmark_probe130();
+    // persist names its own refusal in the status
+    // ends; report it to the section footer too.
+    if (camerabookmark_ini_status_ != before &&
+        camerabookmark_ini_status_.find("Written") ==
+            std::string::npos)
+      return camerabookmark_ini_status_;
+    return std::string();
+  };
+  camerabookmark130::Probe130 bookmark_probe;
+  const std::string error = camerabookmark130::render130(
+      &camerabookmark_impl_->state, camera_, theme,
+      settings_impl_->settings.language.current, host,
+      &bookmark_probe);
+  probe_.camerabookmark_save = UiRect{
+      bookmark_probe.save_x0, bookmark_probe.save_y0,
+      bookmark_probe.save_x1 - bookmark_probe.save_x0,
+      bookmark_probe.save_y1 - bookmark_probe.save_y0,
+      bookmark_probe.drawn};
+  probe_.camerabookmark_first = UiRect{
+      bookmark_probe.first_x0, bookmark_probe.first_y0,
+      bookmark_probe.first_x1 - bookmark_probe.first_x0,
+      bookmark_probe.first_y1 - bookmark_probe.first_y0,
+      bookmark_probe.bookmarks_drawn > 0};
+  probe_.camerabookmark_drawn =
+      static_cast<std::size_t>(
+          bookmark_probe.bookmarks_drawn);
+  sync_camerabookmark_probe130();
+  if (!error.empty()) {
+    camerabookmark_status_ = error;
+    last_error_ = error;
+    status_message_ = error;
+  }
+}
+
 // Fold a palette execution outcome into the
 // application ends (115th cut): the 114 setters
 // already committed the settings model
@@ -1606,6 +1939,8 @@ void EditorApp::apply_palette_outcome() {
   // 128th cut: a palette shortcut reset also
   // re-registers the H chords.
   ensure_findreplace_chords128();
+  // 130th cut: and the digit chords.
+  ensure_camerabookmark_chords130();
   const std::string theme_error =
       ui_.set_theme(theme108::theme_id_name(
           impl.settings.theme.current));
@@ -4184,6 +4519,83 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
     sync_autosave_probe123();
     sync_multidoc_probe125();
   }
+  // Camera-bookmark persistence (130th cut B
+  // group): decide alongside the theme/settings/
+  // recent/session decisions. Same opt-in host
+  // config/directory; the file is the seventh
+  // versioned sibling
+  // shuttleforge_editor_camerabookmarks.v1.ini.
+  // On a clean load the restored list wins, with
+  // any bookmarks saved before init merged over
+  // it transactionally and written back at once;
+  // on seed the session list stands. A malformed
+  // file is a named refusal (surfaced after the
+  // layout decision below): the session list
+  // stands, the file is preserved byte-identical,
+  // and no write ever lands on it. A read error
+  // on an existing file is likewise a refusal,
+  // never a seed-overwrite.
+  {
+    CameraBookmarkImpl130& impl = *camerabookmark_impl_;
+    std::optional<std::string> existing;
+    std::string read_refusal;
+    if (ini_config_.enabled) {
+      const camerabookmark130::BookmarkIniPath130 path =
+          camerabookmark130::bookmark_ini_path130(
+              ini_config_.directory);
+      if (path.ok() && fs::file_exists(path.path)) {
+        auto text = fs::read_text_file(path.path);
+        if (text.ok()) {
+          existing = text.value();
+        } else {
+          read_refusal = "BookmarkIniReadFailed:path=" +
+                         path.path + ":" +
+                         text.error().message +
+                         ":bookmark_persistence_disabled"
+                         ":file_preserved";
+        }
+      }
+    }
+    impl.startup =
+        camerabookmark130::decide_bookmark_startup130(
+            ini_config_.enabled, ini_config_.directory,
+            existing);
+    if (!read_refusal.empty()) {
+      impl.startup.decision = camerabookmark130::
+          BookmarkStartupDecision130::RefusedNamed;
+      impl.startup.status = read_refusal;
+      impl.startup.state =
+          camerabookmark130::State130();
+    }
+    camerabookmark_ini_status_ = impl.startup.status;
+    if (impl.startup.persistence_active()) {
+      const camerabookmark130::State130 session =
+          impl.state;
+      const std::uint64_t saves = session.saves;
+      const std::uint64_t jumps = session.jumps;
+      impl.state = impl.startup.state;
+      impl.state.saves = saves;
+      impl.state.jumps = jumps;
+      if (!session.bookmarks.empty()) {
+        const std::string merged =
+            camerabookmark130::merge_bookmarks130(
+                &impl.state, session);
+        if (!merged.empty()) {
+          // Restored list kept; the session entries
+          // that could not fold in are named, never
+          // silently dropped.
+          camerabookmark_ini_status_ =
+              merged +
+              ":session_merge_refused:restored_list_kept";
+          camerabookmark_status_ =
+              camerabookmark_ini_status_;
+        } else {
+          persist_camerabookmark130("startup_merge");
+        }
+      }
+    }
+    sync_camerabookmark_probe130();
+  }
   if (Status status = ui_.init(); !status.ok()) {
     return status;
   }
@@ -4311,6 +4723,22 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
       last_error_ += " | " + session_status_;
     }
   }
+  // A refused camera-bookmark startup is named
+  // in the status bar next to the other ini
+  // statuses, never silent: the malformed file
+  // stays byte-identical for the user to fix,
+  // and no mutation/shutdown write will
+  // overwrite it.
+  if (camerabookmark_impl_->startup.decision ==
+      camerabookmark130::BookmarkStartupDecision130::
+          RefusedNamed) {
+    status_message_ += " | " + camerabookmark_ini_status_;
+    if (last_error_.empty()) {
+      last_error_ = camerabookmark_ini_status_;
+    } else {
+      last_error_ += " | " + camerabookmark_ini_status_;
+    }
+  }
   // Command palette alias (115th cut): a loaded
   // settings table may predate the alias (29) or
   // hold Ctrl+P on a rebound action. Register
@@ -4347,6 +4775,26 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
         last_error_ = findreplace_status_;
       } else {
         last_error_ += " | " + findreplace_status_;
+      }
+    }
+  }
+  // Camera-bookmark chords (130th cut): a loaded
+  // settings table may predate them (29/30/32) or
+  // hold a digit chord on a rebound action.
+  // Register whichever are free; when held, the
+  // rebind wins, the refusal is named in
+  // camerabookmark_status + status bar, and the
+  // other chords still work.
+  {
+    camerabookmark_status_ =
+        camerabookmark130::ensure_chords_in_settings130(
+            &settings_impl_->settings, panel_registry_);
+    if (!camerabookmark_status_.empty()) {
+      status_message_ += " | " + camerabookmark_status_;
+      if (last_error_.empty()) {
+        last_error_ = camerabookmark_status_;
+      } else {
+        last_error_ += " | " + camerabookmark_status_;
       }
     }
   }
@@ -4518,6 +4966,10 @@ void EditorApp::shutdown(rhi::Device& device) {
     }
   }
   persist_recent119("shutdown");
+  // Camera bookmarks (130th cut): write-back on
+  // clean shutdown only for a clean seed/load
+  // startup; disabled/refused write nothing.
+  persist_camerabookmark130("shutdown");
   release_viewport(device);
   release_thumbnails(device);
   ui_renderer_.shutdown(device);
@@ -6408,6 +6860,25 @@ dispatch93::DispatchResult93 EditorApp::execute_shortcut_action(
         action_id,
         was_open ? "Find and replace closed"
                  : "Find and replace opened");
+  }
+  {
+    bool is_save = false;
+    const int bookmark_slot =
+        camerabookmark130::slot_for_action130(action_id,
+                                              &is_save);
+    if (bookmark_slot != 0) {
+      // 130th cut: Ctrl+digit jumps the live
+      // viewport camera to the slot viewpoint;
+      // Ctrl+Shift+digit saves the current
+      // viewpoint into the slot. Refusals (empty
+      // slot, invalid camera) are named.
+      const std::string error =
+          is_save
+              ? save_camera_bookmark_slot130(bookmark_slot)
+              : jump_camera_bookmark_slot130(bookmark_slot);
+      if (!error.empty()) return refused(error);
+      return shortcut_executed(action_id, status_message_);
+    }
   }
   if (action_id == "toggle_console") {
     const bool next = !registry_panel_visible("console_log");
@@ -8525,6 +8996,11 @@ void EditorApp::build_viewport_panel(rhi::Device& device) {
       viewport_open_ = false;
       release_viewport(device);
     }
+    // Camera bookmarks section (130th cut B
+    // group): named viewpoints over this panel's
+    // live camera, under the toolbar. Not a
+    // registered panel (registry stays 68).
+    build_camerabookmark_section130();
     const ImVec2 content = ImGui::GetContentRegionAvail();
     if (content.x > 16.0f && content.y > 16.0f) {
       viewport_requested_width_ = static_cast<std::uint32_t>(content.x);
