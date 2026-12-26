@@ -99,3 +99,55 @@ their own terms.
 | Asset | Source | SHA-256 | License |
 |---|---|---|---|
 | DamagedHelmet.glb (3,773,916 B) | KhronosGroup/glTF-Sample-Assets | a1e3b04de97b11de564ce6e53b95f02954a297f0008183ac63a4f5974f6b32d8 | CC BY 4.0 (model by theblueturtle_, glTF conversion by Khronos) — used for tests/demos with attribution, not shipped in games |
+
+## X3 MoltenVK registration (2026-12-26, ninety-seventh cut B group) — registered, NOT adopted
+
+Registration only: **not downloaded, not vendored, not linked, not run**
+on any Mac. This entry exists so the dependency is recorded (source /
+pinned version / license / acquisition route) *before* any introduction,
+per ADR-0004 and `docs/design/METAL_COMPATIBILITY.md` §3. Mac truth is
+**NOT_VERIFIED** until the owner approves a fetch and it is built and run
+on a real Mac (X3 acceptance in `docs/design/MAC_XCODE_METAL_PLAN.md`:
+surface + swapchain + one presented frame with capture).
+
+| Field | Registered value |
+|---|---|
+| Dependency | MoltenVK — Vulkan-over-Metal translation layer (short-term macOS/iOS route; existing Vulkan path unchanged) |
+| Source | KhronosGroup/MoltenVK on GitHub (official repository and releases) |
+| Pinned version | **v1.2.11** — registration is the authority, but the preparation VM has **not downloaded or verified it**: at fetch time on the Mac, first confirm this release and its macOS asset name actually exist on the releases page; if superseded or absent, amend this registration *before* fetching anything |
+| SHA-256 | **待获取时记录** (to be recorded at fetch time) — nothing has been downloaded, so no SHA exists yet and none may be invented; the fetch script prints the tarball SHA-256 and this table must be backfilled (tarball + `libMoltenVK.dylib`) before first use counts as adoption |
+| License | Apache-2.0 (re-verify against the LICENSE text inside the fetched package at adoption) |
+| Platforms | macOS (this registration); iOS/tvOS same upstream, separate registration when scoped |
+| Status | Registered only. CMake `WF_ENABLE_MOLTENVK` defaults OFF, APPLE-only local lookup, named `WF_MOLTENVK_NOT_FOUND` warning when absent, **no auto-download and no FetchContent** (zero budget; any download needs the owner's nod). Carrier 0/4, template 0/7, READY NONE, real GPU NOT_VERIFIED unchanged |
+
+Acquisition routes (pick at fetch time, record the actual one + version):
+
+1. **Primary: official release tarball** for the pinned v1.2.11 from
+   KhronosGroup/MoltenVK releases — version-pinnable and SHA-recordable.
+   Gated entry point `tools/mac-xcode/moltenvk/check_moltenvk.sh --fetch
+   --owner-approved` (refuses by name without the approval flag; lands in
+   gitignored `third_party/moltenvk-local/`, never committed). Asset name
+   must be confirmed on the release page first.
+2. **Alternative: Homebrew** `brew install molten-vk` — quickest on a Mac,
+   but the formula version may drift from the v1.2.11 pin; if used, record
+   the actual installed version here and treat the drift as a registration
+   amendment, not a silent substitution.
+3. **Last resort: source build** from the KhronosGroup/MoltenVK repository
+   (dependency fetch + macOS build) — heavy, only if release/Homebrew
+   routes fail; commit hash then becomes the pin.
+
+Companion pieces (separate subjects, not bundled into this registration):
+Vulkan headers/loader still come from `find_package(Vulkan)` — on macOS
+that means the LunarG Vulkan SDK or Homebrew `vulkan-headers` /
+`vulkan-loader`; MoltenVK does not replace the header source. Package
+layout (dylib / headers / ICD JSON paths) is to be confirmed against the
+fetched archive, not assumed.
+
+Relation to the long-term route: MoltenVK is the **short-term transition**
+and early-distribution/evidence channel. The long-term route is the
+**原生 Metal RHI 后端** (X4 in the Mac/Xcode/Metal plan; design in
+`docs/design/METAL_COMPATIBILITY.md` §4) for argument buffers, tile
+shading and lower translation overhead. Once the native backend lands,
+MoltenVK stays as comparison/fallback; this registration does not make
+MoltenVK a permanent dependency, and no "Apple rendering supported" claim
+may be made from registration alone.
