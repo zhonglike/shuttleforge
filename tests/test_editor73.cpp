@@ -125,8 +125,15 @@ void test_registry_sort_filter_search() {
   check(contains(reg::filter_by_cut(registry, 50).error,
                  "RegistryCutOutOfRange:cut=50"),
         "cut below range refused by name");
-  check(contains(reg::filter_by_cut(registry, 73).error,
-                 "RegistryCutOutOfRange:cut=73"),
+  // 111th cut: the accepted cut range runs to 111
+  // (settings panel), so cut 73 is a valid empty
+  // query over the historical registry and only
+  // cuts above 111 refuse by name.
+  check(reg::filter_by_cut(registry, 73).ok() &&
+            reg::filter_by_cut(registry, 73).panels.empty(),
+        "cut 73 valid empty after range extension");
+  check(contains(reg::filter_by_cut(registry, 112).error,
+                 "RegistryCutOutOfRange:cut=112"),
         "cut above range refused by name");
   const reg::QueryResult terrain =
       reg::search_panels(registry, "terrain");
@@ -173,10 +180,10 @@ void test_registry_registration_refusals() {
                  "RegistryPanelIdInvalid"),
         "bad panel id refused");
   bad.panel_id = "future_panel";
-  bad.introduced_cut = 73;
+  bad.introduced_cut = 112;
   check(contains(reg::register_panel(&registry, bad),
                  "RegistryPanelCutOutOfRange"),
-        "future cut refused in 51-72 registry");
+        "future cut refused above 111 range");
   bad.introduced_cut = 72;
   bad.header_file = "src/editor_bad72.h";
   check(contains(reg::register_panel(&registry, bad),
