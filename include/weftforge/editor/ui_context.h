@@ -8,7 +8,9 @@
 // does. Works identically with the headless injected-event path used by
 // tests and with a real X11 window.
 
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -19,6 +21,10 @@ struct ImDrawData;
 
 namespace wf::editor {
 
+namespace cjk112 {
+struct SystemCjkFont112;
+}  // namespace cjk112
+
 // Font atlas governance (fifty-second cut): the embedded
 // ProggyClean default at 13px rasterized 1:1 renders hard-edged
 // blocky text in screenshots. The atlas is rasterized at
@@ -26,15 +32,43 @@ namespace wf::editor {
 // (FontGlobalScale = 1/kFontRasterScale), giving anti-aliased
 // glyphs at identical layout metrics. DPI changes rebuild the
 // atlas at 13 * dpi * kFontRasterScale px; the caller re-uploads
-// the texture when font_atlas_dirty() is set. No CJK glyphs are
-// vendored (default ranges only) -- Chinese UI text remains a
-// named gap, not silently claimed.
+// the texture when font_atlas_dirty() is set.
+//
+// CJK glyphs (one-hundred-twelfth cut B group): every
+// non-ASCII codepoint of the shipped zh copy (the
+// 112-entry app i18n table) is merged into this same
+// atlas as real ImFont glyphs on every (re)build, so
+// zh menu/panel text renders through the normal text
+// path in a real window. The system CJK font is read
+// read-only in place (never copied or bundled); only
+// rasterised alpha enters the atlas. When no usable
+// system CJK face exists (or only a glyf-only face
+// this CFF route refuses by name), the atlas keeps
+// the default font and cjk_atlas_status() names the
+// gap -- missing glyphs are never silent. Real
+// window / GPU upload remain NOT_VERIFIED by the
+// headless evidence.
 inline constexpr float kFontBaseSizePx = 13.0f;
 inline constexpr float kFontRasterScale = 2.0f;
 
+// One merged CJK glyph in the current atlas (plain
+// data; UVs into font_pixels()). Rebuilt with the
+// atlas on DPI change.
+struct CjkGlyphEntry {
+  std::uint32_t codepoint = 0;
+  float uv_min_x = 0, uv_min_y = 0;
+  float uv_max_x = 0, uv_max_y = 0;
+  float advance_px = 0;
+};
+
 class UiContext {
  public:
-  UiContext() = default;
+  // Defined in ui_context.cpp: the CJK font cache
+  // is a unique_ptr to a forward-declared type, so
+  // construction/destruction need the complete type
+  // only there; includers of this header stay
+  // ImGui- and CJK-header-free.
+  UiContext();
   ~UiContext();
   UiContext(const UiContext&) = delete;
   UiContext& operator=(const UiContext&) = delete;
@@ -92,6 +126,28 @@ class UiContext {
   bool font_atlas_dirty() const { return font_atlas_dirty_; }
   void clear_font_atlas_dirty() { font_atlas_dirty_ = false; }
 
+  // CJK atlas state (112th cut B group), updated on
+  // every atlas (re)build. cjk_merged() is true only
+  // when every non-ASCII codepoint of the app zh
+  // copy resolved as a real glyph in the current
+  // atlas; otherwise cjk_atlas_status() names why
+  // not. The status always carries the honest
+  // real_window/gpu_upload NOT_VERIFIED markers.
+  bool cjk_merged() const { return cjk_merged_; }
+  std::size_t cjk_glyph_count() const {
+    return cjk_glyph_entries_.size();
+  }
+  std::size_t cjk_codepoint_total() const {
+    return cjk_codepoint_total_;
+  }
+  const std::string& cjk_atlas_status() const {
+    return cjk_atlas_status_;
+  }
+  const std::vector<CjkGlyphEntry>& cjk_glyph_entries()
+      const {
+    return cjk_glyph_entries_;
+  }
+
   // Starts an ImGui frame: applies display size/DPI and replays the
   // frame's window events (mouse, buttons, wheel, keys, text) into
   // ImGui's IO queue in order.
@@ -122,6 +178,19 @@ class UiContext {
   float dpi_scale_ = 1.0f;
   bool style_scaled_ = false;
   bool font_atlas_dirty_ = false;
+  // Parsed system CJK font, cached across atlas
+  // rebuilds (DPI changes re-rasterise from it
+  // instead of re-reading the system file). The
+  // file itself stays read-only in place.
+  std::unique_ptr<cjk112::SystemCjkFont112> cjk_font_;
+  bool cjk_font_tried_ = false;
+  bool cjk_merged_ = false;
+  std::size_t cjk_codepoint_total_ = 0;
+  std::string cjk_atlas_status_ =
+      "Cjk112Merge not_built_yet"
+      " real_window=NOT_VERIFIED"
+      " gpu_upload=NOT_VERIFIED font_copied=false";
+  std::vector<CjkGlyphEntry> cjk_glyph_entries_;
 };
 
 }  // namespace wf::editor
