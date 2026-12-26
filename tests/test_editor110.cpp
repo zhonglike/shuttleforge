@@ -764,7 +764,10 @@ void test_headless_frames() {
   const s110::SettingsFrame110 frame =
       s110::render_settings_frame110(settings, 1280, 800);
   check(frame.ok(), "headless frame ok");
-  check(frame.probe.sections == 4, "frame four sections");
+  // Scoped update (124th cut): the panel gained
+  // a fifth Autosave section; the 110th cut's
+  // four-section record stands for its scope.
+  check(frame.probe.sections == 5, "frame five sections");
   check(frame.probe.theme_items == 3, "frame theme items 3");
   check(frame.probe.language_items == 2,
         "frame language items 2");
