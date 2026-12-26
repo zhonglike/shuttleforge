@@ -2000,6 +2000,67 @@ if(WF_BUILD_TESTS)
       PRIVATE weftforge_aicl Threads::Threads)
     wf_apply_warnings(aicl_event_text_detail_expand_verify_demo)
   endif()
+  # advance46 tests likewise carry their own mains
+  # (pure data/text layers; M11 demo uses real threads).
+  add_executable(weftforge_advance46_m9m10_tests
+    tests/test_m8_m11_advance46_m9m10.cpp)
+  target_include_directories(weftforge_advance46_m9m10_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance46_m9m10_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance46_m9m10_tests)
+  add_test(NAME weftforge_advance46_m9m10_tests
+    COMMAND weftforge_advance46_m9m10_tests)
+  add_executable(weftforge_advance46_aicl_m11_tests
+    tests/test_m8_m11_advance46_aicl_m11.cpp)
+  target_include_directories(weftforge_advance46_aicl_m11_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance46_aicl_m11_tests PRIVATE
+    Threads::Threads)
+  wf_apply_warnings(weftforge_advance46_aicl_m11_tests)
+  add_test(NAME weftforge_advance46_aicl_m11_tests
+    COMMAND weftforge_advance46_aicl_m11_tests)
+  # advance46 demo tools (header-only data layer; the
+  # M9 demo runs a real ffmpeg encode, the AICL demo
+  # links the vendored runtime when enabled).
+  add_executable(m9_rotate5_camera_encode_demo
+    tools/m9_rotate5_camera_encode_demo.cpp)
+  target_include_directories(m9_rotate5_camera_encode_demo
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(m9_rotate5_camera_encode_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(m9_rotate5_camera_encode_demo)
+  add_executable(
+    m10_thirty_stage_batch_index_chain_full_export_demo
+    tools/m10_thirty_stage_batch_index_chain_full_export_demo.cpp)
+  target_include_directories(
+    m10_thirty_stage_batch_index_chain_full_export_demo PRIVATE
+    ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(
+    m10_thirty_stage_batch_index_chain_full_export_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(
+    m10_thirty_stage_batch_index_chain_full_export_demo)
+  add_executable(m11_hash_chain_full_deterministic_tail_demo
+    tools/m11_hash_chain_full_deterministic_tail_demo.cpp)
+  target_include_directories(
+    m11_hash_chain_full_deterministic_tail_demo
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(
+    m11_hash_chain_full_deterministic_tail_demo
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(
+    m11_hash_chain_full_deterministic_tail_demo)
+  if(WF_ENABLE_AICL)
+    add_executable(aicl_detail_verify_nav_event_merge_demo
+      tools/aicl_detail_verify_nav_event_merge_demo.cpp)
+    target_include_directories(
+      aicl_detail_verify_nav_event_merge_demo
+      PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(aicl_detail_verify_nav_event_merge_demo
+      PRIVATE weftforge_aicl Threads::Threads)
+    wf_apply_warnings(aicl_detail_verify_nav_event_merge_demo)
+  endif()
   # WF-M5-003 design-phase benchmark candidates (benchmarks/) are
   # compiled into tests and bench only, never into runtime libraries.
   target_include_directories(weftforge_tests PRIVATE ${CMAKE_SOURCE_DIR})
