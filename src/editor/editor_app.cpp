@@ -878,12 +878,36 @@ Status EditorApp::frame(rhi::Device& device, const std::vector<WindowEvent>& eve
   probe_.minimap_visible = minimap_visible_;
   if (!minimap_visible_) probe_.minimap_canvas = UiRect{};
   handle_shortcuts(input);
+  // Registry visibility is the single source the View
+  // menu toggles; legacy setters (set_viewport_open,
+  // set_aicl_panel_visible, panel close buttons) write
+  // the bools, so fold them in before the menu reads
+  // the state and push the result back afterwards.
+  sync_visibility_from_bools();
   build_menu_bar();
+  sync_bools_from_visibility();
   build_dockspace();
-  build_hierarchy_panel();
-  build_inspector_panel();
+  if (show_hierarchy_) {
+    build_hierarchy_panel();
+  } else {
+    probe_.hierarchy_rows.clear();
+    probe_.hierarchy_hide_boxes.clear();
+    probe_.hierarchy_lock_boxes.clear();
+    probe_.outliner_rows_shown = 0;
+  }
+  if (show_inspector_) {
+    build_inspector_panel();
+  } else {
+    probe_.details_rows_shown = 0;
+  }
   build_viewport_panel(device);
-  build_asset_panel(device);
+  if (show_asset_browser_) {
+    build_asset_panel(device);
+  } else {
+    probe_.asset_rows.clear();
+    probe_.content_entries_shown = 0;
+  }
+  build_registry_stub_panels();
   probe_.aicl_visible = show_aicl_;
   if (show_aicl_) {
     build_aicl_panel();
@@ -986,10 +1010,12 @@ void EditorApp::handle_shortcuts(const InputState& input) {
 // ---------------------------------------------------------------------------
 
 // Real DockSpace (vendored ImGui docking branch). Initial layout
-// is seeded from the editor_shell zone model
-// (shuttleforge_current_layout: Outliner/Hierarchy Left,
-// Details/Inspector Right, ContentBrowser + AICL Bottom,
-// Viewport Center) with the pre-docking pixel sizes at dpi=1;
+// zone ratios come from the editor_shell zone model
+// (shuttleforge_current_layout) with the pre-docking
+// pixel sizes at dpi=1; window-to-zone assignment is
+// seeded from the panel registry model
+// (editor_window75: default visible set = the five
+// implemented windows, all 65 panels pre-docked);
 // afterwards panels drag/dock/tab-merge freely. The seed is
 // rebuilt only on first frame or DPI change (ini persistence is
 // disabled, so layout does not survive restarts -- named limit).
@@ -1035,11 +1061,28 @@ void EditorApp::build_dockspace() {
     ImGuiID bottom_right = 0;
     ImGuiID bottom_left = bottom;
     ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Right, 0.28f, &bottom_right, &bottom_left);
-    ImGui::DockBuilderDockWindow("Hierarchy", left);
-    ImGui::DockBuilderDockWindow("Inspector", right);
-    ImGui::DockBuilderDockWindow("Viewport", center);
-    ImGui::DockBuilderDockWindow("Asset Browser", bottom_left);
-    ImGui::DockBuilderDockWindow("AICL", bottom_right);
+    // Seed from the registry model (seventy-fifth
+    // cut): the default visible set is the five
+    // implemented windows in their established zones
+    // (Hierarchy left, Inspector right, Viewport
+    // center, Asset Browser bottom-left, AICL
+    // bottom-right); every other registry panel is
+    // pre-docked as a tab in its category zone so
+    // toggling it on in the View menu opens it there
+    // instead of floating.
+    const window75::DockSeed seed =
+        window75::build_dock_seed(panel_registry_, window75::default_visibility());
+    for (const window75::DockSeedEntry& entry : seed.entries) {
+      ImGuiID node = center;
+      switch (entry.zone) {
+        case window75::DockZone::Left: node = left; break;
+        case window75::DockZone::Right: node = right; break;
+        case window75::DockZone::Center: node = center; break;
+        case window75::DockZone::BottomLeft: node = bottom_left; break;
+        case window75::DockZone::BottomRight: node = bottom_right; break;
+      }
+      ImGui::DockBuilderDockWindow(entry.window_title.c_str(), node);
+    }
     ImGui::DockBuilderFinish(dock_id);
   }
   ImGui::DockSpace(dock_id, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_None);
@@ -1101,8 +1144,82 @@ void EditorApp::build_aicl_panel() {
   ImGui::End();
 }
 
+// ---------------------------------------------------------------------------
+// Registry panels (seventy-fifth cut): View menu over
+// the 65-panel registry, docking seed from the same
+// model, data-layer stub windows for panels without a
+// real window implementation yet. Real-window GUI
+// rendering is NOT_VERIFIED (no DISPLAY on the VM);
+// nothing here claims otherwise.
+// ---------------------------------------------------------------------------
+
+void EditorApp::sync_visibility_from_bools() {
+  const auto fold = [this](const char* panel_id, bool visible) {
+    // Implemented ids are known-good; a refusal here
+    // would mean the registry changed under us, in
+    // which case the state stays as-is and the menu
+    // model reports the error through probe counts.
+    (void)window75::set_visible(panel_registry_, &panel_visibility_, panel_id, visible);
+  };
+  fold("outliner_drag", show_hierarchy_);
+  fold("details_extract", show_inspector_);
+  fold("viewport_panel", viewport_open_);
+  fold("content_thumb", show_asset_browser_);
+  fold("script_vm", show_aicl_);
+}
+
+void EditorApp::sync_bools_from_visibility() {
+  show_hierarchy_ = window75::is_visible(panel_visibility_, "outliner_drag");
+  show_inspector_ = window75::is_visible(panel_visibility_, "details_extract");
+  viewport_open_ = window75::is_visible(panel_visibility_, "viewport_panel");
+  show_asset_browser_ = window75::is_visible(panel_visibility_, "content_thumb");
+  show_aicl_ = window75::is_visible(panel_visibility_, "script_vm");
+}
+
+std::string EditorApp::set_registry_panel_visible(const std::string& panel_id, bool visible) {
+  const std::string error =
+      window75::set_visible(panel_registry_, &panel_visibility_, panel_id, visible);
+  if (error.empty()) {
+    sync_bools_from_visibility();
+  }
+  return error;
+}
+
+void EditorApp::build_registry_stub_panels() {
+  probe_.registry_panels_total = panel_registry_.panels.size();
+  probe_.registry_panels_visible = window75::visible_count(panel_visibility_);
+  probe_.registry_stub_panels_submitted = 0;
+  for (const registry73::PanelEntry& entry :
+       window75::stub_panels(panel_registry_, panel_visibility_)) {
+    bool open = true;
+    const std::string title = window75::window_title(entry);
+    if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
+      ImGui::TextDisabled("Data-layer panel (no real window yet)");
+      ImGui::Text("Category: %s", window75::category_display_name(entry.category));
+      ImGui::Text("Landed: cut %d (%s)", entry.introduced_cut, entry.header_file.c_str());
+      ImGui::TextWrapped("Keywords: %s", entry.keywords.c_str());
+      ImGui::Separator();
+      ImGui::TextDisabled("Real-window rendering: NOT_VERIFIED");
+    }
+    ImGui::End();
+    ++probe_.registry_stub_panels_submitted;
+    if (!open) {
+      (void)set_registry_panel_visible(entry.panel_id, false);
+    }
+  }
+}
+
 void EditorApp::build_menu_bar() {
   probe_.menu_bar = UiRect{};
+  // View menu model over the panel registry, rebuilt
+  // every frame so probe counts stay current even
+  // while the menu is closed.
+  const window75::ViewMenu view_menu_model =
+      window75::build_view_menu(panel_registry_, panel_visibility_);
+  probe_.view_menu_categories = view_menu_model.categories.size();
+  probe_.view_menu_items = view_menu_model.item_count;
+  probe_.registry_panels_total = panel_registry_.panels.size();
+  probe_.registry_panels_visible = view_menu_model.visible_count;
   if (ImGui::BeginMainMenuBar()) {
     probe_.menu_bar = UiRect{0.0f, 0.0f, ImGui::GetIO().DisplaySize.x,
                              ImGui::GetFrameHeight(), true};
@@ -1140,10 +1257,44 @@ void EditorApp::build_menu_bar() {
     }
     if (ImGui::BeginMenu("View")) {
       ImGui::MenuItem("History Panel", nullptr, &show_history_);
-      ImGui::MenuItem("AICL Panel", nullptr, &show_aicl_);
+      // AICL and Viewport are registry panels
+      // (script_vm / viewport_panel): toggle the
+      // visibility state, not the legacy bool, so the
+      // category submenus below cannot disagree.
+      if (ImGui::MenuItem("AICL Panel", nullptr,
+                          window75::is_visible(panel_visibility_, "script_vm"))) {
+        (void)window75::toggle_visible(panel_registry_, &panel_visibility_, "script_vm");
+      }
       ImGui::MenuItem("Debug Minimap", nullptr, &minimap_visible_);
       ImGui::MenuItem("Physics Observatory", nullptr, &physics_visible_);
-      ImGui::MenuItem("Viewport", nullptr, &viewport_open_);
+      if (ImGui::MenuItem("Viewport", nullptr,
+                          window75::is_visible(panel_visibility_, "viewport_panel"))) {
+        (void)window75::toggle_visible(panel_registry_, &panel_visibility_, "viewport_panel");
+      }
+      ImGui::Separator();
+      // All 65 registry panels, grouped by their 14
+      // categories. The check mark is the visibility
+      // state; implemented windows follow it directly,
+      // other panels open as labelled data-layer stubs.
+      ImGui::TextDisabled("Panels (%zu)", view_menu_model.item_count);
+      for (const window75::ViewMenuCategory& group : view_menu_model.categories) {
+        char group_label[96];
+        std::snprintf(group_label, sizeof(group_label), "%s (%zu/%zu)",
+                      group.display_name.c_str(), group.visible_count, group.items.size());
+        if (ImGui::BeginMenu(group_label)) {
+          for (const window75::ViewMenuItem& item : group.items) {
+            ImGui::PushID(item.panel_id.c_str());
+            char cut_label[16];
+            std::snprintf(cut_label, sizeof(cut_label), "cut %d", item.introduced_cut);
+            if (ImGui::MenuItem(item.title.c_str(), cut_label, item.visible)) {
+              (void)window75::toggle_visible(panel_registry_, &panel_visibility_,
+                                             item.panel_id);
+            }
+            ImGui::PopID();
+          }
+          ImGui::EndMenu();
+        }
+      }
       ImGui::Separator();
       if (ImGui::MenuItem("Gizmo: Translate", "W", gizmo_mode_ == GizmoMode::Translate)) {
         gizmo_mode_ = GizmoMode::Translate;
