@@ -56,6 +56,33 @@ class UiContext {
   const std::string& ini_filename() const { return ini_filename_; }
   bool initialized() const { return context_ != nullptr; }
 
+  // Theme wiring (one-hundred-ninth cut B group):
+  // the current editor theme ("dark" default /
+  // "light" / "high_contrast", editor_theme108.h
+  // token layer) lives here so every style rebuild
+  // -- init and the DPI reset in begin_frame --
+  // applies the CURRENT theme instead of resetting
+  // to a hard-coded default. This header stays
+  // ImGui-free; the name + switch count are the
+  // state, ui_context.cpp maps them through
+  // editor_theme109.h. set_theme() switches live
+  // (same theme is a no-op, the counter only counts
+  // real switches); an illegal name is refused by
+  // name with state and live style untouched.
+  // restore_theme() installs a persisted name +
+  // counter without counting a switch (startup
+  // load). Both work before init() (init applies
+  // the restored theme) and after (re-applied at
+  // the current DPI). Returns "" or a named
+  // refusal.
+  std::string set_theme(const std::string& name);
+  std::string restore_theme(const std::string& name,
+                            std::uint64_t switch_count);
+  const std::string& theme_name() const { return theme_name_; }
+  std::uint64_t theme_switch_count() const {
+    return theme_switch_count_;
+  }
+
   // Font atlas pixels (RGBA32) for the UI renderer to upload. Valid after
   // init(); the renderer calls set_font_texture_id() once uploaded.
   const std::uint8_t* font_pixels(std::uint32_t& width, std::uint32_t& height) const;
@@ -82,8 +109,16 @@ class UiContext {
 
  private:
   bool rebuild_font_atlas(float dpi_scale);
+  // Rebuild the live ImGui style from the current
+  // theme at dpi_scale_ (109th cut B group). The
+  // DPI reset calls this instead of
+  // ImGui::StyleColorsDark, so changing DPI never
+  // stomps the theme back to the default.
+  std::string apply_current_theme_style();
   void* context_ = nullptr;  // ImGuiContext*
   std::string ini_filename_;  // owned io.IniFilename storage
+  std::string theme_name_ = "dark";
+  std::uint64_t theme_switch_count_ = 0;
   float dpi_scale_ = 1.0f;
   bool style_scaled_ = false;
   bool font_atlas_dirty_ = false;
