@@ -101,12 +101,20 @@ editor / game 在 APPLE 下设 `MACOSX_BUNDLE`，共用
 等指向 `.app` 内部二进制；`shipping_package` 等
 打包路径在 Mac 上的行为未经验证，属 X5 范围。
 
-## 调试联动预告（X2，未做）
+## 调试联动（X2，第九十六刀已落地文档/脚本层）
 
-X2 计划：LLDB pretty-printer（ECS handle、Vec3、
-字符串视图）、断点预置说明、编辑器
-`--x11/--win32/--cocoa` 参数在 scheme 里预填。
-本刀只把 scheme 与工作目录备好，不预填启动参数，
+入口：[`lldb/README.md`](lldb/README.md)。含 LLDB
+pretty-printer（`lldb/weftforge_lldb.py`，ECS handle、
+Vec3 等 17 项，类型/字段对源码核对；仓库无自研字符串
+视图类型，`std::string_view` 靠 libc++ 内置格式化器）、
+断点预置（`wf-breakpoints` core/refusals 两组 +
+`lldb/breakpoints.lldb`）、scheme 启动参数定版表
+（editor `--cocoa --width 1920 --height 1080
+--frames 1000000`，Xcode 里手动预填）、LLDB init 加载
+与 `target.load-cwd-lldbinit` 安全说明、崩溃日志
+符号化流程（.ips/.crash + dSYM + UUID 校验）。
+静态校验 `python3 tools/mac-xcode/lldb/verify_lldb_x2.py`。
+Mac 真机断点命中 editor 主循环仍 NOT_VERIFIED（X2 验收），
 不冒充调试联动已通。X3 MoltenVK 真机、X4 原生
 Metal 后端、X5 打包公证见计划文件，互不阻塞。
 
@@ -127,7 +135,8 @@ Metal 后端、X5 打包公证见计划文件，互不阻塞。
 - Xcode 打开工程、editor / game / tests 编译与运行；
 - `.app` bundle 组装、Info.plist 展开、ad-hoc 签名；
 - Cocoa 窗口 / CAMetalLayer / Metal 渲染（X3/X4）；
-- LLDB 断点调试联动（X2）。
+- LLDB 断点调试联动真机命中（X2 脚本/文档已落地，
+  见 `lldb/README.md` 的 NOT_VERIFIED 清单）。
 
 验收（X1）：所有者 Mac 生成 + 打开 + 编译 editor
 target 回数。此前以上全部 NOT_VERIFIED。
