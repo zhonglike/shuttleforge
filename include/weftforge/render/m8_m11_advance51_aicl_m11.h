@@ -260,7 +260,7 @@ cross_check_aicl_event_text_detail_merge(
       base_lines.size() -
       static_cast<std::size_t>(2 * steps) - 2;
   const std::string want_summary =
-      "event_text_detail_merge steps=" +
+      "nav_detail_event_text steps=" +
       std::to_string(steps) +
       " events=" + std::to_string(base.event_count) +
       " detail_blocks=" +
@@ -271,11 +271,11 @@ cross_check_aicl_event_text_detail_merge(
   if (advance42_detail::trim_right(
           base_lines[base_lines.size() - 2]) != want_summary)
     return refuse(prefix + "SUMMARY_LINE_MISMATCH:expected=\""
-                           "event_text_detail_merge steps=" +
+                           "nav_detail_event_text steps=" +
                   std::to_string(steps) + " events=" +
                   std::to_string(base.event_count) + "\"");
   if (advance42_detail::trim_right(base_lines.back()) !=
-      "event_text_detail_merge_one_to_one "
+      "nav_detail_event_text_one_to_one "
       "a3_online_authorized=false gui=false")
     return refuse(prefix + "FOOTER_LINE_MISMATCH:expected_"
                            "a3_online_authorized=false_last:"
@@ -596,7 +596,7 @@ cross_check_aicl_event_text_detail_merge(
         (nav_step.focused_after.empty()
              ? std::string("none")
              : nav_step.focused_after) +
-        " expanded=" +
+        " exp=" +
         std::to_string(detail_step.detail_ids.size()) +
         " ids=" +
         advance41_detail::join_ids(detail_step.detail_ids));
