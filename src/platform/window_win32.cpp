@@ -8,6 +8,9 @@
 // create_window.
 
 #include "weftforge/platform/window.h"
+// After window.h: on Windows the drag header
+// includes windows.h/shellapi.h.
+#include "weftforge/platform/dragsource122.h"
 
 #if defined(_WIN32)
 
@@ -159,6 +162,15 @@ class Win32Window final : public Window {
     }
     window->hwnd_ = hwnd;
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(window.get()));
+    // Drag-and-drop file import (122nd cut B
+    // group): opt in to WM_DROPFILES. Legacy
+    // DragAcceptFiles is drop-only (no hover
+    // enter/over/leave; OLE IDropTarget is not
+    // implemented), so the editor adapter
+    // synthesizes the hover enter at the drop
+    // point. Real-window drag-and-drop
+    // NOT_VERIFIED (mock HDROP table in tests).
+    dragsource122::win32_drag_accept122(hwnd, true);
     window->width_ = desc.width;
     window->height_ = desc.height;
     window->dpi_scale_ = query_dpi_scale(hwnd);
@@ -203,6 +215,7 @@ class Win32Window final : public Window {
 
   ~Win32Window() override {
     if (hwnd_ != nullptr) {
+      dragsource122::win32_drag_accept122(hwnd_, false);
       SetWindowLongPtrW(hwnd_, GWLP_USERDATA, 0);
       DestroyWindow(hwnd_);
       hwnd_ = nullptr;
@@ -514,6 +527,32 @@ class Win32Window final : public Window {
       case WM_DISPLAYCHANGE: {
         dpi_scale_ = query_dpi_scale(hwnd_);
         push(WindowEventType::DisplayChanged);
+        return 0;
+      }
+      case WM_DROPFILES: {
+        // 122nd cut B group: extract through the
+        // DragQueryFileW model (DragFinish runs
+        // exactly once inside the extraction,
+        // including refusal paths), parse, and
+        // queue the terminal FilesDropped event.
+        // A malformed drop queues the named
+        // refusal in drop_error with no paths.
+        const dragsource122::Win32DropMessage122 message =
+            dragsource122::win32_extract122<
+                dragsource122::Win32Api122>(
+                reinterpret_cast<HDROP>(wparam));
+        const dragsource122::ParsedDrop122 parsed =
+            dragsource122::parse_win32_drop122(message);
+        WindowEvent event;
+        event.type = WindowEventType::FilesDropped;
+        event.mouse_x = parsed.x;
+        event.mouse_y = parsed.y;
+        event.drop_paths = parsed.paths;
+        event.drop_file_count = parsed.source_count;
+        event.drop_error = parsed.error.empty()
+                               ? parsed.first_refusal()
+                               : parsed.error;
+        queue_.push_back(std::move(event));
         return 0;
       }
       default:
