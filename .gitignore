@@ -44,3 +44,7 @@ build-xcode/
 xcuserdata/
 *.xcuserstate
 DerivedData/
+
+# MoltenVK local fetch landing zone (X3, tools/mac-xcode/moltenvk/):
+# owner-approved download only, never committed.
+third_party/moltenvk-local/
