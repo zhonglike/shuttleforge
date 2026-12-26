@@ -33,6 +33,7 @@
 #include "weftforge/editor/editor_dragdrop121.h"
 #include "weftforge/editor/editor_dragsource122.h"
 #include "weftforge/editor/editor_autosave123.h"
+#include "weftforge/editor/editor_autosave_settings124.h"
 #include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
@@ -803,12 +804,23 @@ std::string EditorApp::apply_settings_from_panel() {
                                           &effective);
   }
   if (error.empty()) {
+    // Autosave end pre-validation (124th cut):
+    // the scheduler's own validator over the
+    // converted config, before any end moves.
+    error = autosave123::validate_config123(
+        autosave_settings124::config_from_settings124(
+            candidate.autosave));
+  }
+  if (error.empty()) {
     // Theme end: live switch at the current DPI.
     error = ui_.set_theme(theme108::theme_id_name(
         candidate.theme.current));
   }
   if (!error.empty()) {
     impl.settings = impl.before_panel;
+    (void)autosave_settings124::apply_settings_autosave124(
+        impl.settings, &autosave_impl_->state);
+    sync_autosave_probe123();
     (void)ui_.set_theme(theme108::theme_id_name(
         impl.settings.theme.current));
     panel_visibility_ = impl.settings.visibility;
@@ -832,6 +844,28 @@ std::string EditorApp::apply_settings_from_panel() {
     return visibility_error;
   }
   sync_bools_from_visibility();
+  // Autosave end (124th cut): the model config
+  // applies to the live scheduler last, after
+  // every other end accepted; pre-validated
+  // above, so a refusal here means corrupted
+  // state -- revert model + live together and
+  // name it, never split the two truths.
+  {
+    const std::string autosave_error =
+        autosave_settings124::apply_settings_autosave124(
+            impl.settings, &autosave_impl_->state);
+    if (!autosave_error.empty()) {
+      impl.settings = impl.before_panel;
+      (void)autosave_settings124::
+          apply_settings_autosave124(
+              impl.settings, &autosave_impl_->state);
+      sync_autosave_probe123();
+      last_error_ = autosave_error;
+      status_message_ = autosave_error;
+      return autosave_error;
+    }
+    sync_autosave_probe123();
+  }
   // Shortcut end: dispatch reads the model table
   // directly; DPI end: frame() recomputes the
   // effective DPI from the model every frame.
@@ -1685,25 +1719,81 @@ std::int64_t scene_mtime_unix123(const std::string& path) {
 }
 }  // namespace
 
-std::string EditorApp::set_autosave_config123(
-    bool enabled, double interval_s) {
-  autosave123::Config123 config =
-      autosave_impl_->state.config;
-  config.enabled = enabled;
-  config.interval_s = interval_s;
+std::string EditorApp::set_autosave_config124(
+    bool enabled, int interval_seconds,
+    std::size_t max_payload_bytes) {
+  settings110::AutosaveSettings110 autosave;
+  autosave.enabled = enabled;
+  autosave.interval_seconds = interval_seconds;
+  autosave.max_payload_bytes =
+      static_cast<std::uint64_t>(max_payload_bytes);
   const std::string error =
-      autosave123::set_config123(&autosave_impl_->state,
-                                 config);
+      autosave_settings124::set_autosave_both124(
+          &settings_impl_->settings,
+          &autosave_impl_->state, autosave,
+          panel_registry_);
   if (!error.empty()) {
     autosave_status_ = error;
     last_error_ = error;
     status_message_ = error;
     return error;
   }
-  autosave_status_ = autosave123::describe123(
-      autosave_impl_->state, panel_registry_);
+  autosave_status_ = autosave_settings124::describe124(
+      settings_impl_->settings, autosave_impl_->state,
+      panel_registry_);
   sync_autosave_probe123();
   return "";
+}
+
+std::string EditorApp::set_autosave_config123(
+    bool enabled, double interval_s) {
+  // 124th cut: routes through the settings model
+  // (the persisted truth), keeping its payload
+  // cap. The settings interval is whole seconds;
+  // a fractional value refuses by name with both
+  // ends untouched, never silently rounded.
+  autosave123::Config123 config =
+      autosave_impl_->state.config;
+  config.enabled = enabled;
+  config.interval_s = interval_s;
+  settings110::AutosaveSettings110 autosave;
+  std::string error =
+      autosave_settings124::settings_from_config124(
+          config, &autosave);
+  if (error.empty()) {
+    autosave.max_payload_bytes =
+        settings_impl_->settings.autosave
+            .max_payload_bytes;
+    error = set_autosave_config124(
+        autosave.enabled, autosave.interval_seconds,
+        static_cast<std::size_t>(
+            autosave.max_payload_bytes));
+    return error;
+  }
+  autosave_status_ = error;
+  last_error_ = error;
+  status_message_ = error;
+  return error;
+}
+
+std::size_t EditorApp::autosave_payload_cap124() const {
+  return autosave_impl_->state.config.max_payload_bytes;
+}
+
+bool EditorApp::settings_autosave_enabled124() const {
+  return settings_impl_->settings.autosave.enabled;
+}
+
+int EditorApp::settings_autosave_interval124() const {
+  return settings_impl_->settings.autosave
+      .interval_seconds;
+}
+
+std::size_t
+EditorApp::settings_autosave_payload_cap124() const {
+  return static_cast<std::size_t>(
+      settings_impl_->settings.autosave
+          .max_payload_bytes);
 }
 
 bool EditorApp::autosave_enabled123() const {
@@ -1734,6 +1824,10 @@ void EditorApp::sync_autosave_probe123() {
   const autosave123::State123& state =
       autosave_impl_->state;
   probe_.autosave_enabled = state.config.enabled;
+  probe_.autosave_interval_seconds =
+      static_cast<int>(state.config.interval_s);
+  probe_.autosave_payload_cap_bytes =
+      state.config.max_payload_bytes;
   probe_.autosave_dirty = state.dirty();
   probe_.recovery_prompt = state.prompt.active;
   if (!state.prompt.active)
@@ -2246,6 +2340,30 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
     }
     impl.copy_valid = false;
     refresh_localized_copy();
+    // Autosave config (124th cut): the settings
+    // model is the persisted truth, so the live
+    // scheduler takes its config here -- the
+    // loaded value on LoadExisting, the running
+    // model (defaults or a pre-init programmatic
+    // set, which routes through the model) on
+    // seed/disabled/refused. A refusal can only
+    // mean corrupted state; name it and disable
+    // settings persistence rather than running an
+    // unrecorded config.
+    if (const std::string error =
+            autosave_settings124::
+                apply_settings_autosave124(
+                    impl.settings,
+                    &autosave_impl_->state);
+        !error.empty()) {
+      impl.status = error +
+                    ":settings_persistence_disabled";
+      autosave_status_ = error;
+      if (impl.startup.persistence_active())
+        impl.startup.decision = settings110::
+            SettingsStartupDecision110::RefusedNamed;
+    }
+    sync_autosave_probe123();
   }
   // Recent-list persistence (119th cut B group):
   // decide alongside the theme/settings decisions.
@@ -2533,7 +2651,12 @@ void EditorApp::shutdown(rhi::Device& device) {
   // Settings persistence (111th cut B group):
   // write the settings ini only on a clean
   // seed/load startup, syncing theme/visibility
-  // from the running app first. Disabled/refused
+  // from the running app first. The autosave
+  // config block (124th cut) rides the same
+  // write: the model is its truth and every
+  // accepted change already moved model + live
+  // scheduler together, so nothing syncs here.
+  // Disabled/refused
   // startups write nothing, so a malformed file
   // stays byte-identical. The save preparation
   // re-parses its own text against the 67-panel
