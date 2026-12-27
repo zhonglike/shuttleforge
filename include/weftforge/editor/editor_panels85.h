@@ -119,6 +119,7 @@
 #include "weftforge/editor/editor_panels84.h"
 #include "weftforge/editor/editor_plugin58.h"
 #include "weftforge/editor/editor_save63.h"
+#include "weftforge/editor/editor_saveslot152.h"
 #include "weftforge/editor/editor_scene_doc59.h"
 
 namespace wf::editor::panels85 {
@@ -1870,6 +1871,12 @@ struct SaveState {
   bool confirm_overwrite = false;
   bool confirm_delete = false;
   std::string last_error;
+  // 152nd cut: save-slot metadata / corruption
+  // section state (slot table, injected clock,
+  // checksum / size / version / metadata
+  // diagnostics), drawn below the save63 editor.
+  saveslot152::State152 saveslot152 =
+      saveslot152::make_default_state152();
 };
 
 struct SaveResult {
@@ -1882,6 +1889,10 @@ struct SaveResult {
   std::string validate_error;
   std::string selected_verify_error;
   std::string selected_load_error;
+  // 152nd cut: save-slot metadata / corruption
+  // section probe, filled by draw_save_slots
+  // (section of that panel, registry stays 68).
+  saveslot152::Probe152 saveslot152_probe;
 };
 
 // Author a slot on user action only through
@@ -2062,6 +2073,22 @@ inline SaveResult draw_save_slots(
       state->last_error = save63::flush_to_disk(*panel);
     ImGui::SameLine();
     ImGui::TextDisabled("(refused by name by the data layer)");
+    // 152nd cut: save-slot metadata / corruption
+    // section (slot table, injected clock, named
+    // corruption diagnostics, quarantine heals)
+    // inside this Save slots panel; not registered,
+    // registry stays 68.
+    const saveslot152::SectionResult152 metadata_section =
+        saveslot152::render_section152(
+            &state->saveslot152,
+            &result.saveslot152_probe);
+    if (!metadata_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = metadata_section.error;
+    if (metadata_section.error.empty() &&
+        state->last_error.compare(0, 11, "SaveSlot152") ==
+            0)
+      state->last_error.clear();
     detail::error_line(result.validate_error);
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
