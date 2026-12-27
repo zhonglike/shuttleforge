@@ -116,6 +116,7 @@
 #include "weftforge/editor/editor_scriptvm67.h"
 #include "weftforge/editor/editor_terrain68.h"
 #include "weftforge/editor/editor_text69.h"
+#include "weftforge/editor/editor_water166.h"
 #include "weftforge/editor/editor_water68.h"
 
 namespace wf::editor::panels81 {
@@ -1222,6 +1223,13 @@ struct WaterState {
   std::string selected_body;  // empty = none
   int next_id = 1;
   std::string last_error;
+  // 166th cut: water-body definition section state
+  // (body category definitions, reach / tributary
+  // table, flow-balance data layer), drawn below
+  // the water68 rows / canvas / report. No new
+  // panel exists in the registry.
+  water166::State166 water166 =
+      water166::make_default_state166();
 };
 
 struct WaterResult {
@@ -1231,6 +1239,10 @@ struct WaterResult {
   std::size_t canvas_bodies_shown = 0;
   bool simulated = false;  // nothing simulates here
   std::string validation_error;
+  // 166th cut: water-body definition section
+  // probe, filled by draw_water_bodies (section of
+  // that panel, registry stays 68).
+  water166::Probe166 water166_probe;
 };
 
 inline WaterResult draw_water_bodies(
@@ -1578,6 +1590,20 @@ inline WaterResult draw_water_bodies(
     ImGui::SameLine();
     ImGui::TextDisabled(
         "(refused by name in the data layer)");
+    // 166th cut: water-body definition section
+    // (body category definitions, reach / tributary
+    // table, named diagnostics) inside this Water
+    // Bodies panel; not registered, registry stays
+    // 68.
+    const water166::SectionResult166 water_section =
+        water166::render_section166(&state->water166,
+                                    &result.water166_probe);
+    if (!water_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = water_section.error;
+    if (water_section.error.empty() &&
+        state->last_error.compare(0, 8, "Water166") == 0)
+      state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
                         water68::describe_panel(*panel)
