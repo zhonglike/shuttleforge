@@ -101,6 +101,7 @@
 #include "weftforge/editor/editor_rail175.h"
 #include "weftforge/editor/editor_airport176.h"
 #include "weftforge/editor/editor_basestation177.h"
+#include "weftforge/editor/editor_waterworks178.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1377,6 +1378,15 @@ struct EcologyState {
   // panel exists in the registry.
   basestation177::State177 basestation177 =
       basestation177::make_default_state177();
+  // 178th cut: waterworks / supply-drainage
+  // definition section state (water facility
+  // definitions, node table with authored
+  // water-class definitions, pipe link table,
+  // connectivity data layer), drawn below the
+  // basestation177 section. No new panel exists
+  // in the registry.
+  waterworks178::State178 waterworks178 =
+      waterworks178::make_default_state178();
 };
 
 struct EcologyResult {
@@ -1427,6 +1437,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   basestation177::Probe177 basestation177_probe;
+  // 178th cut: waterworks / supply-drainage
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  waterworks178::Probe178 waterworks178_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -1932,6 +1947,24 @@ inline EcologyResult draw_ecology(
       state->last_error = basestation_section.error;
     if (basestation_section.error.empty() &&
         state->last_error.compare(0, 14, "Basestation177") == 0)
+      state->last_error.clear();
+    // 178th cut: waterworks / supply-drainage
+    // definition section (water facility
+    // definitions, node table with authored
+    // water-class definitions, pipe link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const waterworks178::SectionResult178
+        waterworks_section =
+            waterworks178::render_section178(
+                &state->waterworks178,
+                &result.waterworks178_probe);
+    if (!waterworks_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = waterworks_section.error;
+    if (waterworks_section.error.empty() &&
+        state->last_error.compare(0, 14, "Waterworks178") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
