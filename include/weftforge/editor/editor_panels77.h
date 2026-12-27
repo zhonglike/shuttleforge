@@ -74,6 +74,7 @@
 #include "weftforge/editor/editor_material_graph56.h"
 #include "weftforge/editor/editor_node_graph56.h"
 #include "weftforge/editor/editor_panels76.h"
+#include "weftforge/editor/editor_particle140.h"
 #include "weftforge/editor/editor_particle_panel57.h"
 #include "weftforge/editor/editor_terrain_brush57.h"
 #include "weftforge/editor/editor_terrainbrush139.h"
@@ -1043,10 +1044,19 @@ inline MaterialResult draw_material_editor(
 inline constexpr std::size_t kMaxDrawnParticles = 1024;
 
 struct ParticleState {
+  // Legacy mirrors of the 140th-cut timeline
+  // (preview_time_s = raw playhead, seed,
+  // playing). External writes are adopted
+  // through the validated timeline path at the
+  // start of draw_particle_panel; the mirrors
+  // are rewritten from the timeline each frame.
   double preview_time_s = 0.0;
   std::uint64_t seed = 1;
   bool playing = false;
   std::string last_error;
+  // 140th cut: preview timeline section state
+  // (section of this panel, registry stays 68).
+  particle140::TimelineState140 timeline140;
 };
 
 struct ParticleResult {
@@ -1055,6 +1065,10 @@ struct ParticleResult {
   std::size_t particle_count = 0;  // after the data cap
   bool count_clamped = false;
   bool truncated = false;  // drawn < particle_count
+  // 140th cut section result (post-edit sample)
+  // and probe (timeline/hash readouts).
+  particle140::SectionResult140 timeline140;
+  particle140::Probe140 timeline140_probe;
 };
 
 // Emitter parameters edited through set_params
@@ -1078,9 +1092,50 @@ inline ParticleResult draw_particle_panel(
   result.draw.open = open;
   result.draw.visible = visible;
   if (visible) {
-    if (state->playing)
-      state->preview_time_s +=
-          static_cast<double>(ImGui::GetIO().DeltaTime);
+    // 140th cut: adopt external writes to the
+    // legacy mirrors through the validated
+    // timeline path, then tick playback by the
+    // frame delta (once stops at the duration,
+    // loop wraps, pingpong reflects).
+    particle140::TimelineState140& timeline =
+        state->timeline140;
+    if (state->seed != timeline.seed) {
+      const std::string error =
+          particle140::set_seed140(&timeline, state->seed);
+      if (!error.empty()) state->last_error = error;
+    }
+    if (state->preview_time_s != timeline.raw_time_s) {
+      std::string error;
+      if (state->preview_time_s >= 0.0 &&
+          state->preview_time_s <= timeline.duration_s)
+        error = particle140::scrub_to140(
+            &timeline, state->preview_time_s);
+      else if (std::isfinite(state->preview_time_s) &&
+               state->preview_time_s >= 0.0 &&
+               state->preview_time_s <=
+                   particle140::kMaxRawTimeS140) {
+        particle140::TimelineState140 candidate = timeline;
+        candidate.raw_time_s = state->preview_time_s;
+        ++candidate.revision;
+        error = particle140::validate_state140(candidate);
+        if (error.empty()) timeline = candidate;
+      } else {
+        error = "Particle140RawTimeOutOfRange:raw_s=" +
+                std::to_string(state->preview_time_s);
+      }
+      if (!error.empty()) state->last_error = error;
+    }
+    if (state->playing != timeline.playing) {
+      const std::string error = particle140::set_playing140(
+          &timeline, state->playing);
+      if (!error.empty()) state->last_error = error;
+    }
+    if (timeline.playing) {
+      const std::string error = particle140::tick140(
+          &timeline,
+          static_cast<double>(ImGui::GetIO().DeltaTime));
+      if (!error.empty()) state->last_error = error;
+    }
     ImGui::TextUnformatted("Niagara System");
     ImGui::SameLine();
     ImGui::TextDisabled(
@@ -1169,36 +1224,24 @@ inline ParticleResult draw_particle_panel(
       ImGui::TextDisabled(
           "colour key t=%.2f rgba (%.2f, %.2f, %.2f, %.2f)",
           key.t, key.r, key.g, key.b, key.a);
-    // Preview transport.
-    if (ImGui::Button(state->playing ? "Pause" : "Play"))
-      state->playing = !state->playing;
-    ImGui::SameLine();
-    if (ImGui::SmallButton("Restart"))
-      state->preview_time_s = 0.0;
-    ImGui::SameLine();
-    float time_s = static_cast<float>(state->preview_time_s);
-    ImGui::SetNextItemWidth(160.0f);
-    if (ImGui::SliderFloat("Preview time", &time_s, 0.0f,
-                           30.0f, "%.2fs"))
-      state->preview_time_s = static_cast<double>(time_s);
-    const particles57::PreviewFrame preview =
-        panel->preview_frame(state->preview_time_s,
-                             state->seed);
+    // 140th cut: preview timeline section
+    // (scrub / loop mode / seed) replacing the
+    // old transport row. It returns the
+    // post-edit deterministic sample; the
+    // canvas below draws exactly that frame.
+    result.timeline140 = particle140::render_section140(
+        &state->timeline140, panel,
+        &result.timeline140_probe);
+    const particles57::PreviewFrame& preview =
+        result.timeline140.sample.frame;
     result.requested_count = preview.requested_count;
     result.particle_count = preview.particle_count;
     result.count_clamped = preview.count_clamped;
-    if (!preview.ok()) {
-      ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f),
-                         "%s", preview.error.c_str());
-    } else {
-      ImGui::TextDisabled(
-          "%s: %zu particles (requested %zu%s), seed %llu; "
-          "real GPU NOT_VERIFIED",
-          preview.label.c_str(), preview.particle_count,
-          preview.requested_count,
-          preview.count_clamped ? ", clamped to cap" : "",
-          static_cast<unsigned long long>(preview.seed));
-    }
+    // Rewrite the legacy mirrors from the
+    // timeline (raw playhead / seed / playing).
+    state->preview_time_s = state->timeline140.raw_time_s;
+    state->seed = state->timeline140.seed;
+    state->playing = state->timeline140.playing;
     if (ImGui::BeginChild(
             "##particle_preview", ImVec2(0.0f, 220.0f), true,
             ImGuiWindowFlags_NoScrollbar)) {
