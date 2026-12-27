@@ -1175,9 +1175,16 @@ void test_m11_chain_full_deterministic_tail() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
+  // Explicit container, not a braced
+  // initializer_list argument: MSVC C1054
+  // (Windows-host reverify5, advance47).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_1;
+  serial_reversed_reports_1.push_back(serial);
+  serial_reversed_reports_1.push_back(reversed);
   const ImportBatchChainFullDeterministicTail r =
       render_import_batch_chain_full_deterministic_tail(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_1, {1, 4});
   CHECK(r.ok());
   if (!r.ok()) {
     std::printf("m11 deterministic tail error: %s\n",
@@ -1275,9 +1282,14 @@ void test_m11_chain_full_deterministic_tail() {
           r.base, r.segments, r.deterministic, r.text);
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      reversed_serial_reports_2;
+  reversed_serial_reports_2.push_back(reversed);
+  reversed_serial_reports_2.push_back(serial);
   const ImportBatchChainFullDeterministicTail swapped =
       render_import_batch_chain_full_deterministic_tail(
-          {reversed, serial}, {1, 4});
+          reversed_serial_reports_2, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
         swapped.chain_hash == r.chain_hash);
@@ -1288,9 +1300,14 @@ void test_m11_chain_full_deterministic_tail_refusals() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_3;
+  serial_reversed_reports_3.push_back(serial);
+  serial_reversed_reports_3.push_back(reversed);
   const ImportBatchChainFullDeterministicTail good =
       render_import_batch_chain_full_deterministic_tail(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_3, {1, 4});
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [&good](
@@ -1393,9 +1410,14 @@ void test_m11_chain_full_deterministic_tail_refusals() {
     CHECK(contains(r.error, "TEXT_BYTES_DISAGREE"));
   }
   {
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_4;
+    serial_reversed_reports_4.push_back(serial);
+    serial_reversed_reports_4.push_back(reversed);
     const ImportBatchChainFullDeterministicTail r =
         render_import_batch_chain_full_deterministic_tail(
-            {serial, reversed}, {1, 2});
+            serial_reversed_reports_4, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
   }
