@@ -88,6 +88,7 @@
 
 #include "imgui.h"
 #include "weftforge/editor/editor_building65.h"
+#include "weftforge/editor/editor_craft159.h"
 #include "weftforge/editor/editor_dialogue154.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
@@ -651,6 +652,15 @@ struct QuestState {
   // exists in the registry.
   shop158::State158 shop158 =
       shop158::make_default_state158();
+  // 159th cut: crafting / recipe definition
+  // section state (recipe definitions, material
+  // and output entries, station / duration data
+  // layer), drawn below the shop158 section so
+  // recipes sit beside the item definitions they
+  // reference. No crafting panel exists in the
+  // registry.
+  craft159::State159 craft159 =
+      craft159::make_default_state159();
   // 156th cut: skill / ability definition section
   // state (skill definitions, cooldown / cost /
   // prerequisite levels, loadout entries), drawn
@@ -688,6 +698,10 @@ struct QuestResult {
   // probe, filled by draw_quest (section of that
   // panel, registry stays 68).
   shop158::Probe158 shop158_probe;
+  // 159th cut: crafting / recipe definition
+  // section probe, filled by draw_quest (section
+  // of that panel, registry stays 68).
+  craft159::Probe159 craft159_probe;
   // 156th cut: skill / ability definition section
   // probe, filled by draw_quest (section of that
   // panel, registry stays 68).
@@ -1111,6 +1125,21 @@ inline QuestResult draw_quest(const char* window_title,
       state->last_error = shop_section.error;
     if (shop_section.error.empty() &&
         state->last_error.compare(0, 7, "Shop158") == 0)
+      state->last_error.clear();
+    // 159th cut: crafting / recipe definition
+    // section (recipe definitions, material and
+    // output entries, station / duration, named
+    // diagnostics) inside this Quest / Dialogue
+    // panel below the shop158 section; not
+    // registered, registry stays 68.
+    const craft159::SectionResult159 craft_section =
+        craft159::render_section159(&state->craft159,
+                                    &result.craft159_probe);
+    if (!craft_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = craft_section.error;
+    if (craft_section.error.empty() &&
+        state->last_error.compare(0, 8, "Craft159") == 0)
       state->last_error.clear();
     // 156th cut: skill / ability definition section
     // (skill definitions, cooldown / cost /
