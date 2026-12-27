@@ -89,6 +89,7 @@
 
 #include "imgui.h"
 #include "weftforge/editor/editor_audio60.h"
+#include "weftforge/editor/editor_collision147.h"
 #include "weftforge/editor/editor_input60.h"
 #include "weftforge/editor/editor_lightbake145.h"
 #include "weftforge/editor/editor_lighting59.h"
@@ -653,6 +654,12 @@ struct PhysicsState {
   std::string selected_body;      // empty = none
   int next_id = 1;
   std::string last_error;
+  // 147th cut: collision matrix section state
+  // (named layers / symmetric matrix / entity
+  // assignment rows), drawn below the rigid-body
+  // editor.
+  collision147::State147 collision147 =
+      collision147::make_default_state147();
 };
 
 struct PhysicsResult {
@@ -662,6 +669,10 @@ struct PhysicsResult {
   std::size_t triggers_shown = 0;
   bool simulated = false;  // no simulation runs here
   std::string validation_error;
+  // 147th cut: collision matrix section probe,
+  // filled by draw_physics (section of that
+  // panel, registry stays 68).
+  collision147::Probe147 collision147_probe;
 };
 
 inline PhysicsResult draw_physics(
@@ -963,6 +974,21 @@ inline PhysicsResult draw_physics(
       if (edited)
         state->last_error = physics60::update_body(panel, edit);
     }
+    // 147th cut: collision matrix section (named
+    // layers / symmetric matrix / entity
+    // assignment rows) inside this Physics panel;
+    // not registered, registry stays 68.
+    const collision147::SectionResult147 matrix_section =
+        collision147::render_section147(
+            &state->collision147,
+            &result.collision147_probe);
+    if (!matrix_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = matrix_section.error;
+    if (matrix_section.error.empty() &&
+        state->last_error.compare(0, 12, "Collision147") ==
+            0)
+      state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
                         physics60::describe_panel(*panel)
