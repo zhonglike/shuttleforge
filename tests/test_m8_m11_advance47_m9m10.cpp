@@ -745,7 +745,7 @@ void test_m10_thirtytwo_stage_audit_chain_full_export_refusals() {
     fs::create_directories(audit_chain_full_export2.dir, ec);
     {
       std::ofstream pre(audit_chain_full_export2.dir /
-                        "audit_chain_full.json");
+                        "audit_chain_full.json", std::ios::binary);  // binary: no CRLF translation (Windows)
       pre << "{}\n";
     }
     const AvOffsetSvgBatchMulti3ThirtytwoStageAuditChainFullExport
