@@ -619,7 +619,7 @@ void test_m10_twentytwo_stage_batch_index_export_refusals() {
     std::error_code ec;
     fs::create_directories(index_export2.dir, ec);
     {
-      std::ofstream pre(index_export2.dir / "index.json");
+      std::ofstream pre(index_export2.dir / "index.json", std::ios::binary);  // binary: no CRLF translation (Windows)
       pre << "{}\n";
     }
     const AvOffsetSvgBatchMulti3TwentytwoStageBatchIndexExport r =
