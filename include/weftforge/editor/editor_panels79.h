@@ -98,6 +98,7 @@
 #include "weftforge/editor/editor_mining172.h"
 #include "weftforge/editor/editor_logistics173.h"
 #include "weftforge/editor/editor_port174.h"
+#include "weftforge/editor/editor_rail175.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1347,6 +1348,15 @@ struct EcologyState {
   // section. No new panel exists in the registry.
   port174::State174 port174 =
       port174::make_default_state174();
+  // 175th cut: railway / track definition
+  // section state (rail network definitions,
+  // station / node table with authored freight
+  // definitions, railway link table,
+  // connectivity data layer), drawn below the
+  // port174 section. No new panel exists in
+  // the registry.
+  rail175::State175 rail175 =
+      rail175::make_default_state175();
 };
 
 struct EcologyResult {
@@ -1384,6 +1394,10 @@ struct EcologyResult {
   // section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   port174::Probe174 port174_probe;
+  // 175th cut: railway / track definition
+  // section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  rail175::Probe175 rail175_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -1841,6 +1855,21 @@ inline EcologyResult draw_ecology(
       state->last_error = port_section.error;
     if (port_section.error.empty() &&
         state->last_error.compare(0, 7, "Port174") == 0)
+      state->last_error.clear();
+    // 175th cut: railway / track definition
+    // section (rail network definitions, station
+    // / node table with authored freight
+    // definitions, railway link table, named
+    // diagnostics) inside this Ecology / Foliage
+    // panel; not registered, registry stays 68.
+    const rail175::SectionResult175 rail_section =
+        rail175::render_section175(
+            &state->rail175, &result.rail175_probe);
+    if (!rail_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = rail_section.error;
+    if (rail_section.error.empty() &&
+        state->last_error.compare(0, 7, "Rail175") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
