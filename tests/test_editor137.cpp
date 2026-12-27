@@ -219,7 +219,7 @@ void test_verdict_and_queries() {
   check(contains(described, "registry=68") &&
             contains(described, "panel=0") &&
             contains(described, "mounted=1") &&
-            contains(described, "edge_extraction=NOT_DONE") &&
+            contains(described, "edge_extraction=text_138_binary_NOT_DONE") &&
             contains(described, "real_window=NOT_VERIFIED") &&
             contains(described, "gpu=NOT_VERIFIED"),
         "describe caliber line");
