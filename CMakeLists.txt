@@ -5723,6 +5723,54 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor166_tests)
   add_test(NAME weftforge_editor166_tests
     COMMAND weftforge_editor166_tests)
+  # editor167 road / path network definition upgrade
+  # (road-network definitions category highway/
+  # arterial/collector/local/trail/railway/busway/
+  # pedestrian with base-elevation/service-area/
+  # design-speed/daily-demand/daily-capacity/entry/
+  # exit/internal-sink/paved-share/temperature
+  # parameters in stated legal domains, category
+  # agreement, exact flow conservation, node table
+  # junction/endpoint/bridge/tunnel/interchange/
+  # station/portal/depot kinds with coordinates,
+  # segment table mainline/ramp/connector/bridge/
+  # tunnel/spur kinds with asphalt/concrete/gravel/
+  # dirt/rail/boardwalk surfaces, from/to endpoints,
+  # length/lane-count/width/speed-limit/grade/
+  # demand/capacity/travel-time parameters,
+  # travel-time agreement, component/connectivity
+  # pure functions withheld by name, named
+  # diagnostics duplicate/empty name/parameter out
+  # of range/category conflict/duplicate node/
+  # duplicate segment/topology conflict/travel-time
+  # conflict/flow imbalance/dangling endpoint/
+  # isolated node/disconnected component/capacity
+  # healed one at a time, transactional named
+  # refusals; section of the existing Vehicle panel
+  # panels79 below the vehicle163 section, not
+  # registered, registry stays 68, English copy
+  # matching the panel so CJK merge unchanged,
+  # runtime pathfinding NOT_DONE, traffic simulation
+  # NOT_DONE, persistence NOT_DONE, real window /
+  # click / GPU NOT_VERIFIED).
+  add_executable(weftforge_editor167_tests
+    tests/test_editor167.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor167_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor167_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor167_tests)
+  add_test(NAME weftforge_editor167_tests
+    COMMAND weftforge_editor167_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -6993,6 +7041,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance166_aicl_m11_tests)
   add_test(NAME weftforge_advance166_aicl_m11_tests
     COMMAND weftforge_advance166_aicl_m11_tests)
+  # one-hundred-sixty-seventh cut C group:
+  # advance167 tests (M9 twenty-ninth-round
+  # fresh rotation115, M10 274 stages; real
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_advance167_m9m10_tests
+    tests/test_m8_m11_advance167_m9m10.cpp)
+  target_include_directories(weftforge_advance167_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance167_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance167_m9m10_tests)
+  add_test(NAME weftforge_advance167_m9m10_tests
+    COMMAND weftforge_advance167_m9m10_tests)
+  add_executable(weftforge_advance167_aicl_m11_tests
+    tests/test_m8_m11_advance167_aicl_m11.cpp)
+  target_include_directories(weftforge_advance167_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance167_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance167_aicl_m11_tests)
+  add_test(NAME weftforge_advance167_aicl_m11_tests
+    COMMAND weftforge_advance167_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
