@@ -4806,6 +4806,38 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor141_tests)
   add_test(NAME weftforge_editor141_tests
     COMMAND weftforge_editor141_tests)
+  # editor142 curve channel binding upgrade
+  # (clip channel references a named curve141 curve
+  # from a library, playhead evaluation through
+  # curve141 piecewise stepped/linear/auto/weighted
+  # bezier at clip-local time, bind/unbind/rebind
+  # transactional named refusals, dangling curve/
+  # clip/channel references kept as named rows with
+  # the value withheld, blended evaluation with
+  # fade weights and muted tracks excluded; section
+  # of the existing Sequencer panel panels76, not
+  # registered, registry stays 68, English copy
+  # matching the panel so CJK merge unchanged,
+  # curve/binding persistence NOT_DONE, real window
+  # / click / GPU NOT_VERIFIED).
+  add_executable(weftforge_editor142_tests
+    tests/test_editor142.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor142_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor142_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor142_tests)
+  add_test(NAME weftforge_editor142_tests
+    COMMAND weftforge_editor142_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -5525,6 +5557,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance141_aicl_m11_tests)
   add_test(NAME weftforge_advance141_aicl_m11_tests
     COMMAND weftforge_advance141_aicl_m11_tests)
+  # one-hundred-forty-second cut C group:
+  # advance142 tests (M9 twenty-fourth-round
+  # camera_fresh_rerender rotation95, M10 224
+  # stages; real GPU NOT_VERIFIED).
+  add_executable(weftforge_advance142_m9m10_tests
+    tests/test_m8_m11_advance142_m9m10.cpp)
+  target_include_directories(weftforge_advance142_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance142_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance142_m9m10_tests)
+  add_test(NAME weftforge_advance142_m9m10_tests
+    COMMAND weftforge_advance142_m9m10_tests)
+  add_executable(weftforge_advance142_aicl_m11_tests
+    tests/test_m8_m11_advance142_aicl_m11.cpp)
+  target_include_directories(weftforge_advance142_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance142_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance142_aicl_m11_tests)
+  add_test(NAME weftforge_advance142_aicl_m11_tests
+    COMMAND weftforge_advance142_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
