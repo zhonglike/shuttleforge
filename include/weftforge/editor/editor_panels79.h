@@ -108,6 +108,7 @@
 #include "weftforge/editor/editor_police182.h"
 #include "weftforge/editor/editor_tourism183.h"
 #include "weftforge/editor/editor_stadium184.h"
+#include "weftforge/editor/editor_retail185.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1447,6 +1448,15 @@ struct EcologyState {
   // in the registry.
   stadium184::State184 stadium184 =
       stadium184::make_default_state184();
+  // 185th cut: retail / shopping venues
+  // definition section state (retail facility
+  // definitions, node table with authored
+  // goods-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // stadium184 section. No new panel exists
+  // in the registry.
+  retail185::State185 retail185 =
+      retail185::make_default_state185();
 };
 
 struct EcologyResult {
@@ -1531,6 +1541,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   stadium184::Probe184 stadium184_probe;
+  // 185th cut: retail / shopping venues
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  retail185::Probe185 retail185_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2162,6 +2177,24 @@ inline EcologyResult draw_ecology(
       state->last_error = stadium_section.error;
     if (stadium_section.error.empty() &&
         state->last_error.compare(0, 10, "Stadium184") == 0)
+      state->last_error.clear();
+    // 185th cut: retail / shopping venues
+    // definition section (retail facility
+    // definitions, node table with authored
+    // goods-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const retail185::SectionResult185
+        retail_section =
+            retail185::render_section185(
+                &state->retail185,
+                &result.retail185_probe);
+    if (!retail_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = retail_section.error;
+    if (retail_section.error.empty() &&
+        state->last_error.compare(0, 9, "Retail185") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
