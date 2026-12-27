@@ -660,7 +660,7 @@ inline std::string describe137(const Graph137& graph) {
       "assetrefs137 nodes=%zu edges=%zu entry=%zu "
       "orphans=%zu dangling=%zu cycles=%zu%s "
       "registry=68 panel=0 mounted=1 "
-      "edge_extraction=NOT_DONE "
+      "edge_extraction=text_138_binary_NOT_DONE "
       "real_window=NOT_VERIFIED real_click=NOT_VERIFIED "
       "gpu=NOT_VERIFIED",
       summary.nodes, summary.edges, summary.entry_nodes,
@@ -1252,9 +1252,9 @@ inline SectionResult137 render_section137(
         "graph is empty");
   } else if (graph.edges.empty()) {
     ImGui::TextDisabled(
-        "No references recorded -- edge extraction "
-        "from asset files is NOT_DONE, nothing is "
-        "invented");
+        "No references recorded yet -- text-file "
+        "extraction runs on asset scan (138th "
+        "cut), nothing is invented");
   }
   const std::vector<NodeRow137> rows = node_rows137(graph);
   std::size_t shown = 0;
