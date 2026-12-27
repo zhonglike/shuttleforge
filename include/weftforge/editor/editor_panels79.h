@@ -107,6 +107,7 @@
 #include "weftforge/editor/editor_school181.h"
 #include "weftforge/editor/editor_police182.h"
 #include "weftforge/editor/editor_tourism183.h"
+#include "weftforge/editor/editor_stadium184.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1437,6 +1438,15 @@ struct EcologyState {
   // in the registry.
   tourism183::State183 tourism183 =
       tourism183::make_default_state183();
+  // 184th cut: stadium / sports venues
+  // definition section state (stadium facility
+  // definitions, node table with authored
+  // seat-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // tourism183 section. No new panel exists
+  // in the registry.
+  stadium184::State184 stadium184 =
+      stadium184::make_default_state184();
 };
 
 struct EcologyResult {
@@ -1516,6 +1526,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   tourism183::Probe183 tourism183_probe;
+  // 184th cut: stadium / sports venues
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  stadium184::Probe184 stadium184_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2129,6 +2144,24 @@ inline EcologyResult draw_ecology(
       state->last_error = tourism_section.error;
     if (tourism_section.error.empty() &&
         state->last_error.compare(0, 10, "Tourism183") == 0)
+      state->last_error.clear();
+    // 184th cut: stadium / sports venues
+    // definition section (stadium facility
+    // definitions, node table with authored
+    // seat-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const stadium184::SectionResult184
+        stadium_section =
+            stadium184::render_section184(
+                &state->stadium184,
+                &result.stadium184_probe);
+    if (!stadium_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = stadium_section.error;
+    if (stadium_section.error.empty() &&
+        state->last_error.compare(0, 10, "Stadium184") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
