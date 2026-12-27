@@ -100,6 +100,7 @@
 #include "weftforge/editor/editor_port174.h"
 #include "weftforge/editor/editor_rail175.h"
 #include "weftforge/editor/editor_airport176.h"
+#include "weftforge/editor/editor_basestation177.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1367,6 +1368,15 @@ struct EcologyState {
   // the registry.
   airport176::State176 airport176 =
       airport176::make_default_state176();
+  // 177th cut: base station / communications
+  // definition section state (base-station
+  // network definitions, antenna / node table
+  // with authored traffic-class definitions,
+  // radio link table, connectivity data layer),
+  // drawn below the airport176 section. No new
+  // panel exists in the registry.
+  basestation177::State177 basestation177 =
+      basestation177::make_default_state177();
 };
 
 struct EcologyResult {
@@ -1412,6 +1422,11 @@ struct EcologyResult {
   // section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   airport176::Probe176 airport176_probe;
+  // 177th cut: base station / communications
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  basestation177::Probe177 basestation177_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -1899,6 +1914,24 @@ inline EcologyResult draw_ecology(
       state->last_error = airport_section.error;
     if (airport_section.error.empty() &&
         state->last_error.compare(0, 10, "Airport176") == 0)
+      state->last_error.clear();
+    // 177th cut: base station / communications
+    // definition section (base-station network
+    // definitions, antenna / node table with
+    // authored traffic-class definitions, radio
+    // link table, named diagnostics) inside this
+    // Ecology / Foliage panel; not registered,
+    // registry stays 68.
+    const basestation177::SectionResult177
+        basestation_section =
+            basestation177::render_section177(
+                &state->basestation177,
+                &result.basestation177_probe);
+    if (!basestation_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = basestation_section.error;
+    if (basestation_section.error.empty() &&
+        state->last_error.compare(0, 14, "Basestation177") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
