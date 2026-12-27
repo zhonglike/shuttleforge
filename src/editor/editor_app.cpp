@@ -8253,6 +8253,48 @@ void EditorApp::build_registry_stub_panels() {
         if (asset_scan_dirty_) {
           scan_assets();
         }
+        // 137th cut: sync the asset reference
+        // graph section's node set from the
+        // manifest; assets referenced by scene
+        // document objects are entry roots so
+        // they are not reported as orphans.
+        // Edges survive the sync; no importer
+        // extracts edges from asset files yet
+        // (assetrefs137 kEdgeExtractionDone).
+        {
+          std::set<AssetId> scene_referenced;
+          for (const auto& object_entry : document_.objects()) {
+            const Components& components =
+                object_entry.second.components;
+            if (components.mesh &&
+                components.mesh->asset.valid())
+              scene_referenced.insert(components.mesh->asset);
+            if (components.material &&
+                components.material->asset.valid())
+              scene_referenced.insert(
+                  components.material->asset);
+          }
+          std::vector<assetrefs137::Node137> ref_nodes;
+          for (const auto& record_entry : manifest_.records()) {
+            const AssetRecord& record = record_entry.second;
+            assetrefs137::Node137 node;
+            node.id = record.id.to_string();
+            node.path = record.relative_path;
+            node.kind = shell::lower_ascii(shell::asset_kind_name(
+                panels::map_asset_kind(record.kind,
+                                       record.relative_path)));
+            node.entry =
+                scene_referenced.count(record.id) != 0;
+            if (node.entry)
+              node.entry_reason = "scene_reference";
+            ref_nodes.push_back(node);
+          }
+          const std::string sync_error =
+              assetrefs137::sync_nodes137(
+                  &state.content.asset_refs.graph, ref_nodes);
+          if (!sync_error.empty())
+            state.content.asset_refs.last_error = sync_error;
+        }
         const panels76::ContentResult result = panels76::draw_content_browser(
             title.c_str(), &state.content,
             panels::content_merged(asset_scan_cache_, manifest_));
