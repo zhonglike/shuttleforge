@@ -5033,6 +5033,37 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor148_tests)
   add_test(NAME weftforge_editor148_tests
     COMMAND weftforge_editor148_tests)
+  # editor149 mixer bus / ducking upgrade
+  # (bus kinds master/music/sfx/voice/ambience/ui
+  # hierarchy, gain dB / mute / solo, ducking rules
+  # trigger->target threshold/reduction/attack/hold/
+  # release with sidechain-max evaluation and
+  # envelope simulation, meter peak/RMS/crest pure
+  # functions, named diagnostics gain/muted-solo/
+  # self/cycle/orphan, transactional named refusals;
+  # section of the existing Audio panel panels78,
+  # not registered, registry stays 68, English copy
+  # matching the panel so CJK merge unchanged, real
+  # audio output / listening / persistence NOT_DONE,
+  # real window / click / GPU NOT_VERIFIED).
+  add_executable(weftforge_editor149_tests
+    tests/test_editor149.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor149_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor149_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor149_tests)
+  add_test(NAME weftforge_editor149_tests
+    COMMAND weftforge_editor149_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -5906,6 +5937,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance148_aicl_m11_tests)
   add_test(NAME weftforge_advance148_aicl_m11_tests
     COMMAND weftforge_advance148_aicl_m11_tests)
+  # one-hundred-forty-ninth cut C group:
+  # advance149 tests (M9 twenty-sixth-round
+  # synthetic rotation100, M10 238
+  # stages; real GPU NOT_VERIFIED).
+  add_executable(weftforge_advance149_m9m10_tests
+    tests/test_m8_m11_advance149_m9m10.cpp)
+  target_include_directories(weftforge_advance149_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance149_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance149_m9m10_tests)
+  add_test(NAME weftforge_advance149_m9m10_tests
+    COMMAND weftforge_advance149_m9m10_tests)
+  add_executable(weftforge_advance149_aicl_m11_tests
+    tests/test_m8_m11_advance149_aicl_m11.cpp)
+  target_include_directories(weftforge_advance149_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance149_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance149_aicl_m11_tests)
+  add_test(NAME weftforge_advance149_aicl_m11_tests
+    COMMAND weftforge_advance149_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
