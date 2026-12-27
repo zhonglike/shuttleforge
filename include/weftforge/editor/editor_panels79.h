@@ -114,6 +114,7 @@
 #include "weftforge/editor/editor_office188.h"
 #include "weftforge/editor/editor_residential189.h"
 #include "weftforge/editor/editor_factory190.h"
+#include "weftforge/editor/editor_powerplant191.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1507,6 +1508,15 @@ struct EcologyState {
   // in the registry.
   factory190::State190 factory190 =
       factory190::make_default_state190();
+  // 191st cut: powerplant / energy station
+  // definition section state (powerplant facility
+  // definitions, node table with authored
+  // generator-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // factory190 section. No new panel exists
+  // in the registry.
+  powerplant191::State191 powerplant191 =
+      powerplant191::make_default_state191();
 };
 
 struct EcologyResult {
@@ -1621,6 +1631,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   factory190::Probe190 factory190_probe;
+  // 191st cut: powerplant / energy station
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  powerplant191::Probe191 powerplant191_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2360,6 +2375,24 @@ inline EcologyResult draw_ecology(
       state->last_error = factory_section.error;
     if (factory_section.error.empty() &&
         state->last_error.compare(0, 10, "Factory190") == 0)
+      state->last_error.clear();
+    // 191st cut: powerplant / energy station
+    // definition section (powerplant facility
+    // definitions, node table with authored
+    // generator-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const powerplant191::SectionResult191
+        powerplant_section =
+            powerplant191::render_section191(
+                &state->powerplant191,
+                &result.powerplant191_probe);
+    if (!powerplant_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = powerplant_section.error;
+    if (powerplant_section.error.empty() &&
+        state->last_error.compare(0, 13, "Powerplant191") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
