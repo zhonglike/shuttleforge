@@ -5000,6 +5000,39 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor147_tests)
   add_test(NAME weftforge_editor147_tests
     COMMAND weftforge_editor147_tests)
+  # editor148 input conflict map upgrade
+  # (context table with layer ordering and default
+  # gameplay context, button / axis actions with
+  # deadzone / sensitivity / invert, keyboard /
+  # mouse / gamepad bindings with modifiers and
+  # axis direction, named conflicts same-key
+  # same-context / modifier-shadowed / axis
+  # positive-negative same key / illegal deadzone /
+  # unbound / orphan withheld, transactional named
+  # refusals; section of the existing Input Mapping
+  # panel panels78, not registered, registry stays
+  # 68, English copy matching the panel so CJK
+  # merge unchanged, real device input /
+  # persistence NOT_DONE, real window / click / GPU
+  # NOT_VERIFIED).
+  add_executable(weftforge_editor148_tests
+    tests/test_editor148.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor148_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor148_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor148_tests)
+  add_test(NAME weftforge_editor148_tests
+    COMMAND weftforge_editor148_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -5851,6 +5884,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance147_aicl_m11_tests)
   add_test(NAME weftforge_advance147_aicl_m11_tests
     COMMAND weftforge_advance147_aicl_m11_tests)
+  # one-hundred-forty-eighth cut C group:
+  # advance148 tests (M9 twenty-fifth-round
+  # closure summary rotation96-99 no encode,
+  # M10 236 stages; real GPU NOT_VERIFIED).
+  add_executable(weftforge_advance148_m9m10_tests
+    tests/test_m8_m11_advance148_m9m10.cpp)
+  target_include_directories(weftforge_advance148_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance148_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance148_m9m10_tests)
+  add_test(NAME weftforge_advance148_m9m10_tests
+    COMMAND weftforge_advance148_m9m10_tests)
+  add_executable(weftforge_advance148_aicl_m11_tests
+    tests/test_m8_m11_advance148_aicl_m11.cpp)
+  target_include_directories(weftforge_advance148_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance148_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance148_aicl_m11_tests)
+  add_test(NAME weftforge_advance148_aicl_m11_tests
+    COMMAND weftforge_advance148_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
