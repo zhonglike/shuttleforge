@@ -117,6 +117,7 @@
 #include "weftforge/editor/editor_powerplant191.h"
 #include "weftforge/editor/editor_recycling192.h"
 #include "weftforge/editor/editor_park193.h"
+#include "weftforge/editor/editor_cemetery194.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1537,6 +1538,15 @@ struct EcologyState {
   // in the registry.
   park193::State193 park193 =
       park193::make_default_state193();
+  // 194th cut: cemetery / memorial
+  // definition section state (cemetery facility
+  // definitions, node table with authored
+  // plot-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // park193 section. No new panel exists
+  // in the registry.
+  cemetery194::State194 cemetery194 =
+      cemetery194::make_default_state194();
 };
 
 struct EcologyResult {
@@ -1666,6 +1676,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   park193::Probe193 park193_probe;
+  // 194th cut: cemetery / memorial
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  cemetery194::Probe194 cemetery194_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2458,6 +2473,24 @@ inline EcologyResult draw_ecology(
       state->last_error = park_section.error;
     if (park_section.error.empty() &&
         state->last_error.compare(0, 7, "Park193") == 0)
+      state->last_error.clear();
+    // 194th cut: cemetery / memorial
+    // definition section (cemetery facility
+    // definitions, node table with authored
+    // plot-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const cemetery194::SectionResult194
+        cemetery_section =
+            cemetery194::render_section194(
+                &state->cemetery194,
+                &result.cemetery194_probe);
+    if (!cemetery_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = cemetery_section.error;
+    if (cemetery_section.error.empty() &&
+        state->last_error.compare(0, 11, "Cemetery194") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
