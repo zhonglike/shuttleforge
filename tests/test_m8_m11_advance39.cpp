@@ -933,7 +933,7 @@ void test_m10_multi3_audit_export_cross_refusals() {
     std::error_code ec;
     fs::create_directories(audit2.dir, ec);
     {
-      std::ofstream pre(audit2.dir / "audit.json");
+      std::ofstream pre(audit2.dir / "audit.json", std::ios::binary);  // binary: no CRLF translation (Windows)
       pre << "{}\n";
     }
     const AvOffsetSvgBatchMulti3AuditExportCross r =
