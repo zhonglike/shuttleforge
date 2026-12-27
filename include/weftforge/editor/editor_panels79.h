@@ -90,6 +90,7 @@
 #include "weftforge/editor/editor_building65.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_panels78.h"
+#include "weftforge/editor/editor_quest153.h"
 #include "weftforge/editor/editor_quest64.h"
 #include "weftforge/editor/editor_replay65.h"
 #include "weftforge/editor/editor_vehicle64.h"
@@ -617,6 +618,12 @@ struct QuestState {
   std::string selected_dialogue;  // empty = none
   int next_id = 1;
   std::string last_error;
+  // 153rd cut: quest chain / objective section
+  // state (quest definitions, objective conditions,
+  // prerequisite chain, derived state machine),
+  // drawn below the quest64 editor.
+  quest153::State153 quest153 =
+      quest153::make_default_state153();
 };
 
 struct QuestResult {
@@ -630,6 +637,10 @@ struct QuestResult {
   std::size_t unreachable_shown = 0;
   bool executed = false;  // nothing executes here
   std::string validation_error;
+  // 153rd cut: quest chain / objective section
+  // probe, filled by draw_quest (section of that
+  // panel, registry stays 68).
+  quest153::Probe153 quest153_probe;
 };
 
 inline QuestResult draw_quest(const char* window_title,
@@ -992,6 +1003,21 @@ inline QuestResult draw_quest(const char* window_title,
       state->last_error = quest64::execute(*panel);
     ImGui::SameLine();
     ImGui::TextDisabled("(refused by name in the data layer)");
+    // 153rd cut: quest chain / objective section
+    // (quest definitions, objective conditions,
+    // prerequisite chain, derived locked / available
+    // / active / completed / failed state, named
+    // diagnostics) inside this Quest / Dialogue
+    // panel; not registered, registry stays 68.
+    const quest153::SectionResult153 chain_section =
+        quest153::render_section153(&state->quest153,
+                                    &result.quest153_probe);
+    if (!chain_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = chain_section.error;
+    if (chain_section.error.empty() &&
+        state->last_error.compare(0, 8, "Quest153") == 0)
+      state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
                         quest64::describe_panel(*panel)
