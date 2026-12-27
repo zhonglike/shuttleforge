@@ -151,7 +151,18 @@ inline IniPaths93 ini_paths93(const IniConfig93& cfg) {
                 std::to_string(kIniVersion);
     return out;
   }
-  out.error = validate_ini_directory(cfg.directory);
+  // Fold native Windows separators to canonical
+  // forward-slash form before validation (host work
+  // dirs / temp_directory_path().string() are
+  // backslash form on Windows; refusing them broke
+  // ini persistence there, Windows-host probe6 editor93
+  // exception). Folding first means "..\\escape"
+  // still refuses as dotdot in validate_ini_directory,
+  // which stays strict for canonical-form callers.
+  std::string folded_directory = cfg.directory;
+  for (char& c : folded_directory)
+    if (c == '\\') c = '/';
+  out.error = validate_ini_directory(folded_directory);
   if (!out.error.empty()) return out;
   // Reuse the fifty-third cut's filename policy on
   // the versioned plain names.
@@ -165,7 +176,7 @@ inline IniPaths93 ini_paths93(const IniConfig93& cfg) {
     out.error = layout53::validate_persist_config(policy);
     if (!out.error.empty()) return out;
   }
-  std::string dir = cfg.directory;
+  std::string dir = folded_directory;
   while (!dir.empty() && dir.back() == '/') dir.pop_back();
   const std::string prefix = dir.empty() ? "" : dir + "/";
   out.layout_path = prefix + layout_ini_filename(cfg.version);
