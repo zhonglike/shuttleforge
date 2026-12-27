@@ -91,6 +91,7 @@
 #include "weftforge/editor/editor_audio60.h"
 #include "weftforge/editor/editor_collision147.h"
 #include "weftforge/editor/editor_input60.h"
+#include "weftforge/editor/editor_input148.h"
 #include "weftforge/editor/editor_lightbake145.h"
 #include "weftforge/editor/editor_lighting59.h"
 #include "weftforge/editor/editor_panels77.h"
@@ -1374,6 +1375,12 @@ struct InputState {
   char key_buffer[64] = "KeyF"; // new binding key token
   int next_id = 1;
   std::string last_error;
+  // 148th cut: input action / axis conflict map
+  // section state (contexts / actions / bindings /
+  // named conflicts), drawn below the input60
+  // editor.
+  input148::State148 input148 =
+      input148::make_default_state148();
 };
 
 struct InputResult {
@@ -1382,6 +1389,10 @@ struct InputResult {
   std::size_t bindings_shown = 0;
   std::size_t conflicts_shown = 0;
   std::string validation_error;
+  // 148th cut: conflict map section probe, filled
+  // by draw_input_mapping (section of that panel,
+  // registry stays 68).
+  input148::Probe148 input148_probe;
 };
 
 inline InputResult draw_input_mapping(
@@ -1618,6 +1629,20 @@ inline InputResult draw_input_mapping(
           "round-trips exactly; not written to disk here)",
           lines, saved.text.size(), input60::kCurrentVersion);
     }
+    // 148th cut: input action / axis conflict map
+    // section (contexts / devices / modifiers /
+    // axis direction / named conflicts) inside this
+    // Input Mapping panel; not registered, registry
+    // stays 68.
+    const input148::SectionResult148 conflict_section =
+        input148::render_section148(
+            &state->input148, &result.input148_probe);
+    if (!conflict_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = conflict_section.error;
+    if (conflict_section.error.empty() &&
+        state->last_error.compare(0, 8, "Input148") == 0)
+      state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
                         input60::describe_map(*map).c_str());
