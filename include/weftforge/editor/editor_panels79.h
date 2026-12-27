@@ -97,6 +97,7 @@
 #include "weftforge/editor/editor_fisheries171.h"
 #include "weftforge/editor/editor_mining172.h"
 #include "weftforge/editor/editor_logistics173.h"
+#include "weftforge/editor/editor_port174.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1338,6 +1339,14 @@ struct EcologyState {
   // section. No new panel exists in the registry.
   logistics173::State173 logistics173 =
       logistics173::make_default_state173();
+  // 174th cut: port / shipping definition
+  // section state (port definitions, berth /
+  // node table with authored cargo definitions,
+  // shipping-route link table, connectivity
+  // data layer), drawn below the logistics173
+  // section. No new panel exists in the registry.
+  port174::State174 port174 =
+      port174::make_default_state174();
 };
 
 struct EcologyResult {
@@ -1371,6 +1380,10 @@ struct EcologyResult {
   // section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   logistics173::Probe173 logistics173_probe;
+  // 174th cut: port / shipping definition
+  // section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  port174::Probe174 port174_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -1813,6 +1826,21 @@ inline EcologyResult draw_ecology(
     if (logistics_section.error.empty() &&
         state->last_error.compare(0, 12,
                                   "Logistics173") == 0)
+      state->last_error.clear();
+    // 174th cut: port / shipping definition
+    // section (port definitions, berth / node
+    // table with authored cargo definitions,
+    // shipping-route link table, named
+    // diagnostics) inside this Ecology / Foliage
+    // panel; not registered, registry stays 68.
+    const port174::SectionResult174 port_section =
+        port174::render_section174(
+            &state->port174, &result.port174_probe);
+    if (!port_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = port_section.error;
+    if (port_section.error.empty() &&
+        state->last_error.compare(0, 7, "Port174") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
