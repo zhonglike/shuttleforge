@@ -5595,6 +5595,46 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor163_tests)
   add_test(NAME weftforge_editor163_tests
     COMMAND weftforge_editor163_tests)
+  # editor164 building definition upgrade
+  # (building definitions category residential/
+  # commercial/industrial/defense/infrastructure
+  # with floors/footprint/height parameters in
+  # stated legal domains, category agreement,
+  # part table foundation/wall/floor/roof/door/
+  # window/stair/column/beam kinds with material,
+  # support link, level, dimensions, load
+  # capacity/dead load/durability parameters,
+  # support-chain/load-ratio/integrity pure
+  # functions withheld by name, named diagnostics
+  # duplicate/empty name/parameter out of range/
+  # category conflict/part defects/support
+  # broken/load over limit/no foundation/no roof/
+  # no door/capacity healed one at a time,
+  # transactional named refusals; section of the
+  # existing Building panel panels79 below the
+  # building65 rows, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime construction
+  # NOT_DONE, persistence NOT_DONE, real window /
+  # click / GPU NOT_VERIFIED).
+  add_executable(weftforge_editor164_tests
+    tests/test_editor164.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor164_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor164_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor164_tests)
+  add_test(NAME weftforge_editor164_tests
+    COMMAND weftforge_editor164_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -6799,6 +6839,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance163_aicl_m11_tests)
   add_test(NAME weftforge_advance163_aicl_m11_tests
     COMMAND weftforge_advance163_aicl_m11_tests)
+  # one-hundred-sixty-fourth cut C group:
+  # advance164 tests (M9 twenty-ninth-round
+  # synthetic rotation112, M10 268 stages; real
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_advance164_m9m10_tests
+    tests/test_m8_m11_advance164_m9m10.cpp)
+  target_include_directories(weftforge_advance164_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance164_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance164_m9m10_tests)
+  add_test(NAME weftforge_advance164_m9m10_tests
+    COMMAND weftforge_advance164_m9m10_tests)
+  add_executable(weftforge_advance164_aicl_m11_tests
+    tests/test_m8_m11_advance164_aicl_m11.cpp)
+  target_include_directories(weftforge_advance164_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance164_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance164_aicl_m11_tests)
+  add_test(NAME weftforge_advance164_aicl_m11_tests
+    COMMAND weftforge_advance164_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
