@@ -106,6 +106,7 @@
 #include "weftforge/editor/editor_hospital180.h"
 #include "weftforge/editor/editor_school181.h"
 #include "weftforge/editor/editor_police182.h"
+#include "weftforge/editor/editor_tourism183.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1427,6 +1428,15 @@ struct EcologyState {
   // in the registry.
   police182::State182 police182 =
       police182::make_default_state182();
+  // 183rd cut: tourism / scenic attractions
+  // definition section state (tourism facility
+  // definitions, node table with authored
+  // ticket-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // police182 section. No new panel exists
+  // in the registry.
+  tourism183::State183 tourism183 =
+      tourism183::make_default_state183();
 };
 
 struct EcologyResult {
@@ -1501,6 +1511,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   police182::Probe182 police182_probe;
+  // 183rd cut: tourism / scenic attractions
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  tourism183::Probe183 tourism183_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2096,6 +2111,24 @@ inline EcologyResult draw_ecology(
       state->last_error = police_section.error;
     if (police_section.error.empty() &&
         state->last_error.compare(0, 9, "Police182") == 0)
+      state->last_error.clear();
+    // 183rd cut: tourism / scenic attractions
+    // definition section (tourism facility
+    // definitions, node table with authored
+    // ticket-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const tourism183::SectionResult183
+        tourism_section =
+            tourism183::render_section183(
+                &state->tourism183,
+                &result.tourism183_probe);
+    if (!tourism_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = tourism_section.error;
+    if (tourism_section.error.empty() &&
+        state->last_error.compare(0, 10, "Tourism183") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
