@@ -115,6 +115,7 @@
 #include "weftforge/editor/editor_residential189.h"
 #include "weftforge/editor/editor_factory190.h"
 #include "weftforge/editor/editor_powerplant191.h"
+#include "weftforge/editor/editor_recycling192.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1517,6 +1518,15 @@ struct EcologyState {
   // in the registry.
   powerplant191::State191 powerplant191 =
       powerplant191::make_default_state191();
+  // 192nd cut: recycling / waste sorting
+  // definition section state (recycling facility
+  // definitions, node table with authored
+  // waste-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // powerplant191 section. No new panel exists
+  // in the registry.
+  recycling192::State192 recycling192 =
+      recycling192::make_default_state192();
 };
 
 struct EcologyResult {
@@ -1636,6 +1646,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   powerplant191::Probe191 powerplant191_probe;
+  // 192nd cut: recycling / waste sorting
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  recycling192::Probe192 recycling192_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2393,6 +2408,24 @@ inline EcologyResult draw_ecology(
       state->last_error = powerplant_section.error;
     if (powerplant_section.error.empty() &&
         state->last_error.compare(0, 13, "Powerplant191") == 0)
+      state->last_error.clear();
+    // 192nd cut: recycling / waste sorting
+    // definition section (recycling facility
+    // definitions, node table with authored
+    // waste-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const recycling192::SectionResult192
+        recycling_section =
+            recycling192::render_section192(
+                &state->recycling192,
+                &result.recycling192_probe);
+    if (!recycling_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = recycling_section.error;
+    if (recycling_section.error.empty() &&
+        state->last_error.compare(0, 12, "Recycling192") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
