@@ -1,0 +1,5406 @@
+#pragma once
+
+// Shuttleforge editor, 181st cut B group
+// (2026-12-28): editor education / school
+// upgrade (school facility network definitions, node table with
+// authored course-class definitions, route
+// link table and connectivity diagnostics
+// data layer), mounted as a section of the
+// existing Ecology panel (panels79 draw_ecology
+// over ecology65, below the ecology65 species
+// rows / distribution zones / zone map, the
+// encounter157 section, the ecology165 biome
+// definition section, the agriculture170 farm
+// section, the fisheries171 site section, the
+// mining172 section, the logistics173
+// warehouse section, the port174 shipping
+// section and the airport176 airport section, the basestation177 base-station section and the waterworks178 waterworks section and the firerescue179 fire/rescue section and the hospital180 hospital section), not a new panel: school facilities
+// carry what the ecology / agriculture
+// / fisheries / mining / logistics / port
+// sections author, so the school facility definitions
+// live beside
+// them. Registry stays 68, the editor i18n
+// table stays 114 entries and the CJK atlas
+// merge stays 359 (English section copy, ripple
+// zero asserted in tests). editor_app.cpp
+// unchanged.
+//
+// What this adds over ecology65 / ecology165
+// (which author species, zones and biomes,
+// never a school facility; no node table, no course-class
+// definition, no route link and no
+// resource balance exists in the editor):
+//   - facility definitions: id / name / kind
+//     (university, secondary_school, primary_school,
+//     kindergarten, vocational, special_education, adult_education
+//     or research_institute) with authored parameters in
+//     stated legal domains, all integer
+//     milli-units -- catchment span in
+//     milli km [100, 1000000], site area
+//     in milli m2 [1, 400000000000],
+//     teaching power in milli kW [0, 300000],
+//     daily lesson demand and authored daily lesson
+//     capacity in milli units [0, 2000000000000],
+//     resource inbound / resource outbound /
+//     resource losses in milli units per day
+//     [0, 2000000000000], availability share
+//     in milli permille [0, 1000000] and ambient
+//     temperature in milli deg C [-10000,
+//     60000]. A parameter outside its legal
+//     domain is a ParameterOutOfRange
+//     diagnostic, never clamped silently; an
+//     edit that would author one is refused by
+//     name. The facility kind must also agree with
+//     the numbers that define it (each kind
+//     states a legal site-area / teaching_power
+//     / availability-share / catchment-span /
+//     temperature window, see
+//     facility_kind_range181: a vocational
+//     authors catchment span at least 10000 milli km
+//     (10 km) and teaching power at least
+//     30000 milli kW, a primary_school catchment span at
+//     most 35000 milli km (35 km urban
+//     window) and at least ten percent availability
+//     share, a research_institute ambient at most
+//     5 deg C, a university catchment span at
+//     least 110000 milli km (110 km)), else
+//     FacilityKindConflict. Authored resource must
+//     conserve exactly: resource inbound equals
+//     resource outbound plus resource losses, else
+//     ResourceImbalance; authored daily lesson
+//     demand over the authored daily lesson
+//     capacity is CapacityExceeded;
+//   - a node table per facility: node id, name,
+//     kind (lecture_hall / classroom / dormitory /
+//     library / lab / canteen /
+//     gymnasium / course_bank), authored
+//     coordinates x / y in milli m
+//     [-20000000000, 20000000000], readiness_share
+//     in milli permille [100, 1000000], dispatch
+//     capacity in milli units/day [0, 1000000000],
+//     signed net resource dispatch in milli units/day
+//     [-1000000000, 1000000000] (positive =
+//     canteen response or course_bank release,
+//     negative = gymnasium draw or course_bank
+//     filling), stored seats and seat capacity
+//     in milli units [0, 1000000000000], and an
+//     authored course-class definition: course_class (empty /
+//     foundation / advanced / vocational_skill / lab_practicum / remedial
+//     / enrichment / exam_reserve), course stage in
+//     milli stages [0, 5000] (1000 arrived, 2000
+//     unloading, 3000 stored, 4000 loading, 5000
+//     departed), dispatch need in milli
+//     t/day [0, 20000], crew need in milli
+//     hours/day [0, 24000] and a temperature
+//     window temp_min / temp_max in milli deg C
+//     [-10000, 60000]. Only a course_bank authors a
+//     non-empty course class (with stage at least 1000
+//     and positive service / crew need); every
+//     other node authors empty with zero stage
+//     and needs, else TopologyConflict. A course_class
+//     node whose readiness_share is below twenty
+//     milli permille per milli units/day of service
+//     need is CongestionRisk; stored seats above
+//     900 permille of seat capacity
+//     (advanced course_class and special_education facilities
+//     exempt) is SeatSaturationRisk; an inverted temperature
+//     window, or facility ambient temperature
+//     outside the course-class window, is
+//     TemperatureConflict. Duplicate node ids
+//     are named; a node no link touches is
+//     IsolatedNode; a classroom with degree
+//     above one or a lecture_hall with degree below
+//     two is TopologyConflict. Net resource dispatch must
+//     agree with the node kind (a canteen
+//     never authors negative net resource dispatch, a
+//     gymnasium never positive, lecture_hall /
+//     classroom / dormitory / library /
+//     lab author exactly zero, a
+//     course_bank may fill or release), else
+//     TopologyConflict; net resource dispatch beyond the
+//     authored dispatch capacity is
+//     CapacityExceeded. Only a course_bank may
+//     author stored seats or seat capacity,
+//     stored seats over seat capacity is
+//     CapacityExceeded, and a course_bank flowing
+//     with no seat capacity is
+//     TopologyConflict;
+//   - a route link table per facility:
+//     link id, name, kind (transfer_route /
+//     graduation_route / connector / admission_route /
+//     supply_route / exchange_route), channel_class
+//     (school_bus / student_shuttle / supply_van /
+//     mobile_classroom / outreach_unit / online_channel), from /
+//     to node references and milli parameters
+//     with stated legal domains -- length in
+//     milli km [1, 10000000], leg count in
+//     milli legs [1000, 20000], route width
+//     in milli persons [1000, 200000], service radius
+//     in milli km [0, 1000000], dispatch_loss_dispatch_loss loss share
+//     in milli permille [0, 200000], dispatch and
+//     dispatch capacity in milli units/day
+//     [0, 1000000000] and authored dispatch_loss in
+//     milli units/day [0, 1000000000]. A from / to
+//     naming no node in the facility is
+//     DanglingNode; duplicate link ids and
+//     duplicate link signatures (same
+//     unordered nodes, kind, channel_class and
+//     parameters) are named; kind / channel_class /
+//     facility-kind contradictions (a graduation_route
+//     outside a secondary_school / primary_school / kindergarten
+//     / adult_education facility, an outreach_unit outside
+//     a special_education / primary_school / kindergarten facility
+//     or a non-outreach_unit channel_class inside a special_education,
+//     a vocational link service over 30000 or a
+//     research_institute link over 10000 milli km, a
+//     special_education dispatch_loss_dispatch_loss loss share over 40000 milli
+//     permille, a fractional leg count, a
+//     self-loop, a service radius under the
+//     catchment span, a admission_route
+//     touching no dormitory node, a supply_route
+//     touching no library or lab node)
+//     are TopologyConflict; authored dispatch_loss
+//     that disagrees with dispatch times dispatch_loss
+//     share beyond ten percent plus 1000 milli
+//     t/day is DispatchLossConflict; a link resource dispatch
+//     over its authored dispatch capacity is
+//     CapacityExceeded; a facility whose touched
+//     nodes split into more than one connected
+//     component is DisconnectedComponent (one
+//     diagnostic per facility);
+//   - pure-function facility summary: node and
+//     link totals, component count,
+//     canteen / gymnasium / course_bank node
+//     counts, total signed net resource dispatch, total
+//     stored seats and seat capacity, storage
+//     fill in permille, mean readiness stage and
+//     mean crew need over course-bank nodes, total
+//     stock dispatch need, total link length,
+//     mean service radius, total link resource dispatch
+//     and dispatch capacity, resource balance residual,
+//     demand ratio in permille (daily lesson
+//     demand over authored daily lesson
+//     capacity), distinct node-kind /
+//     link-kind / channel_class counts and a
+//     connectivity index in permille (link
+//     richness plus node-kind, link-kind and
+//     channel_class breadth, capped, divided by the
+//     component count), plus a health figure
+//     (connectivity minus half the demand ratio,
+//     capped), withheld by name under a
+//     diagnostic that makes the figure
+//     untrustworthy, never guessed. An empty
+//     name does not withhold a figure. This is
+//     authored-data arithmetic, not a teaching / scheduling or
+//     resource simulation;
+//   - diagnostics, not structural invalidity
+//     (quest153 / dialogue154 / inventory155 /
+//     skill156 / encounter157 / ssegment158 /
+//     craft159 / loot160 / buff161 / weather162
+//     / vehicle163 / building164 / ecology165 /
+//     water166 / road167 / power168 paradigm),
+//     16 kinds: duplicate facility id, empty facility
+//     name, parameter out of range, facility-kind
+//     conflict, duplicate node id, duplicate
+//     link, topology conflict, dispatch_loss
+//     conflict, resource imbalance, dangling node,
+//     isolated node, disconnected component,
+//     authored capacity exceeded (facility rows,
+//     nodes per facility, links per facility, total
+//     length per facility, link resource dispatch, daily
+//     resource demand, node net resource dispatch,
+//     stored seats),
+//     congestion risk, seat_saturation and temperature
+//     conflict. Each is named and can be healed
+//     one at a time, strictly reducing the
+//     count, until summary ok; placeholder heals
+//     are disclosed in the healed link;
+//   - every edit transactional: the candidate
+//     is validated whole and refused by name if
+//     it would create a diagnostic that was not
+//     there before; a refusal leaves the state
+//     byte-identical (serialize181).
+//     Pre-existing diagnostics never block
+//     unrelated edits or heals; facility kind and
+//     every facility parameter are authored
+//     atomically, a node kind, course-class definition
+//     and parameters are authored atomically and
+//     a link kind, channel_class, nodes and
+//     parameters are authored atomically, so no
+//     intermediate diagnostic is created.
+//     Renaming a node rewrites link node
+//     references to it in the same candidate;
+//   - strict serialization round-trip exact
+//     (diagnostic states round-trip as
+//     diagnostics); malformed header / settings
+//     / count / shape / enum / number / range /
+//     escape / missing-end / trailing text is
+//     refused by name.
+//
+// Honest limits: runtime teaching simulation
+// NOT_DONE (nothing here moves a course class, advances
+// a course stage or touches a solver),
+// scheduling simulation NOT_DONE (no lesson resource
+// moves over time, no edge seat fills or
+// releases, no readiness_share changes; definitions
+// are authored data and pure functions only, and
+// ecology65 applied_to_scene stays false),
+// persistence NOT_DONE (serialize181 is
+// canonical in-memory text, not a saved format),
+// real window / real click / GPU NOT_VERIFIED.
+// A3 unauthorized, no AiPolicy widened, no claim
+// of surpassing UE.
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "imgui.h"
+
+namespace wf::editor::school181 {
+
+inline constexpr bool kRealWindowVerified = false;
+inline constexpr bool kRealClickVerified = false;
+inline constexpr bool kGpuVerified = false;
+inline constexpr bool kRegisteredAsPanel = false;
+inline constexpr bool kEmbeddedInEcologyPanel = true;
+inline constexpr bool kEditorAppMounted = true;
+inline constexpr bool kRuntimeTeachingSimulationDone = false;
+inline constexpr bool kSchedulingSimulationDone = false;
+inline constexpr bool kPersistenceDone = false;
+inline constexpr bool kAuthoredFacilityOnly = true;
+inline constexpr std::size_t kAppPanelCount181 = 68;
+inline constexpr std::size_t kI18nEntryCount181 = 114;
+inline constexpr std::size_t kCjkMergeCount181 = 359;
+inline constexpr bool kA3Authorized = false;
+inline constexpr bool kBeyondUeClaimed = false;
+inline constexpr std::size_t kMaxFacilitys181 = 256;
+inline constexpr std::size_t kMaxNodesPerFacility181 = 1024;
+inline constexpr std::size_t kMaxLinksPerFacility181 = 2048;
+inline constexpr std::size_t kMaxIdLength181 = 64;
+inline constexpr std::size_t kMaxNodeIdLength181 = 48;
+inline constexpr std::size_t kMaxNameLength181 = 128;
+// Legal parameter domains (diagnosed, see header).
+inline constexpr std::int64_t kMinServiceSpanMilliKm181 = 100;
+inline constexpr std::int64_t kMaxServiceSpanMilliKm181 =
+    1000000;
+inline constexpr std::int64_t kMaxSiteAreaMilliM2181 =
+    400000000000LL;
+inline constexpr std::int64_t kMaxResponsePowerMilliKw181 = 300000;
+inline constexpr std::int64_t kMaxDailyResponseMilliUnits181 =
+    2000000000000LL;
+inline constexpr std::int64_t kMaxCourseClassMilliUnitsDay181 =
+    2000000000000LL;
+inline constexpr std::int64_t kMaxAvailabilityShareMilliPermille181 =
+    1000000;
+inline constexpr std::int64_t kMinTemperatureMilliC181 =
+    -10000;
+inline constexpr std::int64_t kMaxTemperatureMilliC181 = 60000;
+inline constexpr std::int64_t kMaxCoordinateMilliM181 =
+    20000000000LL;
+inline constexpr std::int64_t kMaxNodeLineCapacityMilliUnitsDay181 =
+    1000000000;
+inline constexpr std::int64_t kMaxNetResourceFlowMilliUnitsDay181 =
+    1000000000;
+inline constexpr std::int64_t kMaxLengthMilliKm181 = 10000000;
+inline constexpr std::int64_t kMinLegCountMilli181 = 1000;
+inline constexpr std::int64_t kMaxLegCountMilli181 = 20000;
+inline constexpr std::int64_t kMinCrewCapacityMilliPersons181 = 1000;
+inline constexpr std::int64_t kMaxCrewCapacityMilliPersons181 = 200000;
+inline constexpr std::int64_t kMaxServiceRadiusMilliDm181 =
+    1000000;
+inline constexpr std::int64_t kMaxDispatchLossShareMilliPermille181 = 200000;
+inline constexpr std::int64_t kMaxLinkHaulMilliUnitsDay181 =
+    1000000000;
+inline constexpr std::int64_t kMaxDispatchLossMilliUnitsDay181 = 1000000000;
+inline constexpr std::int64_t
+    kMaxStoredSuppliesMilliUnits181 = 1000000000000LL;
+inline constexpr std::int64_t kMaxVocationalServiceRadiusMilliDm181 = 30000;
+inline constexpr std::int64_t kMaxResearchInstituteServiceRadiusMilliDm181 =
+    10000;
+inline constexpr std::int64_t kMaxSpecialEducationDispatchLossShareMilliPermille181 =
+    40000;
+inline constexpr std::int64_t kMinReadinessShareMilliPermille181 = 100;
+inline constexpr std::int64_t kMaxReadinessShareMilliPermille181 =
+    1000000;
+inline constexpr std::int64_t kMaxCourseStageMilli181 = 5000;
+inline constexpr std::int64_t kMaxDispatchNeedMilliUnitsDay181 = 20000;
+inline constexpr std::int64_t kMaxCrewNeedMilliHoursDay181 = 24000;
+// Low-grade threshold: readiness_share share (milli
+// permille) below this factor times the course_class
+// dispatch need (milli units/day) is CongestionRisk.
+inline constexpr std::int64_t kCongestionPerDispatchNeed181 = 20;
+inline constexpr std::int64_t
+    kSeatSaturationStoragePermille181 = 900;
+
+enum class FacilityKind181 {
+  University,
+  SecondarySchool,
+  PrimarySchool,
+  Kindergarten,
+  Vocational,
+  SpecialEducation,
+  AdultEducation,
+  ResearchInstitute,
+};
+
+inline const char* facility_kind_name181(FacilityKind181 facility_kind) {
+  switch (facility_kind) {
+    case FacilityKind181::University: return "university";
+    case FacilityKind181::SecondarySchool: return "secondary_school";
+    case FacilityKind181::PrimarySchool: return "primary_school";
+    case FacilityKind181::Kindergarten: return "kindergarten";
+    case FacilityKind181::Vocational: return "vocational";
+    case FacilityKind181::SpecialEducation: return "special_education";
+    case FacilityKind181::AdultEducation: return "adult_education";
+    case FacilityKind181::ResearchInstitute: return "research_institute";
+  }
+  return "university";
+}
+
+// Window that defines a facility_kind. A facility
+// authored outside its window is a
+// FacilityKindConflict; heal clamps every broken
+// field back into the window (disclosed).
+struct FacilityKindRange181 {
+  std::int64_t area_lo;
+  std::int64_t area_hi;
+  std::int64_t teaching_power_lo;
+  std::int64_t teaching_power_hi;
+  std::int64_t availability_window_lo;
+  std::int64_t availability_window_hi;
+  std::int64_t length_lo;
+  std::int64_t length_hi;
+  std::int64_t temperature_lo;
+  std::int64_t temperature_hi;
+};
+
+inline FacilityKindRange181 facility_kind_range181(
+    FacilityKind181 facility_kind) {
+  switch (facility_kind) {
+    case FacilityKind181::University:
+      return {100000, 500000000, 20000, 120000, 0, 1000000,
+              110000, 1000000, -10000, 50000};
+    case FacilityKind181::SecondarySchool:
+      return {10000, 100000000, 45000, 150000, 0, 1000000,
+              100, 30000, -10000, 50000};
+    case FacilityKind181::PrimarySchool:
+      return {1, 10000000, 0, 100000, 100000, 1000000, 100,
+              35000, 5000, 40000};
+    case FacilityKind181::Kindergarten:
+      return {1, 1000000, 20000, 120000, 0, 1000000, 100,
+              10000, -10000, 50000};
+    case FacilityKind181::Vocational:
+      return {1, 100000000, 30000, 150000, 0, 1000000, 10000,
+              30000, -10000, 50000};
+    case FacilityKind181::SpecialEducation:
+      return {10000, 500000000, 0, 300000, 0, 1000000, 100000,
+              1000000, -10000, 50000};
+    case FacilityKind181::AdultEducation:
+      return {1, 10000000, 30000, 150000, 0, 1000000, 100,
+              35000, -5000, 45000};
+    case FacilityKind181::ResearchInstitute:
+      return {1, 100000000, 60000, 250000, 0, 1000000, 100,
+              10000, -10000, 5000};
+  }
+  return {10000, 100000000, 45000, 150000, 0, 1000000, 100,
+          30000, -10000, 50000};
+}
+
+enum class NodeKind181 {
+  LectureHall,
+  Classroom,
+  Dormitory,
+  Library,
+  Lab,
+  Canteen,
+  Gymnasium,
+  CourseBank,
+};
+
+inline const char* node_kind_name181(NodeKind181 kind) {
+  switch (kind) {
+    case NodeKind181::LectureHall: return "lecture_hall";
+    case NodeKind181::Classroom: return "classroom";
+    case NodeKind181::Dormitory:
+      return "dormitory";
+    case NodeKind181::Library: return "library";
+    case NodeKind181::Lab: return "lab";
+    case NodeKind181::Canteen: return "canteen";
+    case NodeKind181::Gymnasium: return "gymnasium";
+    case NodeKind181::CourseBank: return "course_bank";
+  }
+  return "lecture_hall";
+}
+
+enum class LinkKind181 {
+  TransferRoute,
+  GraduationRoute,
+  Connector,
+  AdmissionRoute,
+  SupplyRoute,
+  ExchangeRoute,
+};
+
+inline const char* link_kind_name181(LinkKind181 kind) {
+  switch (kind) {
+    case LinkKind181::TransferRoute: return "transfer_route";
+    case LinkKind181::GraduationRoute: return "graduation_route";
+    case LinkKind181::Connector: return "connector";
+    case LinkKind181::AdmissionRoute:
+      return "admission_route";
+    case LinkKind181::SupplyRoute:
+      return "supply_route";
+    case LinkKind181::ExchangeRoute: return "exchange_route";
+  }
+  return "transfer_route";
+}
+
+enum class ChannelClass181 {
+  SchoolBus,
+  StudentShuttle,
+  SupplyVan,
+  MobileClassroom,
+  OutreachUnit,
+  OnlineChannel,
+};
+
+inline const char* channel_class_name181(ChannelClass181 channel_class) {
+  switch (channel_class) {
+    case ChannelClass181::SchoolBus: return "school_bus";
+    case ChannelClass181::StudentShuttle: return "student_shuttle";
+    case ChannelClass181::SupplyVan: return "supply_van";
+    case ChannelClass181::MobileClassroom: return "mobile_classroom";
+    case ChannelClass181::OutreachUnit: return "outreach_unit";
+    case ChannelClass181::OnlineChannel: return "online_channel";
+  }
+  return "school_bus";
+}
+
+enum class CourseClass181 {
+  Empty,
+  Foundation,
+  Advanced,
+  VocationalSkill,
+  LabPracticum,
+  Remedial,
+  Enrichment,
+  ExamReserve,
+};
+
+inline const char* course_class_name181(CourseClass181 course_class) {
+  switch (course_class) {
+    case CourseClass181::Empty: return "empty";
+    case CourseClass181::Foundation: return "foundation";
+    case CourseClass181::Advanced: return "advanced";
+    case CourseClass181::VocationalSkill: return "vocational_skill";
+    case CourseClass181::LabPracticum: return "lab_practicum";
+    case CourseClass181::Remedial: return "remedial";
+    case CourseClass181::Enrichment: return "enrichment";
+    case CourseClass181::ExamReserve: return "exam_reserve";
+  }
+  return "empty";
+}
+
+enum class DiagnosticKind181 {
+  DuplicateFacilityId,
+  EmptyFacilityName,
+  ParameterOutOfRange,
+  FacilityKindConflict,
+  DuplicateNodeId,
+  DuplicateLink,
+  TopologyConflict,
+  DispatchLossConflict,
+  ResourceImbalance,
+  DanglingNode,
+  IsolatedNode,
+  DisconnectedComponent,
+  CapacityExceeded,
+  CongestionRisk,
+  SeatSaturationRisk,
+  TemperatureConflict,
+};
+
+inline const char* diagnostic_kind_name181(
+    DiagnosticKind181 kind) {
+  switch (kind) {
+    case DiagnosticKind181::DuplicateFacilityId:
+      return "DuplicateFacilityId";
+    case DiagnosticKind181::EmptyFacilityName:
+      return "EmptyFacilityName";
+    case DiagnosticKind181::ParameterOutOfRange:
+      return "ParameterOutOfRange";
+    case DiagnosticKind181::FacilityKindConflict:
+      return "FacilityKindConflict";
+    case DiagnosticKind181::DuplicateNodeId:
+      return "DuplicateNodeId";
+    case DiagnosticKind181::DuplicateLink:
+      return "DuplicateLink";
+    case DiagnosticKind181::TopologyConflict:
+      return "TopologyConflict";
+    case DiagnosticKind181::DispatchLossConflict:
+      return "DispatchLossConflict";
+    case DiagnosticKind181::ResourceImbalance:
+      return "ResourceImbalance";
+    case DiagnosticKind181::DanglingNode:
+      return "DanglingNode";
+    case DiagnosticKind181::IsolatedNode:
+      return "IsolatedNode";
+    case DiagnosticKind181::DisconnectedComponent:
+      return "DisconnectedComponent";
+    case DiagnosticKind181::CapacityExceeded:
+      return "CapacityExceeded";
+    case DiagnosticKind181::CongestionRisk:
+      return "CongestionRisk";
+    case DiagnosticKind181::SeatSaturationRisk:
+      return "SeatSaturationRisk";
+    case DiagnosticKind181::TemperatureConflict:
+      return "TemperatureConflict";
+  }
+  return "ParameterOutOfRange";
+}
+
+namespace detail {
+inline std::string err181(const char* name,
+                          const std::string& detail) {
+  return std::string("School181") + name + ":" + detail;
+}
+inline bool valid_id181(const std::string& id,
+                        std::size_t max_length) {
+  if (id.empty() || id.size() > max_length) return false;
+  for (char c : id) {
+    const bool ok = (c >= 'a' && c <= 'z') ||
+                    (c >= 'A' && c <= 'Z') ||
+                    (c >= '0' && c <= '9') || c == '_' ||
+                    c == '-' || c == '.';
+    if (!ok) return false;
+  }
+  return id.find("..") == std::string::npos;
+}
+inline bool blank181(const std::string& text) {
+  for (char c : text)
+    if (c != ' ' && c != '\t') return false;
+  return true;
+}
+inline bool control_free181(const std::string& text) {
+  for (unsigned char c : text)
+    if (c < 0x20 || c == 0x7f) return false;
+  return true;
+}
+inline std::int64_t clamp181(std::int64_t value,
+                             std::int64_t lo,
+                             std::int64_t hi) {
+  return value < lo ? lo : (value > hi ? hi : value);
+}
+}  // namespace detail
+
+// ---- Model -----------------------------------------
+struct Node181 {
+  std::string id;
+  std::string name;
+  NodeKind181 kind = NodeKind181::LectureHall;
+  std::int64_t x_milli_m = 0;
+  std::int64_t y_milli_m = 0;
+  std::int64_t readiness_share_milli_permille = 10000;
+  std::int64_t dispatch_capacity_milli_units_day = 2000000;
+  // Signed net resource dispatch: positive canteen
+  // response or course_bank release, negative course_class
+  // uptake or course_bank filling, zero for
+  // passive node kinds.
+  std::int64_t net_resource_flow_milli_units_day = 0;
+  // CourseBank only: stored seats never above
+  // course_bank capacity (CapacityExceeded).
+  std::int64_t stored_seats_milli_units = 0;
+  std::int64_t seat_capacity_milli_units = 0;
+  // Authored course-class definition. Only a course_bank
+  // authors a non-empty course class; every other node
+  // authors empty with zero stage and needs.
+  CourseClass181 course_class = CourseClass181::Empty;
+  std::int64_t course_stage_milli = 0;
+  std::int64_t dispatch_need_milli_units_day = 0;
+  std::int64_t crew_need_milli_hours_day = 0;
+  std::int64_t temp_min_milli_c = 0;
+  std::int64_t temp_max_milli_c = 30000;
+  bool operator==(const Node181& o) const {
+    return id == o.id && name == o.name && kind == o.kind &&
+           x_milli_m == o.x_milli_m && y_milli_m == o.y_milli_m &&
+           readiness_share_milli_permille == o.readiness_share_milli_permille &&
+           dispatch_capacity_milli_units_day ==
+               o.dispatch_capacity_milli_units_day &&
+           net_resource_flow_milli_units_day == o.net_resource_flow_milli_units_day &&
+           stored_seats_milli_units ==
+               o.stored_seats_milli_units &&
+           seat_capacity_milli_units ==
+               o.seat_capacity_milli_units &&
+           course_class == o.course_class &&
+           course_stage_milli == o.course_stage_milli &&
+           dispatch_need_milli_units_day ==
+               o.dispatch_need_milli_units_day &&
+           crew_need_milli_hours_day ==
+               o.crew_need_milli_hours_day &&
+           temp_min_milli_c == o.temp_min_milli_c &&
+           temp_max_milli_c == o.temp_max_milli_c;
+  }
+};
+
+struct Link181 {
+  std::string id;
+  std::string name;
+  LinkKind181 kind = LinkKind181::TransferRoute;
+  ChannelClass181 channel_class = ChannelClass181::SchoolBus;
+  std::string from_node;
+  std::string to_node;
+  std::int64_t length_milli_km = 10000;
+  std::int64_t leg_count_milli = 2000;
+  std::int64_t crew_capacity_milli_persons = 70000;
+  std::int64_t service_radius_milli_km = 35000;
+  std::int64_t dispatch_loss_share_milli_permille = 20000;
+  std::int64_t dispatch_flow_milli_units_day = 1000000;
+  std::int64_t dispatch_capacity_milli_units_day = 2000000;
+  std::int64_t dispatch_loss_milli_units_day = 20000;
+  bool operator==(const Link181& o) const {
+    return id == o.id && name == o.name && kind == o.kind &&
+           channel_class == o.channel_class && from_node == o.from_node &&
+           to_node == o.to_node &&
+           length_milli_km == o.length_milli_km &&
+           leg_count_milli == o.leg_count_milli &&
+           crew_capacity_milli_persons == o.crew_capacity_milli_persons &&
+           service_radius_milli_km == o.service_radius_milli_km &&
+           dispatch_loss_share_milli_permille == o.dispatch_loss_share_milli_permille &&
+           dispatch_flow_milli_units_day == o.dispatch_flow_milli_units_day &&
+           dispatch_capacity_milli_units_day ==
+               o.dispatch_capacity_milli_units_day &&
+           dispatch_loss_milli_units_day == o.dispatch_loss_milli_units_day;
+  }
+};
+
+struct Facility181 {
+  std::string id;
+  std::string name;
+  FacilityKind181 kind = FacilityKind181::SecondarySchool;
+  std::int64_t catchment_span_milli_km = 10000;
+  std::int64_t site_area_milli_m2 = 5000000;
+  std::int64_t teaching_power_milli_kw = 50000;
+  std::int64_t daily_lesson_demand_milli_units = 60000000;
+  // Authored daily capacity, milli units per day;
+  // daily demand over it is CapacityExceeded.
+  std::int64_t daily_lesson_capacity_milli_units = 120000000;
+  std::int64_t resource_inbound_milli_units_day = 70000000;
+  std::int64_t resource_outbound_milli_units_day = 60000000;
+  std::int64_t resource_losses_milli_units_day = 10000000;
+  std::int64_t availability_share_milli_permille = 300000;
+  std::int64_t temperature_milli_c = 14000;
+  std::vector<Node181> nodes;
+  std::vector<Link181> links;
+  const Node181* find_node(const std::string& node_id) const {
+    for (const Node181& entry : nodes)
+      if (entry.id == node_id) return &entry;
+    return nullptr;
+  }
+  const Link181* find_link(
+      const std::string& link_id) const {
+    for (const Link181& entry : links)
+      if (entry.id == link_id) return &entry;
+    return nullptr;
+  }
+  bool operator==(const Facility181& o) const {
+    return id == o.id && name == o.name &&
+           kind == o.kind &&
+           catchment_span_milli_km == o.catchment_span_milli_km &&
+           site_area_milli_m2 == o.site_area_milli_m2 &&
+           teaching_power_milli_kw == o.teaching_power_milli_kw &&
+           daily_lesson_demand_milli_units ==
+               o.daily_lesson_demand_milli_units &&
+           daily_lesson_capacity_milli_units ==
+               o.daily_lesson_capacity_milli_units &&
+           resource_inbound_milli_units_day ==
+               o.resource_inbound_milli_units_day &&
+           resource_outbound_milli_units_day ==
+               o.resource_outbound_milli_units_day &&
+           resource_losses_milli_units_day ==
+               o.resource_losses_milli_units_day &&
+           availability_share_milli_permille ==
+               o.availability_share_milli_permille &&
+           temperature_milli_c == o.temperature_milli_c &&
+           nodes == o.nodes && links == o.links;
+  }
+};
+
+struct State181 {
+  std::size_t capacity = 64;  // authored facility rows
+  // Authored node / link bounds per facility.
+  std::size_t max_nodes_per_facility = 128;
+  std::size_t max_links_per_facility = 256;
+  // Authored total-length bound per facility, milli
+  // km summed over distinct links.
+  std::int64_t max_total_length_per_facility = 100000000;
+  std::vector<Facility181> facilities;
+  bool authored_only = true;
+  std::string last_error;
+  std::string last_status;
+  // First row wins; later duplicates are a
+  // DuplicateFacilityId diagnostic, never used.
+  const Facility181* find_facility(const std::string& id) const {
+    for (const Facility181& facility : facilities)
+      if (facility.id == id) return &facility;
+    return nullptr;
+  }
+  bool operator==(const State181& o) const {
+    return capacity == o.capacity &&
+           max_nodes_per_facility == o.max_nodes_per_facility &&
+           max_links_per_facility ==
+               o.max_links_per_facility &&
+           max_total_length_per_facility ==
+               o.max_total_length_per_facility &&
+           facilities == o.facilities &&
+           authored_only == o.authored_only;
+  }
+};
+
+inline State181 make_default_state181() { return State181(); }
+
+inline Node181 make_node181(
+    const std::string& id, const std::string& name,
+    NodeKind181 kind, std::int64_t x_milli_m,
+    std::int64_t y_milli_m, std::int64_t readiness_share_milli_permille,
+    std::int64_t dispatch_capacity_milli_units_day,
+    std::int64_t net_resource_flow_milli_units_day,
+    std::int64_t stored_seats_milli_units = 0,
+    std::int64_t seat_capacity_milli_units = 0) {
+  Node181 node;
+  node.id = id;
+  node.name = name;
+  node.kind = kind;
+  node.x_milli_m = x_milli_m;
+  node.y_milli_m = y_milli_m;
+  node.readiness_share_milli_permille = readiness_share_milli_permille;
+  node.dispatch_capacity_milli_units_day = dispatch_capacity_milli_units_day;
+  node.net_resource_flow_milli_units_day = net_resource_flow_milli_units_day;
+  node.stored_seats_milli_units = stored_seats_milli_units;
+  node.seat_capacity_milli_units = seat_capacity_milli_units;
+  if (kind == NodeKind181::CourseBank) {
+    // Convenience course-class definition for a course class
+    // node; set_node181 authors it atomically
+    // when a different course class is wanted.
+    node.course_class = CourseClass181::Foundation;
+    node.course_stage_milli = 3000;
+    node.dispatch_need_milli_units_day = 5000;
+    node.crew_need_milli_hours_day = 8000;
+    node.temp_min_milli_c = 5000;
+    node.temp_max_milli_c = 30000;
+  }
+  return node;
+}
+
+inline Link181 make_link181(
+    const std::string& id, const std::string& name,
+    LinkKind181 kind, ChannelClass181 channel_class,
+    const std::string& from_node, const std::string& to_node,
+    std::int64_t length_milli_km,
+    std::int64_t leg_count_milli, std::int64_t crew_capacity_milli_persons,
+    std::int64_t service_radius_milli_km,
+    std::int64_t dispatch_loss_share_milli_permille,
+    std::int64_t dispatch_flow_milli_units_day,
+    std::int64_t dispatch_capacity_milli_units_day,
+    std::int64_t dispatch_loss_milli_units_day) {
+  Link181 link;
+  link.id = id;
+  link.name = name;
+  link.kind = kind;
+  link.channel_class = channel_class;
+  link.from_node = from_node;
+  link.to_node = to_node;
+  link.length_milli_km = length_milli_km;
+  link.leg_count_milli = leg_count_milli;
+  link.crew_capacity_milli_persons = crew_capacity_milli_persons;
+  link.service_radius_milli_km = service_radius_milli_km;
+  link.dispatch_loss_share_milli_permille = dispatch_loss_share_milli_permille;
+  link.dispatch_flow_milli_units_day = dispatch_flow_milli_units_day;
+  link.dispatch_capacity_milli_units_day = dispatch_capacity_milli_units_day;
+  link.dispatch_loss_milli_units_day = dispatch_loss_milli_units_day;
+  return link;
+}
+
+inline Facility181 make_facility181(
+    const std::string& id, const std::string& name,
+    FacilityKind181 kind, std::int64_t catchment_span_milli_km,
+    std::int64_t site_area_milli_m2,
+    std::int64_t teaching_power_milli_kw,
+    std::int64_t daily_lesson_demand_milli_units,
+    std::int64_t daily_lesson_capacity_milli_units,
+    std::int64_t resource_inbound_milli_units_day,
+    std::int64_t resource_outbound_milli_units_day,
+    std::int64_t resource_losses_milli_units_day,
+    std::int64_t availability_share_milli_permille,
+    std::int64_t temperature_milli_c) {
+  Facility181 facility;
+  facility.id = id;
+  facility.name = name;
+  facility.kind = kind;
+  facility.catchment_span_milli_km = catchment_span_milli_km;
+  facility.site_area_milli_m2 = site_area_milli_m2;
+  facility.teaching_power_milli_kw = teaching_power_milli_kw;
+  facility.daily_lesson_demand_milli_units =
+      daily_lesson_demand_milli_units;
+  facility.daily_lesson_capacity_milli_units =
+      daily_lesson_capacity_milli_units;
+  facility.resource_inbound_milli_units_day = resource_inbound_milli_units_day;
+  facility.resource_outbound_milli_units_day = resource_outbound_milli_units_day;
+  facility.resource_losses_milli_units_day =
+      resource_losses_milli_units_day;
+  facility.availability_share_milli_permille =
+      availability_share_milli_permille;
+  facility.temperature_milli_c = temperature_milli_c;
+  return facility;
+}
+
+// ---- Pure-function data layer ----------------------
+// Pure functions of the authored rows. Distinct
+// nodes / links are first rows per id;
+// duplicate rows never contribute.
+inline std::vector<const Node181*> distinct_nodes181(
+    const Facility181& facility) {
+  std::vector<const Node181*> out;
+  std::set<std::string> seen;
+  for (const Node181& node : facility.nodes)
+    if (seen.insert(node.id).second) out.push_back(&node);
+  return out;
+}
+
+inline std::vector<const Link181*> distinct_links181(
+    const Facility181& facility) {
+  std::vector<const Link181*> out;
+  std::set<std::string> seen;
+  for (const Link181& link : facility.links)
+    if (seen.insert(link.id).second) out.push_back(&link);
+  return out;
+}
+
+// Degree of a node over distinct links whose
+// nodes both exist (a dangling link touches
+// nothing). A self-loop counts twice.
+inline std::size_t node_degree181(const Facility181& facility,
+                                  const std::string& node_id) {
+  std::set<std::string> node_ids;
+  for (const Node181* node : distinct_nodes181(facility))
+    node_ids.insert(node->id);
+  std::size_t degree = 0;
+  for (const Link181* link :
+       distinct_links181(facility)) {
+    if (node_ids.find(link->from_node) == node_ids.end() ||
+        node_ids.find(link->to_node) == node_ids.end())
+      continue;
+    if (link->from_node == node_id) ++degree;
+    if (link->to_node == node_id) ++degree;
+  }
+  return degree;
+}
+
+// Connected components over touched nodes (degree
+// above zero); isolated nodes are their own
+// diagnostic and never inflate this count. Zero
+// when no link touches a node.
+inline std::size_t component_count181(
+    const Facility181& facility) {
+  std::map<std::string, std::vector<std::string>> adjacency;
+  std::set<std::string> node_ids;
+  for (const Node181* node : distinct_nodes181(facility))
+    node_ids.insert(node->id);
+  for (const Link181* link :
+       distinct_links181(facility)) {
+    if (node_ids.find(link->from_node) == node_ids.end() ||
+        node_ids.find(link->to_node) == node_ids.end())
+      continue;
+    adjacency[link->from_node].push_back(link->to_node);
+    adjacency[link->to_node].push_back(link->from_node);
+  }
+  std::set<std::string> valid;
+  std::size_t components = 0;
+  for (const auto& entry : adjacency) {
+    if (!valid.insert(entry.first).second) continue;
+    ++components;
+    std::vector<std::string> stack;
+    stack.push_back(entry.first);
+    while (!stack.empty()) {
+      const std::string at = stack.back();
+      stack.pop_back();
+      for (const std::string& next : adjacency[at])
+        if (valid.insert(next).second) stack.push_back(next);
+    }
+  }
+  return components;
+}
+
+inline std::size_t node_kind_count181(const Facility181& facility,
+                                      NodeKind181 kind) {
+  std::size_t count = 0;
+  for (const Node181* node : distinct_nodes181(facility))
+    if (node->kind == kind) ++count;
+  return count;
+}
+
+inline std::size_t link_kind_count181(
+    const Facility181& facility, LinkKind181 kind) {
+  std::size_t count = 0;
+  for (const Link181* link :
+       distinct_links181(facility))
+    if (link->kind == kind) ++count;
+  return count;
+}
+
+inline std::size_t distinct_node_kind_count181(
+    const Facility181& facility) {
+  std::set<int> seen;
+  for (const Node181* node : distinct_nodes181(facility))
+    seen.insert(static_cast<int>(node->kind));
+  return seen.size();
+}
+
+inline std::size_t distinct_link_kind_count181(
+    const Facility181& facility) {
+  std::set<int> seen;
+  for (const Link181* link :
+       distinct_links181(facility))
+    seen.insert(static_cast<int>(link->kind));
+  return seen.size();
+}
+
+inline std::size_t distinct_channel_class_count181(
+    const Facility181& facility) {
+  std::set<int> seen;
+  for (const Link181* link :
+       distinct_links181(facility))
+    seen.insert(static_cast<int>(link->channel_class));
+  return seen.size();
+}
+
+inline std::int64_t total_length181(
+    const Facility181& facility) {
+  std::int64_t total = 0;
+  for (const Link181* link :
+       distinct_links181(facility))
+    total += link->length_milli_km;
+  return total;
+}
+
+inline std::int64_t total_link_dispatch_flow181(
+    const Facility181& facility) {
+  std::int64_t total = 0;
+  for (const Link181* link :
+       distinct_links181(facility))
+    total += link->dispatch_flow_milli_units_day;
+  return total;
+}
+
+inline std::int64_t total_link_dispatch_capacity181(
+    const Facility181& facility) {
+  std::int64_t total = 0;
+  for (const Link181* link :
+       distinct_links181(facility))
+    total += link->dispatch_capacity_milli_units_day;
+  return total;
+}
+
+// Mean link service radius, milli km; zero with
+// no links.
+inline std::int64_t mean_service_radius181(
+    const Facility181& facility) {
+  const std::size_t count = distinct_links181(facility).size();
+  if (count == 0) return 0;
+  std::int64_t total = 0;
+  for (const Link181* link :
+       distinct_links181(facility))
+    total += link->service_radius_milli_km;
+  return total / static_cast<std::int64_t>(count);
+}
+
+inline std::int64_t mean_leg_count181(
+    const Facility181& facility) {
+  const std::size_t count = distinct_links181(facility).size();
+  if (count == 0) return 0;
+  std::int64_t total = 0;
+  for (const Link181* link :
+       distinct_links181(facility))
+    total += link->leg_count_milli;
+  return total / static_cast<std::int64_t>(count);
+}
+
+// CourseClass inbound minus resource outbound minus resource losses
+// losses,
+// milli units per day; zero is exact authored
+// resource conservation.
+inline std::int64_t resource_residual181(
+    const Facility181& facility) {
+  return facility.resource_inbound_milli_units_day -
+         facility.resource_outbound_milli_units_day -
+         facility.resource_losses_milli_units_day;
+}
+
+// Daily demand over authored daily capacity, in
+// permille; zero when no capacity is authored
+// (that absence is diagnosed, not a ratio).
+inline std::int64_t demand_ratio_permille181(
+    const Facility181& facility) {
+  if (facility.daily_lesson_capacity_milli_units <= 0) return 0;
+  return facility.daily_lesson_demand_milli_units * 1000 /
+         facility.daily_lesson_capacity_milli_units;
+}
+
+// Authored dispatch_loss at the authored dispatch and dispatch_loss
+// share, milli units/day: dispatch_flow_milli_units_day *
+// dispatch_loss_share_milli_permille / 1000000. Only
+// meaningful inside the legal domains; outside
+// them the authored dispatch_loss is returned so no
+// dispatch_loss
+// diagnostic is stacked on a
+// ParameterOutOfRange.
+inline std::int64_t expected_dispatch_loss181(const Link181& link) {
+  if (link.dispatch_flow_milli_units_day < 0 ||
+      link.dispatch_flow_milli_units_day > kMaxLinkHaulMilliUnitsDay181 ||
+      link.dispatch_loss_share_milli_permille < 0 ||
+      link.dispatch_loss_share_milli_permille >
+          kMaxDispatchLossShareMilliPermille181)
+    return link.dispatch_loss_milli_units_day;
+  return link.dispatch_flow_milli_units_day *
+         link.dispatch_loss_share_milli_permille / 1000000;
+}
+
+// Connectivity index in permille: link
+// richness (20 per distinct link) plus
+// node-kind breadth (60 per distinct node kind)
+// plus link-kind breadth (60 per distinct
+// link kind) plus channel_class breadth (40 per
+// distinct channel_class), capped at 1000, divided by
+// the connected-component count (a split facility
+// is less connected). Authored arithmetic only,
+// not a measured facility index.
+inline std::int64_t connectivity_permille181(
+    const Facility181& facility) {
+  std::int64_t score =
+      static_cast<std::int64_t>(
+          distinct_links181(facility).size()) *
+          20 +
+      static_cast<std::int64_t>(
+          distinct_node_kind_count181(facility)) *
+          60 +
+      static_cast<std::int64_t>(
+          distinct_link_kind_count181(facility)) *
+          60 +
+      static_cast<std::int64_t>(
+          distinct_channel_class_count181(facility)) *
+          40;
+  if (score > 1000) score = 1000;
+  const std::size_t components = component_count181(facility);
+  if (components > 1)
+    score /= static_cast<std::int64_t>(components);
+  return score;
+}
+
+// Health figure in permille: connectivity minus
+// half the demand ratio capped at 400, floored at
+// zero. Authored arithmetic only.
+inline std::int64_t health_permille181(
+    const Facility181& facility) {
+  const std::int64_t penalty = std::min<std::int64_t>(
+      400, demand_ratio_permille181(facility) / 2);
+  const std::int64_t score =
+      connectivity_permille181(facility) - penalty;
+  return score < 0 ? 0 : score;
+}
+
+// Mean course stage over distinct course-bank nodes,
+// milli stages; zero with no seat node.
+inline std::int64_t mean_course_stage181(
+    const Facility181& facility) {
+  std::int64_t total = 0;
+  std::int64_t count = 0;
+  for (const Node181* node : distinct_nodes181(facility))
+    if (node->kind == NodeKind181::CourseBank) {
+      total += node->course_stage_milli;
+      ++count;
+    }
+  return count == 0 ? 0 : total / count;
+}
+
+// Total authored stock dispatch need over distinct
+// course-bank nodes, milli units/day.
+inline std::int64_t total_dispatch_need181(
+    const Facility181& facility) {
+  std::int64_t total = 0;
+  for (const Node181* node : distinct_nodes181(facility))
+    if (node->kind == NodeKind181::CourseBank)
+      total += node->dispatch_need_milli_units_day;
+  return total;
+}
+
+// Mean crew need over distinct course-bank nodes,
+// milli hours/day; zero with no seat node.
+inline std::int64_t mean_crew_need181(
+    const Facility181& facility) {
+  std::int64_t total = 0;
+  std::int64_t count = 0;
+  for (const Node181* node : distinct_nodes181(facility))
+    if (node->kind == NodeKind181::CourseBank) {
+      total += node->crew_need_milli_hours_day;
+      ++count;
+    }
+  return count == 0 ? 0 : total / count;
+}
+
+// Structural validation: shapes and wide ranges
+// that are not diagnostics. A defect here refuses
+// an edit or a deserialize by name. Legal-domain
+// defects are diagnostics below, so they can be
+// authored in a demo, round-tripped and healed.
+inline std::string validate_state181(const State181& state) {
+  if (!state.authored_only)
+    return detail::err181("AuthoredOnlyRequired",
+                          "authored_only=false");
+  if (state.capacity < 1 || state.capacity > kMaxFacilitys181)
+    return detail::err181(
+        "CapacityInvalid",
+        "capacity=" + std::to_string(state.capacity));
+  if (state.max_nodes_per_facility < 1 ||
+      state.max_nodes_per_facility > kMaxNodesPerFacility181)
+    return detail::err181(
+        "MaxNodesInvalid",
+        "max_nodes_per_facility=" +
+            std::to_string(state.max_nodes_per_facility));
+  if (state.max_links_per_facility < 1 ||
+      state.max_links_per_facility >
+          kMaxLinksPerFacility181)
+    return detail::err181(
+        "MaxLinksInvalid",
+        "max_links_per_facility=" +
+            std::to_string(state.max_links_per_facility));
+  if (state.max_total_length_per_facility < 1 ||
+      state.max_total_length_per_facility > 4000000000000LL)
+    return detail::err181(
+        "MaxTotalLengthInvalid",
+        "max_total_length_per_facility=" +
+            std::to_string(state.max_total_length_per_facility));
+  if (state.facilities.size() > kMaxFacilitys181)
+    return detail::err181(
+        "FacilityCountOverCap",
+        "count=" + std::to_string(state.facilities.size()));
+  const auto wide = [](std::int64_t value) {
+    return value >= -4000000000000LL &&
+           value <= 4000000000000LL;
+  };
+  for (const Facility181& facility : state.facilities) {
+    if (!detail::valid_id181(facility.id, kMaxIdLength181))
+      return detail::err181("FacilityIdInvalid",
+                            "id=" + facility.id);
+    if (facility.name.size() > kMaxNameLength181 ||
+        !detail::control_free181(facility.name))
+      return detail::err181("FacilityNameInvalid",
+                            "id=" + facility.id);
+    if (!wide(facility.catchment_span_milli_km) ||
+        !wide(facility.site_area_milli_m2) ||
+        !wide(facility.teaching_power_milli_kw) ||
+        !wide(facility.daily_lesson_demand_milli_units) ||
+        !wide(facility.daily_lesson_capacity_milli_units) ||
+        !wide(facility.resource_inbound_milli_units_day) ||
+        !wide(facility.resource_outbound_milli_units_day) ||
+        !wide(facility.resource_losses_milli_units_day) ||
+        !wide(facility.availability_share_milli_permille) ||
+        !wide(facility.temperature_milli_c))
+      return detail::err181("FacilityParameterInvalid",
+                            "id=" + facility.id);
+    if (facility.nodes.size() > kMaxNodesPerFacility181)
+      return detail::err181(
+          "NodeCountOverCap",
+          "id=" + facility.id +
+              ":count=" + std::to_string(facility.nodes.size()));
+    for (const Node181& node : facility.nodes) {
+      if (!detail::valid_id181(node.id, kMaxNodeIdLength181))
+        return detail::err181(
+            "NodeIdInvalid",
+            "facility=" + facility.id + ":node=" + node.id);
+      if (node.name.size() > kMaxNameLength181 ||
+          !detail::control_free181(node.name))
+        return detail::err181(
+            "NodeNameInvalid",
+            "facility=" + facility.id + ":node=" + node.id);
+      if (!wide(node.x_milli_m) || !wide(node.y_milli_m) ||
+          !wide(node.readiness_share_milli_permille) ||
+          !wide(node.dispatch_capacity_milli_units_day) ||
+          !wide(node.net_resource_flow_milli_units_day) ||
+          !wide(node.stored_seats_milli_units) ||
+          !wide(node.seat_capacity_milli_units) ||
+          !wide(node.course_stage_milli) ||
+          !wide(node.dispatch_need_milli_units_day) ||
+          !wide(node.crew_need_milli_hours_day) ||
+          !wide(node.temp_min_milli_c) ||
+          !wide(node.temp_max_milli_c))
+        return detail::err181(
+            "NodeParameterInvalid",
+            "facility=" + facility.id + ":node=" + node.id);
+    }
+    if (facility.links.size() > kMaxLinksPerFacility181)
+      return detail::err181(
+          "LinkCountOverCap",
+          "id=" + facility.id + ":count=" +
+              std::to_string(facility.links.size()));
+    for (const Link181& link : facility.links) {
+      if (!detail::valid_id181(link.id, kMaxNodeIdLength181))
+        return detail::err181(
+            "LinkIdInvalid",
+            "facility=" + facility.id +
+                ":link=" + link.id);
+      if (link.name.size() > kMaxNameLength181 ||
+          !detail::control_free181(link.name))
+        return detail::err181(
+            "LinkNameInvalid",
+            "facility=" + facility.id +
+                ":link=" + link.id);
+      if (!detail::valid_id181(link.from_node,
+                               kMaxNodeIdLength181) ||
+          !detail::valid_id181(link.to_node,
+                               kMaxNodeIdLength181))
+        return detail::err181(
+            "LinkNodeInvalid",
+            "facility=" + facility.id +
+                ":link=" + link.id +
+                ":from_node=" + link.from_node +
+                ":to_node=" + link.to_node);
+      if (!wide(link.length_milli_km) ||
+          !wide(link.leg_count_milli) ||
+          !wide(link.crew_capacity_milli_persons) ||
+          !wide(link.service_radius_milli_km) ||
+          !wide(link.dispatch_loss_share_milli_permille) ||
+          !wide(link.dispatch_flow_milli_units_day) ||
+          !wide(link.dispatch_capacity_milli_units_day) ||
+          !wide(link.dispatch_loss_milli_units_day))
+        return detail::err181(
+            "LinkParameterInvalid",
+            "facility=" + facility.id +
+                ":link=" + link.id);
+    }
+  }
+  return "";
+}
+
+// ---- Diagnostics -----------------------------------
+struct Diagnostic181 {
+  DiagnosticKind181 kind =
+      DiagnosticKind181::ParameterOutOfRange;
+  std::string entity;     // facility / node / link / facilities
+  std::string subject;    // facility id (or facilities)
+  std::string reference;  // defect field / node:field
+  std::size_t index = 0;      // facility row
+  std::size_t sub_index = 0;  // node / link row
+  std::string detail;         // full named link
+};
+
+namespace detail {
+inline Diagnostic181 make_diagnostic181(
+    DiagnosticKind181 kind, const std::string& entity,
+    const std::string& subject, const std::string& reference,
+    std::size_t index, std::size_t sub_index,
+    const std::string& extra) {
+  Diagnostic181 diagnostic;
+  diagnostic.kind = kind;
+  diagnostic.entity = entity;
+  diagnostic.subject = subject;
+  diagnostic.reference = reference;
+  diagnostic.index = index;
+  diagnostic.sub_index = sub_index;
+  diagnostic.detail =
+      err181(diagnostic_kind_name181(kind),
+             "entity=" + entity + ":subject=" + subject +
+                 ":field=" + reference + ":" + extra);
+  return diagnostic;
+}
+struct ParamDomain181 {
+  const char* field;
+  std::int64_t value;
+  std::int64_t lo;
+  std::int64_t hi;  // inclusive
+};
+inline std::vector<ParamDomain181> facility_domains181(
+    const Facility181& facility) {
+  std::vector<ParamDomain181> domains;
+  const auto add = [&domains](const char* field,
+                              std::int64_t value,
+                              std::int64_t lo, std::int64_t hi) {
+    ParamDomain181 domain;
+    domain.field = field;
+    domain.value = value;
+    domain.lo = lo;
+    domain.hi = hi;
+    domains.push_back(domain);
+  };
+  add("catchment_span_milli_km", facility.catchment_span_milli_km,
+      kMinServiceSpanMilliKm181, kMaxServiceSpanMilliKm181);
+  add("site_area_milli_m2", facility.site_area_milli_m2,
+      1, kMaxSiteAreaMilliM2181);
+  add("teaching_power_milli_kw", facility.teaching_power_milli_kw,
+      0, kMaxResponsePowerMilliKw181);
+  add("daily_lesson_demand_milli_units",
+      facility.daily_lesson_demand_milli_units, 0,
+      kMaxDailyResponseMilliUnits181);
+  add("daily_lesson_capacity_milli_units",
+      facility.daily_lesson_capacity_milli_units, 0,
+      kMaxDailyResponseMilliUnits181);
+  add("resource_inbound_milli_units_day",
+      facility.resource_inbound_milli_units_day, 0,
+      kMaxCourseClassMilliUnitsDay181);
+  add("resource_outbound_milli_units_day",
+      facility.resource_outbound_milli_units_day, 0, kMaxCourseClassMilliUnitsDay181);
+  add("resource_losses_milli_units_day",
+      facility.resource_losses_milli_units_day, 0,
+      kMaxCourseClassMilliUnitsDay181);
+  add("availability_share_milli_permille",
+      facility.availability_share_milli_permille, 0,
+      kMaxAvailabilityShareMilliPermille181);
+  add("temperature_milli_c", facility.temperature_milli_c,
+      kMinTemperatureMilliC181, kMaxTemperatureMilliC181);
+  return domains;
+}
+inline std::vector<ParamDomain181> node_domains181(
+    const Node181& node) {
+  std::vector<ParamDomain181> domains;
+  const auto add = [&domains](const char* field,
+                              std::int64_t value,
+                              std::int64_t lo, std::int64_t hi) {
+    ParamDomain181 domain;
+    domain.field = field;
+    domain.value = value;
+    domain.lo = lo;
+    domain.hi = hi;
+    domains.push_back(domain);
+  };
+  add("x_milli_m", node.x_milli_m, -kMaxCoordinateMilliM181,
+      kMaxCoordinateMilliM181);
+  add("y_milli_m", node.y_milli_m, -kMaxCoordinateMilliM181,
+      kMaxCoordinateMilliM181);
+  add("readiness_share_milli_permille",
+      node.readiness_share_milli_permille,
+      kMinReadinessShareMilliPermille181,
+      kMaxReadinessShareMilliPermille181);
+  add("dispatch_capacity_milli_units_day", node.dispatch_capacity_milli_units_day,
+      0, kMaxNodeLineCapacityMilliUnitsDay181);
+  add("net_resource_flow_milli_units_day", node.net_resource_flow_milli_units_day,
+      -kMaxNetResourceFlowMilliUnitsDay181, kMaxNetResourceFlowMilliUnitsDay181);
+  add("stored_seats_milli_units", node.stored_seats_milli_units,
+      0, kMaxStoredSuppliesMilliUnits181);
+  add("seat_capacity_milli_units",
+      node.seat_capacity_milli_units, 0,
+      kMaxStoredSuppliesMilliUnits181);
+  add("course_stage_milli", node.course_stage_milli, 0,
+      kMaxCourseStageMilli181);
+  add("dispatch_need_milli_units_day",
+      node.dispatch_need_milli_units_day, 0,
+      kMaxDispatchNeedMilliUnitsDay181);
+  add("crew_need_milli_hours_day",
+      node.crew_need_milli_hours_day, 0,
+      kMaxCrewNeedMilliHoursDay181);
+  add("temp_min_milli_c", node.temp_min_milli_c,
+      kMinTemperatureMilliC181, kMaxTemperatureMilliC181);
+  add("temp_max_milli_c", node.temp_max_milli_c,
+      kMinTemperatureMilliC181, kMaxTemperatureMilliC181);
+  return domains;
+}
+inline std::vector<ParamDomain181> link_domains181(
+    const Link181& link) {
+  std::vector<ParamDomain181> domains;
+  const auto add = [&domains](const char* field,
+                              std::int64_t value,
+                              std::int64_t lo, std::int64_t hi) {
+    ParamDomain181 domain;
+    domain.field = field;
+    domain.value = value;
+    domain.lo = lo;
+    domain.hi = hi;
+    domains.push_back(domain);
+  };
+  add("length_milli_km", link.length_milli_km, 1,
+      kMaxLengthMilliKm181);
+  add("leg_count_milli", link.leg_count_milli,
+      kMinLegCountMilli181, kMaxLegCountMilli181);
+  add("crew_capacity_milli_persons", link.crew_capacity_milli_persons, kMinCrewCapacityMilliPersons181,
+      kMaxCrewCapacityMilliPersons181);
+  add("service_radius_milli_km", link.service_radius_milli_km, 0,
+      kMaxServiceRadiusMilliDm181);
+  add("dispatch_loss_share_milli_permille",
+      link.dispatch_loss_share_milli_permille, 0,
+      kMaxDispatchLossShareMilliPermille181);
+  add("dispatch_flow_milli_units_day", link.dispatch_flow_milli_units_day, 0,
+      kMaxLinkHaulMilliUnitsDay181);
+  add("dispatch_capacity_milli_units_day",
+      link.dispatch_capacity_milli_units_day, 0,
+      kMaxLinkHaulMilliUnitsDay181);
+  add("dispatch_loss_milli_units_day", link.dispatch_loss_milli_units_day, 0,
+      kMaxDispatchLossMilliUnitsDay181);
+  return domains;
+}
+// First facility_kind rule the facility breaks, as field
+// + expectation; empty when it agrees. Heal fixes
+// every broken rule at once.
+inline std::string facility_kind_conflict181(
+    const Facility181& facility, std::string* field) {
+  const FacilityKindRange181 range =
+      facility_kind_range181(facility.kind);
+  const auto check = [field](const char* name,
+                             std::int64_t value,
+                             std::int64_t lo,
+                             std::int64_t hi) -> std::string {
+    if (value >= lo && value <= hi) return "";
+    *field = name;
+    return std::string(name) + "=" + std::to_string(value) +
+           ":facility_kind_range=" + std::to_string(lo) + ".." +
+           std::to_string(hi);
+  };
+  std::string conflict = check("site_area_milli_m2",
+                               facility.site_area_milli_m2,
+                               range.area_lo, range.area_hi);
+  if (!conflict.empty()) return conflict;
+  conflict = check("teaching_power_milli_kw",
+                   facility.teaching_power_milli_kw, range.teaching_power_lo,
+                   range.teaching_power_hi);
+  if (!conflict.empty()) return conflict;
+  conflict = check("availability_share_milli_permille",
+                   facility.availability_share_milli_permille,
+                   range.availability_window_lo, range.availability_window_hi);
+  if (!conflict.empty()) return conflict;
+  conflict = check("catchment_span_milli_km",
+                   facility.catchment_span_milli_km,
+                   range.length_lo, range.length_hi);
+  if (!conflict.empty()) return conflict;
+  conflict = check("temperature_milli_c",
+                   facility.temperature_milli_c,
+                   range.temperature_lo, range.temperature_hi);
+  if (!conflict.empty()) return conflict;
+  field->clear();
+  return "";
+}
+// First topology contradiction of a link in its
+// facility; empty when it agrees. Heal fixes every
+// broken rule of the link at once. End node kinds
+// are only judged when both nodes exist (a
+// dangling node is its own diagnostic).
+inline std::string link_conflict181(
+    const Facility181& facility, const Link181& link,
+    std::string* field) {
+  const auto conflict = [field](const char* name,
+                                const std::string& extra) {
+    *field = name;
+    return extra;
+  };
+  if (link.from_node == link.to_node)
+    return conflict("to_node",
+                    "from_node=" + link.from_node +
+                        ":to_node=" + link.to_node +
+                        ":expected=distinct_nodes");
+  if (link.kind == LinkKind181::GraduationRoute &&
+      facility.kind != FacilityKind181::SecondarySchool &&
+      facility.kind != FacilityKind181::PrimarySchool &&
+      facility.kind != FacilityKind181::Kindergarten &&
+      facility.kind != FacilityKind181::AdultEducation)
+    return conflict(
+        "kind",
+        std::string("kind=graduation_route:facility_kind=") +
+            facility_kind_name181(facility.kind) +
+            ":expected=secondary_school_or_primary_school_or_"
+            "kindergarten_or_adult_education");
+  if (link.channel_class == ChannelClass181::OutreachUnit &&
+      facility.kind != FacilityKind181::SpecialEducation &&
+      facility.kind != FacilityKind181::PrimarySchool &&
+      facility.kind != FacilityKind181::Kindergarten)
+    return conflict(
+        "channel_class",
+        std::string("channel_class=outreach_unit:facility_kind=") +
+            facility_kind_name181(facility.kind) +
+            ":expected=special_education_or_primary_school_or_"
+            "kindergarten");
+  if (facility.kind == FacilityKind181::SpecialEducation &&
+      link.channel_class != ChannelClass181::OutreachUnit)
+    return conflict(
+        "channel_class",
+        std::string("channel_class=") +
+            channel_class_name181(link.channel_class) +
+            ":facility_kind=special_education:expected=outreach_unit");
+  if (facility.kind == FacilityKind181::Vocational &&
+      link.service_radius_milli_km >
+          kMaxVocationalServiceRadiusMilliDm181)
+    return conflict(
+        "service_radius_milli_km",
+        "facility_kind=vocational:service_radius_milli_km=" +
+            std::to_string(link.service_radius_milli_km) +
+            ":expected<=" +
+            std::to_string(kMaxVocationalServiceRadiusMilliDm181));
+  if (facility.kind == FacilityKind181::ResearchInstitute &&
+      link.service_radius_milli_km >
+          kMaxResearchInstituteServiceRadiusMilliDm181)
+    return conflict(
+        "service_radius_milli_km",
+        "facility_kind=research_institute:service_radius_milli_km=" +
+            std::to_string(link.service_radius_milli_km) +
+            ":expected<=" +
+            std::to_string(kMaxResearchInstituteServiceRadiusMilliDm181));
+  if (facility.kind == FacilityKind181::SpecialEducation &&
+      link.dispatch_loss_share_milli_permille >
+          kMaxSpecialEducationDispatchLossShareMilliPermille181)
+    return conflict(
+        "dispatch_loss_share_milli_permille",
+        "facility_kind=special_education:dispatch_loss_share_milli_permille=" +
+            std::to_string(link.dispatch_loss_share_milli_permille) +
+            ":expected<=" +
+            std::to_string(kMaxSpecialEducationDispatchLossShareMilliPermille181));
+  if (link.service_radius_milli_km >= 0 &&
+      link.service_radius_milli_km <
+          facility.catchment_span_milli_km &&
+      facility.catchment_span_milli_km >=
+          kMinServiceSpanMilliKm181 &&
+      facility.catchment_span_milli_km <=
+          kMaxServiceSpanMilliKm181)
+    return conflict(
+        "service_radius_milli_km",
+        "service_radius_milli_km=" +
+            std::to_string(link.service_radius_milli_km) +
+            ":catchment_span_milli_km=" +
+            std::to_string(facility.catchment_span_milli_km) +
+            ":expected=rating_at_least_nominal");
+  if (link.leg_count_milli % 1000 != 0)
+    return conflict(
+        "leg_count_milli",
+        "leg_count_milli=" +
+            std::to_string(link.leg_count_milli) +
+            ":expected=whole_segments");
+  const Node181* from = facility.find_node(link.from_node);
+  const Node181* to = facility.find_node(link.to_node);
+  if (from != nullptr && to != nullptr) {
+    if (link.kind == LinkKind181::AdmissionRoute &&
+        from->kind != NodeKind181::Dormitory &&
+        to->kind != NodeKind181::Dormitory)
+      return conflict(
+          "kind",
+          "kind=admission_route:from_kind=" +
+              std::string(node_kind_name181(from->kind)) +
+              ":to_kind=" + node_kind_name181(to->kind) +
+              ":expected=dormitory_node_at_an_end");
+    if (link.kind == LinkKind181::SupplyRoute &&
+        from->kind != NodeKind181::Library &&
+        from->kind != NodeKind181::Lab &&
+        to->kind != NodeKind181::Library &&
+        to->kind != NodeKind181::Lab)
+      return conflict(
+          "kind",
+          "kind=supply_route:from_kind=" +
+              std::string(node_kind_name181(from->kind)) +
+              ":to_kind=" + node_kind_name181(to->kind) +
+              ":expected=library_or_lab_node_at_an_end");
+  }
+  field->clear();
+  return "";
+}
+// Why authored dispatch_loss disagrees with dispatch times
+// dispatch_loss_dispatch_loss loss share; empty when it agrees within ten
+// percent plus 1000 milli units/day.
+inline std::string dispatch_loss_conflict181(
+    const Link181& link, std::string* field) {
+  const std::int64_t expected =
+      expected_dispatch_loss181(link);
+  const std::int64_t tolerance =
+      1000 + (expected > 0 ? expected / 10 : 0);
+  const std::int64_t delta =
+      link.dispatch_loss_milli_units_day > expected
+          ? link.dispatch_loss_milli_units_day - expected
+          : expected - link.dispatch_loss_milli_units_day;
+  if (delta <= tolerance) {
+    field->clear();
+    return "";
+  }
+  *field = "dispatch_loss_milli_units_day";
+  return "dispatch_loss_milli_units_day=" +
+         std::to_string(link.dispatch_loss_milli_units_day) +
+         ":load_times_dispatch_loss_share=" +
+         std::to_string(expected) +
+         ":tolerance=" + std::to_string(tolerance);
+}
+inline std::string link_signature181(
+    const Link181& link) {
+  const std::string low = link.from_node < link.to_node
+                              ? link.from_node
+                              : link.to_node;
+  const std::string high = link.from_node < link.to_node
+                               ? link.to_node
+                               : link.from_node;
+  return low + "|" + high + "|" +
+         link_kind_name181(link.kind) + "|" +
+         channel_class_name181(link.channel_class) + "|" +
+         std::to_string(link.length_milli_km) + "|" +
+         std::to_string(link.leg_count_milli) + "|" +
+         std::to_string(link.crew_capacity_milli_persons) + "|" +
+         std::to_string(link.service_radius_milli_km) + "|" +
+         std::to_string(link.dispatch_loss_share_milli_permille) + "|" +
+         std::to_string(link.dispatch_flow_milli_units_day) + "|" +
+         std::to_string(link.dispatch_capacity_milli_units_day) + "|" +
+         std::to_string(link.dispatch_loss_milli_units_day);
+}
+}  // namespace detail
+
+inline std::vector<Diagnostic181> diagnostics181(
+    const State181& state) {
+  std::vector<Diagnostic181> out;
+  if (state.facilities.size() > state.capacity) {
+    out.push_back(detail::make_diagnostic181(
+        DiagnosticKind181::CapacityExceeded, "facilities",
+        "facilities", "capacity", state.facilities.size(), 0,
+        "facilities=" + std::to_string(state.facilities.size()) +
+            ":capacity=" + std::to_string(state.capacity)));
+  }
+  std::set<std::string> seen_facilities;
+  for (std::size_t i = 0; i < state.facilities.size(); ++i) {
+    const Facility181& facility = state.facilities[i];
+    if (!seen_facilities.insert(facility.id).second) {
+      out.push_back(detail::make_diagnostic181(
+          DiagnosticKind181::DuplicateFacilityId, "facility",
+          facility.id, "id", i, 0, "row=" + std::to_string(i)));
+      continue;  // duplicate rows are not re-diagnosed
+    }
+    if (detail::blank181(facility.name)) {
+      out.push_back(detail::make_diagnostic181(
+          DiagnosticKind181::EmptyFacilityName, "facility",
+          facility.id, "name", i, 0, "name=empty"));
+    }
+    for (const detail::ParamDomain181& domain :
+         detail::facility_domains181(facility)) {
+      if (domain.value >= domain.lo && domain.value <= domain.hi)
+        continue;
+      out.push_back(detail::make_diagnostic181(
+          DiagnosticKind181::ParameterOutOfRange, "facility",
+          facility.id, domain.field, i, 0,
+          std::string(domain.field) + "=" +
+              std::to_string(domain.value) + ":range=" +
+              std::to_string(domain.lo) + ".." +
+              std::to_string(domain.hi)));
+    }
+    std::string conflict_field;
+    const std::string conflict =
+        detail::facility_kind_conflict181(facility, &conflict_field);
+    if (!conflict.empty()) {
+      out.push_back(detail::make_diagnostic181(
+          DiagnosticKind181::FacilityKindConflict, "facility",
+          facility.id, conflict_field, i, 0,
+          std::string("facility_kind=") +
+              facility_kind_name181(facility.kind) + ":" +
+              conflict));
+    }
+    if (resource_residual181(facility) != 0) {
+      out.push_back(detail::make_diagnostic181(
+          DiagnosticKind181::ResourceImbalance, "facility",
+          facility.id, "resource_inbound_milli_units_day", i, 0,
+          "resource_inbound_milli_units_day=" +
+              std::to_string(facility.resource_inbound_milli_units_day) +
+              ":resource_outbound_milli_units_day=" +
+              std::to_string(facility.resource_outbound_milli_units_day) +
+              ":resource_losses_milli_units_day=" +
+              std::to_string(
+                  facility.resource_losses_milli_units_day) +
+              ":residual=" +
+              std::to_string(resource_residual181(facility)) +
+              ":expected=supply_equals_resource_outbound_plus_losses"));
+    }
+    if (facility.daily_lesson_demand_milli_units >
+        facility.daily_lesson_capacity_milli_units) {
+      out.push_back(detail::make_diagnostic181(
+          DiagnosticKind181::CapacityExceeded, "facility",
+          facility.id, "daily_lesson_capacity_milli_units", i, 0,
+          "daily_lesson_demand_milli_units=" +
+              std::to_string(
+                  facility.daily_lesson_demand_milli_units) +
+              ":daily_lesson_capacity_milli_units=" +
+              std::to_string(
+                  facility.daily_lesson_capacity_milli_units)));
+    }
+    // Node table.
+    std::set<std::string> node_ids;
+    for (const Node181& node : facility.nodes)
+      node_ids.insert(node.id);
+    std::set<std::string> seen_nodes;
+    for (std::size_t s = 0; s < facility.nodes.size(); ++s) {
+      const Node181& node = facility.nodes[s];
+      if (!seen_nodes.insert(node.id).second) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::DuplicateNodeId, "node",
+            facility.id, node.id + ":id", i, s,
+            "node=" + node.id + ":row=" + std::to_string(s)));
+        continue;  // duplicate nodes not re-diagnosed
+      }
+      for (const detail::ParamDomain181& domain :
+           detail::node_domains181(node)) {
+        if (domain.value >= domain.lo &&
+            domain.value <= domain.hi)
+          continue;
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::ParameterOutOfRange, "node",
+            facility.id, node.id + ":" + domain.field, i, s,
+            "node=" + node.id + ":" + domain.field + "=" +
+                std::to_string(domain.value) + ":range=" +
+                std::to_string(domain.lo) + ".." +
+                std::to_string(domain.hi)));
+      }
+      const std::size_t degree = node_degree181(facility, node.id);
+      if (degree == 0) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::IsolatedNode, "node", facility.id,
+            node.id + ":degree", i, s,
+            "node=" + node.id + ":kind=" +
+                node_kind_name181(node.kind) +
+                ":degree=0:expected=link_touches_node"));
+      } else if (node.kind == NodeKind181::Classroom &&
+                 degree > 1) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::TopologyConflict, "node",
+            facility.id, node.id + ":kind", i, s,
+            "node=" + node.id + ":kind=classroom:degree=" +
+                std::to_string(degree) +
+                ":expected=classroom_degree_one"));
+      } else if (node.kind == NodeKind181::LectureHall &&
+                 degree < 2) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::TopologyConflict, "node",
+            facility.id, node.id + ":kind", i, s,
+            "node=" + node.id + ":kind=lecture_hall:degree=" +
+                std::to_string(degree) +
+                ":expected=lecture_hall_degree_at_least_two"));
+      }
+      // Net resource dispatch sign must agree with the node kind:
+      // canteen >= 0, gymnasium <= 0, passive
+      // exactly 0, course_bank either (filling
+      // negative, release positive).
+      const bool passive =
+          node.kind != NodeKind181::Canteen &&
+          node.kind != NodeKind181::Gymnasium &&
+          node.kind != NodeKind181::CourseBank;
+      if ((node.kind == NodeKind181::Canteen &&
+           node.net_resource_flow_milli_units_day < 0) ||
+          (node.kind == NodeKind181::Gymnasium &&
+           node.net_resource_flow_milli_units_day > 0) ||
+          (passive && node.net_resource_flow_milli_units_day != 0)) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::TopologyConflict, "node",
+            facility.id, node.id + ":net_resource_flow_milli_units_day", i, s,
+            "node=" + node.id + ":kind=" +
+                node_kind_name181(node.kind) +
+                ":net_resource_flow_milli_units_day=" +
+                std::to_string(node.net_resource_flow_milli_units_day) +
+                ":expected=net_flow_sign_matches_kind"));
+      }
+      if (node.net_resource_flow_milli_units_day >
+              node.dispatch_capacity_milli_units_day ||
+          node.net_resource_flow_milli_units_day <
+              -node.dispatch_capacity_milli_units_day) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::CapacityExceeded, "node",
+            facility.id, node.id + ":dispatch_capacity_milli_units_day",
+            i, s,
+            "node=" + node.id + ":net_resource_flow_milli_units_day=" +
+                std::to_string(node.net_resource_flow_milli_units_day) +
+                ":dispatch_capacity_milli_units_day=" +
+                std::to_string(node.dispatch_capacity_milli_units_day)));
+      }
+      if (node.kind != NodeKind181::CourseBank &&
+          (node.stored_seats_milli_units != 0 ||
+           node.seat_capacity_milli_units != 0)) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::TopologyConflict, "node",
+            facility.id, node.id + ":stored_seats_milli_units",
+            i, s,
+            "node=" + node.id + ":kind=" +
+                node_kind_name181(node.kind) +
+                ":stored_seats_milli_units=" +
+                std::to_string(node.stored_seats_milli_units) +
+                ":seat_capacity_milli_units=" +
+                std::to_string(
+                    node.seat_capacity_milli_units) +
+                ":expected=course_bank_node_only"));
+      }
+      if (node.kind == NodeKind181::CourseBank &&
+          node.net_resource_flow_milli_units_day != 0 &&
+          node.seat_capacity_milli_units == 0) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::TopologyConflict, "node",
+            facility.id, node.id + ":seat_capacity_milli_units",
+            i, s,
+            "node=" + node.id +
+                ":kind=course_bank:net_resource_flow_milli_units_day=" +
+                std::to_string(node.net_resource_flow_milli_units_day) +
+                ":seat_capacity_milli_units=0"
+                ":expected=seat_capacity_for_net_flow"));
+      }
+      if (node.stored_seats_milli_units >
+          node.seat_capacity_milli_units) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::CapacityExceeded, "node",
+            facility.id, node.id + ":seat_capacity_milli_units",
+            i, s,
+            "node=" + node.id +
+                ":stored_seats_milli_units=" +
+                std::to_string(node.stored_seats_milli_units) +
+                ":seat_capacity_milli_units=" +
+                std::to_string(
+                    node.seat_capacity_milli_units)));
+      }
+      // CourseClass definition agreement, congestion,
+      // seat_saturation and temperature window.
+      const bool course_bank =
+          node.kind == NodeKind181::CourseBank;
+      if ((course_bank && node.course_class == CourseClass181::Empty) ||
+          (!course_bank && node.course_class != CourseClass181::Empty) ||
+          (course_bank &&
+           (node.course_stage_milli < 1000 ||
+            node.dispatch_need_milli_units_day <= 0 ||
+            node.crew_need_milli_hours_day <= 0)) ||
+          (!course_bank &&
+           (node.course_stage_milli != 0 ||
+            node.dispatch_need_milli_units_day != 0 ||
+            node.crew_need_milli_hours_day != 0))) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::TopologyConflict, "node",
+            facility.id, node.id + ":course_class", i, s,
+            "node=" + node.id + ":kind=" +
+                node_kind_name181(node.kind) +
+                ":course_class=" + course_class_name181(node.course_class) +
+                ":course_stage_milli=" +
+                std::to_string(node.course_stage_milli) +
+                ":dispatch_need_milli_units_day=" +
+                std::to_string(
+                    node.dispatch_need_milli_units_day) +
+                ":crew_need_milli_hours_day=" +
+                std::to_string(
+                    node.crew_need_milli_hours_day) +
+                ":expected=course_class_definition_matches_kind"));
+      }
+      if (course_bank && node.course_class != CourseClass181::Empty &&
+          node.dispatch_need_milli_units_day > 0 &&
+          node.readiness_share_milli_permille <
+              node.dispatch_need_milli_units_day *
+                  kCongestionPerDispatchNeed181) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::CongestionRisk, "node", facility.id,
+            node.id + ":readiness_share_milli_permille", i, s,
+            "node=" + node.id +
+                ":course_class=" + course_class_name181(node.course_class) +
+                ":readiness_share_milli_permille=" +
+                std::to_string(
+                    node.readiness_share_milli_permille) +
+                ":dispatch_need_milli_units_day=" +
+                std::to_string(
+                    node.dispatch_need_milli_units_day) +
+                ":expected=readiness_share_at_least_twenty_per_"
+                "dispatch_need"));
+      }
+      // SeatSaturation: stored seats above 900 permille
+      // of seat capacity; advanced course_class and
+      // special_education facilities are exempt.
+      if (course_bank && node.course_class != CourseClass181::Empty &&
+          node.course_class != CourseClass181::Advanced &&
+          facility.kind != FacilityKind181::SpecialEducation &&
+          node.seat_capacity_milli_units > 0 &&
+          node.stored_seats_milli_units * 1000 >
+              kSeatSaturationStoragePermille181 *
+                  node.seat_capacity_milli_units) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::SeatSaturationRisk, "node", facility.id,
+            node.id + ":stored_seats_milli_units", i, s,
+            "node=" + node.id +
+                ":course_class=" + course_class_name181(node.course_class) +
+                ":stored_seats_milli_units=" +
+                std::to_string(node.stored_seats_milli_units) +
+                ":seat_capacity_milli_units=" +
+                std::to_string(
+                    node.seat_capacity_milli_units) +
+                ":expected=stored_at_most_900_permille_of_"
+                "seat_capacity_or_advanced_or_"
+                "special_education_exempt"));
+      }
+      if (node.temp_min_milli_c > node.temp_max_milli_c ||
+          (course_bank && node.course_class != CourseClass181::Empty &&
+           (facility.temperature_milli_c <
+                node.temp_min_milli_c ||
+            facility.temperature_milli_c >
+                node.temp_max_milli_c))) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::TemperatureConflict, "node",
+            facility.id, node.id + ":temp_min_milli_c", i, s,
+            "node=" + node.id +
+                ":course_class=" + course_class_name181(node.course_class) +
+                ":temp_min_milli_c=" +
+                std::to_string(node.temp_min_milli_c) +
+                ":temp_max_milli_c=" +
+                std::to_string(node.temp_max_milli_c) +
+                ":facility_temperature_milli_c=" +
+                std::to_string(facility.temperature_milli_c) +
+                ":expected=ambient_inside_course_class_window"));
+      }
+    }
+    // Link table.
+    std::set<std::string> seen_links;
+    std::set<std::string> seen_signatures;
+    for (std::size_t s = 0; s < facility.links.size(); ++s) {
+      const Link181& link = facility.links[s];
+      if (!seen_links.insert(link.id).second) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::DuplicateLink, "link",
+            facility.id, link.id + ":id", i, s,
+            "link=" + link.id +
+                ":row=" + std::to_string(s) +
+                ":duplicate_link_id"));
+        continue;  // duplicate links not re-diagnosed
+      }
+      if (!seen_signatures
+               .insert(detail::link_signature181(link))
+               .second) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::DuplicateLink, "link",
+            facility.id, link.id + ":signature", i, s,
+            "link=" + link.id + ":from_node=" +
+                link.from_node + ":to_node=" +
+                link.to_node + ":duplicate_signature"));
+      }
+      for (const detail::ParamDomain181& domain :
+           detail::link_domains181(link)) {
+        if (domain.value >= domain.lo &&
+            domain.value <= domain.hi)
+          continue;
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::ParameterOutOfRange, "link",
+            facility.id, link.id + ":" + domain.field, i, s,
+            "link=" + link.id + ":" + domain.field +
+                "=" + std::to_string(domain.value) + ":range=" +
+                std::to_string(domain.lo) + ".." +
+                std::to_string(domain.hi)));
+      }
+      std::string link_field;
+      const std::string link_conflict =
+          detail::link_conflict181(facility, link,
+                                      &link_field);
+      if (!link_conflict.empty()) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::TopologyConflict, "link",
+            facility.id, link.id + ":" + link_field, i, s,
+            "link=" + link.id + ":" + link_conflict));
+      }
+      std::string loss_field;
+      const std::string loss =
+          detail::dispatch_loss_conflict181(link,
+                                          &loss_field);
+      if (!loss.empty()) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::DispatchLossConflict, "link",
+            facility.id, link.id + ":" + loss_field, i, s,
+            "link=" + link.id + ":" + loss));
+      }
+      if (link.dispatch_flow_milli_units_day >
+          link.dispatch_capacity_milli_units_day) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::CapacityExceeded, "link",
+            facility.id,
+            link.id + ":dispatch_capacity_milli_units_day", i, s,
+            "link=" + link.id +
+                ":dispatch_flow_milli_units_day=" +
+                std::to_string(link.dispatch_flow_milli_units_day) +
+                ":dispatch_capacity_milli_units_day=" +
+                std::to_string(
+                    link.dispatch_capacity_milli_units_day)));
+      }
+      const bool from_missing =
+          node_ids.find(link.from_node) == node_ids.end();
+      const bool to_missing =
+          node_ids.find(link.to_node) == node_ids.end();
+      if (from_missing || to_missing) {
+        out.push_back(detail::make_diagnostic181(
+            DiagnosticKind181::DanglingNode, "link",
+            facility.id,
+            link.id + ":" +
+                (from_missing ? "from_node" : "to_node"),
+            i, s,
+            "link=" + link.id +
+                ":from_node=" + link.from_node +
+                ":to_node=" + link.to_node +
+                ":expected=node_id_in_facility"));
+      }
+    }
+    const std::size_t components = component_count181(facility);
+    if (components > 1) {
+      out.push_back(detail::make_diagnostic181(
+          DiagnosticKind181::DisconnectedComponent, "facility",
+          facility.id, "components", i, 0,
+          "components=" + std::to_string(components) +
+              ":expected=one_connected_component"));
+    }
+    if (facility.nodes.size() > state.max_nodes_per_facility) {
+      out.push_back(detail::make_diagnostic181(
+          DiagnosticKind181::CapacityExceeded, "facility",
+          facility.id, "nodes", i, facility.nodes.size(),
+          "nodes=" + std::to_string(facility.nodes.size()) +
+              ":max_nodes_per_facility=" +
+              std::to_string(state.max_nodes_per_facility)));
+    }
+    if (facility.links.size() >
+        state.max_links_per_facility) {
+      out.push_back(detail::make_diagnostic181(
+          DiagnosticKind181::CapacityExceeded, "facility",
+          facility.id, "links", i, facility.links.size(),
+          "links=" +
+              std::to_string(facility.links.size()) +
+              ":max_links_per_facility=" +
+              std::to_string(state.max_links_per_facility)));
+    }
+    const std::int64_t total = total_length181(facility);
+    if (total > state.max_total_length_per_facility) {
+      out.push_back(detail::make_diagnostic181(
+          DiagnosticKind181::CapacityExceeded, "facility",
+          facility.id, "total_length", i, 0,
+          "total_length_milli_km=" + std::to_string(total) +
+              ":max_total_length_per_facility=" +
+              std::to_string(state.max_total_length_per_facility)));
+    }
+  }
+  return out;
+}
+
+inline std::size_t diagnostic_count181(const State181& state) {
+  return diagnostics181(state).size();
+}
+
+// ---- Evaluation ------------------------------------
+// Pure functions over authored data. A figure is
+// withheld by name when a diagnostic makes it
+// untrustworthy (duplicate row, parameter out of
+// range, facility_kind conflict, dispatch imbalance, any
+// node or link defect, dangling node,
+// isolated node, disconnected component, authored
+// capacity bound); it is never guessed. An empty
+// name does not withhold.
+namespace detail {
+inline std::string withheld_reason181(
+    const State181& state, const std::string& facility_id) {
+  std::size_t rows = 0;
+  for (const Facility181& row : state.facilities)
+    if (row.id == facility_id) ++rows;
+  if (rows > 1) return "DuplicateFacilityId";
+  for (const Diagnostic181& diagnostic :
+       diagnostics181(state)) {
+    if (diagnostic.subject != facility_id) continue;
+    if (diagnostic.kind == DiagnosticKind181::EmptyFacilityName)
+      continue;
+    if (diagnostic.kind ==
+        DiagnosticKind181::DuplicateFacilityId)
+      continue;
+    return diagnostic_kind_name181(diagnostic.kind);
+  }
+  return "";
+}
+}  // namespace detail
+
+struct FacilityEvaluation181 {
+  std::string facility_id;
+  bool known = false;
+  bool withheld = true;
+  FacilityKind181 kind = FacilityKind181::SecondarySchool;
+  std::size_t node_count = 0;     // distinct nodes
+  std::size_t link_count = 0;  // distinct links
+  std::size_t component_count = 0;
+  std::size_t lecture_hall_count = 0;
+  std::size_t canteen_count = 0;
+  std::size_t gymnasium_count = 0;
+  std::size_t course_bank_count = 0;
+  std::int64_t total_net_resource_flow_milli_units_day = 0;
+  std::int64_t total_stored_seats_milli_units = 0;
+  std::int64_t total_seat_capacity_milli_units = 0;
+  std::int64_t seat_fill_permille = 0;
+  std::int64_t mean_course_stage_milli = 0;
+  std::int64_t total_dispatch_need_milli_units_day = 0;
+  std::int64_t mean_crew_need_milli_hours_day = 0;
+  std::size_t distinct_node_kind_count = 0;
+  std::size_t distinct_link_kind_count = 0;
+  std::size_t distinct_channel_class_count = 0;
+  std::int64_t total_length_milli_km = 0;
+  std::int64_t total_link_dispatch_flow_milli_units_day = 0;
+  std::int64_t total_link_dispatch_capacity_milli_units_day = 0;
+  std::int64_t mean_service_radius_milli_km = 0;
+  std::int64_t mean_leg_count_milli = 0;
+  std::int64_t resource_residual_milli_units_day = 0;
+  std::int64_t demand_ratio_permille = 0;
+  std::int64_t connectivity_permille = 0;
+  std::int64_t health_permille = 0;
+  std::string status;  // ok / named withheld reason
+};
+
+inline FacilityEvaluation181 evaluate_facility181(
+    const State181& state, const std::string& facility_id) {
+  FacilityEvaluation181 evaluation;
+  evaluation.facility_id = facility_id;
+  const Facility181* facility = state.find_facility(facility_id);
+  if (facility == nullptr) {
+    evaluation.status = detail::err181(
+        "EvaluationWithheld",
+        "facility=" + facility_id + ":reason=UnknownFacility");
+    return evaluation;
+  }
+  evaluation.known = true;
+  evaluation.kind = facility->kind;
+  evaluation.node_count = distinct_nodes181(*facility).size();
+  evaluation.link_count =
+      distinct_links181(*facility).size();
+  evaluation.component_count = component_count181(*facility);
+  evaluation.lecture_hall_count =
+      node_kind_count181(*facility, NodeKind181::LectureHall);
+  evaluation.canteen_count =
+      node_kind_count181(*facility, NodeKind181::Canteen);
+  evaluation.gymnasium_count =
+      node_kind_count181(*facility, NodeKind181::Gymnasium);
+  evaluation.course_bank_count =
+      node_kind_count181(*facility, NodeKind181::CourseBank);
+  for (const Node181* node : distinct_nodes181(*facility)) {
+    evaluation.total_net_resource_flow_milli_units_day +=
+        node->net_resource_flow_milli_units_day;
+    evaluation.total_stored_seats_milli_units +=
+        node->stored_seats_milli_units;
+    evaluation.total_seat_capacity_milli_units +=
+        node->seat_capacity_milli_units;
+  }
+  if (evaluation.total_seat_capacity_milli_units > 0)
+    evaluation.seat_fill_permille =
+        evaluation.total_stored_seats_milli_units * 1000 /
+        evaluation.total_seat_capacity_milli_units;
+  evaluation.mean_course_stage_milli =
+      mean_course_stage181(*facility);
+  evaluation.total_dispatch_need_milli_units_day =
+      total_dispatch_need181(*facility);
+  evaluation.mean_crew_need_milli_hours_day =
+      mean_crew_need181(*facility);
+  evaluation.distinct_node_kind_count =
+      distinct_node_kind_count181(*facility);
+  evaluation.distinct_link_kind_count =
+      distinct_link_kind_count181(*facility);
+  evaluation.distinct_channel_class_count =
+      distinct_channel_class_count181(*facility);
+  evaluation.total_length_milli_km = total_length181(*facility);
+  evaluation.total_link_dispatch_flow_milli_units_day =
+      total_link_dispatch_flow181(*facility);
+  evaluation.total_link_dispatch_capacity_milli_units_day =
+      total_link_dispatch_capacity181(*facility);
+  evaluation.mean_service_radius_milli_km =
+      mean_service_radius181(*facility);
+  evaluation.mean_leg_count_milli =
+      mean_leg_count181(*facility);
+  evaluation.resource_residual_milli_units_day =
+      resource_residual181(*facility);
+  evaluation.demand_ratio_permille =
+      demand_ratio_permille181(*facility);
+  evaluation.connectivity_permille =
+      connectivity_permille181(*facility);
+  evaluation.health_permille = health_permille181(*facility);
+  const std::string reason =
+      detail::withheld_reason181(state, facility_id);
+  if (!reason.empty()) {
+    evaluation.withheld = true;
+    evaluation.status = detail::err181(
+        "EvaluationWithheld",
+        "facility=" + facility_id + ":reason=" + reason);
+  } else {
+    evaluation.withheld = false;
+    evaluation.status = "ok";
+  }
+  return evaluation;
+}
+
+// ---- Rows and summary ------------------------------
+struct FacilityRow181 {
+  std::string facility_id;
+  std::string name;
+  std::string kind;
+  std::int64_t site_area_milli_m2 = 0;
+  std::int64_t teaching_power_milli_kw = 0;
+  std::int64_t daily_lesson_demand_milli_units = 0;
+  std::size_t node_count = 0;
+  std::size_t link_count = 0;
+  std::size_t gymnasium_count = 0;
+  std::int64_t mean_course_stage_milli = 0;
+  std::int64_t connectivity_permille = 0;
+  std::int64_t demand_ratio_permille = 0;
+  std::string status;  // ok / first diagnostic kind
+};
+
+inline std::vector<FacilityRow181> facility_rows181(
+    const State181& state) {
+  const std::vector<Diagnostic181> diagnostics =
+      diagnostics181(state);
+  std::vector<FacilityRow181> rows;
+  std::set<std::string> seen;
+  for (std::size_t i = 0; i < state.facilities.size(); ++i) {
+    const Facility181& facility = state.facilities[i];
+    FacilityRow181 row;
+    row.facility_id = facility.id;
+    row.name = facility.name;
+    row.kind = facility_kind_name181(facility.kind);
+    row.site_area_milli_m2 = facility.site_area_milli_m2;
+    row.teaching_power_milli_kw = facility.teaching_power_milli_kw;
+    row.daily_lesson_demand_milli_units =
+        facility.daily_lesson_demand_milli_units;
+    row.node_count = distinct_nodes181(facility).size();
+    row.link_count = distinct_links181(facility).size();
+    row.gymnasium_count =
+        node_kind_count181(facility, NodeKind181::Gymnasium);
+    row.mean_course_stage_milli =
+        mean_course_stage181(facility);
+    row.connectivity_permille =
+        connectivity_permille181(facility);
+    row.demand_ratio_permille =
+        demand_ratio_permille181(facility);
+    row.status = "ok";
+    for (const Diagnostic181& diagnostic : diagnostics) {
+      if (diagnostic.subject == facility.id &&
+          diagnostic.index == i &&
+          diagnostic.entity != "facilities") {
+        row.status = diagnostic_kind_name181(diagnostic.kind);
+        break;
+      }
+    }
+    if (!seen.insert(facility.id).second && row.status == "ok")
+      row.status = "DuplicateFacilityId";
+    rows.push_back(row);
+  }
+  return rows;
+}
+
+struct LinkRow181 {
+  std::string facility_id;
+  std::string link_id;
+  std::string kind;
+  std::string channel_class;
+  std::string from_node;
+  std::string to_node;
+  std::int64_t length_milli_km = 0;
+  std::int64_t service_radius_milli_km = 0;
+  std::int64_t dispatch_flow_milli_units_day = 0;
+  std::string status;
+};
+
+inline std::vector<LinkRow181> link_rows181(
+    const State181& state) {
+  const std::vector<Diagnostic181> diagnostics =
+      diagnostics181(state);
+  std::vector<LinkRow181> rows;
+  std::set<std::string> seen_facilities;
+  for (std::size_t i = 0; i < state.facilities.size(); ++i) {
+    const Facility181& facility = state.facilities[i];
+    const bool duplicate_facility =
+        !seen_facilities.insert(facility.id).second;
+    for (std::size_t s = 0; s < facility.links.size(); ++s) {
+      const Link181& link = facility.links[s];
+      LinkRow181 row;
+      row.facility_id = facility.id;
+      row.link_id = link.id;
+      row.kind = link_kind_name181(link.kind);
+      row.channel_class = channel_class_name181(link.channel_class);
+      row.from_node = link.from_node;
+      row.to_node = link.to_node;
+      row.length_milli_km = link.length_milli_km;
+      row.service_radius_milli_km = link.service_radius_milli_km;
+      row.dispatch_flow_milli_units_day = link.dispatch_flow_milli_units_day;
+      row.status = duplicate_facility ? "DuplicateFacilityId"
+                                     : "ok";
+      if (!duplicate_facility) {
+        for (const Diagnostic181& diagnostic : diagnostics) {
+          if (diagnostic.entity == "link" &&
+              diagnostic.subject == facility.id &&
+              diagnostic.index == i &&
+              diagnostic.sub_index == s) {
+            row.status =
+                diagnostic_kind_name181(diagnostic.kind);
+            break;
+          }
+        }
+      }
+      rows.push_back(row);
+    }
+  }
+  return rows;
+}
+
+struct NodeRow181 {
+  std::string facility_id;
+  std::string node_id;
+  std::string kind;
+  std::string course_class;
+  std::int64_t course_stage_milli = 0;
+  std::int64_t readiness_share_milli_permille = 0;
+  std::int64_t dispatch_need_milli_units_day = 0;
+  std::int64_t crew_need_milli_hours_day = 0;
+  std::int64_t temp_min_milli_c = 0;
+  std::int64_t temp_max_milli_c = 0;
+  std::string status;
+};
+
+inline std::vector<NodeRow181> node_rows181(
+    const State181& state) {
+  const std::vector<Diagnostic181> diagnostics =
+      diagnostics181(state);
+  std::vector<NodeRow181> rows;
+  std::set<std::string> seen_facilities;
+  for (std::size_t i = 0; i < state.facilities.size(); ++i) {
+    const Facility181& facility = state.facilities[i];
+    const bool duplicate_facility =
+        !seen_facilities.insert(facility.id).second;
+    for (std::size_t s = 0; s < facility.nodes.size(); ++s) {
+      const Node181& node = facility.nodes[s];
+      NodeRow181 row;
+      row.facility_id = facility.id;
+      row.node_id = node.id;
+      row.kind = node_kind_name181(node.kind);
+      row.course_class = course_class_name181(node.course_class);
+      row.course_stage_milli = node.course_stage_milli;
+      row.readiness_share_milli_permille =
+          node.readiness_share_milli_permille;
+      row.dispatch_need_milli_units_day =
+          node.dispatch_need_milli_units_day;
+      row.crew_need_milli_hours_day =
+          node.crew_need_milli_hours_day;
+      row.temp_min_milli_c = node.temp_min_milli_c;
+      row.temp_max_milli_c = node.temp_max_milli_c;
+      row.status = duplicate_facility ? "DuplicateFacilityId"
+                                     : "ok";
+      if (!duplicate_facility) {
+        for (const Diagnostic181& diagnostic : diagnostics) {
+          if (diagnostic.entity == "node" &&
+              diagnostic.subject == facility.id &&
+              diagnostic.index == i &&
+              diagnostic.sub_index == s) {
+            row.status =
+                diagnostic_kind_name181(diagnostic.kind);
+            break;
+          }
+        }
+      }
+      rows.push_back(row);
+    }
+  }
+  return rows;
+}
+
+struct Summary181 {
+  std::size_t facility_count = 0;
+  std::size_t distinct_facility_count = 0;
+  std::size_t node_count = 0;     // distinct facilities/nodes
+  std::size_t link_count = 0;  // distinct links
+  // Known contributions of distinct facilities (a
+  // withheld facility still contributes its authored
+  // numbers here, as in road167; the per-facility
+  // evaluation is what withholds).
+  std::int64_t total_daily_lesson_demand_milli_units = 0;
+  std::int64_t mean_daily_lesson_demand_milli_units = 0;
+  std::int64_t total_site_area_milli_m2 = 0;
+  std::int64_t mean_site_area_milli_m2 = 0;
+  std::int64_t total_length_milli_km = 0;
+  std::int64_t total_resource_outbound_milli_units_day = 0;
+  std::int64_t total_resource_inbound_milli_units_day = 0;
+  std::int64_t total_resource_losses_milli_units_day = 0;
+  std::int64_t total_stored_seats_milli_units = 0;
+  std::int64_t total_seat_capacity_milli_units = 0;
+  std::int64_t mean_temperature_milli_c = 0;
+  std::int64_t mean_connectivity_permille = 0;
+  std::size_t gymnasium_count = 0;
+  std::size_t course_bank_count = 0;
+  std::int64_t mean_course_stage_milli = 0;
+  std::int64_t total_dispatch_need_milli_units_day = 0;
+  std::size_t withheld_facility_count = 0;
+  std::size_t diagnostic_count = 0;
+  std::size_t facility_diag_count = 0;
+  std::size_t node_diag_count = 0;
+  std::size_t link_diag_count = 0;
+  std::size_t capacity_count = 0;
+  std::string status = "ok";  // ok / diagnostics
+};
+
+inline Summary181 summary181(const State181& state) {
+  Summary181 summary;
+  summary.facility_count = state.facilities.size();
+  std::int64_t temperature_sum = 0;
+  std::int64_t connectivity_sum = 0;
+  std::int64_t course_stage_sum = 0;
+  std::set<std::string> seen;
+  for (const Facility181& facility : state.facilities) {
+    if (!seen.insert(facility.id).second) continue;
+    ++summary.distinct_facility_count;
+    summary.node_count += distinct_nodes181(facility).size();
+    summary.link_count +=
+        distinct_links181(facility).size();
+    summary.total_daily_lesson_demand_milli_units +=
+        facility.daily_lesson_demand_milli_units;
+    summary.total_site_area_milli_m2 +=
+        facility.site_area_milli_m2;
+    summary.total_length_milli_km += total_length181(facility);
+    summary.total_resource_outbound_milli_units_day +=
+        facility.resource_outbound_milli_units_day;
+    summary.total_resource_inbound_milli_units_day +=
+        facility.resource_inbound_milli_units_day;
+    summary.total_resource_losses_milli_units_day +=
+        facility.resource_losses_milli_units_day;
+    for (const Node181* node : distinct_nodes181(facility)) {
+      summary.total_stored_seats_milli_units +=
+          node->stored_seats_milli_units;
+      summary.total_seat_capacity_milli_units +=
+          node->seat_capacity_milli_units;
+    }
+    temperature_sum += facility.temperature_milli_c;
+    connectivity_sum += connectivity_permille181(facility);
+    summary.gymnasium_count +=
+        node_kind_count181(facility, NodeKind181::Gymnasium);
+    summary.course_bank_count +=
+        node_kind_count181(facility, NodeKind181::CourseBank);
+    summary.total_dispatch_need_milli_units_day +=
+        total_dispatch_need181(facility);
+    for (const Node181* node : distinct_nodes181(facility))
+      if (node->kind == NodeKind181::CourseBank)
+        course_stage_sum += node->course_stage_milli;
+    if (evaluate_facility181(state, facility.id).withheld)
+      ++summary.withheld_facility_count;
+  }
+  if (summary.distinct_facility_count > 0) {
+    const std::int64_t distinct =
+        static_cast<std::int64_t>(summary.distinct_facility_count);
+    summary.mean_daily_lesson_demand_milli_units =
+        summary.total_daily_lesson_demand_milli_units / distinct;
+    summary.mean_site_area_milli_m2 =
+        summary.total_site_area_milli_m2 / distinct;
+    summary.mean_temperature_milli_c =
+        temperature_sum / distinct;
+    summary.mean_connectivity_permille =
+        connectivity_sum / distinct;
+  }
+  if (summary.course_bank_count > 0)
+    summary.mean_course_stage_milli =
+        course_stage_sum /
+        static_cast<std::int64_t>(summary.course_bank_count);
+  const std::vector<Diagnostic181> diagnostics =
+      diagnostics181(state);
+  summary.diagnostic_count = diagnostics.size();
+  for (const Diagnostic181& diagnostic : diagnostics) {
+    if (diagnostic.kind == DiagnosticKind181::CapacityExceeded)
+      ++summary.capacity_count;
+    else if (diagnostic.entity == "link")
+      ++summary.link_diag_count;
+    else if (diagnostic.entity == "node")
+      ++summary.node_diag_count;
+    else
+      ++summary.facility_diag_count;
+  }
+  summary.status = diagnostics.empty() ? "ok" : "diagnostics";
+  return summary;
+}
+
+// ---- Authored demo ---------------------------------
+// Eleven facility rows / ten distinct, 60 distinct
+// nodes, 50 distinct links, exactly six
+// diagnostics: broken_main authors a zero length
+// on its transfer_route link (ParameterOutOfRange);
+// windowless_primary_school authors a availability
+// share under the primary_school window
+// (FacilityKindConflict); imbalanced_secondary_school
+// authors resource inbound above resource outbound
+// plus resource losses (ResourceImbalance);
+// dangling_secondary_school authors a exchange_route link
+// into a node that does not
+// exist (DanglingNode); disconnected_secondary_school
+// authors two touched components with no link
+// between them (DisconnectedComponent); a
+// duplicate north_university row stands last
+// (DuplicateFacilityId). north_university,
+// coastal_secondary_school, harbor_primary_school,
+// river_kindergarten and special_education_site are clean.
+// Known total daily lesson demand 380000000
+// milli units, mean daily lesson demand 38000000,
+// total site area 41450000 milli m2,
+// total link length 218000
+// milli km, mean temperature 13500 milli deg C
+// and mean connectivity 814 permille over the
+// ten distinct facilities; six evaluations are
+// withheld by name. Healing clamps the length to
+// the legal minimum, clamps the availability share
+// into the primary_school window, rebalances
+// resource outbound to resource inbound minus resource losses
+// losses, repoints the dangling exchange_route at
+// the canteen node, authors a placeholder
+// connector link between the two components
+// and drops the duplicate row (all disclosed):
+// summary ok, ten facilities, 60 nodes, 51 links,
+// total length 219001 milli km, total
+// resource outbound 390000000 milli units per day,
+// mean connectivity 856 permille.
+inline State181 make_demo_state181() {
+  State181 state;
+  state.capacity = 64;
+  state.max_nodes_per_facility = 128;
+  state.max_links_per_facility = 256;
+  state.max_total_length_per_facility = 100000000;
+
+  // Standard six-node / five-link facility:
+  // canteen, lab, dormitory,
+  // gymnasium, course_bank (foundation course_class,
+  // stored course stage),
+  // course_bank and classroom nodes; transfer_route,
+  // admission_route, graduation_route (transfer_route outside
+  // graduation_route facility kinds), connector and
+  // exchange_route links. Total length 23000
+  // milli km.
+  const auto standard = [](const char* id, FacilityKind181 kind,
+                           std::int64_t catchment_span,
+                           std::int64_t area,
+                           std::int64_t teaching_power,
+                           std::int64_t demand,
+                           std::int64_t capacity,
+                           std::int64_t inbound,
+                           std::int64_t resource_outbound,
+                           std::int64_t resource_losses,
+                           std::int64_t availability_window,
+                           std::int64_t temperature) {
+    Facility181 facility = make_facility181(
+        id, id, kind, catchment_span, area, teaching_power, demand,
+        capacity, inbound, resource_outbound, resource_losses, availability_window,
+        temperature);
+    const bool graduation_route_ok =
+        kind == FacilityKind181::SecondarySchool ||
+        kind == FacilityKind181::PrimarySchool ||
+        kind == FacilityKind181::Kindergarten ||
+        kind == FacilityKind181::AdultEducation;
+    const bool special_education = kind == FacilityKind181::SpecialEducation;
+    const std::int64_t share = special_education ? 10000 : 20000;
+    const std::int64_t dispatch_loss = 1000000 * share / 1000000;
+    const ChannelClass181 main_channel_class =
+        special_education ? ChannelClass181::OutreachUnit
+             : (kind == FacilityKind181::University
+                    ? ChannelClass181::SupplyVan
+                    : ChannelClass181::SchoolBus);
+    const ChannelClass181 connector_channel_class =
+        special_education ? ChannelClass181::OutreachUnit : ChannelClass181::SupplyVan;
+    facility.nodes.push_back(make_node181(
+        "canteen_node", "Canteen", NodeKind181::Canteen,
+        -12000000, 0, catchment_span, 5000000, 4000000));
+    facility.nodes.push_back(make_node181(
+        "lab_node", "Lab", NodeKind181::Lab,
+        -4000000, 0, catchment_span, 6000000, 0));
+    facility.nodes.push_back(make_node181(
+        "dormitory_node", "Dormitory",
+        NodeKind181::Dormitory, 0, 0, catchment_span, 4000000, 0));
+    facility.nodes.push_back(make_node181(
+        "gymnasium", "Gymnasium", NodeKind181::Gymnasium, 6000000, 0,
+        catchment_span, 3000000, -2500000));
+    facility.nodes.push_back(make_node181(
+        "course_bank_node", "CourseBank", NodeKind181::CourseBank,
+        -4000000, 6000000, 350000, 1000000, -500000, 2000000,
+        4000000));
+    facility.nodes.push_back(make_node181(
+        "classroom_node", "Classroom", NodeKind181::Classroom, 10000000,
+        0, catchment_span, 1000000, 0));
+    facility.links.push_back(make_link181(
+        "inbound_raw", "Inbound dispatch route", LinkKind181::TransferRoute,
+        main_channel_class, "canteen_node", "lab_node", 12000, 2000,
+        70000, catchment_span, share, 1000000, 2000000, dispatch_loss));
+    facility.links.push_back(make_link181(
+        "admission_route", "Access link",
+        LinkKind181::AdmissionRoute,
+        special_education ? ChannelClass181::OutreachUnit : ChannelClass181::StudentShuttle,
+        "lab_node", "dormitory_node", 2000, 2000, 70000, catchment_span,
+        share, 1000000, 2000000, dispatch_loss));
+    facility.links.push_back(make_link181(
+        "gymnasium_feed", "Gymnasium feed",
+        graduation_route_ok ? LinkKind181::GraduationRoute : LinkKind181::TransferRoute,
+        main_channel_class, "dormitory_node", "gymnasium", 5000, 2000,
+        70000, catchment_span, share, 1000000, 2000000, dispatch_loss));
+    facility.links.push_back(make_link181(
+        "course_bank_tie", "CourseBank connector", LinkKind181::Connector,
+        connector_channel_class, "lab_node", "course_bank_node", 3000, 2000,
+        70000, catchment_span, share, 1000000, 2000000, dispatch_loss));
+    facility.links.push_back(make_link181(
+        "classroom_exchange_route", "Classroom exchange_route link", LinkKind181::ExchangeRoute,
+        special_education ? ChannelClass181::OutreachUnit
+             : (kind == FacilityKind181::University
+                    ? ChannelClass181::MobileClassroom
+                    : ChannelClass181::SchoolBus),
+        "gymnasium", "classroom_node", 1000, 2000, 70000, catchment_span,
+        share, 1000000, 2000000, dispatch_loss));
+    return facility;
+  };
+
+  Facility181 north = standard(
+      "north_university", FacilityKind181::University, 220000,
+      20000000, 50000, 80000000, 160000000, 90000000, 80000000,
+      10000000, 300000, 12000);
+  Facility181 city = standard(
+      "coastal_secondary_school", FacilityKind181::SecondarySchool, 10000,
+      5000000, 50000, 60000000, 120000000, 70000000, 60000000,
+      10000000, 300000, 14000);
+  Facility181 campus = standard(
+      "harbor_primary_school", FacilityKind181::PrimarySchool, 10000,
+      200000, 50000, 20000000, 40000000, 24000000, 20000000,
+      4000000, 600000, 15000);
+  Facility181 village = standard(
+      "river_kindergarten", FacilityKind181::Kindergarten, 400,
+      50000, 50000, 10000000, 20000000, 12000000, 10000000,
+      2000000, 200000, 13000);
+  Facility181 special_education_site = standard(
+      "special_education_site", FacilityKind181::SpecialEducation, 500000, 400000, 120000,
+      50000000, 100000000, 55000000, 50000000, 5000000, 400000,
+      11000);
+  Facility181 broken = standard(
+      "broken_main", FacilityKind181::SecondarySchool, 10000,
+      4000000, 50000, 40000000, 80000000, 46000000, 40000000,
+      6000000, 300000, 14000);
+  broken.links[0].length_milli_km = 0;
+  Facility181 windowless = standard(
+      "windowless_primary_school", FacilityKind181::PrimarySchool, 10000,
+      300000, 50000, 15000000, 30000000, 17000000, 15000000,
+      2000000, 0, 15000);
+  Facility181 imbalanced = standard(
+      "imbalanced_secondary_school", FacilityKind181::SecondarySchool,
+      10000, 6000000, 50000, 45000000, 90000000, 60000000,
+      45000000, 5000000, 300000, 14000);
+  Facility181 dangling = standard(
+      "dangling_secondary_school", FacilityKind181::SecondarySchool,
+      10000, 3000000, 50000, 35000000, 70000000, 40000000,
+      35000000, 5000000, 300000, 14000);
+  dangling.links.push_back(make_link181(
+      "ghost_exchange_route", "Ghost exchange_route link", LinkKind181::ExchangeRoute,
+      ChannelClass181::SchoolBus, "lab_node", "ghost_node", 5000,
+      2000, 70000, 10000, 20000, 1000000, 2000000, 20000));
+  Facility181 split = standard(
+      "disconnected_secondary_school", FacilityKind181::SecondarySchool,
+      10000, 2500000, 50000, 25000000, 50000000, 28000000,
+      25000000, 3000000, 300000, 13000);
+  // Rewire into two touched components with four
+  // links: canteen/lab/dormitory and
+  // gymnasium/course_bank/classroom (the
+  // dangling facility carries the sixth link, so the
+  // demo still totals fifty links).
+  split.links.erase(split.links.begin() + 2);
+  split.links[2].from_node = "gymnasium";
+  split.links[2].to_node = "course_bank_node";
+  split.links[3].from_node = "course_bank_node";
+  split.links[3].to_node = "classroom_node";
+
+  state.facilities.push_back(north);
+  state.facilities.push_back(city);
+  state.facilities.push_back(campus);
+  state.facilities.push_back(village);
+  state.facilities.push_back(special_education_site);
+  state.facilities.push_back(broken);
+  state.facilities.push_back(windowless);
+  state.facilities.push_back(imbalanced);
+  state.facilities.push_back(dangling);
+  state.facilities.push_back(split);
+  state.facilities.push_back(north);  // duplicate row
+  return state;
+}
+
+// ---- Serialization ---------------------------------
+namespace detail {
+inline bool safe_byte181(unsigned char byte) {
+  return (byte >= 'A' && byte <= 'Z') ||
+         (byte >= 'a' && byte <= 'z') ||
+         (byte >= '0' && byte <= '9') || byte == '.' ||
+         byte == '_' || byte == '-';
+}
+inline std::string encode_text181(const std::string& text) {
+  const char* hex = "0123456789ABCDEF";
+  std::string out;
+  for (char c : text) {
+    const unsigned char byte = static_cast<unsigned char>(c);
+    if (safe_byte181(byte)) {
+      out += c;
+    } else {
+      out += '%';
+      out += hex[byte >> 4];
+      out += hex[byte & 0x0f];
+    }
+  }
+  return out;
+}
+inline bool decode_text181(const std::string& encoded,
+                           std::string* out) {
+  std::string decoded;
+  for (std::size_t i = 0; i < encoded.size();) {
+    const char c = encoded[i];
+    if (c != '%') {
+      if (!safe_byte181(static_cast<unsigned char>(c)))
+        return false;
+      decoded += c;
+      ++i;
+      continue;
+    }
+    if (i + 2 >= encoded.size()) return false;
+    const auto hex_value = [](char h) -> int {
+      if (h >= '0' && h <= '9') return h - '0';
+      if (h >= 'A' && h <= 'F') return h - 'A' + 10;
+      return -1;  // lowercase escape: non-canonical
+    };
+    const int hi = hex_value(encoded[i + 1]);
+    const int lo = hex_value(encoded[i + 2]);
+    if (hi < 0 || lo < 0) return false;
+    const unsigned char byte =
+        static_cast<unsigned char>(hi * 16 + lo);
+    if (safe_byte181(byte)) return false;
+    decoded += static_cast<char>(byte);
+    i += 3;
+  }
+  *out = decoded;
+  return true;
+}
+inline std::vector<std::string> split_lines181(
+    const std::string& text) {
+  std::vector<std::string> links;
+  std::size_t begin = 0;
+  while (begin < text.size()) {
+    const std::size_t nl = text.find('\n', begin);
+    if (nl == std::string::npos) {
+      links.push_back(text.substr(begin));
+      break;
+    }
+    links.push_back(text.substr(begin, nl - begin));
+    begin = nl + 1;
+  }
+  return links;
+}
+inline std::vector<std::string> split_fields181(
+    const std::string& link) {
+  std::vector<std::string> fields;
+  std::size_t begin = 0;
+  while (begin <= link.size()) {
+    const std::size_t space = link.find(' ', begin);
+    if (space == std::string::npos) {
+      fields.push_back(link.substr(begin));
+      break;
+    }
+    fields.push_back(link.substr(begin, space - begin));
+    begin = space + 1;
+  }
+  return fields;
+}
+inline bool field_value181(
+    const std::vector<std::string>& fields, std::size_t at,
+    const char* key, std::string* value) {
+  if (at >= fields.size()) return false;
+  const std::string prefix = std::string(key) + "=";
+  if (fields[at].compare(0, prefix.size(), prefix) != 0)
+    return false;
+  *value = fields[at].substr(prefix.size());
+  return true;
+}
+// Canonical unsigned decimal: no sign, no leading
+// zeros, bounded digits.
+inline bool parse_u64_181(const std::string& text,
+                          std::uint64_t* out) {
+  if (text.empty() || text.size() > 19) return false;
+  std::uint64_t value = 0;
+  for (char c : text) {
+    if (c < '0' || c > '9') return false;
+    value = value * 10 + static_cast<std::uint64_t>(c - '0');
+  }
+  if (std::to_string(value) != text) return false;
+  *out = value;
+  return true;
+}
+inline bool parse_i64_181(const std::string& text,
+                          std::int64_t* out) {
+  if (text.empty() || text.size() > 20) return false;
+  const bool negative = text[0] == '-';
+  std::uint64_t digits = 0;
+  if (!parse_u64_181(text.substr(negative ? 1 : 0), &digits))
+    return false;
+  if (digits > 9223372036854775807ULL) return false;
+  const std::int64_t value =
+      negative ? -static_cast<std::int64_t>(digits)
+               : static_cast<std::int64_t>(digits);
+  if (std::to_string(value) != text) return false;
+  *out = value;
+  return true;
+}
+inline bool parse_flag181(const std::string& text, bool* out) {
+  if (text == "0") {
+    *out = false;
+    return true;
+  }
+  if (text == "1") {
+    *out = true;
+    return true;
+  }
+  return false;
+}
+inline std::string malformed181(const std::string& where) {
+  return err181("Malformed", where);
+}
+inline bool facility_kind_from181(const std::string& name,
+                             FacilityKind181* out) {
+  const FacilityKind181 all[] = {
+      FacilityKind181::University,   FacilityKind181::SecondarySchool,
+      FacilityKind181::PrimarySchool, FacilityKind181::Kindergarten,
+      FacilityKind181::Vocational,     FacilityKind181::SpecialEducation,
+      FacilityKind181::AdultEducation,    FacilityKind181::ResearchInstitute};
+  for (FacilityKind181 value : all)
+    if (name == facility_kind_name181(value)) {
+      *out = value;
+      return true;
+    }
+  return false;
+}
+inline bool node_kind_from181(const std::string& name,
+                              NodeKind181* out) {
+  const NodeKind181 all[] = {
+      NodeKind181::LectureHall,    NodeKind181::Classroom,
+      NodeKind181::Dormitory,      NodeKind181::Library,
+      NodeKind181::Lab, NodeKind181::Canteen,
+      NodeKind181::Gymnasium,      NodeKind181::CourseBank};
+  for (NodeKind181 value : all)
+    if (name == node_kind_name181(value)) {
+      *out = value;
+      return true;
+    }
+  return false;
+}
+inline bool link_kind_from181(const std::string& name,
+                                 LinkKind181* out) {
+  const LinkKind181 all[] = {
+      LinkKind181::TransferRoute, LinkKind181::GraduationRoute,
+      LinkKind181::Connector, LinkKind181::AdmissionRoute,
+      LinkKind181::SupplyRoute,   LinkKind181::ExchangeRoute};
+  for (LinkKind181 value : all)
+    if (name == link_kind_name181(value)) {
+      *out = value;
+      return true;
+    }
+  return false;
+}
+inline bool channel_class_from181(const std::string& name,
+                            ChannelClass181* out) {
+  const ChannelClass181 all[] = {
+      ChannelClass181::SchoolBus, ChannelClass181::StudentShuttle,
+      ChannelClass181::SupplyVan,  ChannelClass181::MobileClassroom,
+      ChannelClass181::OutreachUnit,    ChannelClass181::OnlineChannel};
+  for (ChannelClass181 value : all)
+    if (name == channel_class_name181(value)) {
+      *out = value;
+      return true;
+    }
+  return false;
+}
+inline bool course_class_from181(const std::string& name,
+                         CourseClass181* out) {
+  const CourseClass181 all[] = {
+      CourseClass181::Empty,   CourseClass181::Foundation,
+      CourseClass181::Advanced,     CourseClass181::VocationalSkill,
+      CourseClass181::LabPracticum,  CourseClass181::Remedial,
+      CourseClass181::Enrichment, CourseClass181::ExamReserve};
+  for (CourseClass181 value : all)
+    if (name == course_class_name181(value)) {
+      *out = value;
+      return true;
+    }
+  return false;
+}
+inline bool parse_count_link181(const std::string& link,
+                                const char* head,
+                                std::uint64_t cap,
+                                std::size_t* count,
+                                std::string* error) {
+  const std::string prefix = std::string(head) + " count=";
+  if (link.compare(0, prefix.size(), prefix) != 0) {
+    *error = malformed181(std::string(head) + "_count_link");
+    return false;
+  }
+  std::uint64_t parsed = 0;
+  if (!parse_u64_181(link.substr(prefix.size()), &parsed)) {
+    *error = malformed181(std::string(head) + "_count_number");
+    return false;
+  }
+  if (parsed > cap) {
+    *error = malformed181(std::string(head) + "_count_range");
+    return false;
+  }
+  *count = static_cast<std::size_t>(parsed);
+  return true;
+}
+}  // namespace detail
+
+inline std::string serialize181(const State181& state) {
+  std::string out = "weftforge-school181 1\n";
+  out += "settings authored_only=";
+  out += state.authored_only ? "1" : "0";
+  out += " capacity=" + std::to_string(state.capacity);
+  out += " max_nodes_per_facility=" +
+         std::to_string(state.max_nodes_per_facility);
+  out += " max_links_per_facility=" +
+         std::to_string(state.max_links_per_facility);
+  out += " max_total_length_per_facility=" +
+         std::to_string(state.max_total_length_per_facility);
+  out += "\n";
+  out += "facilities count=" +
+         std::to_string(state.facilities.size()) + "\n";
+  for (const Facility181& facility : state.facilities) {
+    out += "facility id=" + facility.id;
+    out += " name=" + detail::encode_text181(facility.name);
+    out += " facility_kind=";
+    out += facility_kind_name181(facility.kind);
+    out += " catchment_span_milli_km=" +
+           std::to_string(facility.catchment_span_milli_km);
+    out += " site_area_milli_m2=" +
+           std::to_string(facility.site_area_milli_m2);
+    out += " teaching_power_milli_kw=" +
+           std::to_string(facility.teaching_power_milli_kw);
+    out += " daily_lesson_demand_milli_units=" +
+           std::to_string(facility.daily_lesson_demand_milli_units);
+    out += " daily_lesson_capacity_milli_units=" +
+           std::to_string(
+               facility.daily_lesson_capacity_milli_units);
+    out += " resource_inbound_milli_units_day=" +
+           std::to_string(facility.resource_inbound_milli_units_day);
+    out += " resource_outbound_milli_units_day=" +
+           std::to_string(facility.resource_outbound_milli_units_day);
+    out += " resource_losses_milli_units_day=" +
+           std::to_string(facility.resource_losses_milli_units_day);
+    out += " availability_share_milli_permille=" +
+           std::to_string(facility.availability_share_milli_permille);
+    out += " temperature_milli_c=" +
+           std::to_string(facility.temperature_milli_c);
+    out += " nodes=" + std::to_string(facility.nodes.size());
+    out += " links=" +
+           std::to_string(facility.links.size());
+    out += "\n";
+    for (const Node181& node : facility.nodes) {
+      out += "node id=" + node.id;
+      out += " name=" + detail::encode_text181(node.name);
+      out += " kind=";
+      out += node_kind_name181(node.kind);
+      out += " x_milli_m=" + std::to_string(node.x_milli_m);
+      out += " y_milli_m=" + std::to_string(node.y_milli_m);
+      out += " readiness_share_milli_permille=" +
+             std::to_string(node.readiness_share_milli_permille);
+      out += " dispatch_capacity_milli_units_day=" +
+             std::to_string(node.dispatch_capacity_milli_units_day);
+      out += " net_resource_flow_milli_units_day=" +
+             std::to_string(node.net_resource_flow_milli_units_day);
+      out += " stored_seats_milli_units=" +
+             std::to_string(node.stored_seats_milli_units);
+      out += " seat_capacity_milli_units=" +
+             std::to_string(node.seat_capacity_milli_units);
+      out += " course_class=";
+      out += course_class_name181(node.course_class);
+      out += " course_stage_milli=" +
+             std::to_string(node.course_stage_milli);
+      out += " dispatch_need_milli_units_day=" +
+             std::to_string(node.dispatch_need_milli_units_day);
+      out += " crew_need_milli_hours_day=" +
+             std::to_string(
+                 node.crew_need_milli_hours_day);
+      out += " temp_min_milli_c=" +
+             std::to_string(node.temp_min_milli_c);
+      out += " temp_max_milli_c=" +
+             std::to_string(node.temp_max_milli_c);
+      out += "\n";
+    }
+    for (const Link181& link : facility.links) {
+      out += "link id=" + link.id;
+      out += " name=" + detail::encode_text181(link.name);
+      out += " kind=";
+      out += link_kind_name181(link.kind);
+      out += " channel_class=";
+      out += channel_class_name181(link.channel_class);
+      out += " from_node=" + link.from_node;
+      out += " to_node=" + link.to_node;
+      out += " length_milli_km=" +
+             std::to_string(link.length_milli_km);
+      out += " leg_count_milli=" +
+             std::to_string(link.leg_count_milli);
+      out += " crew_capacity_milli_persons=" +
+             std::to_string(link.crew_capacity_milli_persons);
+      out += " service_radius_milli_km=" +
+             std::to_string(link.service_radius_milli_km);
+      out += " dispatch_loss_share_milli_permille=" +
+             std::to_string(link.dispatch_loss_share_milli_permille);
+      out += " dispatch_flow_milli_units_day=" +
+             std::to_string(link.dispatch_flow_milli_units_day);
+      out += " dispatch_capacity_milli_units_day=" +
+             std::to_string(link.dispatch_capacity_milli_units_day);
+      out += " dispatch_loss_milli_units_day=" +
+             std::to_string(link.dispatch_loss_milli_units_day);
+      out += "\n";
+    }
+  }
+  out += "end\n";
+  return out;
+}
+
+// Strict parse: any defect is a named refusal and
+// the target stays byte-identical. Diagnostic
+// states (duplicate ids, out-of-range parameters,
+// node / link defects) round-trip as
+// diagnostics.
+inline std::string deserialize181(const std::string& text,
+                                  State181* target) {
+  if (target == nullptr)
+    return detail::err181("NullTarget", "deserialize");
+  const std::vector<std::string> links =
+      detail::split_lines181(text);
+  std::size_t at = 0;
+  const auto next = [&links, &at]() -> std::string {
+    return at < links.size() ? links[at++] : std::string();
+  };
+  if (next() != "weftforge-school181 1")
+    return detail::malformed181("header");
+  State181 candidate;
+  {
+    const std::vector<std::string> fields =
+        detail::split_fields181(next());
+    std::string authored;
+    std::string capacity;
+    std::string max_nodes;
+    std::string max_links;
+    std::string max_length;
+    if (fields.size() != 6 || fields[0] != "settings" ||
+        !detail::field_value181(fields, 1, "authored_only",
+                                &authored) ||
+        !detail::field_value181(fields, 2, "capacity",
+                                &capacity) ||
+        !detail::field_value181(fields, 3,
+                                "max_nodes_per_facility",
+                                &max_nodes) ||
+        !detail::field_value181(fields, 4,
+                                "max_links_per_facility",
+                                &max_links) ||
+        !detail::field_value181(
+            fields, 5, "max_total_length_per_facility",
+            &max_length))
+      return detail::malformed181("settings");
+    bool authored_only = false;
+    if (!detail::parse_flag181(authored, &authored_only))
+      return detail::malformed181("settings_authored_only");
+    if (!authored_only)
+      return detail::err181("AuthoredOnlyRequired",
+                            "authored_only=0");
+    candidate.authored_only = true;
+    std::uint64_t parsed = 0;
+    if (!detail::parse_u64_181(capacity, &parsed) ||
+        parsed > kMaxFacilitys181)
+      return detail::malformed181("settings_capacity");
+    candidate.capacity = static_cast<std::size_t>(parsed);
+    if (!detail::parse_u64_181(max_nodes, &parsed) ||
+        parsed > kMaxNodesPerFacility181)
+      return detail::malformed181("settings_max_nodes");
+    candidate.max_nodes_per_facility =
+        static_cast<std::size_t>(parsed);
+    if (!detail::parse_u64_181(max_links, &parsed) ||
+        parsed > kMaxLinksPerFacility181)
+      return detail::malformed181("settings_max_links");
+    candidate.max_links_per_facility =
+        static_cast<std::size_t>(parsed);
+    if (!detail::parse_i64_181(
+            max_length, &candidate.max_total_length_per_facility))
+      return detail::malformed181("settings_max_length");
+  }
+  std::size_t facility_count = 0;
+  {
+    std::string error;
+    if (!detail::parse_count_link181(next(), "facilities",
+                                     kMaxFacilitys181,
+                                     &facility_count, &error))
+      return error;
+  }
+  for (std::size_t i = 0; i < facility_count; ++i) {
+    const std::vector<std::string> fields =
+        detail::split_fields181(next());
+    if (fields.size() != 16 || fields[0] != "facility")
+      return detail::malformed181("facility_shape");
+    Facility181 facility;
+    std::string value;
+    if (!detail::field_value181(fields, 1, "id", &facility.id))
+      return detail::malformed181("facility_id_field");
+    if (!detail::field_value181(fields, 2, "name", &value) ||
+        !detail::decode_text181(value, &facility.name))
+      return detail::malformed181("facility_name_escape");
+    if (!detail::field_value181(fields, 3, "facility_kind",
+                                &value) ||
+        !detail::facility_kind_from181(value, &facility.kind))
+      return detail::malformed181("facility_kind");
+    const auto number = [&fields, &value](
+                            std::size_t at_field,
+                            const char* key,
+                            std::int64_t* out) {
+      return detail::field_value181(fields, at_field, key,
+                                    &value) &&
+             detail::parse_i64_181(value, out);
+    };
+    if (!number(4, "catchment_span_milli_km",
+                &facility.catchment_span_milli_km))
+      return detail::malformed181("facility_catchment_span");
+    if (!number(5, "site_area_milli_m2",
+                &facility.site_area_milli_m2))
+      return detail::malformed181("facility_site_area");
+    if (!number(6, "teaching_power_milli_kw",
+                &facility.teaching_power_milli_kw))
+      return detail::malformed181("facility_annual_teaching_power");
+    if (!number(7, "daily_lesson_demand_milli_units",
+                &facility.daily_lesson_demand_milli_units))
+      return detail::malformed181("facility_daily_lesson_demand");
+    if (!number(8, "daily_lesson_capacity_milli_units",
+                &facility.daily_lesson_capacity_milli_units))
+      return detail::malformed181("facility_daily_lesson_capacity");
+    if (!number(9, "resource_inbound_milli_units_day",
+                &facility.resource_inbound_milli_units_day))
+      return detail::malformed181("facility_resource_inbound");
+    if (!number(10, "resource_outbound_milli_units_day",
+                &facility.resource_outbound_milli_units_day))
+      return detail::malformed181("facility_resource_outbound");
+    if (!number(11, "resource_losses_milli_units_day",
+                &facility.resource_losses_milli_units_day))
+      return detail::malformed181("facility_resource_losses");
+    if (!number(12, "availability_share_milli_permille",
+                &facility.availability_share_milli_permille))
+      return detail::malformed181("facility_availability_share");
+    if (!number(13, "temperature_milli_c",
+                &facility.temperature_milli_c))
+      return detail::malformed181("facility_temperature");
+    std::uint64_t node_count = 0;
+    if (!detail::field_value181(fields, 14, "nodes", &value) ||
+        !detail::parse_u64_181(value, &node_count) ||
+        node_count > kMaxNodesPerFacility181)
+      return detail::malformed181("facility_node_count");
+    std::uint64_t link_count = 0;
+    if (!detail::field_value181(fields, 15, "links",
+                                &value) ||
+        !detail::parse_u64_181(value, &link_count) ||
+        link_count > kMaxLinksPerFacility181)
+      return detail::malformed181("facility_link_count");
+    for (std::uint64_t s = 0; s < node_count; ++s) {
+      const std::vector<std::string> node_fields =
+          detail::split_fields181(next());
+      if (node_fields.size() != 17 || node_fields[0] != "node")
+        return detail::malformed181("node_shape");
+      Node181 node;
+      if (!detail::field_value181(node_fields, 1, "id",
+                                  &node.id))
+        return detail::malformed181("node_id_field");
+      if (!detail::field_value181(node_fields, 2, "name",
+                                  &value) ||
+          !detail::decode_text181(value, &node.name))
+        return detail::malformed181("node_name_escape");
+      if (!detail::field_value181(node_fields, 3, "kind",
+                                  &value) ||
+          !detail::node_kind_from181(value, &node.kind))
+        return detail::malformed181("node_kind");
+      const auto node_number =
+          [&node_fields, &value](std::size_t at_field,
+                                 const char* key,
+                                 std::int64_t* out) {
+            return detail::field_value181(node_fields, at_field,
+                                          key, &value) &&
+                   detail::parse_i64_181(value, out);
+          };
+      if (!node_number(4, "x_milli_m", &node.x_milli_m))
+        return detail::malformed181("node_x");
+      if (!node_number(5, "y_milli_m", &node.y_milli_m))
+        return detail::malformed181("node_y");
+      if (!node_number(6, "readiness_share_milli_permille",
+                       &node.readiness_share_milli_permille))
+        return detail::malformed181("node_readiness_share");
+      if (!node_number(7, "dispatch_capacity_milli_units_day",
+                       &node.dispatch_capacity_milli_units_day))
+        return detail::malformed181("node_dispatch_capacity");
+      if (!node_number(8, "net_resource_flow_milli_units_day",
+                       &node.net_resource_flow_milli_units_day))
+        return detail::malformed181("node_net_flow");
+      if (!node_number(9, "stored_seats_milli_units",
+                       &node.stored_seats_milli_units))
+        return detail::malformed181("node_stored_seats");
+      if (!node_number(10, "seat_capacity_milli_units",
+                       &node.seat_capacity_milli_units))
+        return detail::malformed181("node_seat_capacity");
+      if (!detail::field_value181(node_fields, 11, "course_class",
+                                  &value) ||
+          !detail::course_class_from181(value, &node.course_class))
+        return detail::malformed181("node_course_class");
+      if (!node_number(12, "course_stage_milli",
+                       &node.course_stage_milli))
+        return detail::malformed181("node_course_stage");
+      if (!node_number(13, "dispatch_need_milli_units_day",
+                       &node.dispatch_need_milli_units_day))
+        return detail::malformed181("node_dispatch_need");
+      if (!node_number(14, "crew_need_milli_hours_day",
+                       &node.crew_need_milli_hours_day))
+        return detail::malformed181("node_crew_need");
+      if (!node_number(15, "temp_min_milli_c",
+                       &node.temp_min_milli_c))
+        return detail::malformed181("node_temp_min");
+      if (!node_number(16, "temp_max_milli_c",
+                       &node.temp_max_milli_c))
+        return detail::malformed181("node_temp_max");
+      facility.nodes.push_back(node);
+    }
+    for (std::uint64_t s = 0; s < link_count; ++s) {
+      const std::vector<std::string> link_fields =
+          detail::split_fields181(next());
+      if (link_fields.size() != 15 ||
+          link_fields[0] != "link")
+        return detail::malformed181("link_shape");
+      Link181 link;
+      if (!detail::field_value181(link_fields, 1, "id",
+                                  &link.id))
+        return detail::malformed181("link_id_field");
+      if (!detail::field_value181(link_fields, 2, "name",
+                                  &value) ||
+          !detail::decode_text181(value, &link.name))
+        return detail::malformed181("link_name_escape");
+      if (!detail::field_value181(link_fields, 3, "kind",
+                                  &value) ||
+          !detail::link_kind_from181(value, &link.kind))
+        return detail::malformed181("link_kind");
+      if (!detail::field_value181(link_fields, 4, "channel_class",
+                                  &value) ||
+          !detail::channel_class_from181(value, &link.channel_class))
+        return detail::malformed181("link_channel_class");
+      if (!detail::field_value181(link_fields, 5,
+                                  "from_node",
+                                  &link.from_node))
+        return detail::malformed181("link_from_node_field");
+      if (!detail::field_value181(link_fields, 6, "to_node",
+                                  &link.to_node))
+        return detail::malformed181("link_to_node_field");
+      const auto link_number =
+          [&link_fields, &value](std::size_t at_field,
+                                    const char* key,
+                                    std::int64_t* out) {
+            return detail::field_value181(link_fields,
+                                          at_field, key,
+                                          &value) &&
+                   detail::parse_i64_181(value, out);
+          };
+      if (!link_number(7, "length_milli_km",
+                          &link.length_milli_km))
+        return detail::malformed181("link_length");
+      if (!link_number(8, "leg_count_milli",
+                          &link.leg_count_milli))
+        return detail::malformed181("link_leg_count");
+      if (!link_number(9, "crew_capacity_milli_persons",
+                          &link.crew_capacity_milli_persons))
+        return detail::malformed181("link_section");
+      if (!link_number(10, "service_radius_milli_km",
+                          &link.service_radius_milli_km))
+        return detail::malformed181("link_pressure_rating");
+      if (!link_number(11, "dispatch_loss_share_milli_permille",
+                          &link.dispatch_loss_share_milli_permille))
+        return detail::malformed181("link_dispatch_loss_share");
+      if (!link_number(12, "dispatch_flow_milli_units_day",
+                          &link.dispatch_flow_milli_units_day))
+        return detail::malformed181("link_flow");
+      if (!link_number(13, "dispatch_capacity_milli_units_day",
+                          &link.dispatch_capacity_milli_units_day))
+        return detail::malformed181("link_dispatch_capacity");
+      if (!link_number(14, "dispatch_loss_milli_units_day",
+                          &link.dispatch_loss_milli_units_day))
+        return detail::malformed181("link_dispatch_loss");
+      facility.links.push_back(link);
+    }
+    candidate.facilities.push_back(facility);
+  }
+  if (next() != "end") return detail::malformed181("missing_end");
+  if (at != links.size()) return detail::malformed181("trailing");
+  const std::string error = validate_state181(candidate);
+  if (!error.empty()) return error;
+  candidate.last_error = target->last_error;
+  candidate.last_status = target->last_status;
+  *target = std::move(candidate);
+  return "";
+}
+
+// ---- Transactional edits ---------------------------
+namespace detail {
+inline std::string diagnostic_identity181(
+    const Diagnostic181& diagnostic) {
+  return std::string(diagnostic_kind_name181(diagnostic.kind)) +
+         "|" + diagnostic.entity + "|" + diagnostic.subject +
+         "|" + diagnostic.reference;
+}
+inline std::string commit181(State181* state,
+                             State181 candidate) {
+  const std::string error = validate_state181(candidate);
+  if (!error.empty()) return error;
+  std::map<std::string, std::size_t> before;
+  for (const Diagnostic181& diagnostic : diagnostics181(*state))
+    ++before[diagnostic_identity181(diagnostic)];
+  for (const Diagnostic181& diagnostic :
+       diagnostics181(candidate)) {
+    const std::string identity =
+        diagnostic_identity181(diagnostic);
+    const auto found = before.find(identity);
+    if (found == before.end() || found->second == 0)
+      return err181("EditCreatesDiagnostic", diagnostic.detail);
+    --found->second;
+  }
+  candidate.last_error = state->last_error;
+  candidate.last_status = state->last_status;
+  *state = std::move(candidate);
+  return "";
+}
+inline Facility181* mutable_facility181(State181* state,
+                                      const std::string& id) {
+  for (Facility181& facility : state->facilities)
+    if (facility.id == id) return &facility;
+  return nullptr;
+}
+inline Node181* mutable_node181(Facility181* facility,
+                                const std::string& node_id) {
+  for (Node181& node : facility->nodes)
+    if (node.id == node_id) return &node;
+  return nullptr;
+}
+inline Link181* mutable_link181(
+    Facility181* facility, const std::string& link_id) {
+  for (Link181& link : facility->links)
+    if (link.id == link_id) return &link;
+  return nullptr;
+}
+inline std::string facility_unknown181(const std::string& id) {
+  return err181("FacilityUnknown", "facility=" + id);
+}
+inline std::string node_unknown181(const std::string& id,
+                                   const std::string& node_id) {
+  return err181("NodeUnknown",
+                "facility=" + id + ":node=" + node_id);
+}
+inline std::string link_unknown181(
+    const std::string& id, const std::string& link_id) {
+  return err181("LinkUnknown",
+                "facility=" + id + ":link=" + link_id);
+}
+}  // namespace detail
+
+inline std::string add_facility181(State181* state,
+                                  const Facility181& facility) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "add_facility");
+  State181 candidate = *state;
+  candidate.facilities.push_back(facility);
+  return detail::commit181(state, std::move(candidate));
+}
+
+inline std::string remove_facility181(State181* state,
+                                     const std::string& id) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "remove_facility");
+  if (state->find_facility(id) == nullptr)
+    return detail::facility_unknown181(id);
+  State181 candidate = *state;
+  candidate.facilities.erase(
+      std::remove_if(candidate.facilities.begin(),
+                     candidate.facilities.end(),
+                     [&id](const Facility181& facility) {
+                       return facility.id == id;
+                     }),
+      candidate.facilities.end());
+  return detail::commit181(state, std::move(candidate));
+}
+
+inline std::string rename_facility_id181(
+    State181* state, const std::string& id,
+    const std::string& new_id) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "rename_facility_id");
+  if (state->find_facility(id) == nullptr)
+    return detail::facility_unknown181(id);
+  State181 candidate = *state;
+  detail::mutable_facility181(&candidate, id)->id = new_id;
+  return detail::commit181(state, std::move(candidate));
+}
+
+inline std::string set_facility_name181(State181* state,
+                                       const std::string& id,
+                                       const std::string& name) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "set_facility_name");
+  if (state->find_facility(id) == nullptr)
+    return detail::facility_unknown181(id);
+  State181 candidate = *state;
+  detail::mutable_facility181(&candidate, id)->name = name;
+  return detail::commit181(state, std::move(candidate));
+}
+
+// Facility kind and every facility parameter atomically,
+// so no intermediate FacilityKindConflict or
+// ResourceImbalance is created.
+inline std::string set_facility_params181(
+    State181* state, const std::string& id, FacilityKind181 kind,
+    std::int64_t catchment_span_milli_km,
+    std::int64_t site_area_milli_m2,
+    std::int64_t teaching_power_milli_kw,
+    std::int64_t daily_lesson_demand_milli_units,
+    std::int64_t daily_lesson_capacity_milli_units,
+    std::int64_t resource_inbound_milli_units_day,
+    std::int64_t resource_outbound_milli_units_day,
+    std::int64_t resource_losses_milli_units_day,
+    std::int64_t availability_share_milli_permille,
+    std::int64_t temperature_milli_c) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "set_facility_params");
+  if (state->find_facility(id) == nullptr)
+    return detail::facility_unknown181(id);
+  State181 candidate = *state;
+  Facility181* facility = detail::mutable_facility181(&candidate, id);
+  facility->kind = kind;
+  facility->catchment_span_milli_km = catchment_span_milli_km;
+  facility->site_area_milli_m2 = site_area_milli_m2;
+  facility->teaching_power_milli_kw = teaching_power_milli_kw;
+  facility->daily_lesson_demand_milli_units =
+      daily_lesson_demand_milli_units;
+  facility->daily_lesson_capacity_milli_units =
+      daily_lesson_capacity_milli_units;
+  facility->resource_inbound_milli_units_day = resource_inbound_milli_units_day;
+  facility->resource_outbound_milli_units_day = resource_outbound_milli_units_day;
+  facility->resource_losses_milli_units_day =
+      resource_losses_milli_units_day;
+  facility->availability_share_milli_permille =
+      availability_share_milli_permille;
+  facility->temperature_milli_c = temperature_milli_c;
+  return detail::commit181(state, std::move(candidate));
+}
+
+inline std::string add_node181(State181* state,
+                               const std::string& facility_id,
+                               const Node181& node) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "add_node");
+  if (state->find_facility(facility_id) == nullptr)
+    return detail::facility_unknown181(facility_id);
+  State181 candidate = *state;
+  detail::mutable_facility181(&candidate, facility_id)
+      ->nodes.push_back(node);
+  return detail::commit181(state, std::move(candidate));
+}
+
+inline std::string remove_node181(State181* state,
+                                  const std::string& facility_id,
+                                  const std::string& node_id) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "remove_node");
+  const Facility181* facility = state->find_facility(facility_id);
+  if (facility == nullptr)
+    return detail::facility_unknown181(facility_id);
+  if (facility->find_node(node_id) == nullptr)
+    return detail::node_unknown181(facility_id, node_id);
+  State181 candidate = *state;
+  Facility181* target =
+      detail::mutable_facility181(&candidate, facility_id);
+  target->nodes.erase(
+      std::remove_if(target->nodes.begin(), target->nodes.end(),
+                     [&node_id](const Node181& node) {
+                       return node.id == node_id;
+                     }),
+      target->nodes.end());
+  return detail::commit181(state, std::move(candidate));
+}
+
+// Renaming a node rewrites link node
+// references to it in the same facility, in the
+// same candidate.
+inline std::string rename_node_id181(
+    State181* state, const std::string& facility_id,
+    const std::string& node_id, const std::string& new_id) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "rename_node_id");
+  const Facility181* facility = state->find_facility(facility_id);
+  if (facility == nullptr)
+    return detail::facility_unknown181(facility_id);
+  if (facility->find_node(node_id) == nullptr)
+    return detail::node_unknown181(facility_id, node_id);
+  State181 candidate = *state;
+  Facility181* target =
+      detail::mutable_facility181(&candidate, facility_id);
+  detail::mutable_node181(target, node_id)->id = new_id;
+  for (Link181& link : target->links) {
+    if (link.from_node == node_id)
+      link.from_node = new_id;
+    if (link.to_node == node_id) link.to_node = new_id;
+  }
+  return detail::commit181(state, std::move(candidate));
+}
+
+// Kind and every node parameter atomically.
+inline std::string set_node181(State181* state,
+                               const std::string& facility_id,
+                               const Node181& node) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "set_node");
+  const Facility181* facility = state->find_facility(facility_id);
+  if (facility == nullptr)
+    return detail::facility_unknown181(facility_id);
+  if (facility->find_node(node.id) == nullptr)
+    return detail::node_unknown181(facility_id, node.id);
+  State181 candidate = *state;
+  *detail::mutable_node181(
+      detail::mutable_facility181(&candidate, facility_id),
+      node.id) = node;
+  return detail::commit181(state, std::move(candidate));
+}
+
+inline std::string add_link181(State181* state,
+                                  const std::string& facility_id,
+                                  const Link181& link) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "add_link");
+  if (state->find_facility(facility_id) == nullptr)
+    return detail::facility_unknown181(facility_id);
+  State181 candidate = *state;
+  detail::mutable_facility181(&candidate, facility_id)
+      ->links.push_back(link);
+  return detail::commit181(state, std::move(candidate));
+}
+
+inline std::string remove_link181(
+    State181* state, const std::string& facility_id,
+    const std::string& link_id) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "remove_link");
+  const Facility181* facility = state->find_facility(facility_id);
+  if (facility == nullptr)
+    return detail::facility_unknown181(facility_id);
+  if (facility->find_link(link_id) == nullptr)
+    return detail::link_unknown181(facility_id, link_id);
+  State181 candidate = *state;
+  Facility181* target =
+      detail::mutable_facility181(&candidate, facility_id);
+  target->links.erase(
+      std::remove_if(target->links.begin(),
+                     target->links.end(),
+                     [&link_id](const Link181& link) {
+                       return link.id == link_id;
+                     }),
+      target->links.end());
+  return detail::commit181(state, std::move(candidate));
+}
+
+inline std::string rename_link_id181(
+    State181* state, const std::string& facility_id,
+    const std::string& link_id, const std::string& new_id) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "rename_link_id");
+  const Facility181* facility = state->find_facility(facility_id);
+  if (facility == nullptr)
+    return detail::facility_unknown181(facility_id);
+  if (facility->find_link(link_id) == nullptr)
+    return detail::link_unknown181(facility_id, link_id);
+  State181 candidate = *state;
+  detail::mutable_link181(
+      detail::mutable_facility181(&candidate, facility_id),
+      link_id)
+      ->id = new_id;
+  return detail::commit181(state, std::move(candidate));
+}
+
+// Kind, channel_class, nodes and every link
+// parameter atomically, so no intermediate
+// TopologyConflict or DispatchLossConflict is
+// created.
+inline std::string set_link181(State181* state,
+                                  const std::string& facility_id,
+                                  const Link181& link) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "set_link");
+  const Facility181* facility = state->find_facility(facility_id);
+  if (facility == nullptr)
+    return detail::facility_unknown181(facility_id);
+  if (facility->find_link(link.id) == nullptr)
+    return detail::link_unknown181(facility_id, link.id);
+  State181 candidate = *state;
+  *detail::mutable_link181(
+      detail::mutable_facility181(&candidate, facility_id),
+      link.id) = link;
+  return detail::commit181(state, std::move(candidate));
+}
+
+inline std::string swap_link181(State181* state,
+                                   const std::string& facility_id,
+                                   const std::string& first_id,
+                                   const std::string& second_id) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "swap_link");
+  const Facility181* facility = state->find_facility(facility_id);
+  if (facility == nullptr)
+    return detail::facility_unknown181(facility_id);
+  if (facility->find_link(first_id) == nullptr)
+    return detail::link_unknown181(facility_id, first_id);
+  if (facility->find_link(second_id) == nullptr)
+    return detail::link_unknown181(facility_id, second_id);
+  State181 candidate = *state;
+  Facility181* target =
+      detail::mutable_facility181(&candidate, facility_id);
+  std::size_t first = 0;
+  std::size_t second = 0;
+  for (std::size_t s = 0; s < target->links.size(); ++s) {
+    if (target->links[s].id == first_id) first = s;
+    if (target->links[s].id == second_id) second = s;
+  }
+  std::swap(target->links[first], target->links[second]);
+  return detail::commit181(state, std::move(candidate));
+}
+
+inline std::string set_capacity181(State181* state,
+                                   std::size_t capacity) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "set_capacity");
+  State181 candidate = *state;
+  candidate.capacity = capacity;
+  return detail::commit181(state, std::move(candidate));
+}
+
+inline std::string set_limits181(
+    State181* state, std::size_t max_nodes_per_facility,
+    std::size_t max_links_per_facility,
+    std::int64_t max_total_length_per_facility) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "set_limits");
+  State181 candidate = *state;
+  candidate.max_nodes_per_facility = max_nodes_per_facility;
+  candidate.max_links_per_facility = max_links_per_facility;
+  candidate.max_total_length_per_facility =
+      max_total_length_per_facility;
+  return detail::commit181(state, std::move(candidate));
+}
+
+inline std::string load_demo181(State181* state) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "load_demo");
+  State181 candidate = make_demo_state181();
+  candidate.last_error = state->last_error;
+  candidate.last_status = state->last_status;
+  *state = std::move(candidate);
+  return "";
+}
+
+inline std::string clear181(State181* state) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "clear");
+  State181 candidate = *state;
+  candidate.facilities.clear();
+  return detail::commit181(state, std::move(candidate));
+}
+
+// ---- Heal ------------------------------------------
+// Heal the first diagnostic, one at a time. Every
+// heal strictly reduces the diagnostic count;
+// placeholder values are disclosed in the healed
+// link. Fixes that would create a knock-on
+// diagnostic (a facility_kind clamp unbalancing dispatch, a
+// link clamp breaking loss time, a connector
+// landing on a classroom) settle the affected
+// authored figures in the same heal, disclosed,
+// so the count still strictly drops.
+namespace detail {
+inline std::int64_t* facility_field181(
+    Facility181* facility, const std::string& field) {
+  if (field == "catchment_span_milli_km")
+    return &facility->catchment_span_milli_km;
+  if (field == "site_area_milli_m2")
+    return &facility->site_area_milli_m2;
+  if (field == "teaching_power_milli_kw")
+    return &facility->teaching_power_milli_kw;
+  if (field == "daily_lesson_demand_milli_units")
+    return &facility->daily_lesson_demand_milli_units;
+  if (field == "daily_lesson_capacity_milli_units")
+    return &facility->daily_lesson_capacity_milli_units;
+  if (field == "resource_inbound_milli_units_day")
+    return &facility->resource_inbound_milli_units_day;
+  if (field == "resource_outbound_milli_units_day")
+    return &facility->resource_outbound_milli_units_day;
+  if (field == "resource_losses_milli_units_day")
+    return &facility->resource_losses_milli_units_day;
+  if (field == "availability_share_milli_permille")
+    return &facility->availability_share_milli_permille;
+  if (field == "temperature_milli_c")
+    return &facility->temperature_milli_c;
+  return nullptr;
+}
+inline std::int64_t* node_field181(Node181* node,
+                                   const std::string& field) {
+  if (field == "x_milli_m") return &node->x_milli_m;
+  if (field == "y_milli_m") return &node->y_milli_m;
+  if (field == "readiness_share_milli_permille")
+    return &node->readiness_share_milli_permille;
+  if (field == "dispatch_capacity_milli_units_day")
+    return &node->dispatch_capacity_milli_units_day;
+  if (field == "net_resource_flow_milli_units_day")
+    return &node->net_resource_flow_milli_units_day;
+  if (field == "stored_seats_milli_units")
+    return &node->stored_seats_milli_units;
+  if (field == "seat_capacity_milli_units")
+    return &node->seat_capacity_milli_units;
+  if (field == "course_stage_milli")
+    return &node->course_stage_milli;
+  if (field == "dispatch_need_milli_units_day")
+    return &node->dispatch_need_milli_units_day;
+  if (field == "crew_need_milli_hours_day")
+    return &node->crew_need_milli_hours_day;
+  if (field == "temp_min_milli_c")
+    return &node->temp_min_milli_c;
+  if (field == "temp_max_milli_c")
+    return &node->temp_max_milli_c;
+  return nullptr;
+}
+inline std::int64_t* link_field181(
+    Link181* link, const std::string& field) {
+  if (field == "length_milli_km")
+    return &link->length_milli_km;
+  if (field == "leg_count_milli")
+    return &link->leg_count_milli;
+  if (field == "crew_capacity_milli_persons") return &link->crew_capacity_milli_persons;
+  if (field == "service_radius_milli_km")
+    return &link->service_radius_milli_km;
+  if (field == "dispatch_loss_share_milli_permille")
+    return &link->dispatch_loss_share_milli_permille;
+  if (field == "dispatch_flow_milli_units_day")
+    return &link->dispatch_flow_milli_units_day;
+  if (field == "dispatch_capacity_milli_units_day")
+    return &link->dispatch_capacity_milli_units_day;
+  if (field == "dispatch_loss_milli_units_day")
+    return &link->dispatch_loss_milli_units_day;
+  return nullptr;
+}
+// Rebalance authored course_class exactly: resource outbound
+// use takes resource inbound minus resource losses;
+// resource losses above resource inbound are trimmed to
+// resource inbound with zero resource outbound.
+inline void rebalance_course_class181(Facility181* facility) {
+  facility->resource_inbound_milli_units_day = clamp181(
+      facility->resource_inbound_milli_units_day, 0,
+      kMaxCourseClassMilliUnitsDay181);
+  facility->resource_losses_milli_units_day = clamp181(
+      facility->resource_losses_milli_units_day, 0,
+      kMaxCourseClassMilliUnitsDay181);
+  if (facility->resource_losses_milli_units_day >
+      facility->resource_inbound_milli_units_day)
+    facility->resource_losses_milli_units_day =
+        facility->resource_inbound_milli_units_day;
+  facility->resource_outbound_milli_units_day =
+      facility->resource_inbound_milli_units_day -
+      facility->resource_losses_milli_units_day;
+}
+// Clamp the facility_kind-window fields into the
+// window, rebalance course_class, raise daily capacity
+// to the authored daily demand and raise link
+// service radiuss to a raised facility
+// length,
+// so a facility heal creates no FacilityKindConflict,
+// ResourceImbalance, CapacityExceeded or rating
+// TopologyConflict.
+inline void settle_facility181(Facility181* facility) {
+  const FacilityKindRange181 range =
+      facility_kind_range181(facility->kind);
+  facility->site_area_milli_m2 = clamp181(
+      facility->site_area_milli_m2, range.area_lo,
+      range.area_hi);
+  facility->teaching_power_milli_kw = clamp181(
+      facility->teaching_power_milli_kw, range.teaching_power_lo,
+      range.teaching_power_hi);
+  facility->availability_share_milli_permille = clamp181(
+      facility->availability_share_milli_permille, range.availability_window_lo,
+      range.availability_window_hi);
+  facility->catchment_span_milli_km = clamp181(
+      facility->catchment_span_milli_km, range.length_lo,
+      range.length_hi);
+  facility->temperature_milli_c = clamp181(
+      facility->temperature_milli_c, range.temperature_lo,
+      range.temperature_hi);
+  rebalance_course_class181(facility);
+  if (facility->daily_lesson_demand_milli_units >
+      facility->daily_lesson_capacity_milli_units) {
+    facility->daily_lesson_capacity_milli_units =
+        std::min<std::int64_t>(
+            kMaxDailyResponseMilliUnits181,
+            facility->daily_lesson_demand_milli_units);
+    if (facility->daily_lesson_demand_milli_units >
+        facility->daily_lesson_capacity_milli_units)
+      facility->daily_lesson_demand_milli_units =
+          facility->daily_lesson_capacity_milli_units;
+  }
+  for (Link181& link : facility->links)
+    if (link.service_radius_milli_km >= 0 &&
+        link.service_radius_milli_km <
+            facility->catchment_span_milli_km)
+      link.service_radius_milli_km =
+          facility->catchment_span_milli_km;
+  // Widen course_class temperature windows to the
+  // settled ambient temperature so a facility heal
+  // creates no TemperatureConflict.
+  for (Node181& node : facility->nodes) {
+    if (node.temp_min_milli_c > node.temp_max_milli_c)
+      std::swap(node.temp_min_milli_c,
+                node.temp_max_milli_c);
+    if (node.kind == NodeKind181::CourseBank &&
+        node.course_class != CourseClass181::Empty) {
+      if (facility->temperature_milli_c <
+          node.temp_min_milli_c)
+        node.temp_min_milli_c = facility->temperature_milli_c;
+      if (facility->temperature_milli_c >
+          node.temp_max_milli_c)
+        node.temp_max_milli_c = facility->temperature_milli_c;
+    }
+  }
+}
+// Settle a node net resource dispatch / course_bank / course_class
+// state: clamp domains, net resource dispatch sign matches
+// the kind, net resource dispatch within dispatch capacity,
+// stored seats only on a course_bank node and
+// never above course_bank capacity, course-class definition
+// matches the kind, readiness_share settled out
+// of congestion and seat_saturation, temperature
+// window ordered, so a node heal creates no
+// knock-on TopologyConflict, CapacityExceeded,
+// CongestionRisk, SeatSaturationRisk or
+// TemperatureConflict.
+inline void settle_node181(
+    Node181* node,
+    FacilityKind181 facility_kind =
+        FacilityKind181::SecondarySchool) {
+  node->x_milli_m = clamp181(node->x_milli_m,
+                            -kMaxCoordinateMilliM181,
+                            kMaxCoordinateMilliM181);
+  node->y_milli_m = clamp181(node->y_milli_m,
+                            -kMaxCoordinateMilliM181,
+                            kMaxCoordinateMilliM181);
+  node->readiness_share_milli_permille = clamp181(
+      node->readiness_share_milli_permille,
+      kMinReadinessShareMilliPermille181,
+      kMaxReadinessShareMilliPermille181);
+  node->dispatch_capacity_milli_units_day = clamp181(
+      node->dispatch_capacity_milli_units_day, 0,
+      kMaxNodeLineCapacityMilliUnitsDay181);
+  node->net_resource_flow_milli_units_day = clamp181(
+      node->net_resource_flow_milli_units_day, -kMaxNetResourceFlowMilliUnitsDay181,
+      kMaxNetResourceFlowMilliUnitsDay181);
+  node->stored_seats_milli_units = clamp181(
+      node->stored_seats_milli_units, 0,
+      kMaxStoredSuppliesMilliUnits181);
+  node->seat_capacity_milli_units = clamp181(
+      node->seat_capacity_milli_units, 0,
+      kMaxStoredSuppliesMilliUnits181);
+  if (node->kind == NodeKind181::Canteen &&
+      node->net_resource_flow_milli_units_day < 0)
+    node->net_resource_flow_milli_units_day = 0;
+  if (node->kind == NodeKind181::Gymnasium &&
+      node->net_resource_flow_milli_units_day > 0)
+    node->net_resource_flow_milli_units_day = 0;
+  if (node->kind != NodeKind181::Canteen &&
+      node->kind != NodeKind181::Gymnasium &&
+      node->kind != NodeKind181::CourseBank)
+    node->net_resource_flow_milli_units_day = 0;
+  node->net_resource_flow_milli_units_day = clamp181(
+      node->net_resource_flow_milli_units_day, -node->dispatch_capacity_milli_units_day,
+      node->dispatch_capacity_milli_units_day);
+  if (node->kind != NodeKind181::CourseBank) {
+    node->stored_seats_milli_units = 0;
+    node->seat_capacity_milli_units = 0;
+  } else {
+    if (node->seat_capacity_milli_units <
+        node->stored_seats_milli_units)
+      node->seat_capacity_milli_units =
+          node->stored_seats_milli_units;
+    if (node->net_resource_flow_milli_units_day != 0 &&
+        node->seat_capacity_milli_units == 0)
+      node->seat_capacity_milli_units =
+          node->net_resource_flow_milli_units_day > 0
+              ? node->net_resource_flow_milli_units_day
+              : -node->net_resource_flow_milli_units_day;
+  }
+  node->course_stage_milli = clamp181(
+      node->course_stage_milli, 0, kMaxCourseStageMilli181);
+  node->dispatch_need_milli_units_day = clamp181(
+      node->dispatch_need_milli_units_day, 0,
+      kMaxDispatchNeedMilliUnitsDay181);
+  node->crew_need_milli_hours_day = clamp181(
+      node->crew_need_milli_hours_day, 0,
+      kMaxCrewNeedMilliHoursDay181);
+  node->temp_min_milli_c = clamp181(
+      node->temp_min_milli_c, kMinTemperatureMilliC181,
+      kMaxTemperatureMilliC181);
+  node->temp_max_milli_c = clamp181(
+      node->temp_max_milli_c, kMinTemperatureMilliC181,
+      kMaxTemperatureMilliC181);
+  if (node->temp_min_milli_c > node->temp_max_milli_c)
+    std::swap(node->temp_min_milli_c,
+              node->temp_max_milli_c);
+  if (node->kind == NodeKind181::CourseBank) {
+    if (node->course_class == CourseClass181::Empty)
+      node->course_class = CourseClass181::Foundation;
+    if (node->course_stage_milli < 1000)
+      node->course_stage_milli = 3000;
+    if (node->dispatch_need_milli_units_day <= 0)
+      node->dispatch_need_milli_units_day = 5000;
+    if (node->crew_need_milli_hours_day <= 0)
+      node->crew_need_milli_hours_day = 8000;
+    const std::int64_t congestion_floor =
+        node->dispatch_need_milli_units_day *
+        kCongestionPerDispatchNeed181;
+    if (node->readiness_share_milli_permille < congestion_floor)
+      node->readiness_share_milli_permille = congestion_floor;
+    if (node->course_class != CourseClass181::Advanced &&
+        facility_kind != FacilityKind181::SpecialEducation &&
+        node->seat_capacity_milli_units > 0 &&
+        node->stored_seats_milli_units * 1000 >
+            kSeatSaturationStoragePermille181 *
+                node->seat_capacity_milli_units)
+      node->stored_seats_milli_units =
+          kSeatSaturationStoragePermille181 *
+              node->seat_capacity_milli_units / 1000;
+  } else {
+    node->course_class = CourseClass181::Empty;
+    node->course_stage_milli = 0;
+    node->dispatch_need_milli_units_day = 0;
+    node->crew_need_milli_hours_day = 0;
+  }
+}
+// First distinct node that can take another
+// link without a degree diagnostic (not an
+// classroom), excluding the given id; "" when none.
+inline std::string anchor_node181(const Facility181& facility,
+                                  const std::string& exclude) {
+  for (const Node181* node : distinct_nodes181(facility))
+    if (node->id != exclude &&
+        node->kind != NodeKind181::Classroom)
+      return node->id;
+  return "";
+}
+inline std::string unique_link_id181(
+    const Facility181& facility, const std::string& base) {
+  if (facility.find_link(base) == nullptr) return base;
+  for (int n = 2; n < 10000; ++n) {
+    const std::string id = base + "_" + std::to_string(n);
+    if (facility.find_link(id) == nullptr) return id;
+  }
+  return base + "_x";
+}
+inline std::string unique_node_id181(
+    const Facility181& facility, const std::string& base) {
+  if (facility.find_node(base) == nullptr) return base;
+  for (int n = 2; n < 10000; ++n) {
+    const std::string id = base + "_" + std::to_string(n);
+    if (facility.find_node(id) == nullptr) return id;
+  }
+  return base + "_x";
+}
+// Fix kind / channel_class / facility_kind contradictions
+// and settle dispatch_loss on dispatch times dispatch_loss
+// share, so a
+// link heal creates no TopologyConflict,
+// DispatchLossConflict or CapacityExceeded.
+inline void settle_link181(Facility181* facility, Link181* link) {
+  if (link->from_node == link->to_node) {
+    std::string target = anchor_node181(*facility, link->from_node);
+    if (target.empty()) {
+      for (const Node181* node : distinct_nodes181(*facility))
+        if (node->id != link->from_node) {
+          target = node->id;
+          break;
+        }
+    }
+    if (target.empty()) {
+      target = unique_node_id181(*facility, "heal_meter");
+      facility->nodes.push_back(make_node181(
+          target, "Heal classroom", NodeKind181::Classroom, 0, 0,
+          facility->catchment_span_milli_km, 1000000, 0));
+    } else {
+      Node181* node = mutable_node181(facility, target);
+      if (node != nullptr && node->kind == NodeKind181::Classroom &&
+          node_degree181(*facility, target) >= 1) {
+        node->kind = NodeKind181::LectureHall;
+        settle_node181(node);
+      }
+    }
+    link->to_node = target;
+  }
+  if (link->kind == LinkKind181::GraduationRoute &&
+      facility->kind != FacilityKind181::SecondarySchool &&
+      facility->kind != FacilityKind181::PrimarySchool &&
+      facility->kind != FacilityKind181::Kindergarten &&
+      facility->kind != FacilityKind181::AdultEducation)
+    link->kind = LinkKind181::Connector;
+  if (link->channel_class == ChannelClass181::OutreachUnit &&
+      facility->kind != FacilityKind181::SpecialEducation &&
+      facility->kind != FacilityKind181::PrimarySchool &&
+      facility->kind != FacilityKind181::Kindergarten)
+    link->channel_class = ChannelClass181::SchoolBus;
+  if (facility->kind == FacilityKind181::SpecialEducation &&
+      link->channel_class != ChannelClass181::OutreachUnit)
+    link->channel_class = ChannelClass181::OutreachUnit;
+  link->length_milli_km =
+      clamp181(link->length_milli_km, 1, kMaxLengthMilliKm181);
+  link->leg_count_milli = clamp181(
+      (link->leg_count_milli + 500) / 1000 * 1000,
+      kMinLegCountMilli181, kMaxLegCountMilli181);
+  link->crew_capacity_milli_persons = clamp181(
+      link->crew_capacity_milli_persons,
+      kMinCrewCapacityMilliPersons181,
+      kMaxCrewCapacityMilliPersons181);
+  link->service_radius_milli_km = clamp181(
+      link->service_radius_milli_km, 0,
+      kMaxServiceRadiusMilliDm181);
+  std::int64_t rating_cap = kMaxServiceRadiusMilliDm181;
+  if (facility->kind == FacilityKind181::Vocational)
+    rating_cap = kMaxVocationalServiceRadiusMilliDm181;
+  if (facility->kind == FacilityKind181::ResearchInstitute)
+    rating_cap = kMaxResearchInstituteServiceRadiusMilliDm181;
+  if (link->service_radius_milli_km > rating_cap)
+    link->service_radius_milli_km = rating_cap;
+  if (link->service_radius_milli_km <
+          facility->catchment_span_milli_km &&
+      facility->catchment_span_milli_km <= rating_cap &&
+      facility->catchment_span_milli_km >=
+          kMinServiceSpanMilliKm181)
+    link->service_radius_milli_km =
+        facility->catchment_span_milli_km;
+  link->dispatch_loss_share_milli_permille = clamp181(
+      link->dispatch_loss_share_milli_permille, 0,
+      kMaxDispatchLossShareMilliPermille181);
+  if (facility->kind == FacilityKind181::SpecialEducation &&
+      link->dispatch_loss_share_milli_permille >
+          kMaxSpecialEducationDispatchLossShareMilliPermille181)
+    link->dispatch_loss_share_milli_permille =
+        kMaxSpecialEducationDispatchLossShareMilliPermille181;
+  link->dispatch_flow_milli_units_day =
+      clamp181(link->dispatch_flow_milli_units_day, 0, kMaxLinkHaulMilliUnitsDay181);
+  link->dispatch_capacity_milli_units_day =
+      clamp181(link->dispatch_capacity_milli_units_day, 0, kMaxLinkHaulMilliUnitsDay181);
+  if (link->dispatch_flow_milli_units_day > link->dispatch_capacity_milli_units_day)
+    link->dispatch_capacity_milli_units_day = link->dispatch_flow_milli_units_day;
+  const Node181* from = facility->find_node(link->from_node);
+  const Node181* to = facility->find_node(link->to_node);
+  if (from != nullptr && to != nullptr) {
+    if (link->kind == LinkKind181::AdmissionRoute &&
+        from->kind != NodeKind181::Dormitory &&
+        to->kind != NodeKind181::Dormitory)
+      link->kind = LinkKind181::Connector;
+    if (link->kind == LinkKind181::SupplyRoute &&
+        from->kind != NodeKind181::Library &&
+        from->kind != NodeKind181::Lab &&
+        to->kind != NodeKind181::Library &&
+        to->kind != NodeKind181::Lab)
+      link->kind = LinkKind181::Connector;
+  }
+  link->dispatch_loss_milli_units_day = clamp181(expected_dispatch_loss181(*link), 0,
+                                 kMaxDispatchLossMilliUnitsDay181);
+}
+// Placeholder connector link between two nodes, authored
+// clean for the facility kind (kind, channel_class,
+// service radius at catchment span,
+// dispatch_loss settled, dispatch
+// under capacity, signature new in the facility).
+inline Link181 placeholder_connector_link181(
+    const Facility181& facility, const std::string& from,
+    const std::string& to) {
+  ChannelClass181 channel_class = ChannelClass181::SchoolBus;
+  std::int64_t circuits = 2000;
+  if (facility.kind == FacilityKind181::SpecialEducation)
+    channel_class = ChannelClass181::OutreachUnit;
+  if (facility.kind == FacilityKind181::Vocational) {
+    channel_class = ChannelClass181::MobileClassroom;
+    circuits = 1000;
+  }
+  if (facility.kind == FacilityKind181::ResearchInstitute) {
+    channel_class = ChannelClass181::OnlineChannel;
+    circuits = 1000;
+  }
+  const std::int64_t rating = clamp181(
+      facility.catchment_span_milli_km,
+      kMinServiceSpanMilliKm181,
+      kMaxServiceRadiusMilliDm181);
+  const std::int64_t share =
+      facility.kind == FacilityKind181::SpecialEducation ? 10000 : 20000;
+  Link181 link = make_link181(
+      unique_link_id181(facility, "heal_tie"), "Heal connector",
+      LinkKind181::Connector, channel_class, from, to, 1000, circuits,
+      70000, rating, share, 100000, 200000,
+      100000 * share / 1000000);
+  std::set<std::string> signatures;
+  for (const Link181* existing : distinct_links181(facility))
+    signatures.insert(link_signature181(*existing));
+  while (signatures.find(link_signature181(link)) !=
+         signatures.end()) {
+    link.length_milli_km += 1000;
+  }
+  return link;
+}
+// Component representative node ids (first
+// non-classroom node per component where one
+// exists), in node-table order.
+inline std::vector<std::string> component_anchors181(
+    const Facility181& facility) {
+  std::map<std::string, std::vector<std::string>> adjacency;
+  std::set<std::string> node_ids;
+  for (const Node181* node : distinct_nodes181(facility))
+    node_ids.insert(node->id);
+  for (const Link181* link :
+       distinct_links181(facility)) {
+    if (node_ids.find(link->from_node) == node_ids.end() ||
+        node_ids.find(link->to_node) == node_ids.end())
+      continue;
+    adjacency[link->from_node].push_back(link->to_node);
+    adjacency[link->to_node].push_back(link->from_node);
+  }
+  std::vector<std::string> anchors;
+  std::set<std::string> valid;
+  for (const Node181* node : distinct_nodes181(facility)) {
+    if (adjacency.find(node->id) == adjacency.end()) continue;
+    if (!valid.insert(node->id).second) continue;
+    std::vector<std::string> members;
+    std::vector<std::string> stack;
+    stack.push_back(node->id);
+    while (!stack.empty()) {
+      const std::string at = stack.back();
+      stack.pop_back();
+      members.push_back(at);
+      for (const std::string& next : adjacency[at])
+        if (valid.insert(next).second) stack.push_back(next);
+    }
+    std::string anchor = members.front();
+    for (const std::string& member : members) {
+      const Node181* member_node = facility.find_node(member);
+      if (member_node != nullptr &&
+          member_node->kind != NodeKind181::Classroom) {
+        anchor = member;
+        break;
+      }
+    }
+    anchors.push_back(anchor);
+  }
+  return anchors;
+}
+}  // namespace detail
+
+inline std::string heal_first181(State181* state,
+                                 std::string* healed) {
+  if (state == nullptr)
+    return detail::err181("NullTarget", "heal_first");
+  const std::vector<Diagnostic181> diagnostics =
+      diagnostics181(*state);
+  if (diagnostics.empty())
+    return detail::err181("NoDiagnostic", "heal_first");
+  const Diagnostic181 first = diagnostics.front();
+  State181 candidate = *state;
+  std::string action;
+  switch (first.kind) {
+    case DiagnosticKind181::CapacityExceeded: {
+      if (first.entity == "facilities") {
+        candidate.capacity = std::min<std::size_t>(
+            kMaxFacilitys181, candidate.facilities.size());
+        action = "raised authored capacity to " +
+                 std::to_string(candidate.capacity) +
+                 " (disclosed placeholder)";
+      } else if (first.entity == "link") {
+        Facility181& facility = candidate.facilities[first.index];
+        Link181& link =
+            facility.links[first.sub_index];
+        const std::int64_t was =
+            link.dispatch_capacity_milli_units_day;
+        detail::settle_link181(&facility, &link);
+        action = "raised placeholder "
+                 "dispatch_capacity_milli_units_day to " +
+                 std::to_string(
+                     link.dispatch_capacity_milli_units_day) +
+                 " for link " + link.id + " in " +
+                 facility.id + " (was " + std::to_string(was) +
+                 ", disclosed placeholder)";
+      } else if (first.entity == "node") {
+        Facility181& facility = candidate.facilities[first.index];
+        Node181& node = facility.nodes[first.sub_index];
+        const std::int64_t was_net_flow =
+            node.net_resource_flow_milli_units_day;
+        const std::int64_t was_stored =
+            node.stored_seats_milli_units;
+        detail::settle_node181(&node);
+        action = "settled placeholder net_resource_flow_milli_units_day " +
+                 std::to_string(node.net_resource_flow_milli_units_day) +
+                 " and stored_seats_milli_units " +
+                 std::to_string(node.stored_seats_milli_units) +
+                 " within authored capacity for node " +
+                 node.id + " in " + facility.id + " (was net resource dispatch " +
+                 std::to_string(was_net_flow) + ", stored " +
+                 std::to_string(was_stored) +
+                 ", disclosed placeholder)";
+      } else if (first.reference == "nodes") {
+        candidate.max_nodes_per_facility =
+            std::min<std::size_t>(
+                kMaxNodesPerFacility181,
+                candidate.facilities[first.index].nodes.size());
+        action = "raised authored max_nodes_per_facility to " +
+                 std::to_string(
+                     candidate.max_nodes_per_facility) +
+                 " (disclosed placeholder)";
+      } else if (first.reference == "links") {
+        candidate.max_links_per_facility =
+            std::min<std::size_t>(
+                kMaxLinksPerFacility181,
+                candidate.facilities[first.index]
+                    .links.size());
+        action = "raised authored max_links_per_facility "
+                 "to " +
+                 std::to_string(
+                     candidate.max_links_per_facility) +
+                 " (disclosed placeholder)";
+      } else if (first.reference == "total_length") {
+        const std::int64_t total =
+            total_length181(candidate.facilities[first.index]);
+        candidate.max_total_length_per_facility =
+            std::min<std::int64_t>(4000000000000LL, total);
+        action =
+            "raised authored max_total_length_per_facility to " +
+            std::to_string(
+                candidate.max_total_length_per_facility) +
+            " (disclosed placeholder)";
+      } else {
+        Facility181& facility = candidate.facilities[first.index];
+        const std::int64_t was =
+            facility.daily_lesson_capacity_milli_units;
+        detail::settle_facility181(&facility);
+        action = "raised placeholder "
+                 "daily_lesson_capacity_milli_units to " +
+                 std::to_string(
+                     facility.daily_lesson_capacity_milli_units) +
+                 " for " + facility.id + " (was " +
+                 std::to_string(was) +
+                 ", disclosed placeholder)";
+      }
+      break;
+    }
+    case DiagnosticKind181::DuplicateFacilityId: {
+      action = "dropped duplicate facility row " + first.subject +
+               " (disclosed placeholder)";
+      candidate.facilities.erase(
+          candidate.facilities.begin() +
+          static_cast<std::ptrdiff_t>(first.index));
+      break;
+    }
+    case DiagnosticKind181::EmptyFacilityName: {
+      Facility181& facility = candidate.facilities[first.index];
+      facility.name = "Unnamed facility";
+      action = "authored placeholder facility name for " +
+               facility.id + " (disclosed placeholder)";
+      break;
+    }
+    case DiagnosticKind181::ParameterOutOfRange: {
+      Facility181& facility = candidate.facilities[first.index];
+      if (first.entity == "facility") {
+        for (const detail::ParamDomain181& domain :
+             detail::facility_domains181(facility)) {
+          if (domain.field != first.reference) continue;
+          std::int64_t* target =
+              detail::facility_field181(&facility, domain.field);
+          const std::int64_t placeholder = detail::clamp181(
+              domain.value, domain.lo, domain.hi);
+          action = "authored placeholder " +
+                   std::string(domain.field) + " " +
+                   std::to_string(placeholder) + " for " +
+                   facility.id + " (was " +
+                   std::to_string(domain.value) +
+                   ", facility_kind window, resource balance and "
+                   "capacity settled, disclosed placeholder)";
+          *target = placeholder;
+        }
+        detail::settle_facility181(&facility);
+      } else if (first.entity == "node") {
+        Node181& node = facility.nodes[first.sub_index];
+        const std::string field =
+            first.reference.substr(node.id.size() + 1);
+        for (const detail::ParamDomain181& domain :
+             detail::node_domains181(node)) {
+          if (domain.field != field) continue;
+          std::int64_t* target =
+              detail::node_field181(&node, domain.field);
+          const std::int64_t placeholder = detail::clamp181(
+              domain.value, domain.lo, domain.hi);
+          action = "authored placeholder " +
+                   std::string(domain.field) + " " +
+                   std::to_string(placeholder) + " for node " +
+                   node.id + " in " + facility.id + " (was " +
+                   std::to_string(domain.value) +
+                   ", disclosed placeholder)";
+          *target = placeholder;
+        }
+        detail::settle_node181(&node);
+      } else {
+        Link181& link =
+            facility.links[first.sub_index];
+        const std::string field =
+            first.reference.substr(link.id.size() + 1);
+        for (const detail::ParamDomain181& domain :
+             detail::link_domains181(link)) {
+          if (domain.field != field) continue;
+          std::int64_t* target =
+              detail::link_field181(&link, domain.field);
+          const std::int64_t placeholder = detail::clamp181(
+              domain.value, domain.lo, domain.hi);
+          action = "authored placeholder " +
+                   std::string(domain.field) + " " +
+                   std::to_string(placeholder) +
+                   " for link " + link.id + " in " +
+                   facility.id + " (was " +
+                   std::to_string(domain.value) +
+                   ", dispatch_loss settled, disclosed "
+                   "placeholder)";
+          *target = placeholder;
+        }
+        detail::settle_link181(&facility, &link);
+      }
+      break;
+    }
+    case DiagnosticKind181::FacilityKindConflict: {
+      Facility181& facility = candidate.facilities[first.index];
+      const FacilityKindRange181 range =
+          facility_kind_range181(facility.kind);
+      std::string fixes;
+      const auto fix = [&fixes](const char* name,
+                                std::int64_t* target,
+                                std::int64_t lo,
+                                std::int64_t hi) {
+        const std::int64_t placeholder =
+            detail::clamp181(*target, lo, hi);
+        if (placeholder == *target) return;
+        if (!fixes.empty()) fixes += ", ";
+        fixes += std::string(name) + " " +
+                 std::to_string(placeholder) + " (was " +
+                 std::to_string(*target) + ")";
+        *target = placeholder;
+      };
+      fix("site_area_milli_m2",
+          &facility.site_area_milli_m2, range.area_lo,
+          range.area_hi);
+      fix("teaching_power_milli_kw",
+          &facility.teaching_power_milli_kw, range.teaching_power_lo,
+          range.teaching_power_hi);
+      fix("availability_share_milli_permille",
+          &facility.availability_share_milli_permille, range.availability_window_lo,
+          range.availability_window_hi);
+      fix("catchment_span_milli_km",
+          &facility.catchment_span_milli_km, range.length_lo,
+          range.length_hi);
+      fix("temperature_milli_c", &facility.temperature_milli_c,
+          range.temperature_lo, range.temperature_hi);
+      detail::settle_facility181(&facility);
+      action = "authored placeholder " + fixes + " for " +
+               facility.id + " facility_kind " +
+               facility_kind_name181(facility.kind) +
+               " (disclosed placeholder)";
+      break;
+    }
+    case DiagnosticKind181::DuplicateNodeId: {
+      Facility181& facility = candidate.facilities[first.index];
+      action = "dropped duplicate node row " +
+               facility.nodes[first.sub_index].id + " in " +
+               facility.id + " (disclosed placeholder)";
+      facility.nodes.erase(facility.nodes.begin() +
+                          static_cast<std::ptrdiff_t>(
+                              first.sub_index));
+      break;
+    }
+    case DiagnosticKind181::DuplicateLink: {
+      Facility181& facility = candidate.facilities[first.index];
+      Link181& link = facility.links[first.sub_index];
+      if (first.reference == link.id + ":id") {
+        action = "dropped duplicate link row " + link.id +
+                 " in " + facility.id +
+                 " (disclosed placeholder)";
+        facility.links.erase(facility.links.begin() +
+                               static_cast<std::ptrdiff_t>(
+                                   first.sub_index));
+      } else {
+        // Length is part of the signature; pick the
+        // first length whose signature is new in this
+        // facility, dispatch_loss settled.
+        std::set<std::string> signatures;
+        for (std::size_t s = 0; s < facility.links.size();
+             ++s)
+          if (s != first.sub_index)
+            signatures.insert(detail::link_signature181(
+                facility.links[s]));
+        const std::int64_t was = link.length_milli_km;
+        std::int64_t placeholder = was;
+        for (std::int64_t step = 1000;
+             step <= kMaxLengthMilliKm181; step += 1000) {
+          const std::int64_t up = was + step;
+          const std::int64_t down = was - step;
+          Link181 probe = link;
+          if (up <= kMaxLengthMilliKm181) {
+            probe.length_milli_km = up;
+            if (signatures.find(
+                    detail::link_signature181(probe)) ==
+                signatures.end()) {
+              placeholder = up;
+              break;
+            }
+          }
+          if (down >= 1) {
+            probe.length_milli_km = down;
+            if (signatures.find(
+                    detail::link_signature181(probe)) ==
+                signatures.end()) {
+              placeholder = down;
+              break;
+            }
+          }
+        }
+        link.length_milli_km = placeholder;
+        detail::settle_link181(&facility, &link);
+        action = "authored placeholder length_milli_km " +
+                 std::to_string(link.length_milli_km) +
+                 " for link " + link.id + " in " +
+                 facility.id + " (was " + std::to_string(was) +
+                 ", dispatch_loss settled, disclosed "
+                 "placeholder)";
+      }
+      break;
+    }
+    case DiagnosticKind181::TopologyConflict:
+    case DiagnosticKind181::DispatchLossConflict: {
+      Facility181& facility = candidate.facilities[first.index];
+      if (first.entity == "node") {
+        Node181& node = facility.nodes[first.sub_index];
+        if (first.reference == node.id + ":kind") {
+          const NodeKind181 was = node.kind;
+          node.kind = was == NodeKind181::Classroom
+                          ? NodeKind181::LectureHall
+                          : NodeKind181::Classroom;
+          detail::settle_node181(&node);
+          action = "authored placeholder kind " +
+                   std::string(node_kind_name181(node.kind)) +
+                   " for node " + node.id + " in " + facility.id +
+                   " (was " + node_kind_name181(was) +
+                   ", disclosed placeholder)";
+        } else {
+          const std::int64_t was_net_flow =
+              node.net_resource_flow_milli_units_day;
+          detail::settle_node181(&node);
+          action = "settled placeholder net-dispatch/course_bank/course_class "
+                   "for node " +
+                   node.id + " in " + facility.id +
+                   " (net_resource_flow_milli_units_day " +
+                   std::to_string(node.net_resource_flow_milli_units_day) +
+                   " was " + std::to_string(was_net_flow) +
+                   ", stored_seats_milli_units " +
+                   std::to_string(
+                       node.stored_seats_milli_units) +
+                   ", seat_capacity_milli_units " +
+                   std::to_string(
+                       node.seat_capacity_milli_units) +
+                   ", disclosed placeholder)";
+        }
+      } else {
+        Link181& link =
+            facility.links[first.sub_index];
+        detail::settle_link181(&facility, &link);
+        action = "authored placeholder kind/channel_class/"
+                 "rating/loss-share/circuit/loss settlement "
+                 "for link " +
+                 link.id + " in " + facility.id + " (kind " +
+                 link_kind_name181(link.kind) +
+                 ", channel_class " +
+                 channel_class_name181(link.channel_class) +
+                 ", dispatch_loss_milli_units_day " +
+                 std::to_string(link.dispatch_loss_milli_units_day) +
+                 ", disclosed placeholder)";
+      }
+      break;
+    }
+    case DiagnosticKind181::ResourceImbalance: {
+      Facility181& facility = candidate.facilities[first.index];
+      const std::int64_t was_consumption =
+          facility.resource_outbound_milli_units_day;
+      detail::rebalance_course_class181(&facility);
+      action = "rebalanced placeholder "
+               "resource_outbound_milli_units_day to " +
+               std::to_string(facility.resource_outbound_milli_units_day) +
+               " for " + facility.id + " (was " +
+               std::to_string(was_consumption) +
+               ", resource inbound equals resource outbound plus resource losses, "
+               "disclosed placeholder)";
+      break;
+    }
+    case DiagnosticKind181::DanglingNode: {
+      Facility181& facility = candidate.facilities[first.index];
+      Link181& link = facility.links[first.sub_index];
+      const std::string was_from = link.from_node;
+      const std::string was_to = link.to_node;
+      const auto repoint = [&facility](std::string* meter,
+                                      const std::string& other) {
+        if (facility.find_node(*meter) != nullptr) return;
+        std::string target =
+            detail::anchor_node181(facility, other);
+        if (target.empty() || target == *meter) {
+          // Author the missing node as a placeholder
+          // classroom (degree one once attached).
+          facility.nodes.push_back(make_node181(
+              *meter, *meter, NodeKind181::Classroom, 0, 0,
+              facility.catchment_span_milli_km, 1000000, 0));
+          return;
+        }
+        *meter = target;
+      };
+      repoint(&link.from_node, link.to_node);
+      repoint(&link.to_node, link.from_node);
+      detail::settle_link181(&facility, &link);
+      action = "repointed placeholder nodes of link " +
+               link.id + " in " + facility.id + " from " +
+               was_from + "->" + was_to + " to " +
+               link.from_node + "->" + link.to_node +
+               " (disclosed placeholder)";
+      break;
+    }
+    case DiagnosticKind181::IsolatedNode: {
+      Facility181& facility = candidate.facilities[first.index];
+      Node181& node = facility.nodes[first.sub_index];
+      std::string target =
+          detail::anchor_node181(facility, node.id);
+      if (target.empty()) {
+        for (const Node181* other : distinct_nodes181(facility))
+          if (other->id != node.id) {
+            target = other->id;
+            break;
+          }
+      }
+      if (target.empty()) {
+        target = detail::unique_node_id181(facility,
+                                           "heal_meter");
+        facility.nodes.push_back(make_node181(
+            target, "Heal classroom", NodeKind181::Classroom, 0,
+            0, facility.catchment_span_milli_km, 1000000, 0));
+      }
+      const Link181 tie =
+          detail::placeholder_connector_link181(facility, node.id,
+                                           target);
+      facility.links.push_back(tie);
+      std::string rekind;
+      if (node.kind == NodeKind181::LectureHall) {
+        node.kind = NodeKind181::Classroom;
+        detail::settle_node181(&node);
+        rekind = ", node rekinded lecture_hall to classroom";
+      }
+      Node181* target_node =
+          detail::mutable_node181(&facility, target);
+      if (target_node != nullptr &&
+          target_node->kind == NodeKind181::Classroom &&
+          node_degree181(facility, target) > 1) {
+        target_node->kind = NodeKind181::LectureHall;
+        detail::settle_node181(target_node);
+        rekind += ", target rekinded classroom to lecture_hall";
+      }
+      action = "authored placeholder connector link " +
+               tie.id + " from isolated node " + node.id +
+               " to " + target + " in " + facility.id + rekind +
+               " (disclosed placeholder)";
+      break;
+    }
+    case DiagnosticKind181::DisconnectedComponent: {
+      Facility181& facility = candidate.facilities[first.index];
+      const std::vector<std::string> anchors =
+          detail::component_anchors181(facility);
+      const Link181 tie =
+          detail::placeholder_connector_link181(facility, anchors[0],
+                                           anchors[1]);
+      facility.links.push_back(tie);
+      std::string rekind;
+      for (std::size_t a = 0; a < 2; ++a) {
+        Node181* anchor =
+            detail::mutable_node181(&facility, anchors[a]);
+        if (anchor != nullptr &&
+            anchor->kind == NodeKind181::Classroom &&
+            node_degree181(facility, anchors[a]) > 1) {
+          anchor->kind = NodeKind181::LectureHall;
+          detail::settle_node181(anchor);
+          rekind += ", " + anchors[a] +
+                    " rekinded classroom to lecture_hall";
+        }
+      }
+      action = "authored placeholder connector link " +
+               tie.id + " between components at " +
+               anchors[0] + " and " + anchors[1] + " in " +
+               facility.id + rekind +
+               " (disclosed placeholder)";
+      break;
+    }
+    case DiagnosticKind181::CongestionRisk:
+    case DiagnosticKind181::SeatSaturationRisk:
+    case DiagnosticKind181::TemperatureConflict: {
+      Facility181& facility = candidate.facilities[first.index];
+      Node181& node = facility.nodes[first.sub_index];
+      const std::int64_t was_readiness_share =
+          node.readiness_share_milli_permille;
+      const std::int64_t was_temp_min =
+          node.temp_min_milli_c;
+      const std::int64_t was_temp_max =
+          node.temp_max_milli_c;
+      detail::settle_node181(&node, facility.kind);
+      if (node.kind == NodeKind181::CourseBank &&
+          node.course_class != CourseClass181::Empty) {
+        if (facility.temperature_milli_c <
+            node.temp_min_milli_c)
+          node.temp_min_milli_c = facility.temperature_milli_c;
+        if (facility.temperature_milli_c >
+            node.temp_max_milli_c)
+          node.temp_max_milli_c = facility.temperature_milli_c;
+      }
+      action =
+          std::string("settled placeholder course_class "
+                      "definition for node ") +
+          node.id + " in " + facility.id +
+          " (readiness_share_milli_permille " +
+          std::to_string(
+              node.readiness_share_milli_permille) +
+          " was " + std::to_string(was_readiness_share) +
+          ", temp window " +
+          std::to_string(node.temp_min_milli_c) + ".." +
+          std::to_string(node.temp_max_milli_c) +
+          " was " + std::to_string(was_temp_min) + ".." +
+          std::to_string(was_temp_max) +
+          ", disclosed placeholder)";
+      break;
+    }
+  }
+  const std::string error = validate_state181(candidate);
+  if (!error.empty()) return error;
+  if (diagnostic_count181(candidate) >= diagnostics.size())
+    return detail::err181(
+        "HealNotReducing",
+        std::string(diagnostic_kind_name181(first.kind)) +
+            ":subject=" + first.subject);
+  candidate.last_error = state->last_error;
+  candidate.last_status = state->last_status;
+  *state = std::move(candidate);
+  if (healed != nullptr)
+    *healed = std::string(diagnostic_kind_name181(first.kind)) +
+              ": " + action;
+  return "";
+}
+
+inline std::string claim_runtime_teaching_simulation181() {
+  return detail::err181(
+      "RuntimeTeachingSimulationRefused",
+      "authored_only=true:runtime_teaching_simulation=NOT_DONE");
+}
+inline std::string claim_scheduling_simulation181() {
+  return detail::err181(
+      "SchedulingSimulationRefused",
+      "authored_only=true:scheduling_simulation=NOT_DONE");
+}
+inline std::string claim_persistence181() {
+  return detail::err181("PersistenceRefused",
+                        "serialize181=in_memory_text_only:"
+                        "persistence=NOT_DONE");
+}
+inline std::string claim_real_window181() {
+  return detail::err181("RealWindowRefused",
+                        "real_window=NOT_VERIFIED:real_click="
+                        "NOT_VERIFIED:gpu=NOT_VERIFIED");
+}
+
+inline std::string describe181(const State181& state) {
+  const Summary181 summary = summary181(state);
+  return "School181 facilities=" +
+         std::to_string(summary.facility_count) + " distinct=" +
+         std::to_string(summary.distinct_facility_count) +
+         " nodes=" + std::to_string(summary.node_count) +
+         " links=" + std::to_string(summary.link_count) +
+         " total_daily_lesson_demand_milli_units=" +
+         std::to_string(
+             summary.total_daily_lesson_demand_milli_units) +
+         " mean_daily_lesson_demand_milli_units=" +
+         std::to_string(
+             summary.mean_daily_lesson_demand_milli_units) +
+         " total_length_milli_km=" +
+         std::to_string(summary.total_length_milli_km) +
+         " course_banks=" +
+         std::to_string(summary.course_bank_count) +
+         " mean_course_stage_milli=" +
+         std::to_string(summary.mean_course_stage_milli) +
+         " mean_connectivity_permille=" +
+         std::to_string(summary.mean_connectivity_permille) +
+         " diagnostics=" +
+         std::to_string(summary.diagnostic_count) + " status=" +
+         summary.status + " registry=68 i18n=114 "
+         "cjk_merge=359" +
+         " authored_only=true runtime_teaching_simulation=NOT_DONE "
+         "scheduling_simulation=NOT_DONE persistence=NOT_DONE "
+         "real_window=NOT_VERIFIED";
+}
+
+// ---- Section render --------------------------------
+// Section of the existing Ecology panel; not
+// registered as a panel. English copy only, so the
+// i18n table and CJK atlas merge are unchanged.
+struct Probe181 {
+  bool drawn = false;
+  std::string title;
+  std::vector<FacilityRow181> facility_rows;
+  std::vector<LinkRow181> link_rows;
+  std::vector<NodeRow181> node_rows;
+  std::vector<Diagnostic181> diagnostics;
+  Summary181 summary;
+  std::size_t facility_count = 0;
+  std::size_t node_count = 0;
+  std::size_t link_count = 0;
+  std::int64_t total_daily_lesson_demand_milli_units = 0;
+  std::int64_t mean_daily_lesson_demand_milli_units = 0;
+  std::int64_t total_length_milli_km = 0;
+  std::int64_t mean_connectivity_permille = 0;
+  std::size_t gymnasium_count = 0;
+  std::int64_t mean_course_stage_milli = 0;
+  std::size_t diagnostic_count = 0;
+  bool authored_only = true;
+  std::string footer;
+};
+
+struct SectionResult181 {
+  std::string error;
+  std::size_t rows_shown = 0;
+  std::size_t connectivity_bars_shown = 0;
+  std::size_t link_strips_shown = 0;
+  std::size_t diagnostic_rows_shown = 0;
+  std::size_t facility_rows_shown = 0;
+  std::size_t link_rows_shown = 0;
+  std::size_t node_rows_shown = 0;
+};
+
+namespace detail {
+inline void apply_edit181(State181* state,
+                          const std::string& error,
+                          const std::string& status) {
+  if (error.empty()) {
+    state->last_error.clear();
+    state->last_status = status;
+  } else {
+    state->last_error = error;
+  }
+}
+inline void status_text181(const std::string& status) {
+  if (status == "ok") {
+    ImGui::TextColored(ImVec4(0.55f, 0.9f, 0.6f, 1.0f), "ok");
+  } else {
+    ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.4f, 1.0f), "%s",
+                       status.c_str());
+  }
+}
+inline std::string unique_facility_id181(
+    const State181& state, const std::string& base) {
+  if (state.find_facility(base) == nullptr) return base;
+  for (int n = 2; n < 10000; ++n) {
+    const std::string id = base + "_" + std::to_string(n);
+    if (state.find_facility(id) == nullptr) return id;
+  }
+  return base + "_x";
+}
+inline std::string withheld_note181(
+    const FacilityEvaluation181& evaluation, bool duplicate) {
+  if (duplicate) return "withheld: DuplicateFacilityId";
+  const std::string marker = ":reason=";
+  const std::size_t at = evaluation.status.find(marker);
+  if (at == std::string::npos) return "withheld";
+  return "withheld: " +
+         evaluation.status.substr(at + marker.size());
+}
+}  // namespace detail
+
+inline SectionResult181 render_section181(
+    State181* state, Probe181* probe = nullptr) {
+  SectionResult181 result;
+  Probe181 local_probe;
+  if (probe == nullptr) probe = &local_probe;
+  *probe = Probe181();
+  if (state == nullptr) {
+    result.error = detail::err181("NullTarget", "render_section");
+    return result;
+  }
+  probe->drawn = true;
+  probe->title = "Education / school facilities (181)";
+
+  ImGui::Separator();
+  ImGui::TextUnformatted(
+      "Education / school facilities (181)");
+  ImGui::SameLine();
+  ImGui::TextDisabled(
+      "(section of Ecology below ecology65/"
+      "encounter157/ecology165/agriculture170/"
+      "fisheries171/mining172/logistics173/port174/rail175/airport176/basestation177/waterworks178/firerescue179/hospital180; authored_only, "
+      "runtime teaching simulation NOT_DONE, "
+      "scheduling simulation NOT_DONE, real "
+      "window NOT_VERIFIED)");
+
+  if (ImGui::SmallButton("Load Authored Demo##181"))
+    detail::apply_edit181(
+        state, load_demo181(state),
+        "loaded authored demo (11 facility rows, 10 "
+        "distinct, 60 nodes, 50 links, 6 named "
+        "diagnostics; authored data only, nothing is "
+        "moved or stored)");
+  ImGui::SameLine();
+  if (ImGui::SmallButton("Clear##181"))
+    detail::apply_edit181(state, clear181(state),
+                          "cleared to no facility "
+                          "definitions");
+  ImGui::SameLine();
+  if (ImGui::SmallButton("Heal First Diagnostic##181")) {
+    std::string healed;
+    const std::string error = heal_first181(state, &healed);
+    detail::apply_edit181(
+        state, error,
+        "healed " + healed + " (placeholders are disclosed)");
+  }
+  ImGui::SameLine();
+  if (ImGui::SmallButton("Add Secondary School Facility##181")) {
+    const std::string id =
+        detail::unique_facility_id181(*state, "secondary_school");
+    Facility181 facility = make_facility181(
+        id, id, FacilityKind181::SecondarySchool, 10000, 5000000,
+        50000, 60000000, 120000000, 70000000, 60000000,
+        10000000, 300000, 14000);
+    facility.nodes.push_back(make_node181(
+        "canteen_node", "Canteen", NodeKind181::Canteen,
+        -12000000, 0, 10000, 5000000, 4000000));
+    facility.nodes.push_back(make_node181(
+        "lab_node", "Lab", NodeKind181::Lab,
+        0, 0, 10000, 6000000, 0));
+    facility.nodes.push_back(make_node181(
+        "gymnasium", "Gymnasium", NodeKind181::Gymnasium, 10000000, 0,
+        10000, 3000000, -2500000));
+    facility.nodes.push_back(make_node181(
+        "course_bank_node", "CourseBank", NodeKind181::CourseBank, 0,
+        6000000, 350000, 1000000, -500000, 2000000, 4000000));
+    facility.links.push_back(make_link181(
+        "inbound_raw", "Inbound dispatch route", LinkKind181::TransferRoute,
+        ChannelClass181::SchoolBus, "canteen_node", "lab_node", 12000,
+        2000, 70000, 10000, 20000, 1000000, 2000000, 20000));
+    facility.links.push_back(make_link181(
+        "gymnasium_feed", "Gymnasium feed", LinkKind181::GraduationRoute,
+        ChannelClass181::SchoolBus, "lab_node", "gymnasium", 10000,
+        2000, 70000, 10000, 20000, 1000000, 2000000, 20000));
+    facility.links.push_back(make_link181(
+        "course_bank_tie", "CourseBank connector", LinkKind181::Connector,
+        ChannelClass181::SupplyVan, "lab_node", "course_bank_node", 3000,
+        2000, 70000, 10000, 20000, 1000000, 2000000, 20000));
+    detail::apply_edit181(
+        state, add_facility181(state, facility),
+        "added secondary_school facility " + id +
+            " (canteen/lab/gymnasium/storage_course-bank nodes, "
+            "transfer_route/graduation_route/connector links)");
+  }
+
+  const std::vector<FacilityRow181> facility_rows =
+      facility_rows181(*state);
+  const std::vector<LinkRow181> link_rows =
+      link_rows181(*state);
+  const std::vector<NodeRow181> node_rows =
+      node_rows181(*state);
+  const std::vector<Diagnostic181> diagnostics =
+      diagnostics181(*state);
+  const Summary181 summary = summary181(*state);
+  probe->facility_rows = facility_rows;
+  probe->link_rows = link_rows;
+  probe->node_rows = node_rows;
+  probe->diagnostics = diagnostics;
+  probe->summary = summary;
+  probe->facility_count = summary.facility_count;
+  probe->node_count = summary.node_count;
+  probe->link_count = summary.link_count;
+  probe->total_daily_lesson_demand_milli_units =
+      summary.total_daily_lesson_demand_milli_units;
+  probe->mean_daily_lesson_demand_milli_units =
+      summary.mean_daily_lesson_demand_milli_units;
+  probe->total_length_milli_km = summary.total_length_milli_km;
+  probe->mean_connectivity_permille =
+      summary.mean_connectivity_permille;
+  probe->gymnasium_count = summary.gymnasium_count;
+  probe->mean_course_stage_milli =
+      summary.mean_course_stage_milli;
+  probe->diagnostic_count = summary.diagnostic_count;
+  probe->authored_only = state->authored_only;
+
+  ImGui::PushStyleColor(
+      ImGuiCol_Text,
+      ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+  ImGui::TextWrapped(
+      "%zu facility definitions (%zu distinct, known "
+      "total daily lesson demand %lld milli units, mean "
+      "daily lesson demand %lld, total site area "
+      "%lld milli m2, total length %lld milli km, "
+      "mean temperature %lld milli C, mean "
+      "connectivity %lld permille, %zu withheld), "
+      "%zu nodes (%zu course-bank nodes, mean readiness stage "
+      "%lld milli), %zu links, capacity %zu, "
+      "%zu diagnostics (%zu facility, %zu node, %zu "
+      "link, %zu capacity), summary %s",
+      summary.facility_count, summary.distinct_facility_count,
+      static_cast<long long>(
+          summary.total_daily_lesson_demand_milli_units),
+      static_cast<long long>(
+          summary.mean_daily_lesson_demand_milli_units),
+      static_cast<long long>(summary.total_site_area_milli_m2),
+      static_cast<long long>(summary.total_length_milli_km),
+      static_cast<long long>(summary.mean_temperature_milli_c),
+      static_cast<long long>(
+          summary.mean_connectivity_permille),
+      summary.withheld_facility_count, summary.node_count,
+      summary.course_bank_count,
+      static_cast<long long>(
+          summary.mean_course_stage_milli),
+      summary.link_count, state->capacity,
+      summary.diagnostic_count, summary.facility_diag_count,
+      summary.node_diag_count, summary.link_diag_count,
+      summary.capacity_count, summary.status.c_str());
+  ImGui::PopStyleColor();
+
+  // Connectivity bars: connectivity permille per
+  // authored facility row, demand ratio as a marker.
+  // Withheld rows are grey and named, never shown
+  // as a value.
+  if (!state->facilities.empty()) {
+    const float label_w = 485.0f;
+    const float strip_h = 30.0f;
+    const float canvas_h =
+        30.0f +
+        strip_h * static_cast<float>(state->facilities.size()) +
+        8.0f;
+    if (ImGui::BeginChild(
+            "##school181_connectivity", ImVec2(0.0f, canvas_h),
+            true,
+            ImGuiWindowFlags_NoScrollbar |
+                ImGuiWindowFlags_NoScrollWithMouse)) {
+      const ImVec2 origin = ImGui::GetCursorScreenPos();
+      ImDrawList* draw = ImGui::GetWindowDrawList();
+      const float bar_x = origin.x + label_w;
+      const float bar_w = std::max(
+          80.0f,
+          ImGui::GetContentRegionAvail().x - label_w - 500.0f);
+      draw->AddText(ImVec2(origin.x + 4.0f, origin.y + 6.0f),
+                    IM_COL32(215, 218, 226, 255),
+                    "facility (kind, site area, "
+                    "teaching power)");
+      draw->AddText(ImVec2(bar_x + 2.0f, origin.y + 6.0f),
+                    IM_COL32(215, 218, 226, 255),
+                    "connectivity permille (marker: demand "
+                    "ratio)");
+      const ImU32 facility_kind_colors[8] = {
+          IM_COL32(230, 150, 60, 255),  IM_COL32(240, 190, 80, 255),
+          IM_COL32(120, 200, 120, 255), IM_COL32(90, 181, 170, 255),
+          IM_COL32(70, 170, 90, 255),   IM_COL32(170, 120, 220, 255),
+          IM_COL32(80, 150, 230, 255),  IM_COL32(220, 220, 150, 255),
+      };
+      std::set<std::string> seen;
+      for (std::size_t i = 0; i < state->facilities.size(); ++i) {
+        const Facility181& facility = state->facilities[i];
+        const bool duplicate = !seen.insert(facility.id).second;
+        const FacilityEvaluation181 evaluation =
+            evaluate_facility181(*state, facility.id);
+        const float y =
+            origin.y + 26.0f + strip_h * static_cast<float>(i);
+        char label[384];
+        std::snprintf(
+            label, sizeof(label),
+            "%s (%s, area %lld, teaching_power %lld)",
+            facility.id.c_str(),
+            facility_kind_name181(facility.kind),
+            static_cast<long long>(
+                facility.site_area_milli_m2),
+            static_cast<long long>(
+                facility.teaching_power_milli_kw));
+        draw->AddText(ImVec2(origin.x + 4.0f, y + 7.0f),
+                      IM_COL32(215, 218, 226, 255), label);
+        const ImVec2 bar_min(bar_x, y + 4.0f);
+        const ImVec2 bar_max(bar_x + bar_w, y + strip_h - 6.0f);
+        draw->AddRectFilled(bar_min, bar_max,
+                            IM_COL32(42, 45, 56, 255));
+        if (!duplicate && !evaluation.withheld) {
+          const float fraction =
+              static_cast<float>(evaluation.connectivity_permille) /
+              1000.0f;
+          const int color_index =
+              static_cast<int>(facility.kind);
+          draw->AddRectFilled(
+              bar_min,
+              ImVec2(bar_x + bar_w * std::min(fraction, 1.0f),
+                     bar_max.y),
+              facility_kind_colors[color_index]);
+          const float ratio_fraction = std::min(
+              1.0f, static_cast<float>(
+                        evaluation.demand_ratio_permille) /
+                        1000.0f);
+          const float ratio_x = bar_x + bar_w * ratio_fraction;
+          draw->AddLine(ImVec2(ratio_x, bar_min.y),
+                        ImVec2(ratio_x, bar_max.y),
+                        IM_COL32(250, 210, 90, 255), 2.0f);
+        }
+        draw->AddRect(bar_min, bar_max, IM_COL32(20, 22, 28, 255),
+                      0.0f, 0, 1.0f);
+        std::string note_text;
+        if (duplicate || evaluation.withheld) {
+          note_text =
+              detail::withheld_note181(evaluation, duplicate);
+        } else {
+          note_text =
+              std::to_string(evaluation.connectivity_permille) +
+              " permille, demand ratio " +
+              std::to_string(evaluation.demand_ratio_permille) +
+              ", health " +
+              std::to_string(evaluation.health_permille) + ", " +
+              std::to_string(evaluation.link_count) +
+              " links, " +
+              std::to_string(evaluation.component_count) +
+              " component, " +
+              std::to_string(evaluation.course_bank_count) +
+              " course-bank nodes, mean readiness stage " +
+              std::to_string(
+                  evaluation.mean_course_stage_milli);
+        }
+        char note[512];
+        std::snprintf(note, sizeof(note), "%s", note_text.c_str());
+        draw->AddText(ImVec2(bar_max.x + 8.0f, y + 7.0f),
+                      IM_COL32(215, 218, 226, 255), note);
+        ++result.connectivity_bars_shown;
+      }
+    }
+    ImGui::EndChild();
+    ImGui::TextDisabled(
+        "Connectivity bars: authored rows only; withheld "
+        "facilities are grey and named, no channel_class runs.");
+  }
+
+  // Link strips: one block per distinct link,
+  // width by length, coloured by kind. Withheld
+  // facilities are grey and named.
+  if (!state->facilities.empty()) {
+    const float label_w = 485.0f;
+    const float strip_h = 30.0f;
+    const float canvas_h =
+        30.0f +
+        strip_h * static_cast<float>(state->facilities.size()) +
+        8.0f;
+    if (ImGui::BeginChild(
+            "##school181_links", ImVec2(0.0f, canvas_h), true,
+            ImGuiWindowFlags_NoScrollbar |
+                ImGuiWindowFlags_NoScrollWithMouse)) {
+      const ImVec2 origin = ImGui::GetCursorScreenPos();
+      ImDrawList* draw = ImGui::GetWindowDrawList();
+      const float node_x = origin.x + label_w;
+      const float node_w = std::max(
+          80.0f,
+          ImGui::GetContentRegionAvail().x - label_w - 500.0f);
+      draw->AddText(ImVec2(origin.x + 4.0f, origin.y + 6.0f),
+                    IM_COL32(215, 218, 226, 255),
+                    "facility (nodes, links, components)");
+      draw->AddText(ImVec2(node_x + 2.0f, origin.y + 6.0f),
+                    IM_COL32(215, 218, 226, 255),
+                    "link blocks by kind, width = length");
+      const ImU32 kind_colors[6] = {
+          IM_COL32(230, 150, 60, 255),  IM_COL32(240, 210, 90, 255),
+          IM_COL32(90, 181, 230, 255),  IM_COL32(150, 150, 160, 255),
+          IM_COL32(110, 90, 140, 255),  IM_COL32(220, 90, 90, 255),
+      };
+      std::set<std::string> seen;
+      for (std::size_t i = 0; i < state->facilities.size(); ++i) {
+        const Facility181& facility = state->facilities[i];
+        const bool duplicate = !seen.insert(facility.id).second;
+        const FacilityEvaluation181 evaluation =
+            evaluate_facility181(*state, facility.id);
+        const float y =
+            origin.y + 26.0f + strip_h * static_cast<float>(i);
+        char label[384];
+        std::snprintf(
+            label, sizeof(label),
+            "%s (%zu nodes, %zu links, %zu components)",
+            facility.id.c_str(), evaluation.node_count,
+            evaluation.link_count, evaluation.component_count);
+        draw->AddText(ImVec2(origin.x + 4.0f, y + 7.0f),
+                      IM_COL32(215, 218, 226, 255), label);
+        const ImVec2 node_min(node_x, y + 4.0f);
+        const ImVec2 node_max(node_x + node_w, y + strip_h - 6.0f);
+        draw->AddRectFilled(node_min, node_max,
+                            IM_COL32(42, 45, 56, 255));
+        if (!duplicate && !evaluation.withheld &&
+            evaluation.total_length_milli_km > 0) {
+          float cursor = node_x;
+          for (const Link181* link :
+               distinct_links181(facility)) {
+            const float block_w =
+                node_w *
+                static_cast<float>(link->length_milli_km) /
+                static_cast<float>(
+                    evaluation.total_length_milli_km);
+            const int color_index =
+                static_cast<int>(link->kind);
+            draw->AddRectFilled(
+                ImVec2(cursor, node_min.y),
+                ImVec2(cursor + block_w, node_max.y),
+                kind_colors[color_index]);
+            draw->AddRect(ImVec2(cursor, node_min.y),
+                          ImVec2(cursor + block_w, node_max.y),
+                          IM_COL32(20, 22, 28, 255), 0.0f, 0, 1.0f);
+            if (block_w > 44.0f)
+              draw->AddText(ImVec2(cursor + 3.0f, y + 7.0f),
+                            IM_COL32(20, 22, 28, 255),
+                            link->id.c_str());
+            cursor += block_w;
+          }
+        }
+        draw->AddRect(node_min, node_max,
+                      IM_COL32(20, 22, 28, 255), 0.0f, 0, 1.0f);
+        std::string note_text;
+        if (duplicate || evaluation.withheld) {
+          note_text =
+              detail::withheld_note181(evaluation, duplicate);
+        } else {
+          note_text = std::to_string(evaluation.link_count) +
+                      " links, total length " +
+                      std::to_string(
+                          evaluation.total_length_milli_km) +
+                      " milli km";
+        }
+        char note[512];
+        std::snprintf(note, sizeof(note), "%s", note_text.c_str());
+        draw->AddText(ImVec2(node_max.x + 8.0f, y + 7.0f),
+                      IM_COL32(215, 218, 226, 255), note);
+        ++result.link_strips_shown;
+      }
+    }
+    ImGui::EndChild();
+    ImGui::TextDisabled(
+        "Link strips: authored links only "
+        "(transfer_route orange, graduation_route yellow, "
+        "connector blue, admission_route grey, "
+        "supply_route purple, exchange_route red); "
+        "withheld facilities are grey and named.");
+  }
+
+  if (diagnostics.empty()) {
+    ImGui::TextColored(ImVec4(0.55f, 0.9f, 0.6f, 1.0f),
+                       "No diagnostics: summary ok");
+  } else {
+    ImGui::TextUnformatted("Diagnostics (named):");
+    for (const Diagnostic181& diagnostic : diagnostics) {
+      ImGui::PushStyleColor(ImGuiCol_Text,
+                            ImVec4(1.0f, 0.6f, 0.4f, 1.0f));
+      ImGui::TextWrapped("%s", diagnostic.detail.c_str());
+      ImGui::PopStyleColor();
+      ++result.diagnostic_rows_shown;
+      ++result.rows_shown;
+    }
+  }
+
+  if (!facility_rows.empty() &&
+      ImGui::BeginTable("##school181_facilities_table", 7,
+                        ImGuiTableFlags_RowBg |
+                            ImGuiTableFlags_Borders)) {
+    ImGui::TableSetupColumn("Facility",
+                            ImGuiTableColumnFlags_WidthFixed,
+                            190.0f);
+    ImGui::TableSetupColumn("Kind",
+                            ImGuiTableColumnFlags_WidthFixed,
+                            130.0f);
+    ImGui::TableSetupColumn("Area / teaching power",
+                            ImGuiTableColumnFlags_WidthFixed,
+                            240.0f);
+    ImGui::TableSetupColumn("Daily resource demand",
+                            ImGuiTableColumnFlags_WidthFixed,
+                            210.0f);
+    ImGui::TableSetupColumn("Connectivity",
+                            ImGuiTableColumnFlags_WidthFixed,
+                            190.0f);
+    ImGui::TableSetupColumn("Nodes / links",
+                            ImGuiTableColumnFlags_WidthFixed,
+                            150.0f);
+    ImGui::TableSetupColumn("Status",
+                            ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableHeadersRow();
+    for (const FacilityRow181& row : facility_rows) {
+      ImGui::TableNextRow();
+      ImGui::TableSetColumnIndex(0);
+      ImGui::TextUnformatted(row.facility_id.c_str());
+      ImGui::TableSetColumnIndex(1);
+      ImGui::TextUnformatted(row.kind.c_str());
+      ImGui::TableSetColumnIndex(2);
+      ImGui::Text("%lld milli m2, %lld milli kW",
+                  static_cast<long long>(
+                      row.site_area_milli_m2),
+                  static_cast<long long>(
+                      row.teaching_power_milli_kw));
+      ImGui::TableSetColumnIndex(3);
+      ImGui::Text(
+          "%lld milli units",
+          static_cast<long long>(
+              row.daily_lesson_demand_milli_units));
+      ImGui::TableSetColumnIndex(4);
+      ImGui::Text(
+          "%lld permille, ratio %lld",
+          static_cast<long long>(row.connectivity_permille),
+          static_cast<long long>(row.demand_ratio_permille));
+      ImGui::TableSetColumnIndex(5);
+      ImGui::Text("%zu / %zu", row.node_count, row.link_count);
+      ImGui::TableSetColumnIndex(6);
+      detail::status_text181(row.status);
+      ++result.facility_rows_shown;
+      ++result.rows_shown;
+    }
+    ImGui::EndTable();
+  }
+
+  if (!link_rows.empty() &&
+      ImGui::BeginTable("##school181_links_table", 7,
+                        ImGuiTableFlags_RowBg |
+                            ImGuiTableFlags_Borders)) {
+    ImGui::TableSetupColumn("Facility",
+                            ImGuiTableColumnFlags_WidthFixed,
+                            190.0f);
+    ImGui::TableSetupColumn("Link",
+                            ImGuiTableColumnFlags_WidthFixed,
+                            170.0f);
+    ImGui::TableSetupColumn("Kind / channel_class",
+                            ImGuiTableColumnFlags_WidthFixed,
+                            200.0f);
+    ImGui::TableSetupColumn("From -> to",
+                            ImGuiTableColumnFlags_WidthFixed,
+                            260.0f);
+    ImGui::TableSetupColumn("Length",
+                            ImGuiTableColumnFlags_WidthFixed,
+                            170.0f);
+    ImGui::TableSetupColumn("Service / resource dispatch",
+                            ImGuiTableColumnFlags_WidthFixed,
+                            230.0f);
+    ImGui::TableSetupColumn("Status",
+                            ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableHeadersRow();
+    for (const LinkRow181& row : link_rows) {
+      ImGui::TableNextRow();
+      ImGui::TableSetColumnIndex(0);
+      ImGui::TextUnformatted(row.facility_id.c_str());
+      ImGui::TableSetColumnIndex(1);
+      ImGui::TextUnformatted(row.link_id.c_str());
+      ImGui::TableSetColumnIndex(2);
+      ImGui::Text("%s / %s", row.kind.c_str(),
+                  row.channel_class.c_str());
+      ImGui::TableSetColumnIndex(3);
+      ImGui::Text("%s -> %s", row.from_node.c_str(),
+                  row.to_node.c_str());
+      ImGui::TableSetColumnIndex(4);
+      ImGui::Text("%lld milli km",
+                  static_cast<long long>(row.length_milli_km));
+      ImGui::TableSetColumnIndex(5);
+      ImGui::Text(
+          "%lld milli km / %lld milli units/day",
+          static_cast<long long>(row.service_radius_milli_km),
+          static_cast<long long>(row.dispatch_flow_milli_units_day));
+      ImGui::TableSetColumnIndex(6);
+      detail::status_text181(row.status);
+      ++result.link_rows_shown;
+      ++result.rows_shown;
+    }
+    ImGui::EndTable();
+  }
+
+  // Storage-rack table: authored course-class definitions
+  // (course_class, course stage, readiness_share share, congestion /
+  // crew need, temperature window) per course_class
+  // node; empty nodes are in the node rows.
+  {
+    std::size_t course_class_rows = 0;
+    for (const NodeRow181& row : node_rows)
+      if (row.kind == "course_bank") ++course_class_rows;
+    if (course_class_rows > 0 &&
+        ImGui::BeginTable("##school181_course_banks_table",
+                          8,
+                          ImGuiTableFlags_RowBg |
+                              ImGuiTableFlags_Borders)) {
+      ImGui::TableSetupColumn("Facility",
+                              ImGuiTableColumnFlags_WidthFixed,
+                              190.0f);
+      ImGui::TableSetupColumn("Node",
+                              ImGuiTableColumnFlags_WidthFixed,
+                              130.0f);
+      ImGui::TableSetupColumn("CourseClass",
+                              ImGuiTableColumnFlags_WidthFixed,
+                              110.0f);
+      ImGui::TableSetupColumn("Stage / readiness_share share",
+                              ImGuiTableColumnFlags_WidthFixed,
+                              220.0f);
+      ImGui::TableSetupColumn("Service / crew need",
+                              ImGuiTableColumnFlags_WidthFixed,
+                              220.0f);
+      ImGui::TableSetupColumn("Temp window",
+                              ImGuiTableColumnFlags_WidthFixed,
+                              200.0f);
+      ImGui::TableSetupColumn("Kind",
+                              ImGuiTableColumnFlags_WidthFixed,
+                              110.0f);
+      ImGui::TableSetupColumn("Status",
+                              ImGuiTableColumnFlags_WidthStretch);
+      ImGui::TableHeadersRow();
+      for (const NodeRow181& row : node_rows) {
+        if (row.kind != "course_bank") continue;
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::TextUnformatted(row.facility_id.c_str());
+        ImGui::TableSetColumnIndex(1);
+        ImGui::TextUnformatted(row.node_id.c_str());
+        ImGui::TableSetColumnIndex(2);
+        ImGui::TextUnformatted(row.course_class.c_str());
+        ImGui::TableSetColumnIndex(3);
+        ImGui::Text(
+            "%lld milli stage, %lld milli permille",
+            static_cast<long long>(row.course_stage_milli),
+            static_cast<long long>(
+                row.readiness_share_milli_permille));
+        ImGui::TableSetColumnIndex(4);
+        ImGui::Text(
+            "%lld milli units/day, %lld milli h/day",
+            static_cast<long long>(
+                row.dispatch_need_milli_units_day),
+            static_cast<long long>(
+                row.crew_need_milli_hours_day));
+        ImGui::TableSetColumnIndex(5);
+        ImGui::Text(
+            "%lld..%lld milli C",
+            static_cast<long long>(row.temp_min_milli_c),
+            static_cast<long long>(row.temp_max_milli_c));
+        ImGui::TableSetColumnIndex(6);
+        ImGui::TextUnformatted(row.kind.c_str());
+        ImGui::TableSetColumnIndex(7);
+        detail::status_text181(row.status);
+        ++result.node_rows_shown;
+        ++result.rows_shown;
+      }
+      ImGui::EndTable();
+    }
+  }
+
+  if (!state->last_error.empty()) {
+    ImGui::PushStyleColor(ImGuiCol_Text,
+                          ImVec4(1.0f, 0.45f, 0.4f, 1.0f));
+    ImGui::TextWrapped("%s", state->last_error.c_str());
+    ImGui::PopStyleColor();
+  } else if (!state->last_status.empty()) {
+    ImGui::PushStyleColor(
+        ImGuiCol_Text,
+        ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::TextWrapped("%s", state->last_status.c_str());
+    ImGui::PopStyleColor();
+  }
+  probe->footer = describe181(*state);
+  ImGui::PushStyleColor(
+      ImGuiCol_Text,
+      ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+  ImGui::TextWrapped("%s", probe->footer.c_str());
+  ImGui::PopStyleColor();
+  result.error = state->last_error;
+  return result;
+}
+
+}  // namespace wf::editor::school181
