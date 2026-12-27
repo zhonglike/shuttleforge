@@ -59,6 +59,7 @@
 #include <vector>
 
 #include "imgui.h"
+#include "weftforge/editor/editor_assetextract138.h"
 #include "weftforge/editor/editor_assetrefs137.h"
 #include "weftforge/editor/editor_console_log58.h"
 #include "weftforge/editor/editor_selection_details54.h"
@@ -388,12 +389,19 @@ struct ContentState {
   // from the manifest each frame; edges are
   // recorded through the assetrefs137 API.
   assetrefs137::SectionState137 asset_refs;
+  // 138th cut: asset edge extraction section
+  // state (section of this panel, registry
+  // stays 68). EditorApp extracts reference
+  // edges from manifest material/scene/prefab
+  // text files into the 137 graph on scan.
+  assetextract138::SectionState138 asset_extract;
 };
 
 struct ContentResult {
   DrawResult draw;
   std::string clicked_path;  // "" = no click
   assetrefs137::SectionResult137 asset_refs;
+  assetextract138::SectionResult138 asset_extract;
 };
 
 inline const char* content_kind_label(int kind_filter) {
@@ -540,6 +548,11 @@ inline ContentResult draw_content_browser(
     // inside this panel (not a new panel).
     result.asset_refs =
         assetrefs137::render_section137(&state->asset_refs);
+    // 138th cut: asset edge extraction section
+    // inside this panel (not a new panel).
+    result.asset_extract =
+        assetextract138::render_section138(
+            &state->asset_extract);
   }
   ImGui::End();
   return result;
