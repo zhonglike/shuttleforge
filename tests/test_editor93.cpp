@@ -147,9 +147,18 @@ void test_caliber_and_paths() {
                 "/abs/work/shuttleforge_editor_imgui.v1.ini",
         "absolute dir path ok");
 
-  // Illegal paths refuse by name.
-  for (const char* bad :
-       {"../escape", "a/../b", "..", "a\\b", "layout.ini"}) {
+  // Native Windows separators fold to canonical form.
+  cfg.directory = "a\\b";
+  paths = d93::ini_paths93(cfg);
+  check(paths.ok() &&
+            paths.layout_path ==
+                "a/b/shuttleforge_editor_layout.v1.ini",
+        "native separator dir folded canonical");
+
+  // Illegal paths refuse by name (dotdot through a
+  // backslash included: folding precedes validation).
+  for (const char* bad : {"../escape", "a/../b", "..",
+                          "..\\escape", "layout.ini"}) {
     cfg.directory = bad;
     paths = d93::ini_paths93(cfg);
     check(!paths.ok() &&
@@ -259,7 +268,11 @@ void test_ini_startup_and_roundtrip() {
   std::string tampered = on_disk;
   const std::size_t vpos = tampered.find("version=1");
   check(vpos != std::string::npos, "version line found");
-  tampered.replace(vpos, 9, "version=2");
+  // Guarded: an unguarded replace(npos) threw and
+  // masked every earlier failure as a process
+  // exception on Windows (Windows-host probe6).
+  if (vpos != std::string::npos)
+    tampered.replace(vpos, 9, "version=2");
   check(write_file(save.path, tampered), "tampered ini written");
   const d93::IniStartup93 refused =
       d93::decide_ini_startup(cfg, read_file(save.path));
