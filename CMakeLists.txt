@@ -6258,6 +6258,68 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor176_tests)
   add_test(NAME weftforge_editor176_tests
     COMMAND weftforge_editor176_tests)
+  # editor177 base station / communications
+  # upgrade (base-station network definitions
+  # kind macro/micro/pico/iot_gateway/emergency/
+  # mesh_relay/femto/satellite_ground with
+  # coverage-span/site-area/backup-power/daily-
+  # traffic-demand/daily-backhaul-capacity/
+  # traffic-inbound/traffic-outbound/traffic-
+  # losses/uptime-share/temperature parameters
+  # in stated legal domains, basestation-kind
+  # agreement, exact inbound-outbound-losses
+  # traffic conservation, node table
+  # baseband_unit/cooling_unit/antenna_array/
+  # rf_unit/power_unit/backhaul_gateway/
+  # subscriber_cluster/edge_cache kinds with
+  # spectrum share, signed net traffic flow,
+  # edge_cache stored-content/cache-capacity
+  # constraints and authored traffic-class
+  # definitions service-stage/throughput-need/
+  # cooling-need/temperature-window, radio link
+  # table backhaul_link/feeder_link/connector/
+  # access_link/power_link/radio_link kinds with
+  # low_band/mid_band/high_band/mmwave_band/
+  # mesh_band/iot_band carriers, from/to nodes,
+  # length/hop-count/channel-width/coverage-
+  # radius/packet-loss-share/traffic-flow/
+  # throughput-capacity/packet-loss parameters,
+  # packet-loss agreement, component/
+  # connectivity/traffic pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/basestation-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/packet-loss conflict/
+  # traffic imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/buffer saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # airport176 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime radio / network
+  # simulation NOT_DONE, traffic simulation
+  # NOT_DONE, persistence NOT_DONE, real window /
+  # real click / GPU NOT_VERIFIED).
+  add_executable(weftforge_editor177_tests
+    tests/test_editor177.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor177_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor177_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor177_tests)
+  add_test(NAME weftforge_editor177_tests
+    COMMAND weftforge_editor177_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -7749,6 +7811,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance176_aicl_m11_tests)
   add_test(NAME weftforge_advance176_aicl_m11_tests
     COMMAND weftforge_advance176_aicl_m11_tests)
+  # one-hundred-seventy-seventh cut C group:
+  # advance177 tests (M9 thirty-first-round
+  # fresh rotation123, M10 294 stages; real
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_advance177_m9m10_tests
+    tests/test_m8_m11_advance177_m9m10.cpp)
+  target_include_directories(weftforge_advance177_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance177_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance177_m9m10_tests)
+  add_test(NAME weftforge_advance177_m9m10_tests
+    COMMAND weftforge_advance177_m9m10_tests)
+  add_executable(weftforge_advance177_aicl_m11_tests
+    tests/test_m8_m11_advance177_aicl_m11.cpp)
+  target_include_directories(weftforge_advance177_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance177_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance177_aicl_m11_tests)
+  add_test(NAME weftforge_advance177_aicl_m11_tests
+    COMMAND weftforge_advance177_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
