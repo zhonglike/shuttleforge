@@ -96,6 +96,7 @@
 #include "weftforge/editor/editor_ecology165.h"
 #include "weftforge/editor/editor_fisheries171.h"
 #include "weftforge/editor/editor_mining172.h"
+#include "weftforge/editor/editor_logistics173.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1329,6 +1330,14 @@ struct EcologyState {
   // in the registry.
   mining172::State172 mining172 =
       mining172::make_default_state172();
+  // 173rd cut: logistics / warehouse definition
+  // section state (warehouse definitions, node
+  // table with authored cargo definitions,
+  // transport-line link table, connectivity
+  // data layer), drawn below the mining172
+  // section. No new panel exists in the registry.
+  logistics173::State173 logistics173 =
+      logistics173::make_default_state173();
 };
 
 struct EcologyResult {
@@ -1358,6 +1367,10 @@ struct EcologyResult {
   // section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   mining172::Probe172 mining172_probe;
+  // 173rd cut: logistics / warehouse definition
+  // section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  logistics173::Probe173 logistics173_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -1783,6 +1796,23 @@ inline EcologyResult draw_ecology(
       state->last_error = mining_section.error;
     if (mining_section.error.empty() &&
         state->last_error.compare(0, 9, "Mining172") == 0)
+      state->last_error.clear();
+    // 173rd cut: logistics / warehouse definition
+    // section (warehouse definitions, node table
+    // with authored cargo definitions,
+    // transport-line link table, named
+    // diagnostics) inside this Ecology / Foliage
+    // panel; not registered, registry stays 68.
+    const logistics173::SectionResult173 logistics_section =
+        logistics173::render_section173(
+            &state->logistics173,
+            &result.logistics173_probe);
+    if (!logistics_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = logistics_section.error;
+    if (logistics_section.error.empty() &&
+        state->last_error.compare(0, 12,
+                                  "Logistics173") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
