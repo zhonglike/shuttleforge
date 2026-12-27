@@ -5432,6 +5432,44 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor159_tests)
   add_test(NAME weftforge_editor159_tests
     COMMAND weftforge_editor159_tests)
+  # editor160 loot table definition upgrade
+  # (loot table definitions id/name/rolls/pity
+  # threshold and pity entry with weighted
+  # entries item reference/weight/quantity
+  # range/rarity tier over the inventory155 item
+  # definitions, weight share and expected
+  # quantity/value per open and pity expectation
+  # pure functions withheld by name, named
+  # diagnostics duplicate/empty name/invalid
+  # item value/empty entries/invalid rolls/
+  # unknown item/duplicate entry/invalid weight/
+  # invalid quantity range/pity threshold-entry/
+  # capacity healed one at a time, transactional
+  # named refusals; section of the existing Quest /
+  # Dialogue panel panels79 below the craft159
+  # section, not registered, registry stays 68,
+  # English copy matching the panel so CJK merge
+  # unchanged, runtime loot NOT_DONE,
+  # persistence NOT_DONE, real window / click / GPU
+  # NOT_VERIFIED).
+  add_executable(weftforge_editor160_tests
+    tests/test_editor160.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor160_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor160_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor160_tests)
+  add_test(NAME weftforge_editor160_tests
+    COMMAND weftforge_editor160_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -6548,6 +6586,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance159_aicl_m11_tests)
   add_test(NAME weftforge_advance159_aicl_m11_tests
     COMMAND weftforge_advance159_aicl_m11_tests)
+  # one-hundred-sixtieth cut C group:
+  # advance160 tests (M9 twenty-eighth-round
+  # camera rotation109, M10 260 stages; real
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_advance160_m9m10_tests
+    tests/test_m8_m11_advance160_m9m10.cpp)
+  target_include_directories(weftforge_advance160_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance160_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance160_m9m10_tests)
+  add_test(NAME weftforge_advance160_m9m10_tests
+    COMMAND weftforge_advance160_m9m10_tests)
+  add_executable(weftforge_advance160_aicl_m11_tests
+    tests/test_m8_m11_advance160_aicl_m11.cpp)
+  target_include_directories(weftforge_advance160_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance160_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance160_aicl_m11_tests)
+  add_test(NAME weftforge_advance160_aicl_m11_tests
+    COMMAND weftforge_advance160_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
