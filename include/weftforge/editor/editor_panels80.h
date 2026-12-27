@@ -110,6 +110,7 @@
 #include "weftforge/editor/editor_destruction66.h"
 #include "weftforge/editor/editor_panels79.h"
 #include "weftforge/editor/editor_pcg67.h"
+#include "weftforge/editor/editor_skinweight143.h"
 #include "weftforge/editor/editor_streaming67.h"
 
 namespace wf::editor::panels80 {
@@ -427,6 +428,11 @@ struct CharacterState {
   std::string selected_chain;   // empty = none
   int next_id = 1;
   std::string last_error;
+  // 143rd cut: skin-weight painting section state
+  // (paint vertices / locked bones / brush), drawn
+  // below the IK chains.
+  skinweight143::State143 skinweight143 =
+      skinweight143::make_default_state143();
 };
 
 struct CharacterResult {
@@ -438,6 +444,10 @@ struct CharacterResult {
   int max_depth_shown = 0;
   bool posed = false;  // nothing is posed here
   std::string validation_error;
+  // 143rd cut: skin-weight painting section probe,
+  // filled by draw_character_skeleton (section of
+  // that panel, registry stays 68).
+  skinweight143::Probe143 skinweight143_probe;
 };
 
 inline CharacterResult draw_character_skeleton(
@@ -795,6 +805,20 @@ inline CharacterResult draw_character_skeleton(
         state->last_error =
             character66::update_ik_chain(panel, edit);
     }
+
+    // 143rd cut: skin-weight painting section
+    // (brush add/subtract/smooth/replace over paint
+    // vertices, locked bones, load/apply against
+    // the skin vertices above) inside this
+    // Character Skeleton panel; not registered,
+    // registry stays 68.
+    const skinweight143::SectionResult143 paint_section =
+        skinweight143::render_section143(
+            &state->skinweight143, panel,
+            &result.skinweight143_probe);
+    if (!paint_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = paint_section.error;
 
     // Hierarchy canvas (authored bones only).
     if (!panel->bones.empty()) {
