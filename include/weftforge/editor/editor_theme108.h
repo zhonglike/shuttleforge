@@ -1211,7 +1211,9 @@ inline constexpr Token kTokensWithoutSlot[] = {
     Token::Warning, Token::Error};
 
 inline std::string validate_mapping() {
-  if (kSlotMappingCount !=
+  // if constexpr: both sides are compile-time constants
+  // (MSVC C4127 under /WX otherwise).
+  if constexpr (kSlotMappingCount !=
       static_cast<std::size_t>(ImGuiCol_COUNT))
     return detail::err(
         "SlotMappingCountRefused",
