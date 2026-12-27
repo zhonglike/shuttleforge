@@ -101,6 +101,7 @@
 #include "weftforge/editor/editor_replay65.h"
 #include "weftforge/editor/editor_shop158.h"
 #include "weftforge/editor/editor_skill156.h"
+#include "weftforge/editor/editor_vehicle163.h"
 #include "weftforge/editor/editor_vehicle64.h"
 
 namespace wf::editor::panels79 {
@@ -298,6 +299,13 @@ struct VehicleState {
   std::string selected_id;  // empty = none
   int next_id = 1;
   std::string last_error;
+  // 163rd cut: vehicle definition section state
+  // (vehicle definitions, power parameters, seat
+  // table data layer), drawn below the vehicle64
+  // rows / selected-vehicle sliders / wheel plot.
+  // No new panel exists in the registry.
+  vehicle163::State163 vehicle163 =
+      vehicle163::make_default_state163();
 };
 
 struct VehicleResult {
@@ -306,6 +314,10 @@ struct VehicleResult {
   std::size_t ratio_warnings_shown = 0;
   bool simulated = false;  // no simulation runs here
   std::string validation_error;
+  // 163rd cut: vehicle definition section probe,
+  // filled by draw_vehicle (section of that
+  // panel, registry stays 68).
+  vehicle163::Probe163 vehicle163_probe;
 };
 
 // A new vehicle of the given type with data-layer
@@ -607,6 +619,22 @@ inline VehicleResult draw_vehicle(
             vehicle64::vehicle_type_name(current->type));
       }
     }
+    // 163rd cut: vehicle definition section
+    // (vehicle definitions, power parameters,
+    // seat table, named diagnostics) inside this
+    // Vehicle panel below the vehicle64 rows /
+    // selected-vehicle sliders / wheel plot; not
+    // registered, registry stays 68.
+    const vehicle163::SectionResult163 vehicle_section =
+        vehicle163::render_section163(
+            &state->vehicle163, &result.vehicle163_probe);
+    if (!vehicle_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = vehicle_section.error;
+    if (vehicle_section.error.empty() &&
+        state->last_error.compare(0, 10, "Vehicle163") == 0)
+      state->last_error.clear();
+
     if (ImGui::SmallButton("Simulate"))
       state->last_error = vehicle64::simulate(*panel);
     ImGui::SameLine();
