@@ -92,6 +92,7 @@
 #include "weftforge/editor/editor_building65.h"
 #include "weftforge/editor/editor_craft159.h"
 #include "weftforge/editor/editor_dialogue154.h"
+#include "weftforge/editor/editor_ecology165.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1265,6 +1266,14 @@ struct EcologyState {
   // authors species rows and distribution zones.
   encounter157::State157 encounter157 =
       encounter157::make_default_state157();
+  // 165th cut: biome definition section state
+  // (biome climate definitions, species table,
+  // diversity data layer), drawn below the
+  // ecology65 species rows / zones and the
+  // encounter157 section. No new panel exists in
+  // the registry.
+  ecology165::State165 ecology165 =
+      ecology165::make_default_state165();
 };
 
 struct EcologyResult {
@@ -1278,6 +1287,10 @@ struct EcologyResult {
   // section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   encounter157::Probe157 encounter157_probe;
+  // 165th cut: biome definition section probe,
+  // filled by draw_ecology (section of that
+  // panel, registry stays 68).
+  ecology165::Probe165 ecology165_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -1638,6 +1651,19 @@ inline EcologyResult draw_ecology(
     if (encounter_section.error.empty() &&
         state->last_error.compare(0, 12, "Encounter157") ==
             0)
+      state->last_error.clear();
+    // 165th cut: biome definition section (biome
+    // climate definitions, species table, named
+    // diagnostics) inside this Ecology / Foliage
+    // panel; not registered, registry stays 68.
+    const ecology165::SectionResult165 ecology_section =
+        ecology165::render_section165(
+            &state->ecology165, &result.ecology165_probe);
+    if (!ecology_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = ecology_section.error;
+    if (ecology_section.error.empty() &&
+        state->last_error.compare(0, 10, "Ecology165") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
