@@ -98,6 +98,7 @@
 #include "weftforge/editor/editor_inventory155.h"
 #include "weftforge/editor/editor_loot160.h"
 #include "weftforge/editor/editor_panels78.h"
+#include "weftforge/editor/editor_power168.h"
 #include "weftforge/editor/editor_quest153.h"
 #include "weftforge/editor/editor_quest64.h"
 #include "weftforge/editor/editor_replay65.h"
@@ -1713,6 +1714,14 @@ struct BuildingState {
   // exists in the registry.
   building164::State164 building164 =
       building164::make_default_state164();
+  // 168th cut: power / resource network section
+  // state (grid definitions, bus table with
+  // generation / load / storage dispatch, line
+  // table, connectivity data layer), drawn below
+  // the building164 section. No new panel exists
+  // in the registry.
+  power168::State168 power168 =
+      power168::make_default_state168();
 };
 
 struct BuildingResult {
@@ -1726,6 +1735,10 @@ struct BuildingResult {
   // filled by draw_building (section of that
   // panel, registry stays 68).
   building164::Probe164 building164_probe;
+  // 168th cut: power / resource network section
+  // probe, filled by draw_building (section of
+  // that panel, registry stays 68).
+  power168::Probe168 power168_probe;
 };
 
 inline BuildingResult draw_building(
@@ -2068,6 +2081,20 @@ inline BuildingResult draw_building(
       state->last_error = building_section.error;
     if (building_section.error.empty() &&
         state->last_error.compare(0, 11, "Building164") == 0)
+      state->last_error.clear();
+    // 168th cut: power / resource network section
+    // (grid definitions, bus / line tables, named
+    // diagnostics) inside this Building panel below
+    // the building164 section; not registered,
+    // registry stays 68.
+    const power168::SectionResult168 power_section =
+        power168::render_section168(&state->power168,
+                                    &result.power168_probe);
+    if (!power_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = power_section.error;
+    if (power_section.error.empty() &&
+        state->last_error.compare(0, 8, "Power168") == 0)
       state->last_error.clear();
 
     if (ImGui::SmallButton("Build"))
