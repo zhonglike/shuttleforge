@@ -59,6 +59,7 @@
 #include <vector>
 
 #include "imgui.h"
+#include "weftforge/editor/editor_assetrefs137.h"
 #include "weftforge/editor/editor_console_log58.h"
 #include "weftforge/editor/editor_selection_details54.h"
 #include "weftforge/editor/editor_sequencer_panel56.h"
@@ -381,11 +382,18 @@ struct ContentState {
   char search[128] = {};
   std::string folder;   // "" = project root
   int kind_filter = 0;  // 0 = all, else AssetKind2 + 1
+  // 137th cut: asset reference graph section
+  // state (section of this panel, registry
+  // stays 68). EditorApp syncs the node set
+  // from the manifest each frame; edges are
+  // recorded through the assetrefs137 API.
+  assetrefs137::SectionState137 asset_refs;
 };
 
 struct ContentResult {
   DrawResult draw;
   std::string clicked_path;  // "" = no click
+  assetrefs137::SectionResult137 asset_refs;
 };
 
 inline const char* content_kind_label(int kind_filter) {
@@ -528,6 +536,10 @@ inline ContentResult draw_content_browser(
       ImGui::TextDisabled(entries.empty()
                               ? "No content scanned yet"
                               : "Nothing in this folder/filter");
+    // 137th cut: asset reference graph section
+    // inside this panel (not a new panel).
+    result.asset_refs =
+        assetrefs137::render_section137(&state->asset_refs);
   }
   ImGui::End();
   return result;
