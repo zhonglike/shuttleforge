@@ -5168,6 +5168,43 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor152_tests)
   add_test(NAME weftforge_editor152_tests
     COMMAND weftforge_editor152_tests)
+  # editor153 quest / objective system upgrade
+  # (quest definitions id/name/description/reward
+  # points with authored accepted/failed flags,
+  # objective conditions count/threshold/boolean/
+  # reach required or optional, prerequisite quest
+  # chain with derived locked/available/active/
+  # completed/failed state and chain depth, progress
+  # pure function withheld by name, named diagnostics
+  # duplicate/dangling/self/cyclic/duplicate
+  # prerequisite/empty objectives/duplicate objective/
+  # empty text/missing target/invalid threshold-
+  # progress-reward/state conflict/chain depth/
+  # capacity healed one at a time, transactional
+  # named refusals; section of the existing Quest /
+  # Dialogue panel panels79, not registered, registry
+  # stays 68, English copy matching the panel so CJK
+  # merge unchanged, quest execution NOT_DONE, reward
+  # grant NOT_DONE, persistence NOT_DONE, real window
+  # / click / GPU NOT_VERIFIED).
+  add_executable(weftforge_editor153_tests
+    tests/test_editor153.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor153_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor153_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor153_tests)
+  add_test(NAME weftforge_editor153_tests
+    COMMAND weftforge_editor153_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -6129,6 +6166,29 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance152_aicl_m11_tests)
   add_test(NAME weftforge_advance152_aicl_m11_tests
     COMMAND weftforge_advance152_aicl_m11_tests)
+  # one-hundred-fifty-third cut C group:
+  # advance153 tests (M9 twenty-sixth-round
+  # closure summary rotation100-103 no real
+  # encode this cut, M10 246 stages; real GPU
+  # NOT_VERIFIED).
+  add_executable(weftforge_advance153_m9m10_tests
+    tests/test_m8_m11_advance153_m9m10.cpp)
+  target_include_directories(weftforge_advance153_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance153_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance153_m9m10_tests)
+  add_test(NAME weftforge_advance153_m9m10_tests
+    COMMAND weftforge_advance153_m9m10_tests)
+  add_executable(weftforge_advance153_aicl_m11_tests
+    tests/test_m8_m11_advance153_aicl_m11.cpp)
+  target_include_directories(weftforge_advance153_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance153_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance153_aicl_m11_tests)
+  add_test(NAME weftforge_advance153_aicl_m11_tests
+    COMMAND weftforge_advance153_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
