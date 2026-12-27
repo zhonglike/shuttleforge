@@ -6568,6 +6568,68 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor181_tests)
   add_test(NAME weftforge_editor181_tests
     COMMAND weftforge_editor181_tests)
+  # editor182 law enforcement / police upgrade
+  # (police facility network definitions
+  # kind precinct/patrol_station/traffic_unit/k9_unit/
+  # swat_base/community_post/dispatch_center/forensics_lab with
+  # catchment-span/site-area/operational-power/daily-
+  # case-demand/daily-case-capacity/
+  # resource-inbound/resource-outbound/resource-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # resource conservation, node table
+  # dispatch/patrol_post/holding/
+  # evidence_room/checkpoint/armory/
+  # court_liaison/case_bank kinds with
+  # readiness share, signed net resource flow,
+  # case_bank stored-cases/case-capacity
+  # constraints and authored case-class
+  # definitions case-stage/dispatch-need/
+  # crew-need/temperature-window, route link
+  # table patrol_route/escort_route/connector/
+  # response_route/supply_route/liaison_route kinds with
+  # patrol_car/prisoner_transport/equipment_van/mobile_command/
+  # community_unit/radio_channel channel_classes, from/to nodes,
+  # length/leg-count/crew-capacity/service-
+  # radius/dispatch-loss-share/dispatch-flow/
+  # dispatch-capacity/dispatch-loss parameters,
+  # dispatch-loss agreement, component/
+  # connectivity/resource pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/dispatch-loss conflict/
+  # resource imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/case saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # school181 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime patrol
+  # simulation NOT_DONE, dispatch simulation
+  # NOT_DONE, persistence NOT_DONE, real window /
+  # real click / GPU NOT_VERIFIED).
+  add_executable(weftforge_editor182_tests
+    tests/test_editor182.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor182_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor182_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor182_tests)
+  add_test(NAME weftforge_editor182_tests
+    COMMAND weftforge_editor182_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -8169,6 +8231,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance181_aicl_m11_tests)
   add_test(NAME weftforge_advance181_aicl_m11_tests
     COMMAND weftforge_advance181_aicl_m11_tests)
+  # one-hundred-eighty-second cut C group:
+  # advance182 tests (M9 thirty-second-round
+  # fresh rotation127, M10 304 stages;
+  # real GPU NOT_VERIFIED).
+  add_executable(weftforge_advance182_m9m10_tests
+    tests/test_m8_m11_advance182_m9m10.cpp)
+  target_include_directories(weftforge_advance182_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance182_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance182_m9m10_tests)
+  add_test(NAME weftforge_advance182_m9m10_tests
+    COMMAND weftforge_advance182_m9m10_tests)
+  add_executable(weftforge_advance182_aicl_m11_tests
+    tests/test_m8_m11_advance182_aicl_m11.cpp)
+  target_include_directories(weftforge_advance182_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance182_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance182_aicl_m11_tests)
+  add_test(NAME weftforge_advance182_aicl_m11_tests
+    COMMAND weftforge_advance182_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
