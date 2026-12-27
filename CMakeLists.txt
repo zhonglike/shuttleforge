@@ -6940,6 +6940,68 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor187_tests)
   add_test(NAME weftforge_editor187_tests
     COMMAND weftforge_editor187_tests)
+  # editor188 office / workplace venues upgrade
+  # (office facility network definitions
+  # kind office_tower/business_park/coworking/headquarters/
+  # branch_office/office_campus/serviced_office/innovation_hub with
+  # catchment-span/floor-area/operational-power/daily-
+  # occupant-demand/daily-service-capacity/
+  # resource-inbound/resource-outbound/resource-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # resource conservation, node table
+  # reception/security_desk/open_office/
+  # service_corridor/meeting_line/loading_dock/
+  # service_bank/workspace_bank kinds with
+  # service readiness share, signed net resource flow,
+  # workspace_bank occupied-workspaces/workspace-capacity
+  # constraints and authored workspace-class
+  # definitions workspace-stage/scheduling-need/
+  # staff-need/temperature-window, route link
+  # table supply_route/tenant_route/connector/
+  # visitor_route/logistics_route/access_route kinds with
+  # supply_truck/tenant_shuttle/facility_van/mobile_access/
+  # concierge_desk/online_reservation channel_classes, from/to nodes,
+  # length/leg-count/occupant-capacity/service-
+  # radius/scheduling-loss-share/scheduling-flow/
+  # scheduling-capacity/scheduling-loss parameters,
+  # scheduling-loss agreement, component/
+  # connectivity/resource pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/scheduling-loss conflict/
+  # resource imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/workspace saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # hotel187 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime office
+  # simulation NOT_DONE, tenant simulation
+  # NOT_DONE, persistence NOT_DONE, real window /
+  # real click / GPU NOT_VERIFIED).
+  add_executable(weftforge_editor188_tests
+    tests/test_editor188.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor188_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor188_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor188_tests)
+  add_test(NAME weftforge_editor188_tests
+    COMMAND weftforge_editor188_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -8674,6 +8736,29 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance187_aicl_m11_tests)
   add_test(NAME weftforge_advance187_aicl_m11_tests
     COMMAND weftforge_advance187_aicl_m11_tests)
+  # one-hundred-eighty-eighth cut C group:
+  # advance188 tests (M9 thirty-third-round
+  # closure summary rotation128-131 no real
+  # encode, M10 316 stages; real GPU
+  # NOT_VERIFIED).
+  add_executable(weftforge_advance188_m9m10_tests
+    tests/test_m8_m11_advance188_m9m10.cpp)
+  target_include_directories(weftforge_advance188_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance188_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance188_m9m10_tests)
+  add_test(NAME weftforge_advance188_m9m10_tests
+    COMMAND weftforge_advance188_m9m10_tests)
+  add_executable(weftforge_advance188_aicl_m11_tests
+    tests/test_m8_m11_advance188_aicl_m11.cpp)
+  target_include_directories(weftforge_advance188_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance188_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance188_aicl_m11_tests)
+  add_test(NAME weftforge_advance188_aicl_m11_tests
+    COMMAND weftforge_advance188_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
