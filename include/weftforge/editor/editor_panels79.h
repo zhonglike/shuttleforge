@@ -112,6 +112,7 @@
 #include "weftforge/editor/editor_food186.h"
 #include "weftforge/editor/editor_hotel187.h"
 #include "weftforge/editor/editor_office188.h"
+#include "weftforge/editor/editor_residential189.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1487,6 +1488,15 @@ struct EcologyState {
   // in the registry.
   office188::State188 office188 =
       office188::make_default_state188();
+  // 189th cut: residential / community venues
+  // definition section state (residential facility
+  // definitions, node table with authored
+  // dwelling-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // office188 section. No new panel exists
+  // in the registry.
+  residential189::State189 residential189 =
+      residential189::make_default_state189();
 };
 
 struct EcologyResult {
@@ -1591,6 +1601,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   office188::Probe188 office188_probe;
+  // 189th cut: residential / community venues
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  residential189::Probe189 residential189_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2294,6 +2309,24 @@ inline EcologyResult draw_ecology(
       state->last_error = office_section.error;
     if (office_section.error.empty() &&
         state->last_error.compare(0, 9, "Office188") == 0)
+      state->last_error.clear();
+    // 189th cut: residential / community venues
+    // definition section (residential facility
+    // definitions, node table with authored
+    // dwelling-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const residential189::SectionResult189
+        residential_section =
+            residential189::render_section189(
+                &state->residential189,
+                &result.residential189_probe);
+    if (!residential_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = residential_section.error;
+    if (residential_section.error.empty() &&
+        state->last_error.compare(0, 14, "Residential189") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
