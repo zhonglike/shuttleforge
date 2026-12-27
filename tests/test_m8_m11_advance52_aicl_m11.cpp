@@ -864,9 +864,16 @@ void test_m11_tail_console_merged_report() {
       make_stream_report(true);
   CHECK(serial.event_kind_counts.at("DONE") == 6);
   CHECK(serial.event_kind_counts.at("FAILED") == 2);
+  // Explicit container, not a braced
+  // initializer_list argument: MSVC C1054
+  // (Windows-host reverify5, advance47).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_1;
+  serial_reversed_reports_1.push_back(serial);
+  serial_reversed_reports_1.push_back(reversed);
   const ImportBatchTailConsoleMergedReport r =
       render_import_batch_tail_console_merged_report(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_1, {1, 4});
   CHECK(r.ok());
   if (!r.ok()) {
     std::printf("m11 tail console merged error: %s\n",
@@ -960,9 +967,14 @@ void test_m11_tail_console_merged_report() {
           r.tail, r.console, r.text);
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      reversed_serial_reports_2;
+  reversed_serial_reports_2.push_back(reversed);
+  reversed_serial_reports_2.push_back(serial);
   const ImportBatchTailConsoleMergedReport swapped =
       render_import_batch_tail_console_merged_report(
-          {reversed, serial}, {1, 4});
+          reversed_serial_reports_2, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
         swapped.chain_hash == r.chain_hash);
@@ -973,9 +985,14 @@ void test_m11_tail_console_merged_report_refusals() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_3;
+  serial_reversed_reports_3.push_back(serial);
+  serial_reversed_reports_3.push_back(reversed);
   const ImportBatchTailConsoleMergedReport good =
       render_import_batch_tail_console_merged_report(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_3, {1, 4});
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [&good](
@@ -1077,9 +1094,14 @@ void test_m11_tail_console_merged_report_refusals() {
     CHECK(contains(r.error, "TEXT_BYTES_DISAGREE"));
   }
   {
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_4;
+    serial_reversed_reports_4.push_back(serial);
+    serial_reversed_reports_4.push_back(reversed);
     const ImportBatchTailConsoleMergedReport r =
         render_import_batch_tail_console_merged_report(
-            {serial, reversed}, {1, 2});
+            serial_reversed_reports_4, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
   }
@@ -1301,9 +1323,14 @@ void test_m11_console_merge_chain_tail_verify() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_5;
+  serial_reversed_reports_5.push_back(serial);
+  serial_reversed_reports_5.push_back(reversed);
   const ImportBatchConsoleMergeChainTailVerify r =
       render_import_batch_console_merge_chain_tail_verify(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_5, {1, 4});
   CHECK(r.ok());
   if (!r.ok()) {
     std::printf("m11 console chain tail error: %s\n",
@@ -1409,9 +1436,14 @@ void test_m11_console_merge_chain_tail_verify() {
           r.merged, r.segments, r.text);
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      reversed_serial_reports_6;
+  reversed_serial_reports_6.push_back(reversed);
+  reversed_serial_reports_6.push_back(serial);
   const ImportBatchConsoleMergeChainTailVerify swapped =
       render_import_batch_console_merge_chain_tail_verify(
-          {reversed, serial}, {1, 4});
+          reversed_serial_reports_6, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
         swapped.chain_hash == r.chain_hash);
@@ -1422,9 +1454,14 @@ void test_m11_console_merge_chain_tail_verify_refusals() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_7;
+  serial_reversed_reports_7.push_back(serial);
+  serial_reversed_reports_7.push_back(reversed);
   const ImportBatchConsoleMergeChainTailVerify good =
       render_import_batch_console_merge_chain_tail_verify(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_7, {1, 4});
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [](
@@ -1533,9 +1570,14 @@ void test_m11_console_merge_chain_tail_verify_refusals() {
     CHECK(contains(r.error, "TAIL_LINE_MISMATCH"));
   }
   {
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_8;
+    serial_reversed_reports_8.push_back(serial);
+    serial_reversed_reports_8.push_back(reversed);
     const ImportBatchConsoleMergeChainTailVerify r =
         render_import_batch_console_merge_chain_tail_verify(
-            {serial, reversed}, {1, 2});
+            serial_reversed_reports_8, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
   }
@@ -1756,9 +1798,14 @@ void test_m11_chain_tail_deterministic_merged() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_9;
+  serial_reversed_reports_9.push_back(serial);
+  serial_reversed_reports_9.push_back(reversed);
   const ImportBatchChainTailDeterministicMerged r =
       render_import_batch_chain_tail_deterministic_merged(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_9, {1, 4});
   CHECK(r.ok());
   if (!r.ok()) {
     std::printf("m11 chain tail deterministic error: %s\n",
@@ -1861,9 +1908,14 @@ void test_m11_chain_tail_deterministic_merged() {
           r.base, r.deterministic, r.segments, r.text);
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      reversed_serial_reports_10;
+  reversed_serial_reports_10.push_back(reversed);
+  reversed_serial_reports_10.push_back(serial);
   const ImportBatchChainTailDeterministicMerged swapped =
       render_import_batch_chain_tail_deterministic_merged(
-          {reversed, serial}, {1, 4});
+          reversed_serial_reports_10, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
         swapped.chain_hash == r.chain_hash);
@@ -1874,9 +1926,14 @@ void test_m11_chain_tail_deterministic_merged_refusals() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_11;
+  serial_reversed_reports_11.push_back(serial);
+  serial_reversed_reports_11.push_back(reversed);
   const ImportBatchChainTailDeterministicMerged good =
       render_import_batch_chain_tail_deterministic_merged(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_11, {1, 4});
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [&good](
@@ -1972,16 +2029,26 @@ void test_m11_chain_tail_deterministic_merged_refusals() {
   {
     ImportBatchChainTailDeterministicMergedConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_12;
+    serial_reversed_reports_12.push_back(serial);
+    serial_reversed_reports_12.push_back(reversed);
     const ImportBatchChainTailDeterministicMerged r =
         render_import_batch_chain_tail_deterministic_merged(
-            {serial, reversed}, {1, 4}, formal_cfg);
+            serial_reversed_reports_12, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_13;
+    serial_reversed_reports_13.push_back(serial);
+    serial_reversed_reports_13.push_back(reversed);
     const ImportBatchChainTailDeterministicMerged r =
         render_import_batch_chain_tail_deterministic_merged(
-            {serial, reversed}, {1, 2});
+            serial_reversed_reports_13, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
   }
@@ -2205,9 +2272,14 @@ void test_m11_deterministic_merged_console_tail() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_14;
+  serial_reversed_reports_14.push_back(serial);
+  serial_reversed_reports_14.push_back(reversed);
   const ImportBatchDeterministicMergedConsoleTail r =
       render_import_batch_deterministic_merged_console_tail(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_14, {1, 4});
   CHECK(r.ok());
   if (!r.ok()) {
     std::printf("m11 deterministic merged console tail error: %s\n",
@@ -2319,9 +2391,14 @@ void test_m11_deterministic_merged_console_tail() {
           r.base, r.segments, r.text);
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      reversed_serial_reports_15;
+  reversed_serial_reports_15.push_back(reversed);
+  reversed_serial_reports_15.push_back(serial);
   const ImportBatchDeterministicMergedConsoleTail swapped =
       render_import_batch_deterministic_merged_console_tail(
-          {reversed, serial}, {1, 4});
+          reversed_serial_reports_15, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
         swapped.chain_hash == r.chain_hash);
@@ -2332,9 +2409,14 @@ void test_m11_deterministic_merged_console_tail_refusals() {
       make_stream_report();
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_16;
+  serial_reversed_reports_16.push_back(serial);
+  serial_reversed_reports_16.push_back(reversed);
   const ImportBatchDeterministicMergedConsoleTail good =
       render_import_batch_deterministic_merged_console_tail(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_16, {1, 4});
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [&good](
@@ -2441,16 +2523,26 @@ void test_m11_deterministic_merged_console_tail_refusals() {
   {
     ImportBatchDeterministicMergedConsoleTailConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_17;
+    serial_reversed_reports_17.push_back(serial);
+    serial_reversed_reports_17.push_back(reversed);
     const ImportBatchDeterministicMergedConsoleTail r =
         render_import_batch_deterministic_merged_console_tail(
-            {serial, reversed}, {1, 4}, formal_cfg);
+            serial_reversed_reports_17, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_18;
+    serial_reversed_reports_18.push_back(serial);
+    serial_reversed_reports_18.push_back(reversed);
     const ImportBatchDeterministicMergedConsoleTail r =
         render_import_batch_deterministic_merged_console_tail(
-            {serial, reversed}, {1, 2});
+            serial_reversed_reports_18, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
   }
@@ -2665,9 +2757,14 @@ void test_m11_console_tail_hash_chain_full() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchConsoleTailHashChainFull r;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_19;
+  serial_reversed_reports_19.push_back(serial);
+  serial_reversed_reports_19.push_back(reversed);
   r =
       render_import_batch_console_tail_hash_chain_full(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_19, {1, 4});
   CHECK(r.ok());
   if (!r.ok()) {
     std::printf("m11 console tail hash chain full error: %s\n",
@@ -2780,9 +2877,14 @@ void test_m11_console_tail_hash_chain_full() {
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
   ImportBatchConsoleTailHashChainFull swapped;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      reversed_serial_reports_20;
+  reversed_serial_reports_20.push_back(reversed);
+  reversed_serial_reports_20.push_back(serial);
   swapped =
       render_import_batch_console_tail_hash_chain_full(
-          {reversed, serial}, {1, 4});
+          reversed_serial_reports_20, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
         swapped.chain_hash == r.chain_hash);
@@ -2794,9 +2896,14 @@ void test_m11_console_tail_hash_chain_full_refusals() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchConsoleTailHashChainFull good;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_21;
+  serial_reversed_reports_21.push_back(serial);
+  serial_reversed_reports_21.push_back(reversed);
   good =
       render_import_batch_console_tail_hash_chain_full(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_21, {1, 4});
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [](
@@ -2906,17 +3013,27 @@ void test_m11_console_tail_hash_chain_full_refusals() {
     ImportBatchConsoleTailHashChainFullConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
     ImportBatchConsoleTailHashChainFull r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_22;
+    serial_reversed_reports_22.push_back(serial);
+    serial_reversed_reports_22.push_back(reversed);
     r =
         render_import_batch_console_tail_hash_chain_full(
-            {serial, reversed}, {1, 4}, formal_cfg);
+            serial_reversed_reports_22, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
     ImportBatchConsoleTailHashChainFull r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_23;
+    serial_reversed_reports_23.push_back(serial);
+    serial_reversed_reports_23.push_back(reversed);
     r =
         render_import_batch_console_tail_hash_chain_full(
-            {serial, reversed}, {1, 2});
+            serial_reversed_reports_23, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
   }
@@ -3177,9 +3294,14 @@ void test_m11_hash_chain_full_deterministic_tail() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchHashChainFullDeterministicTail r;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_24;
+  serial_reversed_reports_24.push_back(serial);
+  serial_reversed_reports_24.push_back(reversed);
   r =
       render_import_batch_hash_chain_full_deterministic_tail(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_24, {1, 4});
   CHECK(r.ok());
   if (!r.ok()) {
     std::printf(
@@ -3292,9 +3414,14 @@ void test_m11_hash_chain_full_deterministic_tail() {
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
   ImportBatchHashChainFullDeterministicTail swapped;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      reversed_serial_reports_25;
+  reversed_serial_reports_25.push_back(reversed);
+  reversed_serial_reports_25.push_back(serial);
   swapped =
       render_import_batch_hash_chain_full_deterministic_tail(
-          {reversed, serial}, {1, 4});
+          reversed_serial_reports_25, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
         swapped.chain_hash == r.chain_hash);
@@ -3306,9 +3433,14 @@ void test_m11_hash_chain_full_deterministic_tail_refusals() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchHashChainFullDeterministicTail good;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_26;
+  serial_reversed_reports_26.push_back(serial);
+  serial_reversed_reports_26.push_back(reversed);
   good =
       render_import_batch_hash_chain_full_deterministic_tail(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_26, {1, 4});
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [](
@@ -3409,17 +3541,27 @@ void test_m11_hash_chain_full_deterministic_tail_refusals() {
     ImportBatchHashChainFullDeterministicTailConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
     ImportBatchHashChainFullDeterministicTail r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_27;
+    serial_reversed_reports_27.push_back(serial);
+    serial_reversed_reports_27.push_back(reversed);
     r =
         render_import_batch_hash_chain_full_deterministic_tail(
-            {serial, reversed}, {1, 4}, formal_cfg);
+            serial_reversed_reports_27, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
     ImportBatchHashChainFullDeterministicTail r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_28;
+    serial_reversed_reports_28.push_back(serial);
+    serial_reversed_reports_28.push_back(reversed);
     r =
         render_import_batch_hash_chain_full_deterministic_tail(
-            {serial, reversed}, {1, 2});
+            serial_reversed_reports_28, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
   }
@@ -3724,9 +3866,14 @@ void test_m11_deterministic_tail_console_merge() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchDeterministicTailConsoleMerge r;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_29;
+  serial_reversed_reports_29.push_back(serial);
+  serial_reversed_reports_29.push_back(reversed);
   r =
       render_import_batch_deterministic_tail_console_merge(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_29, {1, 4});
   CHECK(r.ok());
   if (!r.ok()) {
     std::printf(
@@ -3851,9 +3998,14 @@ void test_m11_deterministic_tail_console_merge() {
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
   ImportBatchDeterministicTailConsoleMerge swapped;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      reversed_serial_reports_30;
+  reversed_serial_reports_30.push_back(reversed);
+  reversed_serial_reports_30.push_back(serial);
   swapped =
       render_import_batch_deterministic_tail_console_merge(
-          {reversed, serial}, {1, 4});
+          reversed_serial_reports_30, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
         swapped.chain_hash == r.chain_hash);
@@ -3865,9 +4017,14 @@ void test_m11_deterministic_tail_console_merge_refusals() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchDeterministicTailConsoleMerge good;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_31;
+  serial_reversed_reports_31.push_back(serial);
+  serial_reversed_reports_31.push_back(reversed);
   good =
       render_import_batch_deterministic_tail_console_merge(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_31, {1, 4});
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [](
@@ -3974,17 +4131,27 @@ void test_m11_deterministic_tail_console_merge_refusals() {
     ImportBatchDeterministicTailConsoleMergeConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
     ImportBatchDeterministicTailConsoleMerge r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_32;
+    serial_reversed_reports_32.push_back(serial);
+    serial_reversed_reports_32.push_back(reversed);
     r =
         render_import_batch_deterministic_tail_console_merge(
-            {serial, reversed}, {1, 4}, formal_cfg);
+            serial_reversed_reports_32, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
     ImportBatchDeterministicTailConsoleMerge r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_33;
+    serial_reversed_reports_33.push_back(serial);
+    serial_reversed_reports_33.push_back(reversed);
     r =
         render_import_batch_deterministic_tail_console_merge(
-            {serial, reversed}, {1, 2});
+            serial_reversed_reports_33, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
   }
@@ -4228,9 +4395,14 @@ void test_m11_hash_chain_tail_deterministic_merge() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchHashChainTailDeterministicMerge r;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_34;
+  serial_reversed_reports_34.push_back(serial);
+  serial_reversed_reports_34.push_back(reversed);
   r =
       render_import_batch_hash_chain_tail_deterministic_merge(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_34, {1, 4});
   CHECK(r.ok());
   if (!r.ok()) {
     std::printf("m11 hash chain tail deterministic merge error: %s\n",
@@ -4344,9 +4516,14 @@ void test_m11_hash_chain_tail_deterministic_merge() {
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
   ImportBatchHashChainTailDeterministicMerge swapped;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      reversed_serial_reports_35;
+  reversed_serial_reports_35.push_back(reversed);
+  reversed_serial_reports_35.push_back(serial);
   swapped =
       render_import_batch_hash_chain_tail_deterministic_merge(
-          {reversed, serial}, {1, 4});
+          reversed_serial_reports_35, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
         swapped.chain_hash == r.chain_hash);
@@ -4358,9 +4535,14 @@ void test_m11_hash_chain_tail_deterministic_merge_refusals() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchHashChainTailDeterministicMerge good;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_36;
+  serial_reversed_reports_36.push_back(serial);
+  serial_reversed_reports_36.push_back(reversed);
   good =
       render_import_batch_hash_chain_tail_deterministic_merge(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_36, {1, 4});
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [](const ImportBatchConsoleMergeChainTail&
@@ -4475,17 +4657,27 @@ void test_m11_hash_chain_tail_deterministic_merge_refusals() {
     ImportBatchHashChainTailDeterministicMergeConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
     ImportBatchHashChainTailDeterministicMerge r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_37;
+    serial_reversed_reports_37.push_back(serial);
+    serial_reversed_reports_37.push_back(reversed);
     r =
         render_import_batch_hash_chain_tail_deterministic_merge(
-            {serial, reversed}, {1, 4}, formal_cfg);
+            serial_reversed_reports_37, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
     ImportBatchHashChainTailDeterministicMerge r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_38;
+    serial_reversed_reports_38.push_back(serial);
+    serial_reversed_reports_38.push_back(reversed);
     r =
         render_import_batch_hash_chain_tail_deterministic_merge(
-            {serial, reversed}, {1, 2});
+            serial_reversed_reports_38, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
   }
@@ -4800,9 +4992,14 @@ void test_m11_deterministic_merge_console_tail() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchDeterministicMergeConsoleTail r;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_39;
+  serial_reversed_reports_39.push_back(serial);
+  serial_reversed_reports_39.push_back(reversed);
   r =
       render_import_batch_deterministic_merge_console_tail(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_39, {1, 4});
   CHECK(r.ok());
   if (!r.ok()) {
     std::printf("m11 deterministic merge console tail error: %s\n",
@@ -4924,9 +5121,14 @@ void test_m11_deterministic_merge_console_tail() {
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
   ImportBatchDeterministicMergeConsoleTail swapped;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      reversed_serial_reports_40;
+  reversed_serial_reports_40.push_back(reversed);
+  reversed_serial_reports_40.push_back(serial);
   swapped =
       render_import_batch_deterministic_merge_console_tail(
-          {reversed, serial}, {1, 4});
+          reversed_serial_reports_40, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
         swapped.chain_hash == r.chain_hash);
@@ -4938,9 +5140,14 @@ void test_m11_deterministic_merge_console_tail_refusals() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchDeterministicMergeConsoleTail good;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_41;
+  serial_reversed_reports_41.push_back(serial);
+  serial_reversed_reports_41.push_back(reversed);
   good =
       render_import_batch_deterministic_merge_console_tail(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_41, {1, 4});
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [](const ImportBatchHashChainTailDeterministicMerge&
@@ -5062,17 +5269,27 @@ void test_m11_deterministic_merge_console_tail_refusals() {
     ImportBatchDeterministicMergeConsoleTailConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
     ImportBatchDeterministicMergeConsoleTail r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_42;
+    serial_reversed_reports_42.push_back(serial);
+    serial_reversed_reports_42.push_back(reversed);
     r =
         render_import_batch_deterministic_merge_console_tail(
-            {serial, reversed}, {1, 4}, formal_cfg);
+            serial_reversed_reports_42, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
     ImportBatchDeterministicMergeConsoleTail r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_43;
+    serial_reversed_reports_43.push_back(serial);
+    serial_reversed_reports_43.push_back(reversed);
     r =
         render_import_batch_deterministic_merge_console_tail(
-            {serial, reversed}, {1, 2});
+            serial_reversed_reports_43, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
   }
@@ -5389,9 +5606,14 @@ void test_m11_console_tail_hash_chain_full_verify() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchConsoleTailHashChainFullVerify r;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_44;
+  serial_reversed_reports_44.push_back(serial);
+  serial_reversed_reports_44.push_back(reversed);
   r =
       render_import_batch_console_tail_hash_chain_full_verify(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_44, {1, 4});
   CHECK(r.ok());
   if (!r.ok()) {
     std::printf("m11 console tail hash chain full verify error: %s\n",
@@ -5525,9 +5747,14 @@ void test_m11_console_tail_hash_chain_full_verify() {
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
   ImportBatchConsoleTailHashChainFullVerify swapped;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      reversed_serial_reports_45;
+  reversed_serial_reports_45.push_back(reversed);
+  reversed_serial_reports_45.push_back(serial);
   swapped =
       render_import_batch_console_tail_hash_chain_full_verify(
-          {reversed, serial}, {1, 4});
+          reversed_serial_reports_45, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
         swapped.chain_hash == r.chain_hash);
@@ -5539,9 +5766,14 @@ void test_m11_console_tail_hash_chain_full_verify_refusals() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchConsoleTailHashChainFullVerify good;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_46;
+  serial_reversed_reports_46.push_back(serial);
+  serial_reversed_reports_46.push_back(reversed);
   good =
       render_import_batch_console_tail_hash_chain_full_verify(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_46, {1, 4});
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused = [](const ImportBatchDeterministicMergeConsoleTail&
@@ -5663,17 +5895,27 @@ void test_m11_console_tail_hash_chain_full_verify_refusals() {
     ImportBatchConsoleTailHashChainFullVerifyConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
     ImportBatchConsoleTailHashChainFullVerify r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_47;
+    serial_reversed_reports_47.push_back(serial);
+    serial_reversed_reports_47.push_back(reversed);
     r =
         render_import_batch_console_tail_hash_chain_full_verify(
-            {serial, reversed}, {1, 4}, formal_cfg);
+            serial_reversed_reports_47, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
     ImportBatchConsoleTailHashChainFullVerify r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_48;
+    serial_reversed_reports_48.push_back(serial);
+    serial_reversed_reports_48.push_back(reversed);
     r =
         render_import_batch_console_tail_hash_chain_full_verify(
-            {serial, reversed}, {1, 2});
+            serial_reversed_reports_48, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
   }
@@ -6000,9 +6242,14 @@ void test_m11_hash_chain_full_verify_console_merge() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchHashChainFullVerifyConsoleMerge r;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_49;
+  serial_reversed_reports_49.push_back(serial);
+  serial_reversed_reports_49.push_back(reversed);
   r =
       render_import_batch_hash_chain_full_verify_console_merge(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_49, {1, 4});
   CHECK(r.ok());
   if (!r.ok()) {
     std::printf(
@@ -6141,9 +6388,14 @@ void test_m11_hash_chain_full_verify_console_merge() {
   CHECK(verified.ok() && verified.hash == r.hash &&
         verified.text == r.text);
   ImportBatchHashChainFullVerifyConsoleMerge swapped;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      reversed_serial_reports_50;
+  reversed_serial_reports_50.push_back(reversed);
+  reversed_serial_reports_50.push_back(serial);
   swapped =
       render_import_batch_hash_chain_full_verify_console_merge(
-          {reversed, serial}, {1, 4});
+          reversed_serial_reports_50, {1, 4});
   CHECK(swapped.ok() && swapped.hash == r.hash &&
         swapped.text == r.text &&
         swapped.chain_hash == r.chain_hash);
@@ -6155,9 +6407,14 @@ void test_m11_hash_chain_full_verify_console_merge_refusals() {
   const ImportBatchProgressReport reversed =
       make_stream_report(true);
   ImportBatchHashChainFullVerifyConsoleMerge good;
+  // Explicit container (C1054, see above).
+  std::vector<ImportBatchProgressReport>
+      serial_reversed_reports_51;
+  serial_reversed_reports_51.push_back(serial);
+  serial_reversed_reports_51.push_back(reversed);
   good =
       render_import_batch_hash_chain_full_verify_console_merge(
-          {serial, reversed}, {1, 4});
+          serial_reversed_reports_51, {1, 4});
   CHECK(good.ok());
   if (!good.ok()) return;
   auto refused =
@@ -6289,17 +6546,27 @@ void test_m11_hash_chain_full_verify_console_merge_refusals() {
     ImportBatchHashChainFullVerifyConsoleMergeConfig formal_cfg;
     formal_cfg.formal_assets_present = 1;
     ImportBatchHashChainFullVerifyConsoleMerge r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_52;
+    serial_reversed_reports_52.push_back(serial);
+    serial_reversed_reports_52.push_back(reversed);
     r =
         render_import_batch_hash_chain_full_verify_console_merge(
-            {serial, reversed}, {1, 4}, formal_cfg);
+            serial_reversed_reports_52, {1, 4}, formal_cfg);
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "FORMAL_ASSETS_PRESENT"));
   }
   {
     ImportBatchHashChainFullVerifyConsoleMerge r;
+    // Explicit container (C1054, see above).
+    std::vector<ImportBatchProgressReport>
+        serial_reversed_reports_53;
+    serial_reversed_reports_53.push_back(serial);
+    serial_reversed_reports_53.push_back(reversed);
     r =
         render_import_batch_hash_chain_full_verify_console_merge(
-            {serial, reversed}, {1, 2});
+            serial_reversed_reports_53, {1, 2});
     CHECK(!r.ok() && r.text.empty() && r.lines.empty());
     CHECK(contains(r.error, "WORKERS_1_4_REQUIRED"));
   }
