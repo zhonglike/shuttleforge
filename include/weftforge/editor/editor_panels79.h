@@ -111,6 +111,7 @@
 #include "weftforge/editor/editor_retail185.h"
 #include "weftforge/editor/editor_food186.h"
 #include "weftforge/editor/editor_hotel187.h"
+#include "weftforge/editor/editor_office188.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1477,6 +1478,15 @@ struct EcologyState {
   // in the registry.
   hotel187::State187 hotel187 =
       hotel187::make_default_state187();
+  // 188th cut: office / workplace venues
+  // definition section state (office facility
+  // definitions, node table with authored
+  // workspace-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // hotel187 section. No new panel exists
+  // in the registry.
+  office188::State188 office188 =
+      office188::make_default_state188();
 };
 
 struct EcologyResult {
@@ -1576,6 +1586,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   hotel187::Probe187 hotel187_probe;
+  // 188th cut: office / workplace venues
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  office188::Probe188 office188_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2261,6 +2276,24 @@ inline EcologyResult draw_ecology(
       state->last_error = hotel_section.error;
     if (hotel_section.error.empty() &&
         state->last_error.compare(0, 8, "Hotel187") == 0)
+      state->last_error.clear();
+    // 188th cut: office / workplace venues
+    // definition section (office facility
+    // definitions, node table with authored
+    // workspace-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const office188::SectionResult188
+        office_section =
+            office188::render_section188(
+                &state->office188,
+                &result.office188_probe);
+    if (!office_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = office_section.error;
+    if (office_section.error.empty() &&
+        state->last_error.compare(0, 9, "Office188") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
