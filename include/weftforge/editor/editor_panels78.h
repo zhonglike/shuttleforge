@@ -93,6 +93,7 @@
 #include "weftforge/editor/editor_input60.h"
 #include "weftforge/editor/editor_input148.h"
 #include "weftforge/editor/editor_lightbake145.h"
+#include "weftforge/editor/editor_mixer149.h"
 #include "weftforge/editor/editor_lighting59.h"
 #include "weftforge/editor/editor_panels77.h"
 #include "weftforge/editor/editor_physics60.h"
@@ -1006,6 +1007,11 @@ struct AudioState {
   float preview_distance = 10.0f;
   int next_id = 1;
   std::string last_error;
+  // 149th cut: mixer bus / ducking section state
+  // (bus kinds / gain / mute / solo, ducking rules,
+  // meter maths), drawn below the audio60 editor.
+  mixer149::State149 mixer149 =
+      mixer149::make_default_state149();
 };
 
 struct AudioResult {
@@ -1016,6 +1022,10 @@ struct AudioResult {
   std::size_t kept_voices = 0;
   std::size_t culled_voices = 0;
   std::string validation_error;
+  // 149th cut: mixer section probe, filled by
+  // draw_audio (section of that panel, registry
+  // stays 68).
+  mixer149::Probe149 mixer149_probe;
 };
 
 inline AudioResult draw_audio(const char* window_title,
@@ -1360,6 +1370,20 @@ inline AudioResult draw_audio(const char* window_title,
         ImGui::TextWrapped("%s", line.c_str());
       }
     }
+    // 149th cut: mixer bus / ducking section (bus
+    // kinds, gain / mute / solo, ducking rules with
+    // attack / hold / release, meter maths) inside
+    // this Audio panel; not registered, registry
+    // stays 68.
+    const mixer149::SectionResult149 mixer_section =
+        mixer149::render_section149(
+            &state->mixer149, &result.mixer149_probe);
+    if (!mixer_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = mixer_section.error;
+    if (mixer_section.error.empty() &&
+        state->last_error.compare(0, 8, "Mixer149") == 0)
+      state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
                         audio60::describe_panel(*panel).c_str());
