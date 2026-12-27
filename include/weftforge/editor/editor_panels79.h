@@ -90,6 +90,7 @@
 #include "weftforge/editor/editor_building65.h"
 #include "weftforge/editor/editor_dialogue154.h"
 #include "weftforge/editor/editor_ecology65.h"
+#include "weftforge/editor/editor_inventory155.h"
 #include "weftforge/editor/editor_panels78.h"
 #include "weftforge/editor/editor_quest153.h"
 #include "weftforge/editor/editor_quest64.h"
@@ -631,6 +632,14 @@ struct QuestState {
   // quest153 section.
   dialogue154::State154 dialogue154 =
       dialogue154::make_default_state154();
+  // 155th cut: backpack / item-definition section
+  // state (item definitions, backpack slots, stack
+  // merge/split, weight totals), drawn below the
+  // dialogue154 section. No inventory panel exists
+  // in the registry; this panel already authors
+  // item references (rewards, has-item conditions).
+  inventory155::State155 inventory155 =
+      inventory155::make_default_state155();
 };
 
 struct QuestResult {
@@ -652,6 +661,10 @@ struct QuestResult {
   // probe, filled by draw_quest (section of that
   // panel, registry stays 68).
   dialogue154::Probe154 dialogue154_probe;
+  // 155th cut: backpack / item-definition section
+  // probe, filled by draw_quest (section of that
+  // panel, registry stays 68).
+  inventory155::Probe155 inventory155_probe;
 };
 
 inline QuestResult draw_quest(const char* window_title,
@@ -1042,6 +1055,21 @@ inline QuestResult draw_quest(const char* window_title,
       state->last_error = dialogue_section.error;
     if (dialogue_section.error.empty() &&
         state->last_error.compare(0, 11, "Dialogue154") == 0)
+      state->last_error.clear();
+    // 155th cut: backpack / item-definition section
+    // (item definitions, backpack slots, stack
+    // merge/split, weight totals, named diagnostics)
+    // inside this Quest / Dialogue panel; not
+    // registered, registry stays 68.
+    const inventory155::SectionResult155 inventory_section =
+        inventory155::render_section155(
+            &state->inventory155,
+            &result.inventory155_probe);
+    if (!inventory_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = inventory_section.error;
+    if (inventory_section.error.empty() &&
+        state->last_error.compare(0, 12, "Inventory155") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
