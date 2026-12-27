@@ -2864,6 +2864,17 @@ if(WF_BUILD_TESTS)
   # NOT_VERIFIED).
   add_executable(weftforge_editor_cocoa90_tests
     tests/test_editor_cocoa90.cpp)
+  # The test includes window_headless.cpp directly;
+  # on Windows create_window routes Win32 to
+  # create_win32_window (window_win32.cpp, normally in
+  # weftforge_graphics, which this single-TU test does
+  # not link), so compile that TU in on WIN32 or the
+  # link fails LNK2019 (Windows-host probe6). System libs
+  # (user32/gdi32/shell32) are in the default link line.
+  if(WIN32)
+    target_sources(weftforge_editor_cocoa90_tests PRIVATE
+      src/platform/window_win32.cpp)
+  endif()
   target_include_directories(weftforge_editor_cocoa90_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/include)
   wf_apply_warnings(weftforge_editor_cocoa90_tests)
@@ -7137,6 +7148,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance168_aicl_m11_tests)
   add_test(NAME weftforge_advance168_aicl_m11_tests
     COMMAND weftforge_advance168_aicl_m11_tests)
+  # one-hundred-sixty-ninth cut C group:
+  # advance169 tests (M9 thirtieth-round
+  # synthetic rotation116, M10 278
+  # stages; real GPU NOT_VERIFIED).
+  add_executable(weftforge_advance169_m9m10_tests
+    tests/test_m8_m11_advance169_m9m10.cpp)
+  target_include_directories(weftforge_advance169_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance169_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance169_m9m10_tests)
+  add_test(NAME weftforge_advance169_m9m10_tests
+    COMMAND weftforge_advance169_m9m10_tests)
+  add_executable(weftforge_advance169_aicl_m11_tests
+    tests/test_m8_m11_advance169_aicl_m11.cpp)
+  target_include_directories(weftforge_advance169_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance169_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance169_aicl_m11_tests)
+  add_test(NAME weftforge_advance169_aicl_m11_tests
+    COMMAND weftforge_advance169_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
