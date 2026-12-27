@@ -93,6 +93,7 @@
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
+#include "weftforge/editor/editor_loot160.h"
 #include "weftforge/editor/editor_panels78.h"
 #include "weftforge/editor/editor_quest153.h"
 #include "weftforge/editor/editor_quest64.h"
@@ -661,6 +662,14 @@ struct QuestState {
   // registry.
   craft159::State159 craft159 =
       craft159::make_default_state159();
+  // 160th cut: loot table definition section
+  // state (loot table definitions, weighted
+  // entries, rolls / pity data layer), drawn
+  // below the craft159 section so tables sit
+  // beside the item definitions they reference.
+  // No loot panel exists in the registry.
+  loot160::State160 loot160 =
+      loot160::make_default_state160();
   // 156th cut: skill / ability definition section
   // state (skill definitions, cooldown / cost /
   // prerequisite levels, loadout entries), drawn
@@ -702,6 +711,10 @@ struct QuestResult {
   // section probe, filled by draw_quest (section
   // of that panel, registry stays 68).
   craft159::Probe159 craft159_probe;
+  // 160th cut: loot table definition section
+  // probe, filled by draw_quest (section of that
+  // panel, registry stays 68).
+  loot160::Probe160 loot160_probe;
   // 156th cut: skill / ability definition section
   // probe, filled by draw_quest (section of that
   // panel, registry stays 68).
@@ -1140,6 +1153,21 @@ inline QuestResult draw_quest(const char* window_title,
       state->last_error = craft_section.error;
     if (craft_section.error.empty() &&
         state->last_error.compare(0, 8, "Craft159") == 0)
+      state->last_error.clear();
+    // 160th cut: loot table definition section
+    // (loot table definitions, weighted entries,
+    // rolls / pity, named diagnostics) inside
+    // this Quest / Dialogue panel below the
+    // craft159 section; not registered, registry
+    // stays 68.
+    const loot160::SectionResult160 loot_section =
+        loot160::render_section160(&state->loot160,
+                                   &result.loot160_probe);
+    if (!loot_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = loot_section.error;
+    if (loot_section.error.empty() &&
+        state->last_error.compare(0, 7, "Loot160") == 0)
       state->last_error.clear();
     // 156th cut: skill / ability definition section
     // (skill definitions, cooldown / cost /
