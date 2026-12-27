@@ -90,6 +90,7 @@
 #include "imgui.h"
 #include "weftforge/editor/editor_audio60.h"
 #include "weftforge/editor/editor_input60.h"
+#include "weftforge/editor/editor_lightbake145.h"
 #include "weftforge/editor/editor_lighting59.h"
 #include "weftforge/editor/editor_panels77.h"
 #include "weftforge/editor/editor_physics60.h"
@@ -286,6 +287,12 @@ struct LightingState {
   float cascade_far = 200.0f;
   int next_id = 1;
   std::string last_error;
+  // 145th cut: lightmap density / bake preview
+  // section state (authored atlas pages / object
+  // rows / simulated preview job), drawn below
+  // the cascade split preview.
+  lightbake145::State145 lightbake145 =
+      lightbake145::make_default_state145();
 };
 
 struct LightingResult {
@@ -293,6 +300,10 @@ struct LightingResult {
   std::size_t casters_shown = 0;
   std::size_t cascade_splits_shown = 0;
   std::string validation_error;
+  // 145th cut: lightmap density / bake preview
+  // section probe, filled by draw_lighting
+  // (section of that panel, registry stays 68).
+  lightbake145::Probe145 lightbake145_probe;
 };
 
 // lighting59 has no transactional setter: validate a
@@ -612,6 +623,21 @@ inline LightingResult draw_lighting(
           "preview only, no shadow map is rendered",
           panel->shadow.cascade_lambda);
     }
+    // 145th cut: lightmap density / bake preview
+    // section (authored atlas pages / density rows
+    // / simulated preview job) inside this Lighting
+    // panel; not registered, registry stays 68.
+    const lightbake145::SectionResult145 bake_section =
+        lightbake145::render_section145(
+            &state->lightbake145,
+            &result.lightbake145_probe);
+    if (!bake_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = bake_section.error;
+    if (bake_section.error.empty() &&
+        state->last_error.compare(0, 12, "Lightbake145") ==
+            0)
+      state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
                         lighting59::describe_panel(*panel)
