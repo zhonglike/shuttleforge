@@ -103,6 +103,7 @@
 #include "weftforge/editor/editor_basestation177.h"
 #include "weftforge/editor/editor_waterworks178.h"
 #include "weftforge/editor/editor_firerescue179.h"
+#include "weftforge/editor/editor_hospital180.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1397,6 +1398,15 @@ struct EcologyState {
   // in the registry.
   firerescue179::State179 firerescue179 =
       firerescue179::make_default_state179();
+  // 180th cut: medical / hospital definition
+  // section state (hospital facility
+  // definitions, node table with authored
+  // care-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // firerescue179 section. No new panel exists
+  // in the registry.
+  hospital180::State180 hospital180 =
+      hospital180::make_default_state180();
 };
 
 struct EcologyResult {
@@ -1457,6 +1467,11 @@ struct EcologyResult {
   // (section of that panel, registry
   // stays 68).
   firerescue179::Probe179 firerescue179_probe;
+  // 180th cut: medical / hospital definition
+  // section probe, filled by draw_ecology
+  // (section of that panel, registry
+  // stays 68).
+  hospital180::Probe180 hospital180_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -1998,6 +2013,24 @@ inline EcologyResult draw_ecology(
       state->last_error = firerescue_section.error;
     if (firerescue_section.error.empty() &&
         state->last_error.compare(0, 13, "Firerescue179") == 0)
+      state->last_error.clear();
+    // 180th cut: medical / hospital definition
+    // section (hospital facility
+    // definitions, node table with authored
+    // care-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const hospital180::SectionResult180
+        hospital_section =
+            hospital180::render_section180(
+                &state->hospital180,
+                &result.hospital180_probe);
+    if (!hospital_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = hospital_section.error;
+    if (hospital_section.error.empty() &&
+        state->last_error.compare(0, 11, "Hospital180") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
