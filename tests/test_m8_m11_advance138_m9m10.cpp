@@ -1,0 +1,1378 @@
+// M8-M11 advance one-hundred-thirty-eighth-cut C-group
+// tests (2026-12-27): M9 twenty-third-round closure
+// summary rotation 88..91 (advance134 88
+// synthetic_static default_2m window 1925808 avg
+// 1602170 PSNR 33.88 held guarantees=true;
+// advance135 89 camera_motion tight_2p5m window
+// 1457312 avg 1251438 PSNR 53.38 held
+// guarantees=false; advance136 90 beach_v17
+// default_2m window 1432432 avg 1145416 PSNR 52.70
+// held guarantees=true; advance137 91
+// camera_fresh_rerender tight_2p5m window 2553008
+// avg 1965866 PSNR 36.86 held guarantees=false;
+// held 4/4, guarantees true 2/false 2, max window
+// 2553008 index91, min PSNR 33.88 index88; this cut
+// runs NO encode, real_encode=false, a real-encode
+// claim and any entry drift refuse by name, legacy
+// red 3031632 retained held=false), M10 advance137
+// two-hundred-fourteen stages joined to the
+// summary-audit digest chain read-back layer
+// (two-hundred-sixteen stages, manifest exported to its
+// own directory and read back, handed bytes crossed
+// byte for byte, held prev manifest rebuilt and
+// crossed, mismatched=3 unaffected=2; forged
+// manifest/prev and an existing target refuse by
+// name with no lines/stages/JSON, no half product).
+// Held-result fixtures are shape fixtures joined
+// through the real advance53..137 layers
+// (default-init + move assignment, depth < 15, no
+// deep initializer_list argument form).
+// Self-contained main (single TU, no Catch). CPU
+// software layer only; real GPU / vsync / audio /
+// hardware encode NOT_VERIFIED, carrier 0/4,
+// template 0/7, READY NONE, formal_assets=0.
+//
+// Build: g++ -std=c++20 -Iinclude -O0 -Wall -Wextra
+//   tests/test_m8_m11_advance138_m9m10.cpp -pthread
+//   -o /tmp/t138m9m10
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "weftforge/render/m8_m11_advance138_m9m10.h"
+
+using namespace wf::milestone;
+namespace fs = std::filesystem;
+
+namespace {
+int g_checks = 0;
+int g_failures = 0;
+void check(bool cond, const char* expr, int line) {
+  ++g_checks;
+  if (!cond) {
+    ++g_failures;
+    std::printf("FAIL line %d: %s\n", line, expr);
+  }
+}
+#define CHECK(cond) check(static_cast<bool>(cond), #cond, __LINE__)
+
+bool contains(const std::string& hay, const char* needle) {
+  return hay.find(needle) != std::string::npos;
+}
+
+// ---- M9 twenty-third-round closure summary ----
+// No encode this cut: canonical rotation 88..91
+// held observations aggregated only.
+VbvRotate23SummaryInput summary_input() {
+  VbvRotate23SummaryInput in;
+  in.entries = vbv_rotate23_canonical_entries();
+  in.real_encode = false;
+  return in;
+}
+
+void test_m9_rotate23_summary() {
+  VbvRotate23Summary out;
+  out = run_vbv_rotate23_round_summary(summary_input());
+  CHECK(out.ok());
+  CHECK(out.rotation_round == 23);
+  CHECK(out.entry_count == 4);
+  CHECK(out.held_count == 4);
+  CHECK(out.guarantees_true_count == 2);
+  CHECK(out.guarantees_false_count == 2);
+  CHECK(out.max_window_bps == 2'553'008);
+  CHECK(out.max_window_index == 91);
+  CHECK(out.max_window_bps <= 3'000'000);
+  CHECK(out.min_psnr_db == 33.88);
+  CHECK(out.min_psnr_index == 88);
+  CHECK(out.max_psnr_db == 53.38);
+  CHECK(!out.real_encode);
+  CHECK(out.legacy_failure_window_bps == 3'031'632);
+  CHECK(!out.legacy_held);
+  CHECK(out.legacy_retained);
+  CHECK(out.lines.size() == 5);
+  CHECK(out.hash != 0);
+  CHECK(contains(out.lines[0], "rotation_index=88"));
+  CHECK(contains(out.lines[0], "synthetic_static"));
+  CHECK(contains(out.lines[0], "window_bps=1925808"));
+  CHECK(contains(out.lines[0], "psnr_db=33.88"));
+  CHECK(contains(out.lines[0],
+                 "guarantees_window_cap=true"));
+  CHECK(contains(out.lines[1], "rotation_index=89"));
+  CHECK(contains(out.lines[1], "camera_motion"));
+  CHECK(contains(out.lines[1], "window_bps=1457312"));
+  CHECK(contains(out.lines[1],
+                 "guarantees_window_cap=false"));
+  CHECK(contains(out.lines[2], "rotation_index=90"));
+  CHECK(contains(out.lines[2], "beach_v17"));
+  CHECK(contains(out.lines[2], "window_bps=1432432"));
+  CHECK(contains(out.lines[3], "rotation_index=91"));
+  CHECK(contains(out.lines[3],
+                 "camera_fresh_rerender"));
+  CHECK(contains(out.lines[3], "window_bps=2553008"));
+  CHECK(contains(out.lines[4], "held_count=4"));
+  CHECK(contains(out.lines[4], "max_window_bps=2553008"));
+  CHECK(contains(out.lines[4], "min_psnr_db=33.88"));
+  CHECK(contains(out.lines[4], "real_encode=false"));
+  CHECK(contains(out.lines[4], "encode_this_cut=false"));
+  CHECK(contains(out.lines[4],
+                 "legacy_failure_window_bps=3031632"));
+  CHECK(contains(out.lines[4],
+                 "hardware_encode=NOT_VERIFIED"));
+  // Deterministic: same input, same hash/lines.
+  VbvRotate23Summary again;
+  again = run_vbv_rotate23_round_summary(summary_input());
+  CHECK(again.ok());
+  CHECK(again.hash == out.hash);
+  CHECK(again.lines == out.lines);
+  // Canonical table shape, entry by entry.
+  std::vector<VbvRotate23SummaryEntry> entries;
+  entries = vbv_rotate23_canonical_entries();
+  CHECK(entries.size() == 4);
+  CHECK(entries[0].avg_bps == 1'602'170);
+  CHECK(entries[1].avg_bps == 1'251'438);
+  CHECK(entries[2].avg_bps == 1'145'416);
+  CHECK(entries[3].avg_bps == 1'965'866);
+  CHECK(entries[0].held && entries[1].held &&
+        entries[2].held && entries[3].held);
+  CHECK(entries[0].guarantees_window_cap);
+  CHECK(!entries[1].guarantees_window_cap);
+  CHECK(entries[2].guarantees_window_cap);
+  CHECK(!entries[3].guarantees_window_cap);
+}
+
+void test_m9_summary_refusals() {
+  // Real-encode claim: this cut encodes nothing.
+  {
+    VbvRotate23SummaryInput in;
+    in = summary_input();
+    in.real_encode = true;
+    VbvRotate23Summary out;
+    out = run_vbv_rotate23_round_summary(in);
+    CHECK(!out.ok());
+    CHECK(contains(out.error, "REAL_ENCODE_CLAIM"));
+    CHECK(out.lines.empty());
+    CHECK(out.hash == 0);
+    CHECK(out.legacy_retained);
+    CHECK(out.legacy_failure_window_bps == 3'031'632);
+  }
+  // Missing entry.
+  {
+    VbvRotate23SummaryInput in;
+    in = summary_input();
+    in.entries.pop_back();
+    VbvRotate23Summary out;
+    out = run_vbv_rotate23_round_summary(in);
+    CHECK(!out.ok());
+    CHECK(contains(out.error, "ENTRY_COUNT"));
+    CHECK(out.lines.empty());
+  }
+  // Empty input.
+  {
+    VbvRotate23SummaryInput in;
+    VbvRotate23Summary out;
+    out = run_vbv_rotate23_round_summary(in);
+    CHECK(!out.ok());
+    CHECK(contains(out.error, "ENTRY_COUNT"));
+  }
+  // Tampered window / PSNR / held / guarantees /
+  // category / profile / index each refuse.
+  for (int field = 0; field < 7; ++field) {
+    VbvRotate23SummaryInput in;
+    in = summary_input();
+    if (field == 0) in.entries[3].window_bps -= 1;
+    if (field == 1) in.entries[0].psnr_db += 0.01;
+    if (field == 2) in.entries[1].held = false;
+    if (field == 3)
+      in.entries[1].guarantees_window_cap = true;
+    if (field == 4) in.entries[2].category = "camera_motion";
+    if (field == 5) in.entries[0].profile = "tight_2p5m";
+    if (field == 6) in.entries[3].rotation_index = 88;
+    VbvRotate23Summary out;
+    out = run_vbv_rotate23_round_summary(in);
+    CHECK(!out.ok());
+    CHECK(contains(out.error, "ENTRY_DRIFT"));
+    CHECK(out.lines.empty());
+    CHECK(out.hash == 0);
+    CHECK(out.legacy_retained);
+    CHECK(!out.legacy_held);
+  }
+  // Reordered entries refuse (index order pinned).
+  {
+    VbvRotate23SummaryInput in;
+    in = summary_input();
+    VbvRotate23SummaryEntry tmp;
+    tmp = in.entries[0];
+    in.entries[0] = in.entries[1];
+    in.entries[1] = tmp;
+    VbvRotate23Summary out;
+    out = run_vbv_rotate23_round_summary(in);
+    CHECK(!out.ok());
+    CHECK(contains(out.error, "ENTRY_DRIFT"));
+  }
+}
+
+// Held advance52 result shape fixture (44 stages),
+// joined through the real advance53 summary layer.
+AvOffsetSvgBatchMulti3FortyTwoStageBatchIndexAuditExportFullExport
+base52_fixture() {
+  AvOffsetSvgBatchMulti3FortyTwoStageBatchIndexAuditExportFullExport
+      base;
+  base.stages =
+      av_offset_svg_batch_multi3_fortytwo_stage_batch_index_audit_export_full_export_stages();
+  base.document_count = 5;
+  base.localized_ids.clear();
+  base.localized_ids.push_back("doc_a");
+  base.localized_ids.push_back("doc_b");
+  base.localized_ids.push_back("doc_c");
+  base.localized_index_positions.clear();
+  base.localized_index_positions.push_back(0);
+  base.localized_index_positions.push_back(2);
+  base.localized_index_positions.push_back(4);
+  base.mismatched = 3;
+  base.unaffected = 2;
+  base.total_bytes = 12345;
+  base.verify_hash = 0x1111;
+  base.audit_hash = 0x2222;
+  base.index_hash = 0x3333;
+  base.batch_hash = 0x4444;
+  base.chain_hash = 0x5555;
+  base.prev_chain_hash = 0x6666;
+  base.hash = 0x7777;
+  base.base.document_count = 5;
+  base.base.localized_ids = base.localized_ids;
+  base.base.localized_index_positions =
+      base.localized_index_positions;
+  base.base.mismatched = 3;
+  base.base.unaffected = 2;
+  base.base.total_bytes = 12345;
+  base.base.verify_hash = 0x1111;
+  base.base.audit_hash = 0x2222;
+  base.base.index_hash = 0x3333;
+  base.base.batch_hash = 0x4444;
+  base.base.chain_hash = 0x6666;
+  base.chain_json =
+      build_av_offset_svg_batch_multi3_batch_index_audit_export_full_manifest(
+          base.base);
+  return base;
+}
+
+AvOffsetSvgBatchMulti3FortyFourStageBatchIndexAuditExportFullSummaryExport
+base53_fixture() {
+  const auto base52 = base52_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fortyfour_stage_batch_index_audit_export_full_summary_export(
+          base52,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_manifest(
+              base52));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 46);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3FortySixStageBatchIndexAuditExportFullSummaryAuditExport
+base54_fixture() {
+  const auto base53 = base53_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fortysix_stage_batch_index_audit_export_full_summary_audit_export(
+          base53,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_manifest(
+              base53));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 48);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3FortyEightStageBatchIndexAuditExportFullSummaryAuditDigestExport
+base55_fixture() {
+  const auto base54 = base54_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fortyeight_stage_batch_index_audit_export_full_summary_audit_digest_export(
+          base54,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_manifest(
+              base54));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 50);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3FiftyStageBatchIndexAuditExportFullSummaryAuditDigestAuditExport
+base56_fixture() {
+  const auto base55 = base55_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fifty_stage_batch_index_audit_export_full_summary_audit_digest_audit_export(
+          base55,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_manifest(
+              base55));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 52);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3FiftyTwoStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestExport
+base57_fixture() {
+  const auto base56 = base56_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fiftytwo_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_export(
+          base56,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_manifest(
+              base56));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 54);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3FiftyFourStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditExport
+base58_fixture() {
+  const auto base57 = base57_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fiftyfour_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_export(
+          base57,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_manifest(
+              base57));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 56);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3FiftySixStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestExport
+base59_fixture() {
+  const auto base58 = base58_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fiftysix_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_export(
+          base58,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_manifest(
+              base58));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 58);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3FiftyEightStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditExport
+base60_fixture() {
+  const auto base59 = base59_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_fiftyeight_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_export(
+          base59,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_manifest(
+              base59));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 60);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3SixtyStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestExport
+base61_fixture() {
+  const auto base60 = base60_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_sixty_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base60,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_manifest(
+              base60));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 62);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3SixtyTwoStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditExport
+base62_fixture() {
+  const auto base61 = base61_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_sixtytwo_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_export(
+          base61,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_manifest(
+              base61));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 64);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3SixtyFourStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base63_fixture() {
+  const auto base62 = base62_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_sixtyfour_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base62,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_manifest(
+              base62));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 66);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3SixtySixStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditExport
+base64_fixture() {
+  const auto base63 = base63_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_sixtysix_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_export(
+          base63,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_manifest(
+              base63));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 68);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3SixtyEightStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base65_fixture() {
+  const auto base64 = base64_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_sixtyeight_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base64,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_manifest(
+              base64));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 70);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3SeventyStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditExport
+base66_fixture() {
+  const auto base65 = base65_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_seventy_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_export(
+          base65,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_manifest(
+              base65));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 72);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3SeventyTwoStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base67_fixture() {
+  const auto base66 = base66_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_seventytwo_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base66,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_manifest(
+              base66));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 74);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3SeventyFourStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditExport
+base68_fixture() {
+  const auto base67 = base67_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_seventyfour_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_export(
+          base67,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_manifest(
+              base67));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 76);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3SeventySixStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base69_fixture() {
+  const auto base68 = base68_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_seventysix_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base68,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_manifest(
+              base68));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 78);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3SeventyEightStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditExport
+base70_fixture() {
+  const auto base69 = base69_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_seventyeight_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_export(
+          base69,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_manifest(
+              base69));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 80);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3EightyStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base71_fixture() {
+  const auto base70 = base70_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_eighty_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base70,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest_manifest(
+              base70));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 82);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3EightyTwoStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditExport
+base72_fixture() {
+  const auto base71 = base71_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_eighty_two_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_export(
+          base71,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest_audit_manifest(
+              base71));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 84);
+  return out;
+}
+
+AvOffsetSvgBatchMulti3EightyFourStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base73_fixture() {
+  const auto base72 = base72_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_eighty_four_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base72,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest_audit_digest_manifest(
+              base72));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 86);
+  return out;
+}
+
+
+AvOffsetSvgBatchMulti3EightySixStageBatchIndexAuditExportFullSummaryAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestAuditDigestExport
+base74_fixture() {
+  const auto base73 = base73_fixture();
+  auto out =
+      cross_check_av_offset_svg_batch_multi3_eighty_six_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+          base73,
+          build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest_audit_digest_manifest(
+              base73));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 88);
+  return out;
+}
+
+
+
+Advance75M10Result base75_fixture() {
+  const auto base74 = base74_fixture();
+  auto out = cross_check_av_offset_svg_batch_multi3_eighty_eight_stage_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_export(
+      base74, build_av_offset_svg_batch_multi3_batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_digest_audit_digest_audit_digest_audit_digest_audit_digest_manifest(base74));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 90);
+  return out;
+}
+
+Advance76M10Result base76_fixture() {
+  const auto base75 = base75_fixture();
+  auto out = cross_check_advance76_m10_digest_export(
+      base75, build_advance76_m10_manifest(base75));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 92);
+  return out;
+}
+
+Advance77M10Result base77_fixture() {
+  const auto base76 = base76_fixture();
+  auto out = cross_check_advance77_m10_digest_export(
+      base76, build_advance77_m10_manifest(base76));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 94);
+  return out;
+}
+
+Advance78M10Result base78_fixture() {
+  const auto base77 = base77_fixture();
+  auto out = cross_check_advance78_m10_digest_export(
+      base77, build_advance78_m10_manifest(base77));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 96);
+  return out;
+}
+
+Advance79M10Result base79_fixture() {
+  const auto base78 = base78_fixture();
+  auto out = cross_check_advance79_m10_digest_export(
+      base78, build_advance79_m10_manifest(base78));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 98);
+  return out;
+}
+
+Advance80M10Result base80_fixture() {
+  const auto base79 = base79_fixture();
+  auto out = cross_check_advance80_m10_digest_export(
+      base79, build_advance80_m10_manifest(base79));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 100);
+  return out;
+}
+
+Advance81M10Result base81_fixture() {
+  const auto base80 = base80_fixture();
+  auto out = cross_check_advance81_m10_digest_export(
+      base80, build_advance81_m10_manifest(base80));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 102);
+  return out;
+}
+
+Advance82M10Result base82_fixture() {
+  const auto base81 = base81_fixture();
+  auto out = cross_check_advance82_m10_digest_export(
+      base81, build_advance82_m10_manifest(base81));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 104);
+  return out;
+}
+
+Advance83M10Result base83_fixture() {
+  const auto base82 = base82_fixture();
+  auto out = cross_check_advance83_m10_digest_export(
+      base82, build_advance83_m10_manifest(base82));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 106);
+  return out;
+}
+
+
+Advance84M10Result base84_fixture() {
+  const auto base83 = base83_fixture();
+  auto out = cross_check_advance84_m10_digest_export(
+      base83, build_advance84_m10_manifest(base83));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 108);
+  return out;
+}
+
+Advance85M10Result base85_fixture() {
+  const auto base84 = base84_fixture();
+  auto out = cross_check_advance85_m10_digest_export(
+      base84, build_advance85_m10_manifest(base84));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 110);
+  return out;
+}
+
+Advance86M10Result base86_fixture() {
+  const auto base85 = base85_fixture();
+  auto out = cross_check_advance86_m10_digest_export(
+      base85, build_advance86_m10_manifest(base85));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 112);
+  return out;
+}
+
+Advance87M10Result base87_fixture() {
+  const auto base86 = base86_fixture();
+  auto out = cross_check_advance87_m10_digest_export(
+      base86, build_advance87_m10_manifest(base86));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 114);
+  return out;
+}
+
+Advance88M10Result base88_fixture() {
+  const auto base87 = base87_fixture();
+  auto out = cross_check_advance88_m10_digest_export(
+      base87, build_advance88_m10_manifest(base87));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 116);
+  return out;
+}
+
+Advance89M10Result base89_fixture() {
+  const auto base88 = base88_fixture();
+  Advance89M10Result out;
+  out = cross_check_advance89_m10_digest_export(
+      base88, build_advance89_m10_manifest(base88));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 118);
+  return out;
+}
+
+
+Advance90M10Result base90_fixture() {
+  Advance89M10Result base89;
+  base89 = base89_fixture();
+  Advance90M10Result out;
+  out = cross_check_advance90_m10_digest_export(
+      base89, build_advance90_m10_manifest(base89));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 120);
+  return out;
+}
+
+Advance91M10Result base91_fixture() {
+  Advance90M10Result base90;
+  base90 = base90_fixture();
+  Advance91M10Result out;
+  out = cross_check_advance91_m10_digest_export(
+      base90, build_advance91_m10_manifest(base90));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 122);
+  return out;
+}
+
+Advance92M10Result base92_fixture() {
+  Advance91M10Result base91;
+  base91 = base91_fixture();
+  Advance92M10Result out;
+  out = cross_check_advance92_m10_digest_export(
+      base91, build_advance92_m10_manifest(base91));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 124);
+  return out;
+}
+
+Advance93M10Result base93_fixture() {
+  Advance92M10Result base92;
+  base92 = base92_fixture();
+  Advance93M10Result out;
+  out = cross_check_advance93_m10_digest_export(
+      base92, build_advance93_m10_manifest(base92));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 126);
+  return out;
+}
+
+Advance94M10Result base94_fixture() {
+  Advance93M10Result base93;
+  base93 = base93_fixture();
+  Advance94M10Result out;
+  out = cross_check_advance94_m10_digest_export(
+      base93, build_advance94_m10_manifest(base93));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 128);
+  return out;
+}
+
+Advance95M10Result base95_fixture() {
+  Advance94M10Result base94;
+  base94 = base94_fixture();
+  Advance95M10Result out;
+  out = cross_check_advance95_m10_digest_export(
+      base94, build_advance95_m10_manifest(base94));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 130);
+  return out;
+}
+
+Advance96M10Result base96_fixture() {
+  Advance95M10Result base95;
+  base95 = base95_fixture();
+  Advance96M10Result out;
+  out = cross_check_advance96_m10_digest_export(
+      base95, build_advance96_m10_manifest(base95));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 132);
+  return out;
+}
+
+Advance97M10Result base97_fixture() {
+  Advance96M10Result base96;
+  base96 = base96_fixture();
+  Advance97M10Result out;
+  out = cross_check_advance97_m10_digest_export(
+      base96, build_advance97_m10_manifest(base96));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 134);
+  return out;
+}
+
+Advance98M10Result base98_fixture() {
+  Advance97M10Result base97;
+  base97 = base97_fixture();
+  Advance98M10Result out;
+  out = cross_check_advance98_m10_digest_export(
+      base97, build_advance98_m10_manifest(base97));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 136);
+  return out;
+}
+
+Advance99M10Result base99_fixture() {
+  Advance98M10Result base98;
+  base98 = base98_fixture();
+  Advance99M10Result out;
+  out = cross_check_advance99_m10_digest_export(
+      base98, build_advance99_m10_manifest(base98));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 138);
+  return out;
+}
+
+Advance100M10Result base100_fixture() {
+  Advance99M10Result base99;
+  base99 = base99_fixture();
+  Advance100M10Result out;
+  out = cross_check_advance100_m10_digest_export(
+      base99, build_advance100_m10_manifest(base99));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 140);
+  return out;
+}
+
+
+Advance101M10Result base101_fixture() {
+  Advance100M10Result base100;
+  base100 = base100_fixture();
+  Advance101M10Result out;
+  out = cross_check_advance101_m10_digest_export(
+      base100, build_advance101_m10_manifest(base100));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 142);
+  return out;
+}
+
+Advance102M10Result base102_fixture() {
+  Advance101M10Result base101;
+  base101 = base101_fixture();
+  Advance102M10Result out;
+  out = cross_check_advance102_m10_digest_export(
+      base101, build_advance102_m10_manifest(base101));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 144);
+  return out;
+}
+
+Advance103M10Result base103_fixture() {
+  Advance102M10Result base102;
+  base102 = base102_fixture();
+  Advance103M10Result out;
+  out = cross_check_advance103_m10_digest_export(
+      base102, build_advance103_m10_manifest(base102));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 146);
+  return out;
+}
+
+Advance104M10Result base104_fixture() {
+  Advance103M10Result base103;
+  base103 = base103_fixture();
+  Advance104M10Result out;
+  out = cross_check_advance104_m10_digest_export(
+      base103, build_advance104_m10_manifest(base103));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 148);
+  return out;
+}
+
+
+Advance105M10Result base105_fixture() {
+  Advance104M10Result base104;
+  base104 = base104_fixture();
+  Advance105M10Result out;
+  out = cross_check_advance105_m10_digest_export(
+      base104, build_advance105_m10_manifest(base104));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 150);
+  return out;
+}
+
+Advance106M10Result base106_fixture() {
+  Advance105M10Result base105;
+  base105 = base105_fixture();
+  Advance106M10Result out;
+  out = cross_check_advance106_m10_digest_export(
+      base105, build_advance106_m10_manifest(base105));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 152);
+  return out;
+}
+
+Advance107M10Result base107_fixture() {
+  Advance106M10Result base106;
+  base106 = base106_fixture();
+  Advance107M10Result out;
+  out = cross_check_advance107_m10_digest_export(
+      base106, build_advance107_m10_manifest(base106));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 154);
+  return out;
+}
+
+Advance108M10Result base108_fixture() {
+  Advance107M10Result base107;
+  base107 = base107_fixture();
+  Advance108M10Result out;
+  out = cross_check_advance108_m10_digest_export(
+      base107, build_advance108_m10_manifest(base107));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 156);
+  return out;
+}
+
+Advance109M10Result base109_fixture() {
+  Advance108M10Result base108;
+  base108 = base108_fixture();
+  Advance109M10Result out;
+  out = cross_check_advance109_m10_digest_export(
+      base108, build_advance109_m10_manifest(base108));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 158);
+  return out;
+}
+
+
+Advance110M10Result base110_fixture() {
+  Advance109M10Result base109;
+  base109 = base109_fixture();
+  Advance110M10Result out;
+  out = cross_check_advance110_m10_digest_export(
+      base109, build_advance110_m10_manifest(base109));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 160);
+  return out;
+}
+
+
+Advance111M10Result base111_fixture() {
+  Advance110M10Result base110;
+  base110 = base110_fixture();
+  Advance111M10Result out;
+  out = cross_check_advance111_m10_digest_export(
+      base110, build_advance111_m10_manifest(base110));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 162);
+  return out;
+}
+
+Advance112M10Result base112_fixture() {
+  Advance111M10Result base111;
+  base111 = base111_fixture();
+  Advance112M10Result out;
+  out = cross_check_advance112_m10_digest_export(
+      base111, build_advance112_m10_manifest(base111));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 164);
+  return out;
+}
+
+
+Advance113M10Result base113_fixture() {
+  Advance112M10Result base112;
+  base112 = base112_fixture();
+  Advance113M10Result out;
+  out = cross_check_advance113_m10_digest_export(
+      base112, build_advance113_m10_manifest(base112));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 166);
+  return out;
+}
+
+Advance114M10Result base114_fixture() {
+  Advance113M10Result base113;
+  base113 = base113_fixture();
+  Advance114M10Result out;
+  out = cross_check_advance114_m10_digest_export(
+      base113, build_advance114_m10_manifest(base113));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 168);
+  return out;
+}
+
+Advance115M10Result base115_fixture() {
+  Advance114M10Result base114;
+  base114 = base114_fixture();
+  Advance115M10Result out;
+  out = cross_check_advance115_m10_digest_export(
+      base114, build_advance115_m10_manifest(base114));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 170);
+  return out;
+}
+
+Advance116M10Result base116_fixture() {
+  Advance115M10Result base115;
+  base115 = base115_fixture();
+  Advance116M10Result out;
+  out = cross_check_advance116_m10_digest_export(
+      base115, build_advance116_m10_manifest(base115));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 172);
+  return out;
+}
+
+Advance117M10Result base117_fixture() {
+  Advance116M10Result base116;
+  base116 = base116_fixture();
+  Advance117M10Result out;
+  out = cross_check_advance117_m10_digest_export(
+      base116, build_advance117_m10_manifest(base116));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 174);
+  return out;
+}
+
+
+Advance118M10Result base118_fixture() {
+  Advance117M10Result base117;
+  base117 = base117_fixture();
+  Advance118M10Result out;
+  out = cross_check_advance118_m10_digest_export(
+      base117, build_advance118_m10_manifest(base117));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 176);
+  return out;
+}
+
+Advance119M10Result base119_fixture() {
+  Advance118M10Result base118;
+  base118 = base118_fixture();
+  Advance119M10Result out;
+  out = cross_check_advance119_m10_digest_export(
+      base118, build_advance119_m10_manifest(base118));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 178);
+  return out;
+}
+
+Advance120M10Result base120_fixture() {
+  Advance119M10Result base119;
+  base119 = base119_fixture();
+  Advance120M10Result out;
+  out = cross_check_advance120_m10_digest_export(
+      base119, build_advance120_m10_manifest(base119));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 180);
+  return out;
+}
+
+Advance121M10Result base121_fixture() {
+  Advance120M10Result base120;
+  base120 = base120_fixture();
+  Advance121M10Result out;
+  out = cross_check_advance121_m10_digest_export(
+      base120, build_advance121_m10_manifest(base120));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 182);
+  return out;
+}
+
+
+Advance122M10Result base122_fixture() {
+  Advance121M10Result base121;
+  base121 = base121_fixture();
+  Advance122M10Result out;
+  out = cross_check_advance122_m10_digest_export(
+      base121, build_advance122_m10_manifest(base121));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 184);
+  return out;
+}
+
+Advance123M10Result base123_fixture() {
+  Advance122M10Result base122;
+  base122 = base122_fixture();
+  Advance123M10Result out;
+  out = cross_check_advance123_m10_digest_export(
+      base122, build_advance123_m10_manifest(base122));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 186);
+  return out;
+}
+
+Advance124M10Result base124_fixture() {
+  Advance123M10Result base123;
+  base123 = base123_fixture();
+  Advance124M10Result out;
+  out = cross_check_advance124_m10_digest_export(
+      base123, build_advance124_m10_manifest(base123));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 188);
+  return out;
+}
+
+Advance125M10Result base125_fixture() {
+  Advance124M10Result base124;
+  base124 = base124_fixture();
+  Advance125M10Result out;
+  out = cross_check_advance125_m10_digest_export(
+      base124, build_advance125_m10_manifest(base124));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 190);
+  return out;
+}
+
+Advance126M10Result base126_fixture() {
+  Advance125M10Result base125;
+  base125 = base125_fixture();
+  Advance126M10Result out;
+  out = cross_check_advance126_m10_digest_export(
+      base125, build_advance126_m10_manifest(base125));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 192);
+  return out;
+}
+
+Advance127M10Result base127_fixture() {
+  Advance126M10Result base126;
+  base126 = base126_fixture();
+  Advance127M10Result out;
+  out = cross_check_advance127_m10_digest_export(
+      base126, build_advance127_m10_manifest(base126));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 194);
+  return out;
+}
+
+Advance128M10Result base128_fixture() {
+  Advance127M10Result base127;
+  base127 = base127_fixture();
+  Advance128M10Result out;
+  out = cross_check_advance128_m10_digest_export(
+      base127, build_advance128_m10_manifest(base127));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 196);
+  return out;
+}
+
+Advance129M10Result base129_fixture() {
+  Advance128M10Result base128;
+  base128 = base128_fixture();
+  Advance129M10Result out;
+  out = cross_check_advance129_m10_digest_export(
+      base128, build_advance129_m10_manifest(base128));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 198);
+  return out;
+}
+
+Advance130M10Result base130_fixture() {
+  Advance129M10Result base129;
+  base129 = base129_fixture();
+  Advance130M10Result out;
+  out = cross_check_advance130_m10_digest_export(
+      base129, build_advance130_m10_manifest(base129));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 200);
+  return out;
+}
+
+Advance131M10Result base131_fixture() {
+  Advance130M10Result base130;
+  base130 = base130_fixture();
+  Advance131M10Result out;
+  out = cross_check_advance131_m10_digest_export(
+      base130, build_advance131_m10_manifest(base130));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 202);
+  return out;
+}
+
+
+Advance132M10Result base132_fixture() {
+  Advance131M10Result base131;
+  base131 = base131_fixture();
+  Advance132M10Result out;
+  out = cross_check_advance132_m10_digest_export(
+      base131, build_advance132_m10_manifest(base131));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 204);
+  return out;
+}
+
+
+Advance133M10Result base133_fixture() {
+  Advance132M10Result base132;
+  base132 = base132_fixture();
+  Advance133M10Result out;
+  out = cross_check_advance133_m10_digest_export(
+      base132, build_advance133_m10_manifest(base132));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 206);
+  return out;
+}
+
+
+Advance134M10Result base134_fixture() {
+  Advance133M10Result base133;
+  base133 = base133_fixture();
+  Advance134M10Result out;
+  out = cross_check_advance134_m10_digest_export(
+      base133, build_advance134_m10_manifest(base133));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 208);
+  return out;
+}
+
+Advance135M10Result base135_fixture() {
+  Advance134M10Result base134;
+  base134 = base134_fixture();
+  Advance135M10Result out;
+  out = cross_check_advance135_m10_digest_export(
+      base134, build_advance135_m10_manifest(base134));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 210);
+  return out;
+}
+
+Advance136M10Result base136_fixture() {
+  Advance135M10Result base135;
+  base135 = base135_fixture();
+  Advance136M10Result out;
+  out = cross_check_advance136_m10_digest_export(
+      base135, build_advance136_m10_manifest(base135));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 212);
+  return out;
+}
+
+Advance137M10Result base137_fixture() {
+  Advance136M10Result base136;
+  base136 = base136_fixture();
+  Advance137M10Result out;
+  out = cross_check_advance137_m10_digest_export(
+      base136, build_advance137_m10_manifest(base136));
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 214);
+  return out;
+}
+
+void test_m10_advance138_digest() {
+  Advance137M10Result base;
+  base = base137_fixture();
+  const std::string manifest =
+      build_advance138_m10_manifest(base);
+  CHECK(contains(manifest, "\"stage_count\": 216"));
+  CHECK(contains(manifest, "advance138_readback"));
+  CHECK(contains(manifest, "advance138_cross_check"));
+  Advance138M10Result out;
+  out =
+      cross_check_advance138_m10_digest_export(base, manifest);
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 216);
+  CHECK(out.stages[214] ==
+        "batch_index_audit_export_full_summary_audit_"
+        "digest_chain_advance138_readback");
+  CHECK(out.stages[215] ==
+        "batch_index_audit_export_full_summary_audit_"
+        "digest_chain_advance138_cross_check");
+  CHECK(out.document_count == 5);
+  CHECK(out.mismatched == 3);
+  CHECK(out.unaffected == 2);
+  CHECK(out.prev_chain_hash == base.chain_hash);
+  CHECK(out.chain_hash != 0);
+  CHECK(out.manifest_json == manifest);
+  CHECK(out.prev_manifest_json == base.manifest_json);
+  CHECK(out.lines.size() == 1);
+  CHECK(contains(out.lines[0], "stages=216"));
+  CHECK(contains(out.lines[0], "mismatched=3"));
+  CHECK(contains(out.lines[0], "unaffected=2"));
+  CHECK(contains(out.lines[0], "real_vsync=NOT_VERIFIED"));
+  CHECK(contains(out.lines[0], "real_audio=NOT_VERIFIED"));
+  CHECK(contains(out.lines[0], "real_gpu=NOT_VERIFIED"));
+  CHECK(out.hash != 0);
+}
+
+void test_m10_advance138_export_and_refusals() {
+  const fs::path dir = fs::temp_directory_path() /
+      "wf_advance138_m10_digest";
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  Advance137M10Result base;
+  base = base137_fixture();
+  Advance138M10Result out;
+  out = export_advance138_m10_digest(base, dir);
+  CHECK(out.ok());
+  CHECK(out.stages.size() == 216);
+  const fs::path path = dir /
+      "batch_index_audit_export_full_summary_audit_"
+      "digest_chain_advance138.json";
+  CHECK(fs::exists(path));
+  // Existing target refuses by name, never clobbers.
+  Advance138M10Result again;
+  again = export_advance138_m10_digest(base, dir);
+  CHECK(!again.ok());
+  CHECK(contains(again.error, "TARGET_EXISTS"));
+  CHECK(again.lines.empty() && again.stages.empty());
+  fs::remove_all(dir, ec);
+  const std::string manifest =
+      build_advance138_m10_manifest(base);
+  // Forged handed manifest refuses by name.
+  std::string forged = manifest;
+  forged[forged.size() / 2] ^= 1;
+  Advance138M10Result bad_forged;
+  bad_forged =
+      cross_check_advance138_m10_digest_export(base, forged);
+  CHECK(!bad_forged.ok());
+  CHECK(contains(bad_forged.error,
+                 "MANIFEST_BYTES_DISAGREE"));
+  CHECK(bad_forged.lines.empty() &&
+        bad_forged.stages.empty() &&
+        bad_forged.manifest_json.empty());
+  // Empty manifest refuses by name.
+  Advance138M10Result bad_empty;
+  bad_empty =
+      cross_check_advance138_m10_digest_export(base, "");
+  CHECK(!bad_empty.ok());
+  CHECK(contains(bad_empty.error, "MANIFEST_EMPTY"));
+  // Tampered held prev manifest refuses by name.
+  Advance137M10Result tampered;
+  tampered = base;
+  tampered.manifest_json += " ";
+  Advance138M10Result bad_prev;
+  bad_prev = cross_check_advance138_m10_digest_export(
+      tampered, build_advance138_m10_manifest(tampered));
+  CHECK(!bad_prev.ok());
+  CHECK(contains(bad_prev.error,
+                 "PREV_MANIFEST_BYTES_DISAGREE"));
+  CHECK(bad_prev.lines.empty() && bad_prev.stages.empty());
+  // Shape drift refuses by name.
+  Advance137M10Result drift;
+  drift = base;
+  drift.mismatched = 2;
+  Advance138M10Result bad_shape;
+  bad_shape =
+      cross_check_advance138_m10_digest_export(drift, manifest);
+  CHECK(!bad_shape.ok());
+  CHECK(contains(bad_shape.error, "BASE_SHAPE"));
+  Advance137M10Result drift2;
+  drift2 = base;
+  drift2.stages.pop_back();
+  Advance138M10Result bad_shape2;
+  bad_shape2 =
+      cross_check_advance138_m10_digest_export(drift2, manifest);
+  CHECK(!bad_shape2.ok() &&
+        contains(bad_shape2.error, "BASE_SHAPE"));
+  // Refused base.
+  Advance137M10Result refused;
+  refused = base;
+  refused.error = "M10_X_REFUSED";
+  Advance138M10Result bad_base;
+  bad_base =
+      cross_check_advance138_m10_digest_export(refused, manifest);
+  CHECK(!bad_base.ok() &&
+        contains(bad_base.error, "BASE_REFUSED"));
+  // Export with tampered base removes the file it wrote.
+  const fs::path dir2 = fs::temp_directory_path() /
+      "wf_advance138_m10_tamper";
+  fs::remove_all(dir2, ec);
+  Advance138M10Result bad_export;
+  bad_export =
+      export_advance138_m10_digest(tampered, dir2);
+  CHECK(!bad_export.ok());
+  CHECK(!fs::exists(dir2 /
+      "batch_index_audit_export_full_summary_audit_"
+      "digest_chain_advance138.json"));
+  fs::remove_all(dir2, ec);
+}
+
+}  // namespace
+
+int main() {
+  test_m9_rotate23_summary();
+  test_m9_summary_refusals();
+  test_m10_advance138_digest();
+  test_m10_advance138_export_and_refusals();
+  std::printf("advance138 m9m10: %d checks, %d failures\n",
+              g_checks, g_failures);
+  return g_failures == 0 ? 0 : 1;
+}
