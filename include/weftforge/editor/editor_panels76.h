@@ -63,6 +63,7 @@
 #include "weftforge/editor/editor_assetrefs137.h"
 #include "weftforge/editor/editor_console_log58.h"
 #include "weftforge/editor/editor_curve141.h"
+#include "weftforge/editor/editor_curvebind142.h"
 #include "weftforge/editor/editor_selection_details54.h"
 #include "weftforge/editor/editor_sequencer_panel56.h"
 #include "weftforge/editor/editor_shell.h"
@@ -199,6 +200,10 @@ struct DrawResult {
   // by draw_sequencer (section of that panel,
   // registry stays 68).
   curve141::Probe141 curve141_probe;
+  // 142nd cut: curve channel binding section
+  // probe, filled by draw_sequencer (section of
+  // that panel, registry stays 68).
+  curvebind142::Probe142 curvebind142_probe;
 };
 
 // ---- Outliner (selection_details) ------------------
@@ -680,6 +685,11 @@ struct SequencerState {
   // drawn below the track rows.
   curve141::CurveState141 curve141 =
       curve141::make_default_state141();
+  // 142nd cut: curve channel binding section
+  // state (named curve library + clip channel
+  // bindings), drawn below the curve editor.
+  curvebind142::BindState142 curvebind142 =
+      curvebind142::make_default_bind_state142();
 };
 
 // Transport through the sequencer56 API (refusals by
@@ -850,6 +860,19 @@ inline DrawResult draw_sequencer(const char* window_title,
     if (!curve_section.error.empty() &&
         state->last_error.empty())
       state->last_error = curve_section.error;
+    // 142nd cut: curve channel binding section
+    // (clip channel -> named curve141 curve,
+    // playhead evaluation through curve141,
+    // dangling references as named rows) inside
+    // this Sequencer panel; not registered,
+    // registry stays 68.
+    const curvebind142::SectionResult142 bind_section =
+        curvebind142::render_section142(
+            &state->curvebind142, &state->curve141, panel,
+            &result.curvebind142_probe);
+    if (!bind_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = bind_section.error;
   }
   ImGui::End();
   return result;
