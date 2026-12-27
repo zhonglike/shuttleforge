@@ -5834,6 +5834,65 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor168_tests)
   add_test(NAME weftforge_editor168_tests
     COMMAND weftforge_editor168_tests)
+  # editor170 agriculture / crop upgrade
+  # (farm definitions kind irrigated/rainfed/
+  # hydroponic/allotment/pasture/greenhouse/
+  # orchard/paddy with irrigation-pressure/
+  # cultivated-area/annual-rainfall/daily-water-
+  # demand/daily-water-capacity/water-supply/
+  # crop-water-use/water-losses/recycled-share/
+  # temperature parameters in stated legal
+  # domains, farm-kind agreement, exact
+  # supply-use-losses water conservation, plot
+  # table junction/flow_meter/sluice/pump/
+  # distribution_hub/water_source/crop_plot/
+  # reservoir kinds with soil moisture, signed
+  # net flow, reservoir stored-water/water-
+  # capacity constraints and authored crop
+  # definitions growth-stage/water-need/light-
+  # need/temperature-window, irrigation channel
+  # table main_canal/lateral/connector/
+  # sluice_link/buried_pipe/spur_ditch kinds with
+  # concrete/geomembrane/earthen/steel_pipe/
+  # drip_line/pvc_pipe linings, from/to plots,
+  # length/gate-count/channel-section/pressure-
+  # rating/seepage-share/flow/flow-capacity/
+  # seepage parameters, seepage agreement,
+  # component/connectivity/crop pure functions
+  # withheld by name, named diagnostics
+  # duplicate/empty name/parameter out of range/
+  # farm-kind conflict/duplicate plot/duplicate
+  # channel/topology conflict/seepage conflict/
+  # water imbalance/dangling plot/isolated plot/
+  # disconnected component/capacity/drought
+  # risk/waterlogging/temperature conflict
+  # healed one at a time, transactional named
+  # refusals; section of the existing Ecology
+  # panel panels79 below the ecology165 section,
+  # not registered, registry stays 68, English
+  # copy matching the panel so CJK merge
+  # unchanged, runtime growth simulation
+  # NOT_DONE, irrigation simulation NOT_DONE,
+  # persistence NOT_DONE, real window / click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor170_tests
+    tests/test_editor170.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor170_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor170_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor170_tests)
+  add_test(NAME weftforge_editor170_tests
+    COMMAND weftforge_editor170_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -7170,6 +7229,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance169_aicl_m11_tests)
   add_test(NAME weftforge_advance169_aicl_m11_tests
     COMMAND weftforge_advance169_aicl_m11_tests)
+  # one-hundred-seventieth cut C group:
+  # advance170 tests (M9 thirtieth-round
+  # camera rotation117, M10 280
+  # stages; real GPU NOT_VERIFIED).
+  add_executable(weftforge_advance170_m9m10_tests
+    tests/test_m8_m11_advance170_m9m10.cpp)
+  target_include_directories(weftforge_advance170_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance170_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance170_m9m10_tests)
+  add_test(NAME weftforge_advance170_m9m10_tests
+    COMMAND weftforge_advance170_m9m10_tests)
+  add_executable(weftforge_advance170_aicl_m11_tests
+    tests/test_m8_m11_advance170_aicl_m11.cpp)
+  target_include_directories(weftforge_advance170_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance170_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance170_aicl_m11_tests)
+  add_test(NAME weftforge_advance170_aicl_m11_tests
+    COMMAND weftforge_advance170_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
