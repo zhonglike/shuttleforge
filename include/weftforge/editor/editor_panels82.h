@@ -126,6 +126,7 @@
 
 #include "imgui.h"
 #include "weftforge/editor/editor_accessibility69.h"
+#include "weftforge/editor/editor_achievement151.h"
 #include "weftforge/editor/editor_achievement69.h"
 #include "weftforge/editor/editor_cloudsave70.h"
 #include "weftforge/editor/editor_mobile70.h"
@@ -371,6 +372,12 @@ struct AchievementState {
   int unlock_timestamp_unix = 0;
   int next_id = 1;
   std::string last_error;
+  // 151st cut: achievement / stat definition
+  // section state (conditions, prerequisites,
+  // progress evaluation), drawn below the
+  // achievement69 editor.
+  achievement151::State151 achievement151 =
+      achievement151::make_default_state151();
 };
 
 struct AchievementResult {
@@ -383,6 +390,11 @@ struct AchievementResult {
   std::size_t slot_bars_shown = 0;
   bool persisted = false;  // nothing persists here
   std::string validation_error;
+  // 151st cut: achievement / stat definition
+  // section probe, filled by
+  // draw_achievements_profile (section of that
+  // panel, registry stays 68).
+  achievement151::Probe151 achievement151_probe;
 };
 
 inline AchievementResult draw_achievements_profile(
@@ -617,6 +629,23 @@ inline AchievementResult draw_achievements_profile(
     ImGui::SameLine();
     ImGui::TextDisabled(
         "(refused by name in the data layer)");
+    // 151st cut: achievement / stat definition
+    // section (stat threshold conditions, AND/OR,
+    // prerequisites, progress evaluation) inside
+    // this Achievements / Profile panel; not
+    // registered, registry stays 68.
+    const achievement151::SectionResult151
+        definition_section =
+            achievement151::render_section151(
+                &state->achievement151,
+                &result.achievement151_probe);
+    if (!definition_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = definition_section.error;
+    if (definition_section.error.empty() &&
+        state->last_error.compare(0, 14,
+                                  "Achievement151") == 0)
+      state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
                         achievement69::describe_panel(*panel)
