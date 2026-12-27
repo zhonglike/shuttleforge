@@ -130,6 +130,7 @@
 #include "weftforge/editor/editor_navmesh63.h"
 #include "weftforge/editor/editor_panels83.h"
 #include "weftforge/editor/editor_panels_data.h"
+#include "weftforge/editor/editor_prefab136.h"
 #include "weftforge/editor/editor_prefab59.h"
 #include "weftforge/editor/editor_shell.h"
 
@@ -872,6 +873,9 @@ struct PrefabState {
   std::string selected_instance;  // empty = none (id)
   int next_id = 1;
   std::string last_error;
+  // 136th cut: override-diff section state
+  // (section of this panel, registry stays 68).
+  prefab136::SectionState136 override_diff;
 };
 
 struct PrefabResult {
@@ -1246,6 +1250,21 @@ inline PrefabResult draw_prefab(
       }
     }
     detail::error_line(state->last_error);
+    // 136th cut: instance override diff section
+    // (base vs override rows, per-field and
+    // whole-instance revert transactions) under
+    // the selected instance. A section of this
+    // panel, not a registered panel: registry
+    // stays 68, real window NOT_VERIFIED.
+    if (!state->selected_instance.empty()) {
+      for (prefab59::PrefabInstance& instance :
+           document->instances)
+        if (instance.instance_id ==
+            state->selected_instance)
+          (void)prefab136::render_section136(
+              document->library, &instance,
+              &state->override_diff);
+    }
     ImGui::TextDisabled(
         "%s",
         prefab59::describe_library(document->library)
