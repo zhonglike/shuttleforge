@@ -952,7 +952,7 @@ void test_m10_multi3_batch_index_cross_refusals() {
     std::error_code ec;
     fs::create_directories(index2.dir, ec);
     {
-      std::ofstream pre(index2.dir / "index.json");
+      std::ofstream pre(index2.dir / "index.json", std::ios::binary);  // binary: no CRLF translation (Windows)
       pre << "{}\n";
     }
     const AvOffsetSvgBatchMulti3BatchIndexCross r =
