@@ -78,6 +78,7 @@
 #include "weftforge/editor/editor_particle_panel57.h"
 #include "weftforge/editor/editor_terrain_brush57.h"
 #include "weftforge/editor/editor_terrainbrush139.h"
+#include "weftforge/editor/editor_uv144.h"
 
 namespace wf::editor::panels77 {
 
@@ -741,6 +742,10 @@ struct MaterialState {
   float drag_offset_y = 0.0f;
   bool panning = false;
   std::string last_error;
+  // 144th cut: UV unwrap preview section state
+  // (authored faces / seam marks / view settings),
+  // drawn below the node canvas.
+  uv144::State144 uv144 = uv144::make_default_state144();
 };
 
 struct MaterialResult {
@@ -748,6 +753,10 @@ struct MaterialResult {
   std::size_t links_shown = 0;
   std::size_t slots_shown = 0;
   bool valid = false;
+  // 144th cut: UV unwrap preview section probe,
+  // filled by draw_material_editor (section of
+  // that panel, registry stays 68).
+  uv144::Probe144 uv144_probe;
 };
 
 // Node canvas over material56::MaterialEditorDoc:
@@ -1025,6 +1034,16 @@ inline MaterialResult draw_material_editor(
     ImGui::EndChild();
     ImGui::TextDisabled(
         "* required slot; real GPU NOT_VERIFIED");
+    // 144th cut: UV unwrap preview section
+    // (islands / stretch / checker over authored
+    // UV faces) inside this Material Editor panel;
+    // not registered, registry stays 68.
+    const uv144::SectionResult144 uv_section =
+        uv144::render_section144(&state->uv144,
+                                 &result.uv144_probe);
+    if (!uv_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = uv_section.error;
     if (state->selected_node != 0) {
       const material56::EditorMatNode* selected =
           doc->find_node(state->selected_node);
