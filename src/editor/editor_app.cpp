@@ -42,6 +42,7 @@
 #include "weftforge/editor/editor_camerabookmark130.h"
 #include "weftforge/editor/editor_measure131.h"
 #include "weftforge/editor/editor_measure132.h"
+#include "weftforge/editor/editor_layers135.h"
 #include "weftforge/editor/editor_toast120.h"
 #include "weftforge/editor/editor_undohistory117.h"
 #include "weftforge/editor/scene_builder.h"
@@ -693,6 +694,17 @@ struct EditorApp::MeasureImpl131 {
   measure132::ClickState132 click;
 };
 
+// Entity layers mount (135th cut B group): the
+// layers134 state plus its ini startup decision
+// behind a pimpl so editor_app.h stays
+// ImGui-free.
+struct EditorApp::LayersImpl135 {
+  layers134::State134 state =
+      layers134::make_default_state134();
+  layers135::LayersStartup135 startup;
+  std::size_t writes = 0;
+};
+
 struct EditorApp::MultidocImpl125 {
   struct Stash125 {
     EditorDocument document;
@@ -727,6 +739,7 @@ EditorApp::EditorApp()
   camerabookmark_impl_ =
       std::make_unique<CameraBookmarkImpl130>();
   measure_impl_ = std::make_unique<MeasureImpl131>();
+  layers_impl_ = std::make_unique<LayersImpl135>();
   // The editor starts on one pristine untitled
   // tab (125th cut); the first project open
   // reuses it instead of leaving a stray tab.
@@ -810,6 +823,8 @@ EditorApp::EditorApp()
   camerabookmark_ini_status_ =
       camerabookmark_impl_->startup.status;
   sync_camerabookmark_probe130();
+  layers_ini_status_ = layers_impl_->startup.status;
+  sync_layers_probe135();
   actions54::ActionRegistry& actions = palette_impl_->actions;
   (void)actions54::register_builtin_actions(actions);
   (void)actions.bind(
@@ -1938,6 +1953,321 @@ void EditorApp::build_camerabookmark_section130() {
   }
 }
 
+
+
+// --- Entity layers (135th cut B) ---------------
+// Hierarchy-panel section over the 134th-cut
+// data layer, live selection/edit gates, eighth
+// ini sibling. See editor_layers135.h.
+void EditorApp::sync_layers_probe135() {
+  probe_.layers_count = layers_impl_->state.layers.size();
+  probe_.layers_selected =
+      layers_impl_->state.selected_layer;
+  probe_.layers_ini_decision =
+      layers135::layers_startup_decision_name135(
+          layers_impl_->startup.decision);
+  probe_.layers_ini_writes = layers_impl_->writes;
+}
+
+// Drop standing-selection entries whose layer
+// is hidden, fixing the primary selection.
+void EditorApp::prune_layers_selection135() {
+  const std::vector<layers134::EntityRef134> refs =
+      layers134::entities_from_document134(document_);
+  (void)layers135::prune_hidden_layer_selection135(
+      layers_impl_->state, refs, &selection_);
+  if (selection_.count(primary_selection_) == 0) {
+    primary_selection_ = selection_.empty()
+                             ? kInvalidObjectId
+                             : *selection_.rbegin();
+  }
+}
+
+// Atomic layers-ini write-back (135th cut).
+// Only a clean seed/load startup writes;
+// disabled and refused startups return without
+// touching any file, so a malformed ini stays
+// byte-identical. A prepare/write failure is
+// named in layers_ini_status, layers_status
+// and the status bar, never silent; the
+// in-memory list stands.
+void EditorApp::persist_layers135(const char* reason) {
+  LayersImpl135& impl = *layers_impl_;
+  if (!impl.startup.persistence_active()) return;
+  const layers135::LayersSave135 save =
+      layers135::prepare_save135(impl.startup, impl.state);
+  if (!save.ok()) {
+    layers_ini_status_ =
+        save.error + ":reason=" + reason;
+    layers_status_ = layers_ini_status_;
+    last_error_ = layers_ini_status_;
+    status_message_ = layers_ini_status_;
+    sync_layers_probe135();
+    return;
+  }
+  if (Status status =
+          fs::write_text_file_atomic(save.path, save.text);
+      !status.ok()) {
+    layers_ini_status_ =
+        "LayersIniWriteFailed:path=" + save.path + ":" +
+        status.error().message + ":reason=" + reason;
+    layers_status_ = layers_ini_status_;
+    last_error_ = layers_ini_status_;
+    status_message_ = layers_ini_status_;
+    sync_layers_probe135();
+    return;
+  }
+  ++impl.writes;
+  layers_ini_status_ =
+      "LayersIniWritten:path=" + save.path +
+      ":layers=" +
+      std::to_string(impl.state.layers.size()) +
+      ":assignments=" +
+      std::to_string(impl.state.assignments.size()) +
+      ":reason=" + reason;
+  sync_layers_probe135();
+}
+
+namespace {
+// Fold one layer operation outcome into the
+// status ends; a landed mutation persists at
+// once so a crash does not lose it.
+std::string layer_outcome135(
+    const std::string& status_line,
+    const layers134::Op134& result, const char* reason,
+    std::string* status_slot, std::string* last_error,
+    std::string* status_message,
+    const std::function<void(const char*)>& persist,
+    const std::function<void()>& sync_probe) {
+  if (!result.ok()) {
+    *status_slot = result.error;
+    *last_error = result.error;
+    *status_message = result.error;
+    sync_probe();
+    return result.error;
+  }
+  *status_slot = "";
+  *status_message = status_line;
+  persist(reason);
+  sync_probe();
+  return "";
+}
+}  // namespace
+
+std::string EditorApp::add_layer135(
+    const std::string& name) {
+  const layers134::Op134 result =
+      layers134::add_layer134(&layers_impl_->state, name);
+  return layer_outcome135(
+      "Layer added: " + name, result, "add",
+      &layers_status_, &last_error_, &status_message_,
+      [this](const char* reason) {
+        persist_layers135(reason);
+      },
+      [this]() { sync_layers_probe135(); });
+}
+
+std::string EditorApp::rename_layer135(
+    std::uint64_t layer_id, const std::string& name) {
+  const layers134::Op134 result =
+      layers134::rename_layer134(&layers_impl_->state,
+                                 layer_id, name);
+  return layer_outcome135(
+      "Layer renamed: " + name, result, "rename",
+      &layers_status_, &last_error_, &status_message_,
+      [this](const char* reason) {
+        persist_layers135(reason);
+      },
+      [this]() { sync_layers_probe135(); });
+}
+
+std::string EditorApp::delete_layer135(
+    std::uint64_t layer_id) {
+  const layers134::Op134 result =
+      layers134::delete_layer134(&layers_impl_->state,
+                                 layer_id);
+  return layer_outcome135(
+      "Layer deleted, entities ungrouped: " +
+          std::to_string(result.affected),
+      result, "delete", &layers_status_, &last_error_,
+      &status_message_,
+      [this](const char* reason) {
+        persist_layers135(reason);
+      },
+      [this]() { sync_layers_probe135(); });
+}
+
+std::string EditorApp::move_layer135(
+    std::uint64_t layer_id, int delta) {
+  const layers134::Op134 result =
+      layers134::move_layer_by134(&layers_impl_->state,
+                                  layer_id, delta);
+  return layer_outcome135(
+      "Layer moved", result, "move", &layers_status_,
+      &last_error_, &status_message_,
+      [this](const char* reason) {
+        persist_layers135(reason);
+      },
+      [this]() { sync_layers_probe135(); });
+}
+
+std::string EditorApp::set_layer_visible135(
+    std::uint64_t layer_id, bool visible) {
+  // Hiding prunes the layer's entities out of
+  // the standing selection in the same step.
+  const layers134::Op134 result =
+      layers134::set_layer_visible134(
+          &layers_impl_->state, layer_id, visible,
+          &selection_);
+  if (result.ok()) prune_layers_selection135();
+  return layer_outcome135(
+      visible ? "Layer shown" : "Layer hidden", result,
+      "visible", &layers_status_, &last_error_,
+      &status_message_,
+      [this](const char* reason) {
+        persist_layers135(reason);
+      },
+      [this]() { sync_layers_probe135(); });
+}
+
+std::string EditorApp::set_layer_locked135(
+    std::uint64_t layer_id, bool locked) {
+  const layers134::Op134 result =
+      layers134::set_layer_locked134(&layers_impl_->state,
+                                     layer_id, locked);
+  return layer_outcome135(
+      locked ? "Layer locked" : "Layer unlocked", result,
+      "locked", &layers_status_, &last_error_,
+      &status_message_,
+      [this](const char* reason) {
+        persist_layers135(reason);
+      },
+      [this]() { sync_layers_probe135(); });
+}
+
+std::string EditorApp::select_layer135(
+    std::uint64_t layer_id) {
+  const layers134::Op134 result =
+      layers134::select_layer134(&layers_impl_->state,
+                                 layer_id);
+  return layer_outcome135(
+      "Layer selected", result, "select",
+      &layers_status_, &last_error_, &status_message_,
+      [this](const char* reason) {
+        persist_layers135(reason);
+      },
+      [this]() { sync_layers_probe135(); });
+}
+
+std::string EditorApp::assign_selection_to_layer135(
+    std::uint64_t layer_id) {
+  std::vector<ObjectId> ids;
+  for (ObjectId entity : selection_) ids.push_back(entity);
+  const layers134::Op134 result =
+      layers134::assign_many134(&layers_impl_->state, ids,
+                                layer_id);
+  if (result.ok()) prune_layers_selection135();
+  return layer_outcome135(
+      "Selection assigned to layer: " +
+          std::to_string(result.affected),
+      result, "assign", &layers_status_, &last_error_,
+      &status_message_,
+      [this](const char* reason) {
+        persist_layers135(reason);
+      },
+      [this]() { sync_layers_probe135(); });
+}
+
+std::string EditorApp::assign_entity_to_layer135(
+    ObjectId entity, std::uint64_t layer_id) {
+  const layers134::Op134 result =
+      layers134::assign_entity134(&layers_impl_->state,
+                                  entity, layer_id);
+  if (result.ok()) prune_layers_selection135();
+  return layer_outcome135(
+      "Entity assigned to layer", result, "assign",
+      &layers_status_, &last_error_, &status_message_,
+      [this](const char* reason) {
+        persist_layers135(reason);
+      },
+      [this]() { sync_layers_probe135(); });
+}
+
+std::size_t EditorApp::layer_count135() const {
+  return layers_impl_->state.layers.size();
+}
+
+const std::string& EditorApp::layers_status135() const {
+  return layers_status_;
+}
+
+const std::string& EditorApp::layers_ini_status135()
+    const {
+  return layers_ini_status_;
+}
+
+std::string EditorApp::layers_describe135() const {
+  const std::vector<layers134::EntityRef134> refs =
+      layers134::entities_from_document134(document_);
+  return layers135::describe135(layers_impl_->state, refs,
+                                layers_impl_->startup,
+                                layers_impl_->writes);
+}
+
+void EditorApp::build_layers_section135() {
+  // A hidden-layer selection cannot stand: the
+  // section build re-prunes every frame (hide
+  // via API/section already pruned in-step; this
+  // covers load/tab-switch paths).
+  prune_layers_selection135();
+  theme108::Theme theme = theme108::dark_theme();
+  theme108::ThemeState theme_state;
+  if (theme109::make_state(ui_.theme_name(),
+                           ui_.theme_switch_count(),
+                           &theme_state)
+          .empty()) {
+    (void)theme108::current_theme(theme_state, &theme);
+  }
+  const std::vector<layers134::EntityRef134> refs =
+      layers134::entities_from_document134(document_);
+  std::string before;
+  (void)layers134::serialize134(layers_impl_->state,
+                                &before);
+  layers134::Probe134 layers_probe;
+  const std::string error = layers134::render134(
+      &layers_impl_->state, refs, &selection_, theme,
+      settings_impl_->settings.language.current,
+      &layers_probe);
+  // The section may have pruned the selection
+  // (hide checkbox); keep the primary valid.
+  if (selection_.count(primary_selection_) == 0) {
+    primary_selection_ = selection_.empty()
+                             ? kInvalidObjectId
+                             : *selection_.rbegin();
+  }
+  probe_.layers_new = UiRect{
+      layers_probe.new_x0, layers_probe.new_y0,
+      layers_probe.new_x1 - layers_probe.new_x0,
+      layers_probe.new_y1 - layers_probe.new_y0,
+      layers_probe.drawn};
+  probe_.layers_drawn =
+      static_cast<std::size_t>(layers_probe.layers_drawn);
+  sync_layers_probe135();
+  // A section mutation (add / rename / delete /
+  // reorder / toggle / assign / select) lands
+  // on disk at once, like the API path; the
+  // serialized form is the change detector, so
+  // typing in the rename buffer writes nothing.
+  std::string after;
+  (void)layers134::serialize134(layers_impl_->state,
+                                &after);
+  if (after != before) persist_layers135("section");
+  if (!error.empty()) {
+    layers_status_ = error;
+    last_error_ = error;
+    status_message_ = error;
+  }
+}
 
 // --- Measure tool (131st cut B) ------------------
 // Section + overlay inside the Viewport panel.
@@ -4893,6 +5223,85 @@ Status EditorApp::init(rhi::Device& device, rhi::Format color_format) {
     }
     sync_camerabookmark_probe130();
   }
+  // Entity-layers persistence (135th cut B
+  // group): decide alongside the theme/settings/
+  // recent/session/bookmark decisions. Same
+  // opt-in host config/directory; the file is
+  // the eighth versioned sibling
+  // shuttleforge_editor_layers.v1.ini. On a
+  // clean load the restored list wins, with any
+  // layers made before init merged over it
+  // transactionally and written back at once;
+  // on seed the session list stands. A
+  // malformed file is a named refusal (surfaced
+  // after the layout decision below): the
+  // session list stands, the file is preserved
+  // byte-identical, and no write ever lands on
+  // it. A read error on an existing file is
+  // likewise a refusal, never a seed-overwrite.
+  // Assignments are never auto-pruned against
+  // the current document (they may belong to
+  // another tab); a hidden-layer standing
+  // selection is pruned.
+  {
+    LayersImpl135& impl = *layers_impl_;
+    std::optional<std::string> existing;
+    std::string read_refusal;
+    if (ini_config_.enabled) {
+      const layers135::LayersIniPath135 path =
+          layers135::layers_ini_path135(
+              ini_config_.directory);
+      if (path.ok() && fs::file_exists(path.path)) {
+        auto text = fs::read_text_file(path.path);
+        if (text.ok()) {
+          existing = text.value();
+        } else {
+          read_refusal = "LayersIniReadFailed:path=" +
+                         path.path + ":" +
+                         text.error().message +
+                         ":layers_persistence_disabled"
+                         ":file_preserved";
+        }
+      }
+    }
+    impl.startup =
+        layers135::decide_layers_startup135(
+            ini_config_.enabled, ini_config_.directory,
+            existing);
+    if (!read_refusal.empty()) {
+      impl.startup.decision = layers135::
+          LayersStartupDecision135::RefusedNamed;
+      impl.startup.status = read_refusal;
+      impl.startup.state =
+          layers134::make_default_state134();
+    }
+    layers_ini_status_ = impl.startup.status;
+    if (impl.startup.persistence_active()) {
+      const layers134::State134 session = impl.state;
+      const std::uint64_t refusals = session.refusals;
+      impl.state = impl.startup.state;
+      impl.state.refusals = refusals;
+      if (layers135::session_layers_nontrivial135(
+              session)) {
+        const std::string merged =
+            layers135::merge_layers135(&impl.state,
+                                       session);
+        if (!merged.empty()) {
+          // Restored list kept; the session layers
+          // that could not fold in are named, never
+          // silently dropped.
+          layers_ini_status_ =
+              merged +
+              ":session_merge_refused:restored_list_kept";
+          layers_status_ = layers_ini_status_;
+        } else {
+          persist_layers135("startup_merge");
+        }
+      }
+    }
+    prune_layers_selection135();
+    sync_layers_probe135();
+  }
   if (Status status = ui_.init(); !status.ok()) {
     return status;
   }
@@ -5267,6 +5676,11 @@ void EditorApp::shutdown(rhi::Device& device) {
   // clean shutdown only for a clean seed/load
   // startup; disabled/refused write nothing.
   persist_camerabookmark130("shutdown");
+  // Entity layers (135th cut): write-back on
+  // clean shutdown only for a clean seed/load
+  // startup; disabled/refused write nothing, so
+  // a malformed file stays byte-identical.
+  persist_layers135("shutdown");
   release_viewport(device);
   release_thumbnails(device);
   ui_renderer_.shutdown(device);
@@ -5630,7 +6044,8 @@ Status EditorApp::execute(std::unique_ptr<Command> command) {
 
 namespace {
 
-Status check_editable(const EditorDocument& document, ObjectId id) {
+Status check_editable(const EditorDocument& document, ObjectId id,
+                      const layers134::State134& layers) {
   const SceneObject* object = document.find(id);
   if (object == nullptr) {
     return make_error(ErrorCode::NotFound, "object not found: " + id.to_string());
@@ -5638,6 +6053,16 @@ Status check_editable(const EditorDocument& document, ObjectId id) {
   if (object->locked) {
     return make_error(ErrorCode::InvalidArgument,
                       "object '" + object->name + "' is locked; unlock it before editing");
+  }
+  // Locked-layer gate (135th cut): an entity in
+  // a locked layer is uneditable, refused by
+  // name. Visibility toggles do not pass through
+  // here, so unlocking stays possible.
+  const std::string layer_refusal =
+      layers135::edit_refusal135(layers, id);
+  if (!layer_refusal.empty()) {
+    return make_error(ErrorCode::InvalidArgument,
+                      layer_refusal);
   }
   return ok_status();
 }
@@ -5655,7 +6080,8 @@ Result<ObjectId> EditorApp::create_object(const std::string& name, ObjectId pare
 }
 
 Status EditorApp::delete_object(ObjectId id) {
-  if (Status status = check_editable(document_, id); !status.ok()) {
+  if (Status status = check_editable(document_, id,
+                               layers_impl_->state); !status.ok()) {
     last_error_ = status.error().message;
     return status;
   }
@@ -5686,7 +6112,9 @@ Status EditorApp::delete_selected() {
   // its apply rolls back on failure, so a partial
   // delete never lands as a half entry.
   for (const ObjectId id : roots) {
-    if (Status status = check_editable(document_, id);
+    if (Status status =
+            check_editable(document_, id,
+                           layers_impl_->state);
         !status.ok()) {
       last_error_ = status.error().message;
       return status;
@@ -5705,7 +6133,8 @@ Status EditorApp::rename_object(ObjectId id, const std::string& name) {
     last_error_ = "object name must not be empty";
     return make_error(ErrorCode::InvalidArgument, last_error_);
   }
-  if (Status status = check_editable(document_, id); !status.ok()) {
+  if (Status status = check_editable(document_, id,
+                               layers_impl_->state); !status.ok()) {
     last_error_ = status.error().message;
     return status;
   }
@@ -5713,7 +6142,8 @@ Status EditorApp::rename_object(ObjectId id, const std::string& name) {
 }
 
 Status EditorApp::reparent_object(ObjectId id, ObjectId new_parent) {
-  if (Status status = check_editable(document_, id); !status.ok()) {
+  if (Status status = check_editable(document_, id,
+                               layers_impl_->state); !status.ok()) {
     last_error_ = status.error().message;
     return status;
   }
@@ -5721,7 +6151,8 @@ Status EditorApp::reparent_object(ObjectId id, ObjectId new_parent) {
 }
 
 Status EditorApp::set_transform(ObjectId id, const Transform& transform) {
-  if (Status status = check_editable(document_, id); !status.ok()) {
+  if (Status status = check_editable(document_, id,
+                               layers_impl_->state); !status.ok()) {
     last_error_ = status.error().message;
     return status;
   }
@@ -5735,7 +6166,8 @@ Status EditorApp::set_transform(ObjectId id, const Transform& transform) {
 }
 
 Status EditorApp::set_components(ObjectId id, const Components& components) {
-  if (Status status = check_editable(document_, id); !status.ok()) {
+  if (Status status = check_editable(document_, id,
+                               layers_impl_->state); !status.ok()) {
     last_error_ = status.error().message;
     return status;
   }
@@ -6018,6 +6450,20 @@ std::vector<std::string> EditorApp::redo_labels() const {
 
 void EditorApp::select(ObjectId id, bool additive) {
   if (!document_.contains(id)) {
+    return;
+  }
+  // Hidden-layer gate (135th cut): an entity in
+  // a hidden layer is unselectable; the refusal
+  // is named and the standing selection is
+  // untouched. The entity's own hidden flag
+  // keeps its host semantics.
+  const std::string layer_refusal =
+      layers135::select_refusal135(layers_impl_->state,
+                                   id);
+  if (!layer_refusal.empty()) {
+    layers_status_ = layer_refusal;
+    last_error_ = layer_refusal;
+    status_message_ = layer_refusal;
     return;
   }
   if (!additive) {
@@ -8825,6 +9271,13 @@ void EditorApp::build_hierarchy_panel() {
       probe_.outlinemap_selected_drawn = 0;
       probe_.outlinemap_viewport_drawn = false;
     }
+    // Entity layers section (135th cut): ordered
+    // visibility groups over the rows below; a
+    // section of this panel, not a registered
+    // panel (registry stays 68). Building it
+    // also re-prunes any hidden-layer selection.
+    build_layers_section135();
+    ImGui::Separator();
     if (hierarchy_filter_[0] != '\0') {
       // Filtered view renders through the shell Outliner model
       // fed by the document adapter (matches keep ancestors).
