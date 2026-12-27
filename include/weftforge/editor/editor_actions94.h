@@ -117,13 +117,30 @@ struct ActionResult94 {
 
 inline constexpr const char* kSceneExtension = ".wfscene";
 
-// "" when `path` may be a save-as target. Relative and
-// absolute paths are both allowed (a native dialog
-// returns absolute; the proposal is project-relative);
-// ".." components, backslashes, control characters, a
-// missing/wrong extension and an empty stem refuse by
-// name. Extension match is case-insensitive; the path
-// itself is never rewritten.
+// Fold native Windows separators to the canonical
+// forward-slash form every path in this layer is
+// stored/compared in (recent118 precedent). A native
+// dialog / temp_directory_path().string() on Windows
+// yields backslashes; refusing them made save-as
+// unusable there (Windows-host probe6 editor94). Folding
+// happens before validation, so "..\\escape" still
+// refuses as a dotdot component below.
+inline std::string normalize_scene_path(
+    const std::string& path) {
+  std::string folded = path;
+  for (char& c : folded)
+    if (c == '\\') c = '/';
+  return folded;
+}
+
+// "" when `path` (canonical forward-slash form; see
+// normalize_scene_path) may be a save-as target.
+// Relative and absolute paths are both allowed (a
+// native dialog returns absolute; the proposal is
+// project-relative); ".." components, backslashes,
+// control characters, a missing/wrong extension and
+// an empty stem refuse by name. Extension match is
+// case-insensitive.
 inline std::string validate_scene_path(const std::string& path) {
   if (path.empty()) return "SaveAsPathEmpty";
   for (char c : path) {
@@ -165,15 +182,18 @@ inline std::string validate_scene_path(const std::string& path) {
 }
 
 inline std::string scene_basename(const std::string& path) {
-  const std::size_t slash = path.rfind('/');
-  return slash == std::string::npos ? path
-                                    : path.substr(slash + 1);
+  const std::string folded = normalize_scene_path(path);
+  const std::size_t slash = folded.rfind('/');
+  return slash == std::string::npos
+             ? folded
+             : folded.substr(slash + 1);
 }
 inline std::string scene_directory(const std::string& path) {
-  const std::size_t slash = path.rfind('/');
+  const std::string folded = normalize_scene_path(path);
+  const std::size_t slash = folded.rfind('/');
   if (slash == std::string::npos) return "";
   if (slash == 0) return "/";
-  return path.substr(0, slash);
+  return folded.substr(0, slash);
 }
 
 // Default proposal for the dialog: "<stem>_copy.wfscene"
@@ -245,14 +265,15 @@ class SaveAsSession {
                   ":pending=" + pending_path_;
       return out;
     }
-    const std::string invalid =
-        validate_scene_path(current_scene_path);
+    const std::string folded =
+        normalize_scene_path(current_scene_path);
+    const std::string invalid = validate_scene_path(folded);
     if (!invalid.empty()) {
       out.error = "SaveAsCurrentSceneInvalid:" + invalid;
       return out;
     }
-    current_scene_path_ = current_scene_path;
-    proposal_ = save_as_proposal(current_scene_path);
+    current_scene_path_ = folded;
+    proposal_ = save_as_proposal(folded);
     pending_path_.clear();
     state_ = SaveAsState::AwaitingPath;
     out.message = "Save As: awaiting path (proposal=" + proposal_ +
@@ -270,20 +291,21 @@ class SaveAsSession {
       plan.error = "SaveAsNotOpen:no_dialog_session";
       return plan;
     }
-    plan.error = validate_scene_path(path);
+    const std::string folded = normalize_scene_path(path);
+    plan.error = validate_scene_path(folded);
     if (!plan.error.empty()) return plan;
     if (target_exists && !overwrite_confirmed) {
-      pending_path_ = path;
+      pending_path_ = folded;
       state_ = SaveAsState::AwaitingOverwrite;
       plan.error = "SaveAsOverwriteConfirmationRequired:path=" +
-                   path + ":existing_file_preserved";
+                   folded + ":existing_file_preserved";
       return plan;
     }
-    plan.path = path;
-    plan.directory = scene_directory(path);
-    plan.file_name = scene_basename(path);
+    plan.path = folded;
+    plan.directory = scene_directory(folded);
+    plan.file_name = scene_basename(folded);
     plan.overwrites_existing = target_exists;
-    pending_path_ = path;
+    pending_path_ = folded;
     return plan;
   }
 
