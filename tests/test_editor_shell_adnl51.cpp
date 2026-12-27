@@ -37,7 +37,8 @@ int main() {
   // is the largest panel, right column stacks Outliner/Details,
   // bottom row Content+AICL.
   for (auto [w, h] : std::vector<std::pair<float, float>>{
-           {1920, 1080}, {2560, 1440}, {1280, 720}, {1024, 768}}) {
+           {1920.0f, 1080.0f}, {2560.0f, 1440.0f},
+           {1280.0f, 720.0f}, {1024.0f, 768.0f}}) {
     const auto r = solve_layout(ue_default_layout(), w, h);
     if(!r.ok()) std::printf("layout %gx%g err %s\n", (double)w,(double)h, r.errors.empty()?"":r.errors[0].c_str());
     check(r.ok(), "ue layout ok");
@@ -382,7 +383,7 @@ int main() {
     check(bad.validate() == "confidence_range", "confidence range");
     // Invalid percept named.
     adnl::ScenePercept bad_scene = scene;
-    bad_scene.entities[1].position.x = std::nan("");
+    bad_scene.entities[1].position.x = std::nanf("");
     check(bad_scene.validate() == "entity_position_not_finite",
           "nan percept named");
   }
