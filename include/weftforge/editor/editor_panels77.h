@@ -76,6 +76,7 @@
 #include "weftforge/editor/editor_panels76.h"
 #include "weftforge/editor/editor_particle_panel57.h"
 #include "weftforge/editor/editor_terrain_brush57.h"
+#include "weftforge/editor/editor_terrainbrush139.h"
 
 namespace wf::editor::panels77 {
 
@@ -1277,6 +1278,11 @@ struct TerrainState {
   bool show_weight = false;  // false = height preview
   std::string last_error;
   std::string last_stroke;  // human-readable stroke report
+  // 139th cut: brush falloff preview + strength
+  // curve section state (section of this panel,
+  // registry stays 68). The curve composes into
+  // apply_terrain_brush through apply_stroke139.
+  terrainbrush139::SectionState139 brush139;
 };
 
 struct TerrainResult {
@@ -1284,6 +1290,10 @@ struct TerrainResult {
   double min_height = 0.0;
   double max_height = 0.0;
   std::size_t step = 1;  // preview downsample step
+  // 139th cut section result (preview validity)
+  // and probe (profile/prediction readouts).
+  terrainbrush139::SectionResult139 brush139;
+  terrainbrush139::Probe139 brush139_probe;
 };
 
 // The same calls the Apply/Undo/Redo buttons make, so
@@ -1295,10 +1305,16 @@ inline terrain57::StrokeResult apply_terrain_brush(
     stroke.error = "Panels77NullRefused:terrain_apply";
     return stroke;
   }
-  stroke = doc->apply_stroke(state->centre_x, state->centre_y,
-                             state->brush);
+  // 139th cut: the strength curve (when enabled)
+  // composes into the same stroke path; disabled
+  // is the plain 57th-cut stroke.
+  stroke = terrainbrush139::apply_stroke139(
+      doc, state->centre_x, state->centre_y, state->brush,
+      state->brush139.curve, state->brush139.curve_enabled);
   state->last_error = stroke.error;
   if (stroke.ok()) {
+    if (state->brush139.curve_enabled)
+      ++state->brush139.strokes_applied;
     char report[192];
     std::snprintf(
         report, sizeof(report),
@@ -1474,6 +1490,12 @@ inline TerrainResult draw_terrain_brush(
       ImGui::TextDisabled(
           "No terrain grid initialized; brush settings "
           "above apply once a grid exists");
+      // 139th cut section: curve editing and the
+      // falloff preview work before a grid exists;
+      // the stroke prediction stays unavailable.
+      result.brush139 = terrainbrush139::render_section139(
+          &state->brush139, state->brush, state->centre_x,
+          state->centre_y, 0, 0, 0, &result.brush139_probe);
       ImGui::TextDisabled(
           "Real mouse / GPU terrain NOT_VERIFIED");
       ImGui::End();
@@ -1584,10 +1606,33 @@ inline TerrainResult draw_terrain_brush(
           static_cast<float>(state->brush.radius_cells /
                              doc->width()) *
           size.x;
-      draw->AddCircle(ImVec2(centre_px, centre_py), radius_px,
-                      IM_COL32(255, 210, 90, 255), 0, 2.0f);
-      draw->AddCircleFilled(ImVec2(centre_px, centre_py),
-                            3.0f, IM_COL32(255, 210, 90, 255));
+      // 139th cut overlay: gradient rings + radius
+      // ring + inner half-strength ring when the
+      // preview builds; the plain footprint circle
+      // stands when settings refuse by name above.
+      terrainbrush139::BrushPreview139 preview139;
+      const std::string preview139_error =
+          terrainbrush139::build_preview139(
+              state->brush, state->brush139.curve,
+              state->brush139.curve_enabled, doc->layers(),
+              &preview139);
+      if (preview139_error.empty()) {
+        const float radius_py =
+            static_cast<float>(state->brush.radius_cells /
+                               doc->height()) *
+            size.y;
+        terrainbrush139::draw_overlay139(
+            draw, ImVec2(centre_px, centre_py), radius_px,
+            preview139, state->brush139.show_gradient,
+            state->brush139.ring_count, radius_py);
+      } else {
+        draw->AddCircle(ImVec2(centre_px, centre_py),
+                        radius_px,
+                        IM_COL32(255, 210, 90, 255), 0, 2.0f);
+        draw->AddCircleFilled(ImVec2(centre_px, centre_py),
+                              3.0f,
+                              IM_COL32(255, 210, 90, 255));
+      }
       if (step > 1) {
         char note[96];
         std::snprintf(note, sizeof(note),
@@ -1614,6 +1659,13 @@ inline TerrainResult draw_terrain_brush(
       }
     }
     ImGui::EndChild();
+    // 139th cut: brush falloff preview + strength
+    // curve section inside this panel (not a new
+    // panel; registry stays 68).
+    result.brush139 = terrainbrush139::render_section139(
+        &state->brush139, state->brush, state->centre_x,
+        state->centre_y, doc->width(), doc->height(),
+        doc->layers(), &result.brush139_probe);
     ImGui::TextDisabled("Real mouse / GPU terrain NOT_VERIFIED");
   }
   ImGui::End();
