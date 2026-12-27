@@ -95,6 +95,7 @@
 #include "weftforge/editor/editor_quest153.h"
 #include "weftforge/editor/editor_quest64.h"
 #include "weftforge/editor/editor_replay65.h"
+#include "weftforge/editor/editor_skill156.h"
 #include "weftforge/editor/editor_vehicle64.h"
 
 namespace wf::editor::panels79 {
@@ -640,6 +641,14 @@ struct QuestState {
   // item references (rewards, has-item conditions).
   inventory155::State155 inventory155 =
       inventory155::make_default_state155();
+  // 156th cut: skill / ability definition section
+  // state (skill definitions, cooldown / cost /
+  // prerequisite levels, loadout entries), drawn
+  // below the inventory155 section. No skill panel
+  // exists in the registry; this panel already
+  // authors progression unlock references.
+  skill156::State156 skill156 =
+      skill156::make_default_state156();
 };
 
 struct QuestResult {
@@ -665,6 +674,10 @@ struct QuestResult {
   // probe, filled by draw_quest (section of that
   // panel, registry stays 68).
   inventory155::Probe155 inventory155_probe;
+  // 156th cut: skill / ability definition section
+  // probe, filled by draw_quest (section of that
+  // panel, registry stays 68).
+  skill156::Probe156 skill156_probe;
 };
 
 inline QuestResult draw_quest(const char* window_title,
@@ -1070,6 +1083,20 @@ inline QuestResult draw_quest(const char* window_title,
       state->last_error = inventory_section.error;
     if (inventory_section.error.empty() &&
         state->last_error.compare(0, 12, "Inventory155") == 0)
+      state->last_error.clear();
+    // 156th cut: skill / ability definition section
+    // (skill definitions, cooldown / cost /
+    // prerequisite levels, loadout entries, named
+    // diagnostics) inside this Quest / Dialogue
+    // panel; not registered, registry stays 68.
+    const skill156::SectionResult156 skill_section =
+        skill156::render_section156(
+            &state->skill156, &result.skill156_probe);
+    if (!skill_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = skill_section.error;
+    if (skill_section.error.empty() &&
+        state->last_error.compare(0, 8, "Skill156") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
