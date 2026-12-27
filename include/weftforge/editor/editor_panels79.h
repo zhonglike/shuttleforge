@@ -96,6 +96,7 @@
 #include "weftforge/editor/editor_quest153.h"
 #include "weftforge/editor/editor_quest64.h"
 #include "weftforge/editor/editor_replay65.h"
+#include "weftforge/editor/editor_shop158.h"
 #include "weftforge/editor/editor_skill156.h"
 #include "weftforge/editor/editor_vehicle64.h"
 
@@ -642,6 +643,14 @@ struct QuestState {
   // item references (rewards, has-item conditions).
   inventory155::State155 inventory155 =
       inventory155::make_default_state155();
+  // 158th cut: shop / economy definition section
+  // state (shop definitions, stock entries, buy /
+  // sell price data layer), drawn below the
+  // inventory155 section so shops sit beside the
+  // item definitions they reference. No shop panel
+  // exists in the registry.
+  shop158::State158 shop158 =
+      shop158::make_default_state158();
   // 156th cut: skill / ability definition section
   // state (skill definitions, cooldown / cost /
   // prerequisite levels, loadout entries), drawn
@@ -675,6 +684,10 @@ struct QuestResult {
   // probe, filled by draw_quest (section of that
   // panel, registry stays 68).
   inventory155::Probe155 inventory155_probe;
+  // 158th cut: shop / economy definition section
+  // probe, filled by draw_quest (section of that
+  // panel, registry stays 68).
+  shop158::Probe158 shop158_probe;
   // 156th cut: skill / ability definition section
   // probe, filled by draw_quest (section of that
   // panel, registry stays 68).
@@ -1084,6 +1097,20 @@ inline QuestResult draw_quest(const char* window_title,
       state->last_error = inventory_section.error;
     if (inventory_section.error.empty() &&
         state->last_error.compare(0, 12, "Inventory155") == 0)
+      state->last_error.clear();
+    // 158th cut: shop / economy definition section
+    // (shop definitions, stock entries, buy / sell
+    // prices, named diagnostics) inside this Quest /
+    // Dialogue panel below the inventory155 section;
+    // not registered, registry stays 68.
+    const shop158::SectionResult158 shop_section =
+        shop158::render_section158(&state->shop158,
+                                   &result.shop158_probe);
+    if (!shop_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = shop_section.error;
+    if (shop_section.error.empty() &&
+        state->last_error.compare(0, 7, "Shop158") == 0)
       state->last_error.clear();
     // 156th cut: skill / ability definition section
     // (skill definitions, cooldown / cost /
