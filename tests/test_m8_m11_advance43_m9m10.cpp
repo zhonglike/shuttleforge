@@ -644,7 +644,7 @@ void test_m10_twentyfour_stage_audit_chain_export_refusals() {
     std::error_code ec;
     fs::create_directories(chain_export2.dir, ec);
     {
-      std::ofstream pre(chain_export2.dir / "chain.json");
+      std::ofstream pre(chain_export2.dir / "chain.json", std::ios::binary);  // binary: no CRLF translation (Windows)
       pre << "{}\n";
     }
     const AvOffsetSvgBatchMulti3TwentyfourStageAuditChainExport
