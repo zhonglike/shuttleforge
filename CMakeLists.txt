@@ -5635,6 +5635,50 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor164_tests)
   add_test(NAME weftforge_editor164_tests
     COMMAND weftforge_editor164_tests)
+  # editor165 ecology / biome definition upgrade
+  # (biome definitions category rainforest/
+  # temperate_forest/grassland/desert/tundra/
+  # wetland/alpine/coastal with temperature/
+  # humidity/elevation/precipitation/vegetation/
+  # carrying-density parameters in stated legal
+  # domains, category agreement, species table
+  # producer/herbivore/carnivore/omnivore/
+  # detritivore diets with diurnal/nocturnal/
+  # crepuscular/cathemeral/sessile activity,
+  # density/tolerance/body-mass/group-size
+  # parameters, species-total/mean-density/
+  # diversity pure functions withheld by name,
+  # named diagnostics duplicate/empty name/
+  # parameter out of range/category conflict/
+  # species defects/tolerance conflict/density
+  # over limit/no producer/no consumer/apex
+  # without prey/capacity healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology / Foliage panel panels79
+  # below the ecology65 rows and encounter157, not
+  # registered, registry stays 68, English copy
+  # matching the panel so CJK merge unchanged,
+  # runtime ecology simulation NOT_DONE,
+  # persistence NOT_DONE, real window / click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor165_tests
+    tests/test_editor165.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor165_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor165_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor165_tests)
+  add_test(NAME weftforge_editor165_tests
+    COMMAND weftforge_editor165_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -6861,6 +6905,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance164_aicl_m11_tests)
   add_test(NAME weftforge_advance164_aicl_m11_tests
     COMMAND weftforge_advance164_aicl_m11_tests)
+  # one-hundred-sixty-fifth cut C group:
+  # advance165 tests (M9 twenty-ninth-round
+  # camera rotation113, M10 270 stages; real
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_advance165_m9m10_tests
+    tests/test_m8_m11_advance165_m9m10.cpp)
+  target_include_directories(weftforge_advance165_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance165_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance165_m9m10_tests)
+  add_test(NAME weftforge_advance165_m9m10_tests
+    COMMAND weftforge_advance165_m9m10_tests)
+  add_executable(weftforge_advance165_aicl_m11_tests
+    tests/test_m8_m11_advance165_aicl_m11.cpp)
+  target_include_directories(weftforge_advance165_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance165_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance165_aicl_m11_tests)
+  add_test(NAME weftforge_advance165_aicl_m11_tests
+    COMMAND weftforge_advance165_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
