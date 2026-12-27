@@ -113,6 +113,7 @@
 #include "weftforge/editor/editor_hotel187.h"
 #include "weftforge/editor/editor_office188.h"
 #include "weftforge/editor/editor_residential189.h"
+#include "weftforge/editor/editor_factory190.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1497,6 +1498,15 @@ struct EcologyState {
   // in the registry.
   residential189::State189 residential189 =
       residential189::make_default_state189();
+  // 190th cut: factory / manufacturing venues
+  // definition section state (factory facility
+  // definitions, node table with authored
+  // workstation-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // residential189 section. No new panel exists
+  // in the registry.
+  factory190::State190 factory190 =
+      factory190::make_default_state190();
 };
 
 struct EcologyResult {
@@ -1606,6 +1616,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   residential189::Probe189 residential189_probe;
+  // 190th cut: factory / manufacturing venues
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  factory190::Probe190 factory190_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2327,6 +2342,24 @@ inline EcologyResult draw_ecology(
       state->last_error = residential_section.error;
     if (residential_section.error.empty() &&
         state->last_error.compare(0, 14, "Residential189") == 0)
+      state->last_error.clear();
+    // 190th cut: factory / manufacturing venues
+    // definition section (factory facility
+    // definitions, node table with authored
+    // workstation-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const factory190::SectionResult190
+        factory_section =
+            factory190::render_section190(
+                &state->factory190,
+                &result.factory190_probe);
+    if (!factory_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = factory_section.error;
+    if (factory_section.error.empty() &&
+        state->last_error.compare(0, 10, "Factory190") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
