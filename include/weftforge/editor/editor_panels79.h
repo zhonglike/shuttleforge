@@ -90,6 +90,7 @@
 #include "weftforge/editor/editor_building65.h"
 #include "weftforge/editor/editor_dialogue154.h"
 #include "weftforge/editor/editor_ecology65.h"
+#include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
 #include "weftforge/editor/editor_panels78.h"
 #include "weftforge/editor/editor_quest153.h"
@@ -1114,6 +1115,14 @@ struct EcologyState {
   int seed = 1;
   int next_id = 1;
   std::string last_error;
+  // 157th cut: enemy / encounter definition
+  // section state (enemy definitions, spawn
+  // points, encounter waves and groups), drawn
+  // below the ecology rows. No encounter panel
+  // exists in the registry; this panel already
+  // authors species rows and distribution zones.
+  encounter157::State157 encounter157 =
+      encounter157::make_default_state157();
 };
 
 struct EcologyResult {
@@ -1123,6 +1132,10 @@ struct EcologyResult {
   std::uint64_t preview_instances = 0;
   bool applied_to_scene = false;  // data-layer caliber
   std::string validation_error;
+  // 157th cut: enemy / encounter definition
+  // section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  encounter157::Probe157 encounter157_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -1467,6 +1480,23 @@ inline EcologyResult draw_ecology(
       state->last_error = ecology65::apply_to_scene(*panel);
     ImGui::SameLine();
     ImGui::TextDisabled("(refused by name in the data layer)");
+    // 157th cut: enemy / encounter definition
+    // section (enemy definitions, spawn points,
+    // encounter waves, named diagnostics) inside
+    // this Ecology / Foliage panel; not
+    // registered, registry stays 68.
+    const encounter157::SectionResult157
+        encounter_section =
+            encounter157::render_section157(
+                &state->encounter157,
+                &result.encounter157_probe);
+    if (!encounter_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = encounter_section.error;
+    if (encounter_section.error.empty() &&
+        state->last_error.compare(0, 12, "Encounter157") ==
+            0)
+      state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
                         ecology65::describe_panel(*panel)
