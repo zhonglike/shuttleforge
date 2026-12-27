@@ -116,6 +116,7 @@
 #include "weftforge/editor/editor_factory190.h"
 #include "weftforge/editor/editor_powerplant191.h"
 #include "weftforge/editor/editor_recycling192.h"
+#include "weftforge/editor/editor_park193.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1527,6 +1528,15 @@ struct EcologyState {
   // in the registry.
   recycling192::State192 recycling192 =
       recycling192::make_default_state192();
+  // 193rd cut: park / green space
+  // definition section state (park facility
+  // definitions, node table with authored
+  // green-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // recycling192 section. No new panel exists
+  // in the registry.
+  park193::State193 park193 =
+      park193::make_default_state193();
 };
 
 struct EcologyResult {
@@ -1651,6 +1661,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   recycling192::Probe192 recycling192_probe;
+  // 193rd cut: park / green space
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  park193::Probe193 park193_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2426,6 +2441,23 @@ inline EcologyResult draw_ecology(
       state->last_error = recycling_section.error;
     if (recycling_section.error.empty() &&
         state->last_error.compare(0, 12, "Recycling192") == 0)
+      state->last_error.clear();
+    // 193rd cut: park / green space
+    // definition section (park facility
+    // definitions, node table with authored
+    // green-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const park193::SectionResult193 park_section =
+        park193::render_section193(
+            &state->park193,
+            &result.park193_probe);
+    if (!park_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = park_section.error;
+    if (park_section.error.empty() &&
+        state->last_error.compare(0, 7, "Park193") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
