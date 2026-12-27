@@ -6197,6 +6197,67 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor175_tests)
   add_test(NAME weftforge_editor175_tests
     COMMAND weftforge_editor175_tests)
+  # editor176 airport / aviation upgrade
+  # (airport network definitions kind international/
+  # domestic/regional/cargo_hub/military/express_hub/
+  # seaplane/mountain_airfield with service-span/
+  # airfield-area/firefighting-capacity/daily-payload-
+  # demand/daily-runway-capacity/cargo-
+  # inbound/cargo-outbound/cargo-losses/
+  # operating-window-share/temperature parameters in
+  # stated legal domains, airport-kind
+  # agreement, exact inbound-outbound-losses
+  # cargo conservation, node table tower/
+  # taxiway/terminal/apron/fuel_farm/
+  # runway/cargo_terminal/hangar kinds with
+  # slot share, signed net cargo flow,
+  # hangar stored-cargo/storage-capacity
+  # constraints and authored cargo definitions
+  # handling-stage/handling-need/reefer-need/
+  # temperature-window, air-route link
+  # table trunk_route/feeder_route/connector/
+  # passenger_route/fuel_route/air_route
+  # kinds with freighter/tug_aircraft/
+  # tanker_aircraft/airliner/express_aircraft/utility_aircraft
+  # aircraft, from/to nodes, length/checkpoint-
+  # count/corridor-section/radar-coverage/loss-share/
+  # cargo-flow/throughput-capacity/transfer-loss
+  # parameters, transfer-loss agreement, component/
+  # connectivity/cargo pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/airport-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/transfer-loss conflict/cargo
+  # imbalance/dangling node/isolated node/
+  # disconnected component/capacity/dwell
+  # risk/overstock risk/temperature conflict
+  # healed one at a time, transactional named
+  # refusals; section of the existing Ecology
+  # panel panels79 below the rail176 section,
+  # not registered, registry stays 68, English
+  # copy matching the panel so CJK merge
+  # unchanged, runtime flight simulation
+  # NOT_DONE, inventory simulation NOT_DONE,
+  # persistence NOT_DONE, real window / real
+  # click / GPU NOT_VERIFIED).
+  add_executable(weftforge_editor176_tests
+    tests/test_editor176.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor176_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor176_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor176_tests)
+  add_test(NAME weftforge_editor176_tests
+    COMMAND weftforge_editor176_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -7666,6 +7727,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance175_aicl_m11_tests)
   add_test(NAME weftforge_advance175_aicl_m11_tests
     COMMAND weftforge_advance175_aicl_m11_tests)
+  # one-hundred-seventy-sixth cut C group:
+  # advance176 tests (M9 thirty-first-round
+  # beach rotation122, M10 292 stages; real
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_advance176_m9m10_tests
+    tests/test_m8_m11_advance176_m9m10.cpp)
+  target_include_directories(weftforge_advance176_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance176_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance176_m9m10_tests)
+  add_test(NAME weftforge_advance176_m9m10_tests
+    COMMAND weftforge_advance176_m9m10_tests)
+  add_executable(weftforge_advance176_aicl_m11_tests
+    tests/test_m8_m11_advance176_aicl_m11.cpp)
+  target_include_directories(weftforge_advance176_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance176_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance176_aicl_m11_tests)
+  add_test(NAME weftforge_advance176_aicl_m11_tests
+    COMMAND weftforge_advance176_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
