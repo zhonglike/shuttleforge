@@ -110,6 +110,7 @@
 #include "weftforge/editor/editor_stadium184.h"
 #include "weftforge/editor/editor_retail185.h"
 #include "weftforge/editor/editor_food186.h"
+#include "weftforge/editor/editor_hotel187.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1467,6 +1468,15 @@ struct EcologyState {
   // in the registry.
   food186::State186 food186 =
       food186::make_default_state186();
+  // 187th cut: hotel / lodging venues
+  // definition section state (hotel facility
+  // definitions, node table with authored
+  // room-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // food186 section. No new panel exists
+  // in the registry.
+  hotel187::State187 hotel187 =
+      hotel187::make_default_state187();
 };
 
 struct EcologyResult {
@@ -1561,6 +1571,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   food186::Probe186 food186_probe;
+  // 187th cut: hotel / lodging venues
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  hotel187::Probe187 hotel187_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2228,6 +2243,24 @@ inline EcologyResult draw_ecology(
       state->last_error = food_section.error;
     if (food_section.error.empty() &&
         state->last_error.compare(0, 7, "Food186") == 0)
+      state->last_error.clear();
+    // 187th cut: hotel / lodging venues
+    // definition section (hotel facility
+    // definitions, node table with authored
+    // room-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const hotel187::SectionResult187
+        hotel_section =
+            hotel187::render_section187(
+                &state->hotel187,
+                &result.hotel187_probe);
+    if (!hotel_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = hotel_section.error;
+    if (hotel_section.error.empty() &&
+        state->last_error.compare(0, 8, "Hotel187") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
