@@ -127,6 +127,7 @@
 #include "weftforge/editor/editor_actions54.h"
 #include "weftforge/editor/editor_ai_assist62.h"
 #include "weftforge/editor/editor_layout_persist53.h"
+#include "weftforge/editor/editor_navbake146.h"
 #include "weftforge/editor/editor_navmesh63.h"
 #include "weftforge/editor/editor_panels83.h"
 #include "weftforge/editor/editor_panels_data.h"
@@ -529,6 +530,12 @@ struct NavmeshState {
   std::string selected_link;  // empty = none (id)
   int next_id = 1;
   std::string last_error;
+  // 146th cut: navmesh bake preview section state
+  // (authored area types / agents / regions /
+  // simulated preview job), drawn below the bake
+  // plan.
+  navbake146::State146 navbake146 =
+      navbake146::make_default_state146();
 };
 
 struct NavmeshResult {
@@ -541,6 +548,10 @@ struct NavmeshResult {
   bool registered = false;  // a plan is not a bake
   bool baked = false;
   std::string plan_error;
+  // 146th cut: navmesh bake preview section probe,
+  // filled by draw_navmesh_bake (section of that
+  // panel, registry stays 68).
+  navbake146::Probe146 navbake146_probe;
 };
 
 // Author one area with data-layer defaults on
@@ -847,6 +858,22 @@ inline NavmeshResult draw_navmesh_bake(
     ImGui::SameLine();
     ImGui::TextDisabled(
         "(refused by name in the data layer)");
+    // 146th cut: navmesh bake preview section
+    // (authored area types / agents / coverage rows
+    // / simulated preview job) inside this Navmesh
+    // Bake panel; not registered, registry stays
+    // 68.
+    const navbake146::SectionResult146 bake_section =
+        navbake146::render_section146(
+            &state->navbake146,
+            &result.navbake146_probe);
+    if (!bake_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = bake_section.error;
+    if (bake_section.error.empty() &&
+        state->last_error.compare(0, 10, "Navbake146") ==
+            0)
+      state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled(
         "%s", navmesh63::describe_panel(*panel).c_str());
