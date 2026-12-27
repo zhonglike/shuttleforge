@@ -113,6 +113,7 @@
 #include "imgui.h"
 #include "weftforge/editor/editor_build61.h"
 #include "weftforge/editor/editor_cjk_font53.h"
+#include "weftforge/editor/editor_i18ncheck150.h"
 #include "weftforge/editor/editor_localization62.h"
 #include "weftforge/editor/editor_network63.h"
 #include "weftforge/editor/editor_panels84.h"
@@ -618,6 +619,11 @@ struct LocalizationState {
   l10n62::ExportResult last_export;
   bool has_export = false;
   std::string last_error;
+  // 150th cut: string-table check section state
+  // (missing / placeholder diagnostics, coverage),
+  // drawn below the l10n62 editor.
+  i18ncheck150::State150 i18ncheck150 =
+      i18ncheck150::make_default_state150();
 };
 
 struct LocalizationResult {
@@ -635,6 +641,10 @@ struct LocalizationResult {
   std::string validate_error;
   std::string export_error;
   std::string export_digest;
+  // 150th cut: string-table check section probe,
+  // filled by draw_localization (section of that
+  // panel, registry stays 68).
+  i18ncheck150::Probe150 i18ncheck150_probe;
 };
 
 // Author a locale through the transactional data
@@ -870,6 +880,22 @@ inline LocalizationResult draw_localization(
       state->last_error = refuse_apply_locale(*panel);
     ImGui::SameLine();
     ImGui::TextDisabled("(both refused by name)");
+    // 150th cut: string-table check section (missing
+    // translation / placeholder inconsistency
+    // diagnostics, coverage) inside this
+    // Localization panel; not registered, registry
+    // stays 68.
+    const i18ncheck150::SectionResult150 check_section =
+        i18ncheck150::render_section150(
+            &state->i18ncheck150,
+            &result.i18ncheck150_probe);
+    if (!check_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = check_section.error;
+    if (check_section.error.empty() &&
+        state->last_error.compare(0, 12, "I18nCheck150") ==
+            0)
+      state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
                         l10n62::describe_panel(*panel).c_str());
