@@ -345,6 +345,24 @@ struct UiProbe {
   UiRect measure_click_toggle;
   bool measure_click_armed = false;
   std::size_t measure_click_placed = 0;
+  // One-hundred-thirty-fifth cut: entity layers
+  // / visibility groups section inside the
+  // Hierarchy panel (editor_layers135.h over the
+  // 134th-cut data layer). A section of an
+  // existing panel, not a registered panel: the
+  // app registry stays at 68 panels.
+  // layers_count mirrors the layer list,
+  // layers_drawn the rows drawn last frame,
+  // layers_selected the selected layer id,
+  // layers_ini_decision the four-state ini
+  // startup. Real window / click / GPU
+  // NOT_VERIFIED.
+  UiRect layers_new;
+  std::size_t layers_count = 1;
+  std::size_t layers_drawn = 0;
+  std::uint64_t layers_selected = 1;
+  std::string layers_ini_decision = "disabled";
+  std::size_t layers_ini_writes = 0;
 };
 
 enum class GizmoMode { Translate, Rotate, Scale };
@@ -1032,6 +1050,52 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   std::string finish_measure_click132();
   std::string measure_click_describe132() const;
 
+  // --- Entity layers (135th cut B) -------------
+  // Ordered named layers over the live document
+  // (134th-cut data layer, editor_layers134.h),
+  // section inside the Hierarchy panel: add /
+  // rename / delete / reorder layers, toggle
+  // visible / locked, assign the standing
+  // selection (or one entity) to a layer. Live
+  // gates: an entity in a hidden layer is
+  // unselectable (select() refuses by name,
+  // hiding prunes the standing selection), an
+  // entity in a locked layer is uneditable
+  // (rename / delete / reparent / transform /
+  // components refuse by name through
+  // check_editable). The list persists in the
+  // eighth versioned ini sibling
+  // shuttleforge_editor_layers.v1.ini under the
+  // same opt-in directory and four startup
+  // states as the settings ini; writes land on
+  // mutation and clean shutdown only for a
+  // clean seed/load, a malformed file is
+  // preserved byte-identical. App-global, not
+  // per document tab. Not a registered panel
+  // (registry stays 68). Real window / real
+  // click / GPU NOT_VERIFIED. All return "" or
+  // a named refusal; layer ids are the
+  // layers134 ids (1 = default/ungrouped).
+  std::string add_layer135(const std::string& name);
+  std::string rename_layer135(std::uint64_t layer_id,
+                              const std::string& name);
+  std::string delete_layer135(std::uint64_t layer_id);
+  std::string move_layer135(std::uint64_t layer_id,
+                            int delta);
+  std::string set_layer_visible135(
+      std::uint64_t layer_id, bool visible);
+  std::string set_layer_locked135(
+      std::uint64_t layer_id, bool locked);
+  std::string select_layer135(std::uint64_t layer_id);
+  std::string assign_selection_to_layer135(
+      std::uint64_t layer_id);
+  std::string assign_entity_to_layer135(
+      ObjectId entity, std::uint64_t layer_id);
+  std::size_t layer_count135() const;
+  const std::string& layers_status135() const;
+  const std::string& layers_ini_status135() const;
+  std::string layers_describe135() const;
+
   // --- Actions94 backends (ninety-fourth cut B) ---------------------------
   const actions94::Actions94State& actions94_state() const {
     return actions94_;
@@ -1380,6 +1444,14 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   void build_measure_section131();
   void draw_measure_overlay131();
   void sync_measure_probe131();
+  // Entity layers (135th cut): Hierarchy-panel
+  // section build, ini write-back, probe sync,
+  // hidden-layer selection prune with primary
+  // fix-up.
+  void build_layers_section135();
+  void persist_layers135(const char* reason);
+  void sync_layers_probe135();
+  void prune_layers_selection135();
   std::string jump_findreplace128(int source,
                                   std::size_t item_index,
                                   const std::string& label);
@@ -1657,6 +1729,15 @@ class EditorApp : public dispatch93::ShortcutHost93 {
   struct MeasureImpl131;
   std::unique_ptr<MeasureImpl131> measure_impl_;
   std::string measure_status_;
+  // Entity layers mount (135th cut B group). The
+  // state/startup types live in
+  // editor_layers135.h, which includes ImGui;
+  // this header stays ImGui-free behind a pimpl
+  // defined in editor_app.cpp.
+  struct LayersImpl135;
+  std::unique_ptr<LayersImpl135> layers_impl_;
+  std::string layers_status_;
+  std::string layers_ini_status_;
   std::string findreplace_status_;
   std::uint64_t findreplace_collected_revision_ = 0;
   std::uint64_t findreplace_collected_tab_ = 0;
