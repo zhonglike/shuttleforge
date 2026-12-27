@@ -252,7 +252,8 @@ void test_save_as_session_and_write() {
                     "SaveAsAlreadyOpen"),
         "double begin refused, session preserved");
   check(session.proposal() ==
-            (dir / "scenes" / "main_copy.wfscene").string(),
+            (dir / "scenes" / "main_copy.wfscene")
+                .generic_string(),
         "proposal preserved after double begin");
 
   // Invalid target keeps the session open.
@@ -287,7 +288,8 @@ void test_save_as_session_and_write() {
         "mark written ok");
   check(session.state() == a94::SaveAsState::Idle,
         "idle after write");
-  check(session.current_scene_path() == current,
+  check(session.current_scene_path() ==
+            fs::path(current).generic_string(),
         "current path adopted");
 
   // New target: no gate, write lands, mark mismatch
@@ -309,7 +311,8 @@ void test_save_as_session_and_write() {
   check(read_file(target) == "{\"scene\":\"level2\"}",
         "new scene content landed");
   check(session.mark_written(plan).empty(), "mark new written");
-  check(session.current_scene_path() == target,
+  check(session.current_scene_path() ==
+            fs::path(target).generic_string(),
         "new current adopted");
 
   // Cancel path writes nothing.
@@ -323,6 +326,29 @@ void test_save_as_session_and_write() {
   check(starts_with(session.confirm_overwrite(true).error,
                     "SaveAsNoOverwritePending"),
         "confirm overwrite with none pending refused");
+
+  // Native Windows separators fold to the canonical
+  // forward-slash form at the session boundary
+  // (Windows-host probe6: temp paths are backslash form
+  // on Windows); dotdot through a backslash still
+  // refuses by name.
+  check(session.begin("scenes\\main.wfscene").ok(),
+        "begin native separators ok");
+  check(session.proposal() == "scenes/main_copy.wfscene",
+        "proposal canonical after folding");
+  const a94::SaveAsPlan native_plan =
+      session.confirm("scenes\\level2.wfscene", false, false);
+  check(native_plan.ok() &&
+            native_plan.path == "scenes/level2.wfscene" &&
+            native_plan.directory == "scenes" &&
+            native_plan.file_name == "level2.wfscene",
+        "confirm native separators canonical plan");
+  check(session.cancel().ok(), "cancel native session");
+  check(starts_with(session.begin("..\\escape.wfscene").error,
+                    "SaveAsCurrentSceneInvalid") &&
+            contains(session.begin("..\\escape.wfscene").error,
+                     "dotdot"),
+        "backslash dotdot refused by name");
   fs::remove_all(dir, ec);
 }
 
