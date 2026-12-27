@@ -109,6 +109,7 @@
 #include "weftforge/editor/editor_tourism183.h"
 #include "weftforge/editor/editor_stadium184.h"
 #include "weftforge/editor/editor_retail185.h"
+#include "weftforge/editor/editor_food186.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1457,6 +1458,15 @@ struct EcologyState {
   // in the registry.
   retail185::State185 retail185 =
       retail185::make_default_state185();
+  // 186th cut: food / dining venues
+  // definition section state (food facility
+  // definitions, node table with authored
+  // menu-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // retail185 section. No new panel exists
+  // in the registry.
+  food186::State186 food186 =
+      food186::make_default_state186();
 };
 
 struct EcologyResult {
@@ -1546,6 +1556,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   retail185::Probe185 retail185_probe;
+  // 186th cut: food / dining venues
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  food186::Probe186 food186_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2195,6 +2210,24 @@ inline EcologyResult draw_ecology(
       state->last_error = retail_section.error;
     if (retail_section.error.empty() &&
         state->last_error.compare(0, 9, "Retail185") == 0)
+      state->last_error.clear();
+    // 186th cut: food / dining venues
+    // definition section (food facility
+    // definitions, node table with authored
+    // menu-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const food186::SectionResult186
+        food_section =
+            food186::render_section186(
+                &state->food186,
+                &result.food186_probe);
+    if (!food_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = food_section.error;
+    if (food_section.error.empty() &&
+        state->last_error.compare(0, 7, "Food186") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
