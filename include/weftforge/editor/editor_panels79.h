@@ -88,6 +88,7 @@
 
 #include "imgui.h"
 #include "weftforge/editor/editor_building65.h"
+#include "weftforge/editor/editor_dialogue154.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_panels78.h"
 #include "weftforge/editor/editor_quest153.h"
@@ -624,6 +625,12 @@ struct QuestState {
   // drawn below the quest64 editor.
   quest153::State153 quest153 =
       quest153::make_default_state153();
+  // 154th cut: dialogue tree / branch section state
+  // (dialogue nodes, choice branches, named
+  // conditions, jump targets), drawn below the
+  // quest153 section.
+  dialogue154::State154 dialogue154 =
+      dialogue154::make_default_state154();
 };
 
 struct QuestResult {
@@ -641,6 +648,10 @@ struct QuestResult {
   // probe, filled by draw_quest (section of that
   // panel, registry stays 68).
   quest153::Probe153 quest153_probe;
+  // 154th cut: dialogue tree / branch section
+  // probe, filled by draw_quest (section of that
+  // panel, registry stays 68).
+  dialogue154::Probe154 dialogue154_probe;
 };
 
 inline QuestResult draw_quest(const char* window_title,
@@ -1017,6 +1028,20 @@ inline QuestResult draw_quest(const char* window_title,
       state->last_error = chain_section.error;
     if (chain_section.error.empty() &&
         state->last_error.compare(0, 8, "Quest153") == 0)
+      state->last_error.clear();
+    // 154th cut: dialogue tree / branch section
+    // (dialogue nodes, choice branches, named
+    // conditions, jump targets, named diagnostics)
+    // inside this Quest / Dialogue panel; not
+    // registered, registry stays 68.
+    const dialogue154::SectionResult154 dialogue_section =
+        dialogue154::render_section154(
+            &state->dialogue154, &result.dialogue154_probe);
+    if (!dialogue_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = dialogue_section.error;
+    if (dialogue_section.error.empty() &&
+        state->last_error.compare(0, 11, "Dialogue154") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
