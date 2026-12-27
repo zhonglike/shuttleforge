@@ -5470,6 +5470,49 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor160_tests)
   add_test(NAME weftforge_editor160_tests
     COMMAND weftforge_editor160_tests)
+  # editor161 status effect / buff definition
+  # upgrade (buff definitions category buff/
+  # debuff/neutral, duration timed/instant/
+  # permanent with the legitimate zero pairing,
+  # stack policy refresh/stack/independent/
+  # strongest-only/replace with its limit, dispel
+  # dispellable/purge-only/undispellable with its
+  # purge class, attribute modifiers flat
+  # milliunits and percentage basis points, tick
+  # interval and per-tick amount, full-stack
+  # totals and total ticks/tick amount and the
+  # dispel verdict pure functions withheld by
+  # name, named diagnostics duplicate/empty name/
+  # invalid duration/invalid stack limit/stack
+  # policy conflict/dispel class/empty modifiers/
+  # unknown attribute/duplicate modifier/empty
+  # modifier/invalid modifier value/invalid tick/
+  # capacity healed one at a time, transactional
+  # named refusals; section of the existing Quest /
+  # Dialogue panel panels79 below the loot160
+  # section, not registered, registry stays 68,
+  # English copy matching the panel so CJK merge
+  # unchanged, runtime buff NOT_DONE, persistence
+  # NOT_DONE, real window / click / GPU
+  # NOT_VERIFIED).
+  add_executable(weftforge_editor161_tests
+    tests/test_editor161.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor161_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor161_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor161_tests)
+  add_test(NAME weftforge_editor161_tests
+    COMMAND weftforge_editor161_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -6608,6 +6651,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance160_aicl_m11_tests)
   add_test(NAME weftforge_advance160_aicl_m11_tests
     COMMAND weftforge_advance160_aicl_m11_tests)
+  # one-hundred-sixty-first cut C group:
+  # advance161 tests (M9 twenty-eighth-round
+  # beach rotation110, M10 262 stages; real
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_advance161_m9m10_tests
+    tests/test_m8_m11_advance161_m9m10.cpp)
+  target_include_directories(weftforge_advance161_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance161_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance161_m9m10_tests)
+  add_test(NAME weftforge_advance161_m9m10_tests
+    COMMAND weftforge_advance161_m9m10_tests)
+  add_executable(weftforge_advance161_aicl_m11_tests
+    tests/test_m8_m11_advance161_aicl_m11.cpp)
+  target_include_directories(weftforge_advance161_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance161_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance161_aicl_m11_tests)
+  add_test(NAME weftforge_advance161_aicl_m11_tests
+    COMMAND weftforge_advance161_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
