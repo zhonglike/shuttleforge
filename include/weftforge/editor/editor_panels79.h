@@ -95,6 +95,7 @@
 #include "weftforge/editor/editor_agriculture170.h"
 #include "weftforge/editor/editor_ecology165.h"
 #include "weftforge/editor/editor_fisheries171.h"
+#include "weftforge/editor/editor_mining172.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1319,6 +1320,15 @@ struct EcologyState {
   // section. No new panel exists in the registry.
   fisheries171::State171 fisheries171 =
       fisheries171::make_default_state171();
+  // 172nd cut: mining / resource-point definition
+  // section state (mine definitions, vein /
+  // extraction-face node table with authored
+  // mineral definitions, haulage-drift link
+  // table, connectivity data layer), drawn below
+  // the fisheries171 section. No new panel exists
+  // in the registry.
+  mining172::State172 mining172 =
+      mining172::make_default_state172();
 };
 
 struct EcologyResult {
@@ -1344,6 +1354,10 @@ struct EcologyResult {
   // section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   fisheries171::Probe171 fisheries171_probe;
+  // 172nd cut: mining / resource-point definition
+  // section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  mining172::Probe172 mining172_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -1753,6 +1767,22 @@ inline EcologyResult draw_ecology(
     if (fisheries_section.error.empty() &&
         state->last_error.compare(0, 12,
                                   "Fisheries171") == 0)
+      state->last_error.clear();
+    // 172nd cut: mining / resource-point definition
+    // section (mine definitions, vein /
+    // extraction-face node table with authored
+    // mineral definitions, haulage-drift link
+    // table, named diagnostics) inside this
+    // Ecology / Foliage panel; not registered,
+    // registry stays 68.
+    const mining172::SectionResult172 mining_section =
+        mining172::render_section172(
+            &state->mining172, &result.mining172_probe);
+    if (!mining_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = mining_section.error;
+    if (mining_section.error.empty() &&
+        state->last_error.compare(0, 9, "Mining172") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
