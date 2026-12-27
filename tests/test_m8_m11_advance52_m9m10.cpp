@@ -837,7 +837,7 @@ void test_m10_fortytwo_stage_batch_index_audit_export_full_export_refusals() {
     fs::create_directories(batch_index_audit_export_full_export_tmp2.dir, ec);
     {
       std::ofstream pre(batch_index_audit_export_full_export_tmp2.dir /
-                        "batch_index_audit_export_full.json");
+                        "batch_index_audit_export_full.json", std::ios::binary);  // binary: no CRLF translation (Windows)
       pre << "{}\n";
     }
     const AvOffsetSvgBatchMulti3FortyTwoStageBatchIndexAuditExportFullExport
