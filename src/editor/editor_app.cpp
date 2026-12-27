@@ -8250,6 +8250,7 @@ void EditorApp::build_registry_stub_panels() {
                                       can_redo())
                    .open;
       } else if (entry.panel_id == "content_import") {
+        const bool scan_was_dirty_138 = asset_scan_dirty_;
         if (asset_scan_dirty_) {
           scan_assets();
         }
@@ -8258,9 +8259,9 @@ void EditorApp::build_registry_stub_panels() {
         // manifest; assets referenced by scene
         // document objects are entry roots so
         // they are not reported as orphans.
-        // Edges survive the sync; no importer
-        // extracts edges from asset files yet
-        // (assetrefs137 kEdgeExtractionDone).
+        // Edges survive the sync; the 138th cut
+        // extracts them from text asset files
+        // below whenever the scan was dirty.
         {
           std::set<AssetId> scene_referenced;
           for (const auto& object_entry : document_.objects()) {
@@ -8294,6 +8295,91 @@ void EditorApp::build_registry_stub_panels() {
                   &state.content.asset_refs.graph, ref_nodes);
           if (!sync_error.empty())
             state.content.asset_refs.last_error = sync_error;
+        }
+        // 138th cut: extract reference edges from
+        // manifest material/scene/prefab text
+        // files into the 137 graph, one source
+        // per batch so one malformed file cannot
+        // block the rest; refusals land named in
+        // the extraction section state and the
+        // file's previous edges stand.
+        if (scan_was_dirty_138 && has_project_) {
+          assetextract138::Receipt138 total_138;
+          std::size_t failed_138 = 0;
+          std::string first_error_138;
+          for (const auto& record_entry :
+               manifest_.records()) {
+            const AssetRecord& record =
+                record_entry.second;
+            if (!assetextract138::extractable_path138(
+                    record.relative_path))
+              continue;
+            auto text = fs::read_text_file(
+                project_root_ + "/" +
+                record.relative_path);
+            if (!text.ok()) {
+              ++failed_138;
+              if (first_error_138.empty())
+                first_error_138 =
+                    "AssetExtract138:ReadFailed:path=" +
+                    record.relative_path + ":" +
+                    text.error().message;
+              continue;
+            }
+            assetextract138::Source138 source;
+            source.id = record.id.to_string();
+            source.path = record.relative_path;
+            source.text = text.value();
+            assetextract138::Receipt138 receipt;
+            const std::string extract_error =
+                assetextract138::extract138(
+                    &state.content.asset_refs.graph,
+                    std::vector<assetextract138::Source138>{
+                        source},
+                    &receipt);
+            if (!extract_error.empty()) {
+              ++failed_138;
+              if (first_error_138.empty())
+                first_error_138 = extract_error;
+              continue;
+            }
+            total_138.sources += receipt.sources;
+            total_138.material_sources +=
+                receipt.material_sources;
+            total_138.prefab_sources +=
+                receipt.prefab_sources;
+            total_138.scene_sources +=
+                receipt.scene_sources;
+            total_138.refs_found += receipt.refs_found;
+            total_138.edges_added += receipt.edges_added;
+            total_138.stale_removed +=
+                receipt.stale_removed;
+            total_138.duplicates_collapsed +=
+                receipt.duplicates_collapsed;
+            total_138.unresolved += receipt.unresolved;
+            total_138.resolved_by_id +=
+                receipt.resolved_by_id;
+            total_138.resolved_by_path +=
+                receipt.resolved_by_path;
+            total_138.skipped_none +=
+                receipt.skipped_none;
+            total_138.unregistered_sources +=
+                receipt.unregistered_sources;
+          }
+          auto& extract_state = state.content.asset_extract;
+          extract_state.last_receipt = total_138;
+          extract_state.has_receipt = true;
+          ++extract_state.extract_runs;
+          extract_state.failed_sources = failed_138;
+          extract_state.last_error = first_error_138;
+          extract_state.last_status =
+              "Extracted " +
+              std::to_string(total_138.edges_added) +
+              " edges from " +
+              std::to_string(total_138.sources) +
+              " text files (" +
+              std::to_string(failed_138) +
+              " refused by name)";
         }
         const panels76::ContentResult result = panels76::draw_content_browser(
             title.c_str(), &state.content,
