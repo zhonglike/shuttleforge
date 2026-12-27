@@ -99,6 +99,7 @@
 #include "weftforge/editor/editor_logistics173.h"
 #include "weftforge/editor/editor_port174.h"
 #include "weftforge/editor/editor_rail175.h"
+#include "weftforge/editor/editor_airport176.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1357,6 +1358,15 @@ struct EcologyState {
   // the registry.
   rail175::State175 rail175 =
       rail175::make_default_state175();
+  // 176th cut: airport / aviation definition
+  // section state (airport network definitions,
+  // runway / node table with authored cargo
+  // definitions, air-route link table,
+  // connectivity data layer), drawn below the
+  // rail175 section. No new panel exists in
+  // the registry.
+  airport176::State176 airport176 =
+      airport176::make_default_state176();
 };
 
 struct EcologyResult {
@@ -1398,6 +1408,10 @@ struct EcologyResult {
   // section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   rail175::Probe175 rail175_probe;
+  // 176th cut: airport / aviation definition
+  // section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  airport176::Probe176 airport176_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -1870,6 +1884,21 @@ inline EcologyResult draw_ecology(
       state->last_error = rail_section.error;
     if (rail_section.error.empty() &&
         state->last_error.compare(0, 7, "Rail175") == 0)
+      state->last_error.clear();
+    // 176th cut: airport / aviation definition
+    // section (airport network definitions, runway
+    // / node table with authored cargo
+    // definitions, air-route link table, named
+    // diagnostics) inside this Ecology / Foliage
+    // panel; not registered, registry stays 68.
+    const airport176::SectionResult176 airport_section =
+        airport176::render_section176(
+            &state->airport176, &result.airport176_probe);
+    if (!airport_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = airport_section.error;
+    if (airport_section.error.empty() &&
+        state->last_error.compare(0, 10, "Airport176") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
