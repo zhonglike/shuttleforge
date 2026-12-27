@@ -97,6 +97,7 @@
 #include "weftforge/editor/editor_lighting59.h"
 #include "weftforge/editor/editor_panels77.h"
 #include "weftforge/editor/editor_physics60.h"
+#include "weftforge/editor/editor_weather162.h"
 #include "weftforge/editor/editor_weather64.h"
 
 namespace wf::editor::panels78 {
@@ -1689,6 +1690,14 @@ struct WeatherState78 {
   float transition_t = 0.5f;
   char preset_id_buffer[64] = "preset_1";
   std::string last_error;
+  // 162nd cut: weather preset / day-night curve
+  // section state (preset definitions, 24h curve
+  // keys, preset transitions data layer), drawn
+  // below the weather64 settings / presets /
+  // transition preview. No new panel exists in
+  // the registry.
+  weather162::State162 weather162 =
+      weather162::make_default_state162();
 };
 
 struct WeatherResult {
@@ -1697,6 +1706,10 @@ struct WeatherResult {
   bool applied_to_scene = false;  // data-layer caliber
   bool draft_valid = true;
   std::string validation_error;
+  // 162nd cut: weather preset / day-night curve
+  // section probe, filled by draw_weather (section
+  // of that panel, registry stays 68).
+  weather162::Probe162 weather162_probe;
 };
 
 // Try to commit the draft through set_current. On
@@ -1979,6 +1992,22 @@ inline WeatherResult draw_weather(
       ImGui::TextDisabled(
           "Select a preset for the transition preview");
     }
+
+    // 162nd cut: weather preset / day-night curve
+    // section (preset definitions, 24h curve keys,
+    // preset transitions, named diagnostics) inside
+    // this Weather panel below the weather64
+    // settings / presets / transition preview; not
+    // registered, registry stays 68.
+    const weather162::SectionResult162 weather_section =
+        weather162::render_section162(
+            &state->weather162, &result.weather162_probe);
+    if (!weather_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = weather_section.error;
+    if (weather_section.error.empty() &&
+        state->last_error.compare(0, 10, "Weather162") == 0)
+      state->last_error.clear();
 
     if (ImGui::SmallButton("Apply To Scene"))
       state->last_error = weather64::apply_to_scene(*panel);
