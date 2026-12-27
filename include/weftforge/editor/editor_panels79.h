@@ -92,6 +92,7 @@
 #include "weftforge/editor/editor_building65.h"
 #include "weftforge/editor/editor_craft159.h"
 #include "weftforge/editor/editor_dialogue154.h"
+#include "weftforge/editor/editor_agriculture170.h"
 #include "weftforge/editor/editor_ecology165.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
@@ -1301,6 +1302,14 @@ struct EcologyState {
   // the registry.
   ecology165::State165 ecology165 =
       ecology165::make_default_state165();
+  // 170th cut: agriculture / crop definition
+  // section state (farm definitions, plot table
+  // with authored crop definitions, irrigation
+  // channel table, connectivity data layer),
+  // drawn below the ecology165 section. No new
+  // panel exists in the registry.
+  agriculture170::State170 agriculture170 =
+      agriculture170::make_default_state170();
 };
 
 struct EcologyResult {
@@ -1318,6 +1327,10 @@ struct EcologyResult {
   // filled by draw_ecology (section of that
   // panel, registry stays 68).
   ecology165::Probe165 ecology165_probe;
+  // 170th cut: agriculture / crop definition
+  // section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  agriculture170::Probe170 agriculture170_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -1691,6 +1704,24 @@ inline EcologyResult draw_ecology(
       state->last_error = ecology_section.error;
     if (ecology_section.error.empty() &&
         state->last_error.compare(0, 10, "Ecology165") == 0)
+      state->last_error.clear();
+    // 170th cut: agriculture / crop definition
+    // section (farm definitions, plot table with
+    // authored crop definitions, irrigation
+    // channel table, named diagnostics) inside
+    // this Ecology / Foliage panel; not
+    // registered, registry stays 68.
+    const agriculture170::SectionResult170
+        agriculture_section =
+            agriculture170::render_section170(
+                &state->agriculture170,
+                &result.agriculture170_probe);
+    if (!agriculture_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = agriculture_section.error;
+    if (agriculture_section.error.empty() &&
+        state->last_error.compare(0, 14,
+                                  "Agriculture170") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
