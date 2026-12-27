@@ -87,6 +87,7 @@
 #include <vector>
 
 #include "imgui.h"
+#include "weftforge/editor/editor_buff161.h"
 #include "weftforge/editor/editor_building65.h"
 #include "weftforge/editor/editor_craft159.h"
 #include "weftforge/editor/editor_dialogue154.h"
@@ -670,6 +671,15 @@ struct QuestState {
   // No loot panel exists in the registry.
   loot160::State160 loot160 =
       loot160::make_default_state160();
+  // 161st cut: status effect / buff definition
+  // section state (buff definitions, duration /
+  // stack policy / dispel / modifier / tick data
+  // layer), drawn below the loot160 section so
+  // effects sit beside the skills and loot that
+  // would grant them. No buff panel exists in the
+  // registry.
+  buff161::State161 buff161 =
+      buff161::make_default_state161();
   // 156th cut: skill / ability definition section
   // state (skill definitions, cooldown / cost /
   // prerequisite levels, loadout entries), drawn
@@ -715,6 +725,10 @@ struct QuestResult {
   // probe, filled by draw_quest (section of that
   // panel, registry stays 68).
   loot160::Probe160 loot160_probe;
+  // 161st cut: status effect / buff definition
+  // section probe, filled by draw_quest (section
+  // of that panel, registry stays 68).
+  buff161::Probe161 buff161_probe;
   // 156th cut: skill / ability definition section
   // probe, filled by draw_quest (section of that
   // panel, registry stays 68).
@@ -1168,6 +1182,21 @@ inline QuestResult draw_quest(const char* window_title,
       state->last_error = loot_section.error;
     if (loot_section.error.empty() &&
         state->last_error.compare(0, 7, "Loot160") == 0)
+      state->last_error.clear();
+    // 161st cut: status effect / buff definition
+    // section (buff definitions, duration / stack
+    // policy / dispel / modifier / tick, named
+    // diagnostics) inside this Quest / Dialogue
+    // panel below the loot160 section; not
+    // registered, registry stays 68.
+    const buff161::SectionResult161 buff_section =
+        buff161::render_section161(&state->buff161,
+                                   &result.buff161_probe);
+    if (!buff_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = buff_section.error;
+    if (buff_section.error.empty() &&
+        state->last_error.compare(0, 7, "Buff161") == 0)
       state->last_error.clear();
     // 156th cut: skill / ability definition section
     // (skill definitions, cooldown / cost /
