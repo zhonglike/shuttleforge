@@ -5319,6 +5319,44 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor156_tests)
   add_test(NAME weftforge_editor156_tests
     COMMAND weftforge_editor156_tests)
+  # editor157 enemy / encounter definition upgrade
+  # (enemy definitions id/name/role/threat, spawn
+  # point definitions id/name/position mm/radius
+  # mm/facing yaw millidegrees, encounters threat
+  # budget/alive cap with wave tables delay ms/
+  # trigger condition/groups of enemy kind/count/
+  # spawn point reference, enemy/threat/delay
+  # totals pure functions withheld by name, named
+  # diagnostics duplicate/empty name/invalid
+  # threat-radius-facing/empty encounter/empty
+  # wave/unknown enemy/unknown spawn point/
+  # duplicate group/invalid count-delay-trigger-
+  # limits/threat budget/wave size/capacity healed
+  # one at a time, transactional named refusals;
+  # section of the existing Ecology / Foliage
+  # panel panels79, not registered, registry stays
+  # 68, English copy matching the panel so CJK
+  # merge unchanged, runtime spawning NOT_DONE,
+  # persistence NOT_DONE, real window / click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor157_tests
+    tests/test_editor157.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor157_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor157_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor157_tests)
+  add_test(NAME weftforge_editor157_tests
+    COMMAND weftforge_editor157_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -6369,6 +6407,28 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance156_aicl_m11_tests)
   add_test(NAME weftforge_advance156_aicl_m11_tests
     COMMAND weftforge_advance156_aicl_m11_tests)
+  # one-hundred-fifty-seventh cut C group:
+  # advance157 tests (M9 twenty-seventh-round
+  # fresh rotation107, M10 254 stages; real
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_advance157_m9m10_tests
+    tests/test_m8_m11_advance157_m9m10.cpp)
+  target_include_directories(weftforge_advance157_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance157_m9m10_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance157_m9m10_tests)
+  add_test(NAME weftforge_advance157_m9m10_tests
+    COMMAND weftforge_advance157_m9m10_tests)
+  add_executable(weftforge_advance157_aicl_m11_tests
+    tests/test_m8_m11_advance157_aicl_m11.cpp)
+  target_include_directories(weftforge_advance157_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance157_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  wf_apply_warnings(weftforge_advance157_aicl_m11_tests)
+  add_test(NAME weftforge_advance157_aicl_m11_tests
+    COMMAND weftforge_advance157_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
