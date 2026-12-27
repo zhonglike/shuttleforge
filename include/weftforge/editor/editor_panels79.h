@@ -94,6 +94,7 @@
 #include "weftforge/editor/editor_dialogue154.h"
 #include "weftforge/editor/editor_agriculture170.h"
 #include "weftforge/editor/editor_ecology165.h"
+#include "weftforge/editor/editor_fisheries171.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1310,6 +1311,14 @@ struct EcologyState {
   // panel exists in the registry.
   agriculture170::State170 agriculture170 =
       agriculture170::make_default_state170();
+  // 171st cut: fisheries / livestock definition
+  // section state (site definitions, pond / pen
+  // node table with authored species definitions,
+  // waterway / passage link table, connectivity
+  // data layer), drawn below the agriculture170
+  // section. No new panel exists in the registry.
+  fisheries171::State171 fisheries171 =
+      fisheries171::make_default_state171();
 };
 
 struct EcologyResult {
@@ -1331,6 +1340,10 @@ struct EcologyResult {
   // section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   agriculture170::Probe170 agriculture170_probe;
+  // 171st cut: fisheries / livestock definition
+  // section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  fisheries171::Probe171 fisheries171_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -1722,6 +1735,24 @@ inline EcologyResult draw_ecology(
     if (agriculture_section.error.empty() &&
         state->last_error.compare(0, 14,
                                   "Agriculture170") == 0)
+      state->last_error.clear();
+    // 171st cut: fisheries / livestock definition
+    // section (site definitions, pond / pen node
+    // table with authored species definitions,
+    // waterway / passage link table, named
+    // diagnostics) inside this Ecology / Foliage
+    // panel; not registered, registry stays 68.
+    const fisheries171::SectionResult171
+        fisheries_section =
+            fisheries171::render_section171(
+                &state->fisheries171,
+                &result.fisheries171_probe);
+    if (!fisheries_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = fisheries_section.error;
+    if (fisheries_section.error.empty() &&
+        state->last_error.compare(0, 12,
+                                  "Fisheries171") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
