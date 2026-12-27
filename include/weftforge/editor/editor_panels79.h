@@ -105,6 +105,7 @@
 #include "weftforge/editor/editor_firerescue179.h"
 #include "weftforge/editor/editor_hospital180.h"
 #include "weftforge/editor/editor_school181.h"
+#include "weftforge/editor/editor_police182.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1417,6 +1418,15 @@ struct EcologyState {
   // in the registry.
   school181::State181 school181 =
       school181::make_default_state181();
+  // 182nd cut: law enforcement / police
+  // definition section state (police facility
+  // definitions, node table with authored
+  // case-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // school181 section. No new panel exists
+  // in the registry.
+  police182::State182 police182 =
+      police182::make_default_state182();
 };
 
 struct EcologyResult {
@@ -1486,6 +1496,11 @@ struct EcologyResult {
   // section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   school181::Probe181 school181_probe;
+  // 182nd cut: law enforcement / police
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  police182::Probe182 police182_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2063,6 +2078,24 @@ inline EcologyResult draw_ecology(
       state->last_error = school_section.error;
     if (school_section.error.empty() &&
         state->last_error.compare(0, 9, "School181") == 0)
+      state->last_error.clear();
+    // 182nd cut: law enforcement / police
+    // definition section (police facility
+    // definitions, node table with authored
+    // case-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const police182::SectionResult182
+        police_section =
+            police182::render_section182(
+                &state->police182,
+                &result.police182_probe);
+    if (!police_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = police_section.error;
+    if (police_section.error.empty() &&
+        state->last_error.compare(0, 9, "Police182") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
