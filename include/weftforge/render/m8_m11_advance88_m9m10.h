@@ -320,7 +320,8 @@ summarize_vbv_rotate_thirteen_round_closure(
     h = hash_mix(h, r.guarantees_window_cap ? 3u : 4u);
   }
   for (const std::string& l : out.lines) h = hash_str(h, l);
-  (void)bool_name;
+  (void)&bool_name;  // address-of marks the imported
+  // helper used; a bare function name is MSVC C4551
   out.hash = h;
   return out;
 }
