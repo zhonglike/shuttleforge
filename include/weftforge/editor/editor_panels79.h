@@ -118,6 +118,7 @@
 #include "weftforge/editor/editor_recycling192.h"
 #include "weftforge/editor/editor_park193.h"
 #include "weftforge/editor/editor_cemetery194.h"
+#include "weftforge/editor/editor_worship195.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1547,6 +1548,15 @@ struct EcologyState {
   // in the registry.
   cemetery194::State194 cemetery194 =
       cemetery194::make_default_state194();
+  // 195th cut: worship / prayer place
+  // definition section state (worship facility
+  // definitions, node table with authored
+  // seat-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // cemetery194 section. No new panel exists
+  // in the registry.
+  worship195::State195 worship195 =
+      worship195::make_default_state195();
 };
 
 struct EcologyResult {
@@ -1681,6 +1691,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   cemetery194::Probe194 cemetery194_probe;
+  // 195th cut: worship / prayer place
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  worship195::Probe195 worship195_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2491,6 +2506,24 @@ inline EcologyResult draw_ecology(
       state->last_error = cemetery_section.error;
     if (cemetery_section.error.empty() &&
         state->last_error.compare(0, 11, "Cemetery194") == 0)
+      state->last_error.clear();
+    // 195th cut: worship / prayer place
+    // definition section (worship facility
+    // definitions, node table with authored
+    // seat-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const worship195::SectionResult195
+        worship_section =
+            worship195::render_section195(
+                &state->worship195,
+                &result.worship195_probe);
+    if (!worship_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = worship_section.error;
+    if (worship_section.error.empty() &&
+        state->last_error.compare(0, 10, "Worship195") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
