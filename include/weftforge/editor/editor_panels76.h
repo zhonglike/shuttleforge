@@ -62,6 +62,7 @@
 #include "weftforge/editor/editor_assetextract138.h"
 #include "weftforge/editor/editor_assetrefs137.h"
 #include "weftforge/editor/editor_console_log58.h"
+#include "weftforge/editor/editor_curve141.h"
 #include "weftforge/editor/editor_selection_details54.h"
 #include "weftforge/editor/editor_sequencer_panel56.h"
 #include "weftforge/editor/editor_shell.h"
@@ -194,6 +195,10 @@ struct DrawResult {
   bool visible = false;
   std::size_t rows_shown = 0;
   std::string error;
+  // 141st cut: curve editor section probe, filled
+  // by draw_sequencer (section of that panel,
+  // registry stays 68).
+  curve141::Probe141 curve141_probe;
 };
 
 // ---- Outliner (selection_details) ------------------
@@ -670,6 +675,11 @@ inline DrawResult draw_console(const char* window_title,
 struct SequencerState {
   std::uint64_t selected_clip = 0;
   std::string last_error;
+  // 141st cut: animation curve editor section
+  // state (keys / tangents / easing presets),
+  // drawn below the track rows.
+  curve141::CurveState141 curve141 =
+      curve141::make_default_state141();
 };
 
 // Transport through the sequencer56 API (refusals by
@@ -829,6 +839,17 @@ inline DrawResult draw_sequencer(const char* window_title,
       ImGui::Dummy(ImVec2(width, height));
       ImGui::PopID();
     }
+    // 141st cut: curve editor section (keyframe
+    // tangents / weighted bezier handles / easing
+    // presets) inside this Sequencer panel; not
+    // registered, registry stays 68.
+    const curve141::SectionResult141 curve_section =
+        curve141::render_section141(
+            &state->curve141, panel->playhead_s(),
+            &result.curve141_probe);
+    if (!curve_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = curve_section.error;
   }
   ImGui::End();
   return result;
