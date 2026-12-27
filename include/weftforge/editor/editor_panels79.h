@@ -88,6 +88,7 @@
 
 #include "imgui.h"
 #include "weftforge/editor/editor_buff161.h"
+#include "weftforge/editor/editor_building164.h"
 #include "weftforge/editor/editor_building65.h"
 #include "weftforge/editor/editor_craft159.h"
 #include "weftforge/editor/editor_dialogue154.h"
@@ -1652,6 +1653,14 @@ struct BuildingState {
   std::string selected_id;  // empty = none
   int next_id = 1;
   std::string last_error;
+  // 164th cut: building definition section state
+  // (building definitions, part table, structural
+  // integrity data layer), drawn below the
+  // building65 component rows / selected component
+  // editor / report / footprint map. No new panel
+  // exists in the registry.
+  building164::State164 building164 =
+      building164::make_default_state164();
 };
 
 struct BuildingResult {
@@ -1661,6 +1670,10 @@ struct BuildingResult {
   std::size_t bill_entries_shown = 0;
   bool built = false;  // nothing is placed here
   std::string validation_error;
+  // 164th cut: building definition section probe,
+  // filled by draw_building (section of that
+  // panel, registry stays 68).
+  building164::Probe164 building164_probe;
 };
 
 inline BuildingResult draw_building(
@@ -1987,6 +2000,24 @@ inline BuildingResult draw_building(
           "%d..%d; yellow = selected)",
           min_x, max_x, min_z, max_z);
     }
+    // 164th cut: building definition section
+    // (building definitions, part table, structural
+    // integrity, named diagnostics) inside this
+    // Building panel below the building65 component
+    // rows / selected component editor / report /
+    // footprint map; not registered, registry
+    // stays 68.
+    const building164::SectionResult164 building_section =
+        building164::render_section164(
+            &state->building164,
+            &result.building164_probe);
+    if (!building_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = building_section.error;
+    if (building_section.error.empty() &&
+        state->last_error.compare(0, 11, "Building164") == 0)
+      state->last_error.clear();
+
     if (ImGui::SmallButton("Build"))
       state->last_error = building65::build(*panel);
     ImGui::SameLine();
