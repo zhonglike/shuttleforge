@@ -711,7 +711,7 @@ void test_m10_twentysix_stage_batch_index_full_chain_export_refusals() {
     fs::create_directories(full_chain_export2.dir, ec);
     {
       std::ofstream pre(full_chain_export2.dir /
-                        "full_chain.json");
+                        "full_chain.json", std::ios::binary);  // binary: no CRLF translation (Windows)
       pre << "{}\n";
     }
     const AvOffsetSvgBatchMulti3TwentysixStageBatchIndexFullChainExport
