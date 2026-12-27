@@ -103,6 +103,7 @@
 #include "weftforge/editor/editor_replay65.h"
 #include "weftforge/editor/editor_shop158.h"
 #include "weftforge/editor/editor_skill156.h"
+#include "weftforge/editor/editor_road167.h"
 #include "weftforge/editor/editor_vehicle163.h"
 #include "weftforge/editor/editor_vehicle64.h"
 
@@ -308,6 +309,13 @@ struct VehicleState {
   // No new panel exists in the registry.
   vehicle163::State163 vehicle163 =
       vehicle163::make_default_state163();
+  // 167th cut: road-network definition section
+  // state (network definitions, node table,
+  // segment table, connectivity data layer), drawn
+  // below the vehicle163 section. No new panel
+  // exists in the registry.
+  road167::State167 road167 =
+      road167::make_default_state167();
 };
 
 struct VehicleResult {
@@ -320,6 +328,10 @@ struct VehicleResult {
   // filled by draw_vehicle (section of that
   // panel, registry stays 68).
   vehicle163::Probe163 vehicle163_probe;
+  // 167th cut: road-network definition section
+  // probe, filled by draw_vehicle (section of that
+  // panel, registry stays 68).
+  road167::Probe167 road167_probe;
 };
 
 // A new vehicle of the given type with data-layer
@@ -635,6 +647,20 @@ inline VehicleResult draw_vehicle(
       state->last_error = vehicle_section.error;
     if (vehicle_section.error.empty() &&
         state->last_error.compare(0, 10, "Vehicle163") == 0)
+      state->last_error.clear();
+    // 167th cut: road-network definition section
+    // (network definitions, node / segment tables,
+    // named diagnostics) inside this Vehicle panel
+    // below the vehicle163 section; not registered,
+    // registry stays 68.
+    const road167::SectionResult167 road_section =
+        road167::render_section167(&state->road167,
+                                   &result.road167_probe);
+    if (!road_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = road_section.error;
+    if (road_section.error.empty() &&
+        state->last_error.compare(0, 7, "Road167") == 0)
       state->last_error.clear();
 
     if (ImGui::SmallButton("Simulate"))
