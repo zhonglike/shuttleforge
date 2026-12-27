@@ -10,12 +10,16 @@
 // stack that restores the exact pre-stroke values, and
 // an out-of-bounds / height-clamp report on every
 // stroke. Header-only; real-window brush cursor, mouse
-// input and real GPU terrain NOT_VERIFIED.
+// input and real GPU terrain NOT_VERIFIED. The 139th
+// cut added apply_stroke_weighted (caller weight
+// function over normalised distance) under the same
+// accounting; apply_stroke delegates to it.
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -235,7 +239,31 @@ class TerrainBrushDoc {
   // affected cells and pushes no undo entry.
   StrokeResult apply_stroke(double cx, double cy,
                             const BrushSettings& s) {
+    const FalloffCurve falloff = s.falloff;
+    return apply_stroke_weighted(
+        cx, cy, s, [falloff](double t) {
+          return falloff_weight(falloff, t);
+        });
+  }
+
+  // Weighted variant (139th cut): weight_at_t maps
+  // normalised distance t = dist/radius to the
+  // per-cell weight, replacing the plain falloff
+  // (the strength curve composes falloff * curve
+  // there). Everything else -- footprint bounds,
+  // out-of-bounds counting, height clamping,
+  // exact undo/redo snapshots -- is the identical
+  // code path. A non-positive or non-finite weight
+  // skips the cell; an empty function refuses by
+  // name before any cell is touched.
+  StrokeResult apply_stroke_weighted(
+      double cx, double cy, const BrushSettings& s,
+      const std::function<double(double)>& weight_at_t) {
     StrokeResult out;
+    if (!weight_at_t) {
+      out.error = "TerrainBrushWeightFunctionEmpty";
+      return out;
+    }
     if (!initialized()) {
       out.error = "TerrainBrushGridNotInitialized";
       return out;
@@ -264,8 +292,8 @@ class TerrainBrushDoc {
         const double dx = static_cast<double>(gx) - cx;
         const double dy = static_cast<double>(gy) - cy;
         const double dist = std::sqrt(dx * dx + dy * dy);
-        const double w = falloff_weight(s.falloff, dist / r);
-        if (w <= 0.0) continue;
+        const double w = weight_at_t(dist / r);
+        if (!(w > 0.0)) continue;
         if (gx < 0 || gy < 0 ||
             gx >= static_cast<long long>(width_) ||
             gy >= static_cast<long long>(height_)) {
