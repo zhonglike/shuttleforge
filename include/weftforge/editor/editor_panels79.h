@@ -123,6 +123,7 @@
 #include "weftforge/editor/editor_library197.h"
 #include "weftforge/editor/editor_museum198.h"
 #include "weftforge/editor/editor_zoo199.h"
+#include "weftforge/editor/editor_amusement200.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1597,6 +1598,15 @@ struct EcologyState {
   // in the registry.
   zoo199::State199 zoo199 =
       zoo199::make_default_state199();
+  // 200th cut: amusement park / theme park
+  // definition section state (amusement facility
+  // definitions, node table with authored
+  // ride-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // zoo199 section. No new panel exists
+  // in the registry.
+  amusement200::State200 amusement200 =
+      amusement200::make_default_state200();
 };
 
 struct EcologyResult {
@@ -1756,6 +1766,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   zoo199::Probe199 zoo199_probe;
+  // 200th cut: amusement park / theme park
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  amusement200::Probe200 amusement200_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2656,6 +2671,24 @@ inline EcologyResult draw_ecology(
       state->last_error = zoo_section.error;
     if (zoo_section.error.empty() &&
         state->last_error.compare(0, 6, "Zoo199") == 0)
+      state->last_error.clear();
+    // 200th cut: amusement park / theme park
+    // definition section (amusement facility
+    // definitions, node table with authored
+    // ride-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const amusement200::SectionResult200
+        amusement_section =
+            amusement200::render_section200(
+                &state->amusement200,
+                &result.amusement200_probe);
+    if (!amusement_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = amusement_section.error;
+    if (amusement_section.error.empty() &&
+        state->last_error.compare(0, 12, "Amusement200") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
