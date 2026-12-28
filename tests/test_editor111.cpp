@@ -70,6 +70,7 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 
+#include "weftforge/editor/editor_cjk102.h"
 #include "weftforge/editor/editor_settings111.h"
 #include "weftforge/editor/ui_context.h"
 
@@ -95,12 +96,11 @@ namespace i18n = wf::editor::i18n106;
 namespace th = wf::editor::theme108;
 namespace sc = wf::editor::shortcuts73;
 namespace d93 = wf::editor::dispatch93;
+namespace cjk102 = wf::editor::cjk102;
 namespace cjk104 = wf::editor::cjk104;
 namespace cjk105 = wf::editor::cjk105;
 using s110::EditorSettings110;
 
-constexpr const char* kNoto =
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc";
 
 std::string serialized(const EditorSettings110& settings,
                        const reg::PanelRegistry& registry) {
@@ -802,9 +802,32 @@ void test_whole_window_frames(const std::string& dir) {
   std::printf("EVIDENCE cjk_glyphs=%zu cap=%zu\n", cps.size(),
               cjk105::kMaxAtlasGlyphs);
 
-  cjk104::CffFont font =
-      cjk104::open_system_cff_font_readonly(kNoto);
-  check(font.ok(), "system cjk font opened read-only");
+  // Walk the host CJK candidates (was a hardcoded
+  // Linux Noto path: reverify7 editor111 on
+  // Windows). The cut-104 layer reads CFF only;
+  // Windows CJK faces are glyf and refuse by name
+  // (glyf route is cut 113). Linux must open; other
+  // hosts must name every attempt, gap disclosed.
+  cjk104::CffFont font;
+  std::string font_attempts;
+  for (const cjk102::FontCandidate& candidate :
+       cjk102::system_font_candidates(
+           cjk102::current_platform())) {
+    if (!candidate.expects_cjk) continue;
+    font = cjk104::open_system_cff_font_readonly(
+        candidate.path);
+    if (font.ok()) break;
+    font_attempts += candidate.path + "=" + font.error + ";";
+  }
+  const bool cff_gap_named =
+      cjk102::current_platform() !=
+          cjk102::FontPlatform::Linux &&
+      !font_attempts.empty();
+  check(font.ok() || cff_gap_named,
+        "system cjk font opened or cff gap named");
+  if (!font.ok())
+    std::printf("EVIDENCE cff_gap attempts=%s\n",
+                font_attempts.c_str());
   if (!font.ok()) {
     std::printf("font_error=%s\n", font.error.c_str());
     return;
