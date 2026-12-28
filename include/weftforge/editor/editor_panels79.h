@@ -129,6 +129,7 @@
 #include "weftforge/editor/editor_beauty203.h"
 #include "weftforge/editor/editor_pet204.h"
 #include "weftforge/editor/editor_autorepair205.h"
+#include "weftforge/editor/editor_fuelstation206.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1657,6 +1658,15 @@ struct EcologyState {
   // in the registry.
   autorepair205::State205 autorepair205 =
       autorepair205::make_default_state205();
+  // 206th cut: fuel-station / EV-charging
+  // definition section state (fuel-station facility
+  // definitions, node table with authored
+  // pump-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // autorepair205 section. No new panel exists
+  // in the registry.
+  fuelstation206::State206 fuelstation206 =
+      fuelstation206::make_default_state206();
 };
 
 struct EcologyResult {
@@ -1846,6 +1856,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   autorepair205::Probe205 autorepair205_probe;
+  // 206th cut: fuel-station / EV-charging
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  fuelstation206::Probe206 fuelstation206_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2854,6 +2869,24 @@ inline EcologyResult draw_ecology(
       state->last_error = autorepair_section.error;
     if (autorepair_section.error.empty() &&
         state->last_error.compare(0, 13, "Autorepair205") == 0)
+      state->last_error.clear();
+    // 206th cut: fuel-station / EV-charging
+    // definition section (fuel-station facility
+    // definitions, node table with authored
+    // pump-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const fuelstation206::SectionResult206
+        fuelstation_section =
+            fuelstation206::render_section206(
+                &state->fuelstation206,
+                &result.fuelstation206_probe);
+    if (!fuelstation_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = fuelstation_section.error;
+    if (fuelstation_section.error.empty() &&
+        state->last_error.compare(0, 14, "Fuelstation206") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
