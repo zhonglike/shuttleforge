@@ -122,6 +122,7 @@
 #include "weftforge/editor/editor_theatre196.h"
 #include "weftforge/editor/editor_library197.h"
 #include "weftforge/editor/editor_museum198.h"
+#include "weftforge/editor/editor_zoo199.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1587,6 +1588,15 @@ struct EcologyState {
   // in the registry.
   museum198::State198 museum198 =
       museum198::make_default_state198();
+  // 199th cut: zoo / aquarium
+  // definition section state (zoo facility
+  // definitions, node table with authored
+  // animal-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // museum198 section. No new panel exists
+  // in the registry.
+  zoo199::State199 zoo199 =
+      zoo199::make_default_state199();
 };
 
 struct EcologyResult {
@@ -1741,6 +1751,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   museum198::Probe198 museum198_probe;
+  // 199th cut: zoo / aquarium
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  zoo199::Probe199 zoo199_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2623,6 +2638,24 @@ inline EcologyResult draw_ecology(
       state->last_error = museum_section.error;
     if (museum_section.error.empty() &&
         state->last_error.compare(0, 10, "Museum198") == 0)
+      state->last_error.clear();
+    // 199th cut: zoo / aquarium
+    // definition section (zoo facility
+    // definitions, node table with authored
+    // animal-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const zoo199::SectionResult199
+        zoo_section =
+            zoo199::render_section199(
+                &state->zoo199,
+                &result.zoo199_probe);
+    if (!zoo_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = zoo_section.error;
+    if (zoo_section.error.empty() &&
+        state->last_error.compare(0, 6, "Zoo199") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
