@@ -130,6 +130,7 @@
 #include "weftforge/editor/editor_pet204.h"
 #include "weftforge/editor/editor_autorepair205.h"
 #include "weftforge/editor/editor_fuelstation206.h"
+#include "weftforge/editor/editor_parking207.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1667,6 +1668,15 @@ struct EcologyState {
   // in the registry.
   fuelstation206::State206 fuelstation206 =
       fuelstation206::make_default_state206();
+  // 207th cut: parking / garage
+  // definition section state (parking facility
+  // definitions, node table with authored
+  // space-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // fuelstation206 section. No new panel exists
+  // in the registry.
+  parking207::State207 parking207 =
+      parking207::make_default_state207();
 };
 
 struct EcologyResult {
@@ -1861,6 +1871,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   fuelstation206::Probe206 fuelstation206_probe;
+  // 207th cut: parking / garage
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  parking207::Probe207 parking207_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2887,6 +2902,24 @@ inline EcologyResult draw_ecology(
       state->last_error = fuelstation_section.error;
     if (fuelstation_section.error.empty() &&
         state->last_error.compare(0, 14, "Fuelstation206") == 0)
+      state->last_error.clear();
+    // 207th cut: parking / garage
+    // definition section (parking facility
+    // definitions, node table with authored
+    // space-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const parking207::SectionResult207
+        parking_section =
+            parking207::render_section207(
+                &state->parking207,
+                &result.parking207_probe);
+    if (!parking_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = parking_section.error;
+    if (parking_section.error.empty() &&
+        state->last_error.compare(0, 10, "Parking207") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
