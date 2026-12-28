@@ -274,13 +274,16 @@ inline Path126 slot_file_path126(
     return out;
   }
   if (session_dir.empty()) return out;  // no location
+  const std::string folded_directory =
+      dispatch93::fold_ini_directory(session_dir);
   const std::string dir_error =
-      dispatch93::validate_ini_directory(session_dir);
+      dispatch93::validate_ini_directory(
+          folded_directory);
   if (!dir_error.empty()) {
     out.error = detail::err("SessionDirRefused", dir_error);
     return out;
   }
-  std::string dir = session_dir;
+  std::string dir = folded_directory;
   while (!dir.empty() && dir.back() == '/') dir.pop_back();
   const std::string prefix = dir.empty() ? "" : dir + "/";
   out.path = prefix + untitled_filename126(slot_key);
@@ -1586,13 +1589,16 @@ inline SessionIniPath126 session_ini_path126(
             std::to_string(kSessionIniVersion126));
     return out;
   }
+  const std::string folded_directory =
+      dispatch93::fold_ini_directory(directory);
   const std::string dir_error =
-      dispatch93::validate_ini_directory(directory);
+      dispatch93::validate_ini_directory(
+          folded_directory);
   if (!dir_error.empty()) {
     out.error = detail::err("DirectoryRefused", dir_error);
     return out;
   }
-  std::string dir = directory;
+  std::string dir = folded_directory;
   while (!dir.empty() && dir.back() == '/') dir.pop_back();
   const std::string prefix = dir.empty() ? "" : dir + "/";
   out.path = prefix + session_ini_filename126(version);
