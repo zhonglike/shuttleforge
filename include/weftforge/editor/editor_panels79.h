@@ -126,6 +126,7 @@
 #include "weftforge/editor/editor_amusement200.h"
 #include "weftforge/editor/editor_cinema201.h"
 #include "weftforge/editor/editor_fitness202.h"
+#include "weftforge/editor/editor_beauty203.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1627,6 +1628,15 @@ struct EcologyState {
   // in the registry.
   fitness202::State202 fitness202 =
       fitness202::make_default_state202();
+  // 203rd cut: beauty / personal-care
+  // definition section state (beauty facility
+  // definitions, node table with authored
+  // station-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // fitness202 section. No new panel exists
+  // in the registry.
+  beauty203::State203 beauty203 =
+      beauty203::make_default_state203();
 };
 
 struct EcologyResult {
@@ -1801,6 +1811,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   fitness202::Probe202 fitness202_probe;
+  // 203rd cut: beauty / personal-care
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  beauty203::Probe203 beauty203_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2755,6 +2770,24 @@ inline EcologyResult draw_ecology(
       state->last_error = fitness_section.error;
     if (fitness_section.error.empty() &&
         state->last_error.compare(0, 10, "Fitness202") == 0)
+      state->last_error.clear();
+    // 203rd cut: beauty / personal-care
+    // definition section (beauty facility
+    // definitions, node table with authored
+    // station-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const beauty203::SectionResult203
+        beauty_section =
+            beauty203::render_section203(
+                &state->beauty203,
+                &result.beauty203_probe);
+    if (!beauty_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = beauty_section.error;
+    if (beauty_section.error.empty() &&
+        state->last_error.compare(0, 9, "Beauty203") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
