@@ -125,6 +125,7 @@
 #include "weftforge/editor/editor_zoo199.h"
 #include "weftforge/editor/editor_amusement200.h"
 #include "weftforge/editor/editor_cinema201.h"
+#include "weftforge/editor/editor_fitness202.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1617,6 +1618,15 @@ struct EcologyState {
   // in the registry.
   cinema201::State201 cinema201 =
       cinema201::make_default_state201();
+  // 202nd cut: fitness / wellness
+  // definition section state (fitness facility
+  // definitions, node table with authored
+  // equipment-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // cinema201 section. No new panel exists
+  // in the registry.
+  fitness202::State202 fitness202 =
+      fitness202::make_default_state202();
 };
 
 struct EcologyResult {
@@ -1786,6 +1796,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   cinema201::Probe201 cinema201_probe;
+  // 202nd cut: fitness / wellness
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  fitness202::Probe202 fitness202_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2722,6 +2737,24 @@ inline EcologyResult draw_ecology(
       state->last_error = cinema_section.error;
     if (cinema_section.error.empty() &&
         state->last_error.compare(0, 9, "Cinema201") == 0)
+      state->last_error.clear();
+    // 202nd cut: fitness / wellness
+    // definition section (fitness facility
+    // definitions, node table with authored
+    // equipment-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const fitness202::SectionResult202
+        fitness_section =
+            fitness202::render_section202(
+                &state->fitness202,
+                &result.fitness202_probe);
+    if (!fitness_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = fitness_section.error;
+    if (fitness_section.error.empty() &&
+        state->last_error.compare(0, 10, "Fitness202") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
