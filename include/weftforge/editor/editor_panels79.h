@@ -128,6 +128,7 @@
 #include "weftforge/editor/editor_fitness202.h"
 #include "weftforge/editor/editor_beauty203.h"
 #include "weftforge/editor/editor_pet204.h"
+#include "weftforge/editor/editor_autorepair205.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1647,6 +1648,15 @@ struct EcologyState {
   // in the registry.
   pet204::State204 pet204 =
       pet204::make_default_state204();
+  // 205th cut: auto-repair / 4S-service
+  // definition section state (auto-repair facility
+  // definitions, node table with authored
+  // bay-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // pet204 section. No new panel exists
+  // in the registry.
+  autorepair205::State205 autorepair205 =
+      autorepair205::make_default_state205();
 };
 
 struct EcologyResult {
@@ -1831,6 +1841,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   pet204::Probe204 pet204_probe;
+  // 205th cut: auto-repair / 4S-service
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  autorepair205::Probe205 autorepair205_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2821,6 +2836,24 @@ inline EcologyResult draw_ecology(
       state->last_error = pet_section.error;
     if (pet_section.error.empty() &&
         state->last_error.compare(0, 6, "Pet204") == 0)
+      state->last_error.clear();
+    // 205th cut: auto-repair / 4S-service
+    // definition section (auto-repair facility
+    // definitions, node table with authored
+    // bay-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const autorepair205::SectionResult205
+        autorepair_section =
+            autorepair205::render_section205(
+                &state->autorepair205,
+                &result.autorepair205_probe);
+    if (!autorepair_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = autorepair_section.error;
+    if (autorepair_section.error.empty() &&
+        state->last_error.compare(0, 13, "Autorepair205") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
