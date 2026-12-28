@@ -661,9 +661,14 @@ export_av_offset_svg_batch_multi3_eighty_two_stage_batch_index_audit_export_full
     out.base = std::move(base);
     return out;
   }
+  // Short export name (208th cut B group): the
+  // original 152+ char name plus the long temp
+  // dir crossed Windows MAX_PATH at advance71
+  // (reverify7 failures=4); advance76+ already
+  // use this digest_chain_advanceN form.
   const std::filesystem::path path =
       summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_dir /
-      "batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest.json";
+      "digest_chain_advance72.json";
   std::error_code ec;
   if (std::filesystem::exists(path, ec)) {
     out.error = prefix + "SUMMARY_AUDIT_DIGEST_AUDIT_DIGEST_AUDIT_DIGEST_AUDIT_DIGEST_AUDIT_DIGEST_AUDIT_DIGEST_AUDIT_DIGEST_AUDIT_DIGEST_AUDIT_DIGEST_AUDIT_TARGET_EXISTS:path=" +
