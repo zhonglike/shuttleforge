@@ -124,6 +124,7 @@
 #include "weftforge/editor/editor_museum198.h"
 #include "weftforge/editor/editor_zoo199.h"
 #include "weftforge/editor/editor_amusement200.h"
+#include "weftforge/editor/editor_cinema201.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1607,6 +1608,15 @@ struct EcologyState {
   // in the registry.
   amusement200::State200 amusement200 =
       amusement200::make_default_state200();
+  // 201st cut: cinema / screening
+  // definition section state (cinema facility
+  // definitions, node table with authored
+  // seat-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // amusement200 section. No new panel exists
+  // in the registry.
+  cinema201::State201 cinema201 =
+      cinema201::make_default_state201();
 };
 
 struct EcologyResult {
@@ -1771,6 +1781,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   amusement200::Probe200 amusement200_probe;
+  // 201st cut: cinema / screening
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  cinema201::Probe201 cinema201_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2689,6 +2704,24 @@ inline EcologyResult draw_ecology(
       state->last_error = amusement_section.error;
     if (amusement_section.error.empty() &&
         state->last_error.compare(0, 12, "Amusement200") == 0)
+      state->last_error.clear();
+    // 201st cut: cinema / screening
+    // definition section (cinema facility
+    // definitions, node table with authored
+    // seat-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const cinema201::SectionResult201
+        cinema_section =
+            cinema201::render_section201(
+                &state->cinema201,
+                &result.cinema201_probe);
+    if (!cinema_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = cinema_section.error;
+    if (cinema_section.error.empty() &&
+        state->last_error.compare(0, 9, "Cinema201") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
