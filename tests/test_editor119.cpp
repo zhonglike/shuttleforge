@@ -180,10 +180,12 @@ void test_path_policy() {
                      .error,
                  "DirectoryRefused"),
         "ini directory dotdot refused named");
-  check(contains(rc119::recent_ini_path119("work119\\x")
-                     .error,
+  check(rc119::recent_ini_path119("work119\\x").path ==
+            "work119/x/shuttleforge_editor_recent.v1.ini",
+        "ini directory native separators folded");
+  check(contains(rc119::recent_ini_path119("..\\x").error,
                  "DirectoryRefused"),
-        "ini directory backslash refused named");
+        "ini directory backslash dotdot refused named");
   check(contains(rc119::recent_ini_path119("recent.ini")
                      .error,
                  "DirectoryRefused"),
