@@ -10505,6 +10505,39 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance207_aicl_m11_tests)
   add_test(NAME weftforge_advance207_aicl_m11_tests
     COMMAND weftforge_advance207_aicl_m11_tests)
+  # advance208 tests (M9 thirty-seventh-round
+  # closure summary rotation144-147 no real
+  # encode real_encode=false, M10 356 stages;
+  # real GPU NOT_VERIFIED). Include chain depth
+  # crossed the GCC default 200 at advance195
+  # (observed in the m9m10 TU), so GNU/Clang get
+  # -fmax-include-depth=400 on these targets.
+  add_executable(weftforge_advance208_m9m10_tests
+    tests/test_m8_m11_advance208_m9m10.cpp)
+  target_include_directories(weftforge_advance208_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance208_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance208_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance208_m9m10_tests)
+  add_test(NAME weftforge_advance208_m9m10_tests
+    COMMAND weftforge_advance208_m9m10_tests)
+  add_executable(weftforge_advance208_aicl_m11_tests
+    tests/test_m8_m11_advance208_aicl_m11.cpp)
+  target_include_directories(weftforge_advance208_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance208_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance208_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance208_aicl_m11_tests)
+  add_test(NAME weftforge_advance208_aicl_m11_tests
+    COMMAND weftforge_advance208_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
@@ -10692,6 +10725,42 @@ if(WF_BUILD_TESTS)
     PROPERTIES ENVIRONMENT "WF_VULKAN_ISOLATION_MODE=default")
   add_test(NAME wfphys_dump_corrupt_rejected
     COMMAND bash -c "head -c 200 ${CMAKE_SOURCE_DIR}/tests/golden/phys_chunk_golden.wfphys > ${CMAKE_BINARY_DIR}/wfphys_corrupt.wfphys && ! $<TARGET_FILE:wfphys_dump> ${CMAKE_BINARY_DIR}/wfphys_corrupt.wfphys")
+  # 208th cut B group: advance fixture chains nest
+  # one held-result struct per advance layer by
+  # value, so main-thread stack use grows with the
+  # advance number. Windows reverify7 (HEAD
+  # cfc99b75): advance73-169 m9m10 and
+  # advance90-169 aicl_m11 SEGFAULT at startup on
+  # Windows (177 tests, ~0.03s) -- the Windows
+  # default 1MB main-thread stack vs the deep
+  # digest chain; Linux 8MB default passes, and
+  # m9m10 from advance175 already runs on a 512MB
+  # worker thread for the same reason. Reserve a
+  # 512MB main-thread stack for every advance test
+  # target (present and future numbers) instead of
+  # editing each TU: MSVC /STACK, ld64 -stack_size,
+  # GNU ld -z stack-size (the last still respects
+  # RLIMIT_STACK on Linux, where the 8MB default
+  # is what currently passes; Windows behaviour
+  # NOT_VERIFIED until Windows reverify8).
+  foreach(wf_advance_n RANGE 41 999)
+    foreach(wf_advance_kind IN ITEMS m9m10 aicl_m11)
+      set(wf_advance_target
+        weftforge_advance${wf_advance_n}_${wf_advance_kind}_tests)
+      if(TARGET ${wf_advance_target})
+        if(MSVC)
+          target_link_options(${wf_advance_target}
+            PRIVATE /STACK:536870912)
+        elseif(APPLE)
+          target_link_options(${wf_advance_target}
+            PRIVATE -Wl,-stack_size,536870912)
+        elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+          target_link_options(${wf_advance_target}
+            PRIVATE -Wl,-z,stack-size=536870912)
+        endif()
+      endif()
+    endforeach()
+  endforeach()
 endif()
 
 # ---------------------------------------------------------------------------
