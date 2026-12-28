@@ -121,6 +121,7 @@
 #include "weftforge/editor/editor_worship195.h"
 #include "weftforge/editor/editor_theatre196.h"
 #include "weftforge/editor/editor_library197.h"
+#include "weftforge/editor/editor_museum198.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1577,6 +1578,15 @@ struct EcologyState {
   // in the registry.
   library197::State197 library197 =
       library197::make_default_state197();
+  // 198th cut: museum / exhibition
+  // definition section state (museum facility
+  // definitions, node table with authored
+  // exhibit-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // library197 section. No new panel exists
+  // in the registry.
+  museum198::State198 museum198 =
+      museum198::make_default_state198();
 };
 
 struct EcologyResult {
@@ -1726,6 +1736,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   library197::Probe197 library197_probe;
+  // 198th cut: museum / exhibition
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  museum198::Probe198 museum198_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2590,6 +2605,24 @@ inline EcologyResult draw_ecology(
       state->last_error = library_section.error;
     if (library_section.error.empty() &&
         state->last_error.compare(0, 10, "Library197") == 0)
+      state->last_error.clear();
+    // 198th cut: museum / exhibition
+    // definition section (museum facility
+    // definitions, node table with authored
+    // exhibit-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const museum198::SectionResult198
+        museum_section =
+            museum198::render_section198(
+                &state->museum198,
+                &result.museum198_probe);
+    if (!museum_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = museum_section.error;
+    if (museum_section.error.empty() &&
+        state->last_error.compare(0, 10, "Museum198") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
