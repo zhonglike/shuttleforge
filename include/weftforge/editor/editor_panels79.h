@@ -127,6 +127,7 @@
 #include "weftforge/editor/editor_cinema201.h"
 #include "weftforge/editor/editor_fitness202.h"
 #include "weftforge/editor/editor_beauty203.h"
+#include "weftforge/editor/editor_pet204.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1637,6 +1638,15 @@ struct EcologyState {
   // in the registry.
   beauty203::State203 beauty203 =
       beauty203::make_default_state203();
+  // 204th cut: pet / veterinary-care
+  // definition section state (pet facility
+  // definitions, node table with authored
+  // kennel-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // beauty203 section. No new panel exists
+  // in the registry.
+  pet204::State204 pet204 =
+      pet204::make_default_state204();
 };
 
 struct EcologyResult {
@@ -1816,6 +1826,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   beauty203::Probe203 beauty203_probe;
+  // 204th cut: pet / veterinary-care
+  // definition section probe, filled by
+  // draw_ecology (section of that panel,
+  // registry stays 68).
+  pet204::Probe204 pet204_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2788,6 +2803,24 @@ inline EcologyResult draw_ecology(
       state->last_error = beauty_section.error;
     if (beauty_section.error.empty() &&
         state->last_error.compare(0, 9, "Beauty203") == 0)
+      state->last_error.clear();
+    // 204th cut: pet / veterinary-care
+    // definition section (pet facility
+    // definitions, node table with authored
+    // kennel-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const pet204::SectionResult204
+        pet_section =
+            pet204::render_section204(
+                &state->pet204,
+                &result.pet204_probe);
+    if (!pet_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = pet_section.error;
+    if (pet_section.error.empty() &&
+        state->last_error.compare(0, 6, "Pet204") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
