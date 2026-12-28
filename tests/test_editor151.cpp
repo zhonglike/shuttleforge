@@ -63,6 +63,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -103,14 +104,20 @@ namespace c112 = wf::editor::cjk112;
 namespace th = wf::editor::theme108;
 using wf::editor::UiContext;
 
-const ach::Diagnostic151* diag_of(
+// Returns a copy: several call sites pass a
+// temporary diagnostics vector, and a pointer into
+// it dangles (Windows-host reverify7 editor151: the
+// three detail checks read freed memory under
+// MSVC and failed while libstdc++ happened to
+// keep the bytes).
+std::optional<ach::Diagnostic151> diag_of(
     const std::vector<ach::Diagnostic151>& diagnostics,
     ach::DiagnosticKind151 kind, const char* subject) {
   for (const ach::Diagnostic151& diagnostic : diagnostics)
     if (diagnostic.kind == kind &&
         diagnostic.subject == subject)
-      return &diagnostic;
-  return nullptr;
+      return diagnostic;
+  return std::nullopt;
 }
 
 ach::StatDef151 make_stat(
@@ -228,34 +235,34 @@ void test_verdict_and_demo() {
   check(diag_of(diagnostics,
                 ach::DiagnosticKind151::
                     DuplicateAchievementId,
-                "marathon") != nullptr &&
+                "marathon").has_value() &&
             diag_of(diagnostics,
                     ach::DiagnosticKind151::
                         DanglingStatReference,
-                    "broken_ref") != nullptr &&
+                    "broken_ref").has_value() &&
             diag_of(diagnostics,
                     ach::DiagnosticKind151::InvalidThreshold,
-                    "impossible_accuracy") != nullptr &&
+                    "impossible_accuracy").has_value() &&
             diag_of(diagnostics,
                     ach::DiagnosticKind151::
                         CyclicPrerequisite,
-                    "loop_a") != nullptr &&
+                    "loop_a").has_value() &&
             diag_of(diagnostics,
                     ach::DiagnosticKind151::
                         CyclicPrerequisite,
-                    "loop_b") != nullptr,
+                    "loop_b").has_value(),
         "demo diagnostics located by subject");
-  const ach::Diagnostic151* dangling = diag_of(
+  const auto dangling = diag_of(
       diagnostics,
       ach::DiagnosticKind151::DanglingStatReference,
       "broken_ref");
-  check(dangling != nullptr &&
+  check(dangling.has_value() &&
             contains(dangling->detail, "stat=ghost_stat"),
         "dangling diagnostic names the stat");
-  const ach::Diagnostic151* threshold = diag_of(
+  const auto threshold = diag_of(
       diagnostics, ach::DiagnosticKind151::InvalidThreshold,
       "impossible_accuracy");
-  check(threshold != nullptr &&
+  check(threshold.has_value() &&
             contains(threshold->detail,
                      "threshold_outside_stat_bounds") &&
             contains(threshold->detail, "threshold=150"),
@@ -440,7 +447,7 @@ void test_diagnostic_kinds() {
     state.stats.push_back(state.stats[0]);
     check(diag_of(ach::diagnostics151(state),
                   DiagnosticKind151::DuplicateStatId,
-                  "kills") != nullptr,
+                  "kills").has_value(),
           "duplicate stat id diagnosed");
     heal_to_ok(state, "heal duplicate stat id");
     check(state.stats.size() == 2, "later stat copy dropped");
@@ -454,7 +461,7 @@ void test_diagnostic_kinds() {
     state.achievements.push_back(def);
     check(diag_of(ach::diagnostics151(state),
                   DiagnosticKind151::DanglingPrerequisite,
-                  "a_one") != nullptr,
+                  "a_one").has_value(),
           "dangling prerequisite diagnosed");
     heal_to_ok(state, "heal dangling prerequisite");
     check(state.find_achievement("ghost_ach") != nullptr,
@@ -468,7 +475,7 @@ void test_diagnostic_kinds() {
     state.achievements.push_back(def);
     check(diag_of(ach::diagnostics151(state),
                   DiagnosticKind151::SelfPrerequisite,
-                  "a_one") != nullptr,
+                  "a_one").has_value(),
           "self prerequisite diagnosed");
     check(!ach::evaluate_progress151(state, "a_one").known,
           "self prerequisite progress withheld");
@@ -480,10 +487,10 @@ void test_diagnostic_kinds() {
     ach::State151 state = base_state();
     state.achievements.push_back(
         make_def("a_one", "kills", 2.5));
-    const ach::Diagnostic151* diag = diag_of(
+    const auto diag = diag_of(
         ach::diagnostics151(state),
         DiagnosticKind151::InvalidThreshold, "a_one");
-    check(diag != nullptr &&
+    check(diag.has_value() &&
               contains(diag->detail,
                        "non_integral_threshold_on_int_stat"),
           "non-integral int threshold diagnosed");
@@ -498,10 +505,10 @@ void test_diagnostic_kinds() {
     ach::State151 state = base_state();
     state.achievements.push_back(
         make_def("a_one", "kills", 0.0));
-    const ach::Diagnostic151* diag = diag_of(
+    const auto diag = diag_of(
         ach::diagnostics151(state),
         DiagnosticKind151::InvalidThreshold, "a_one");
-    check(diag != nullptr &&
+    check(diag.has_value() &&
               contains(diag->detail,
                        "trivially_satisfied_threshold"),
           "trivial counter threshold diagnosed");
@@ -516,7 +523,7 @@ void test_diagnostic_kinds() {
     state.achievements.push_back(def);
     check(diag_of(ach::diagnostics151(state),
                   DiagnosticKind151::EmptyConditions,
-                  "a_one") != nullptr,
+                  "a_one").has_value(),
           "empty conditions diagnosed");
     heal_to_ok(state, "heal empty conditions");
   }
@@ -543,11 +550,11 @@ void test_diagnostic_kinds() {
     state.achievements.push_back(def);
     check(diag_of(ach::diagnostics151(state),
                   DiagnosticKind151::DuplicateCondition,
-                  "a_one") != nullptr &&
+                  "a_one").has_value() &&
               diag_of(ach::diagnostics151(state),
                       DiagnosticKind151::
                           DuplicatePrerequisite,
-                      "a_one") != nullptr,
+                      "a_one").has_value(),
           "duplicate condition/prerequisite diagnosed");
     heal_to_ok(state, "heal duplicates");
   }
@@ -580,7 +587,7 @@ void test_diagnostic_kinds() {
     state.stats.push_back(stat);
     check(diag_of(ach::diagnostics151(state),
                   DiagnosticKind151::StatBoundsInvalid,
-                  "kills") != nullptr,
+                  "kills").has_value(),
           "min above max diagnosed");
     heal_to_ok(state, "heal swapped bounds");
   }
@@ -591,10 +598,10 @@ void test_diagnostic_kinds() {
         StatAggregation151::Counter, -5.0, 10.0);
     stat.default_value = 0.0;
     state.stats.push_back(stat);
-    const ach::Diagnostic151* diag = diag_of(
+    const auto diag = diag_of(
         ach::diagnostics151(state),
         DiagnosticKind151::StatBoundsInvalid, "kills");
-    check(diag != nullptr &&
+    check(diag.has_value() &&
               contains(diag->detail,
                        "counter_min_below_zero"),
           "counter min below zero diagnosed");
@@ -629,18 +636,18 @@ void test_diagnostic_kinds() {
         ach::diagnostics151(state);
     check(diag_of(diagnostics,
                   DiagnosticKind151::DuplicateStatValue,
-                  "kills") != nullptr &&
+                  "kills").has_value() &&
               diag_of(diagnostics,
                       DiagnosticKind151::DanglingStatValue,
-                      "ghost_stat") != nullptr &&
+                      "ghost_stat").has_value() &&
               diag_of(diagnostics,
                       DiagnosticKind151::
                           StatValueTypeMismatch,
-                      "kills") != nullptr &&
+                      "kills").has_value() &&
               diag_of(diagnostics,
                       DiagnosticKind151::
                           StatValueOutOfBounds,
-                      "ratio") != nullptr,
+                      "ratio").has_value(),
           "stat value defects diagnosed by kind");
     heal_to_ok(state, "heal stat value defects");
   }
