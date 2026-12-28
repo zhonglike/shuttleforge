@@ -99,11 +99,30 @@ namespace s110 = wf::editor::settings110;
 namespace th = wf::editor::theme108;
 using wf::editor::UiContext;
 
-const char* kDejaVuPath =
+// Host glyf faces for the route probe (was Linux-
+// only DejaVu/Liberation/Noto paths: reverify7
+// editor113 on Windows). The CFF face exists on
+// Linux hosts; elsewhere its absence must refuse
+// by name, gap disclosed, never silently passed.
+#if defined(_WIN32)
+const char* kGlyfPath = "C:\\Windows\\Fonts\\arial.ttf";
+const char* kGlyfFamily = "Arial";
+const char* kGlyf2Path = "C:\\Windows\\Fonts\\times.ttf";
+#elif defined(__APPLE__)
+const char* kGlyfPath =
+    "/System/Library/Fonts/Supplemental/Arial.ttf";
+const char* kGlyfFamily = "Arial";
+const char* kGlyf2Path =
+    "/System/Library/Fonts/Supplemental/"
+    "Times New Roman.ttf";
+#else
+const char* kGlyfPath =
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
-const char* kLiberationPath =
+const char* kGlyfFamily = "DejaVu";
+const char* kGlyf2Path =
     "/usr/share/fonts/truetype/liberation/"
     "LiberationSans-Regular.ttf";
+#endif
 const char* kNotoCjkPath =
     "/usr/share/fonts/opentype/noto/"
     "NotoSansCJK-Regular.ttc";
@@ -181,18 +200,18 @@ void test_flags_and_hints() {
 }
 
 void test_probe_real_faces() {
-  g_glyf = c113::open_routed_font_readonly113(kDejaVuPath);
-  check(g_glyf.ok(), "dejavu opened read-only");
+  g_glyf = c113::open_routed_font_readonly113(kGlyfPath);
+  check(g_glyf.ok(), "glyf face opened read-only");
   if (!g_glyf.ok()) {
     std::printf("glyf_error=%s\n", g_glyf.error.c_str());
     return;
   }
   check(g_glyf.kind == c113::OutlineKind113::Glyf &&
             std::string(g_glyf.route()) == "glyf",
-        "dejavu probes glyf route");
-  check(contains(g_glyf.meta.family, "DejaVu") &&
+        "glyf face probes glyf route");
+  check(contains(g_glyf.meta.family, kGlyfFamily) &&
             g_glyf.meta.has_glyf && !g_glyf.meta.has_cff,
-        "dejavu family and tables");
+        "glyf face family and tables");
   check(!g_glyf.meta.font_copied &&
             !g_glyf.meta.font_redistributed &&
             g_glyf.path.find("weftforge") ==
@@ -201,25 +220,30 @@ void test_probe_real_faces() {
   // Named gap on this host: the glyf face carries
   // no CJK, so no zh pixel is claimed from it.
   check(g_glyf.meta.glyph_id(0x4E2D) == 0,
-        "dejavu has no zh glyph named gap");
+        "glyf face has no zh glyph named gap");
   std::printf("EVIDENCE %s\n",
               c113::describe_routed_font113(g_glyf).c_str());
 
   c113::RoutedFont113 liberation =
-      c113::open_routed_font_readonly113(kLiberationPath);
+      c113::open_routed_font_readonly113(kGlyf2Path);
   check(liberation.ok() &&
             liberation.kind == c113::OutlineKind113::Glyf,
-        "liberation probes glyf route");
+        "second glyf face probes glyf route");
   std::printf("EVIDENCE %s\n",
               c113::describe_routed_font113(liberation)
                   .c_str());
 
   c113::RoutedFont113 noto =
       c113::open_routed_font_readonly113(kNotoCjkPath);
-  check(noto.ok() &&
-            noto.kind == c113::OutlineKind113::Cff &&
-            std::string(noto.route()) == "cff",
-        "noto cjk probes cff route");
+  const bool cff_gap_named =
+      c102::current_platform() !=
+          c102::FontPlatform::Linux &&
+      !noto.ok() && !noto.error.empty();
+  check((noto.ok() &&
+         noto.kind == c113::OutlineKind113::Cff &&
+         std::string(noto.route()) == "cff") ||
+            cff_gap_named,
+        "noto cjk probes cff route or gap named");
   if (noto.ok()) {
     check(noto.meta_ref().glyph_id(0x4E2D) != 0,
           "noto cjk maps zh codepoint");
@@ -254,7 +278,7 @@ void build_merge_set() {
     }
   }
   check(simple.size() >= 24 && composite.size() >= 24,
-        "dejavu simple and composite pools");
+        "glyf simple and composite pools");
   const auto pick = [](const std::vector<std::uint32_t>& pool,
                        std::size_t want,
                        std::vector<std::uint32_t>* out) {
@@ -403,9 +427,9 @@ void test_candidate_walk() {
   absent.expects_cjk = true;
   candidates.push_back(absent);
   c102::FontCandidate glyf_face;
-  glyf_face.path = kDejaVuPath;
-  glyf_face.family = "DejaVu Sans";
-  glyf_face.platform = c102::FontPlatform::Linux;
+  glyf_face.path = kGlyfPath;
+  glyf_face.family = kGlyfFamily;
+  glyf_face.platform = c102::current_platform();
   glyf_face.expects_cjk = true;
   candidates.push_back(glyf_face);
   c113::RoutedFont113 walked =
@@ -452,8 +476,8 @@ std::vector<std::uint8_t> read_file_bytes(const char* path) {
 void test_refusals() {
   if (!g_glyf.ok()) return;
   const std::vector<std::uint8_t> dejavu =
-      read_file_bytes(kDejaVuPath);
-  check(dejavu.size() > 100000, "dejavu bytes readable");
+      read_file_bytes(kGlyfPath);
+  check(dejavu.size() > 100000, "glyf bytes readable");
 
   const auto expect_refused =
       [](std::vector<std::uint8_t> bytes, const char* what,
