@@ -132,6 +132,7 @@
 #include "weftforge/editor/editor_fuelstation206.h"
 #include "weftforge/editor/editor_parking207.h"
 #include "weftforge/editor/editor_transit209.h"
+#include "weftforge/editor/editor_taxi210.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1687,6 +1688,15 @@ struct EcologyState {
   // in the registry.
   transit209::State209 transit209 =
       transit209::make_default_state209();
+  // 210th cut: taxi / ride-hailing
+  // definition section state (taxi facility
+  // definitions, node table with authored
+  // ride-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // transit209 section. No new panel exists
+  // in the registry.
+  taxi210::State210 taxi210 =
+      taxi210::make_default_state210();
 };
 
 struct EcologyResult {
@@ -1890,6 +1900,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   transit209::Probe209 transit209_probe;
+  // 210th cut: taxi / ride-hailing
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  taxi210::Probe210 taxi210_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2952,6 +2966,24 @@ inline EcologyResult draw_ecology(
       state->last_error = transit_section.error;
     if (transit_section.error.empty() &&
         state->last_error.compare(0, 10, "Transit209") == 0)
+      state->last_error.clear();
+    // 210th cut: taxi / ride-hailing
+    // definition section (taxi facility
+    // definitions, node table with authored
+    // ride-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const taxi210::SectionResult210
+        taxi_section =
+            taxi210::render_section210(
+                &state->taxi210,
+                &result.taxi210_probe);
+    if (!taxi_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = taxi_section.error;
+    if (taxi_section.error.empty() &&
+        state->last_error.compare(0, 7, "Taxi210") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
