@@ -256,9 +256,17 @@ void test_persistence_pure() {
   check(contains(t109::theme_ini_path("../escape").error,
                  "DirectoryRefused"),
         "dotdot directory refused by name");
-  check(contains(t109::theme_ini_path("a\\b").error,
+  // Native Windows separators fold to canonical
+  // form (reverify7: the Windows temp dir was
+  // refused outright); backslash dotdot refuses.
+  path = t109::theme_ini_path("a\\b");
+  check(path.ok() &&
+            path.path ==
+                "a/b/shuttleforge_editor_theme.v1.ini",
+        "native separator dir folded canonical");
+  check(contains(t109::theme_ini_path("..\\escape").error,
                  "DirectoryRefused"),
-        "backslash directory refused by name");
+        "backslash dotdot refused by name");
   check(contains(t109::theme_ini_path("file.ini").error,
                  "DirectoryRefused"),
         "looks-like-file directory refused by name");
