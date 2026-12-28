@@ -1169,13 +1169,16 @@ inline SettingsIniPath110 settings_ini_path110(
             std::to_string(kSettingsIniVersion));
     return out;
   }
+  const std::string folded_directory =
+      dispatch93::fold_ini_directory(directory);
   const std::string dir_error =
-      dispatch93::validate_ini_directory(directory);
+      dispatch93::validate_ini_directory(
+          folded_directory);
   if (!dir_error.empty()) {
     out.error = detail::err("DirectoryRefused", dir_error);
     return out;
   }
-  std::string dir = directory;
+  std::string dir = folded_directory;
   while (!dir.empty() && dir.back() == '/') dir.pop_back();
   const std::string prefix = dir.empty() ? "" : dir + "/";
   out.path = prefix + settings_ini_filename110(version);
