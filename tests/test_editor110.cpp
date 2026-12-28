@@ -654,8 +654,13 @@ void test_persistence() {
   check(contains(path.error, "DirectoryRefused"),
         "dotdot directory refused");
   path = s110::settings_ini_path110("cfg\\dir");
+  check(path.ok() &&
+            path.path ==
+                "cfg/dir/shuttleforge_editor_settings.v1.ini",
+        "native separator dir folded canonical");
+  path = s110::settings_ini_path110("..\\escape");
   check(contains(path.error, "DirectoryRefused"),
-        "backslash directory refused");
+        "backslash dotdot refused");
 
   const EditorSettings110 settings = modified_settings();
   const std::string text =
