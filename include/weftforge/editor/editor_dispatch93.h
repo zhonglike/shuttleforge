@@ -100,6 +100,24 @@ struct IniConfig93 {
   int version = kIniVersion;
 };
 
+// Fold native Windows separators to the canonical
+// forward-slash form. Host work dirs and
+// temp_directory_path().string() are backslash form
+// on Windows; every ini-path boundary folds first
+// (Windows-host reverify7: theme109/settings110/
+// layers135 refused the Windows temp dir outright,
+// editor109/110/124/135 red). Folding precedes
+// validation, so "..\\escape" still refuses as
+// dotdot; validate_ini_directory itself stays
+// strict for canonical-form callers.
+inline std::string fold_ini_directory(
+    const std::string& directory) {
+  std::string folded = directory;
+  for (char& c : folded)
+    if (c == '\\') c = '/';
+  return folded;
+}
+
 // "" when the directory may be used, else a named
 // refusal. A trailing slash is accepted and
 // normalised away by ini_paths93.
@@ -159,9 +177,8 @@ inline IniPaths93 ini_paths93(const IniConfig93& cfg) {
   // exception). Folding first means "..\\escape"
   // still refuses as dotdot in validate_ini_directory,
   // which stays strict for canonical-form callers.
-  std::string folded_directory = cfg.directory;
-  for (char& c : folded_directory)
-    if (c == '\\') c = '/';
+  const std::string folded_directory =
+      fold_ini_directory(cfg.directory);
   out.error = validate_ini_directory(folded_directory);
   if (!out.error.empty()) return out;
   // Reuse the fifty-third cut's filename policy on
