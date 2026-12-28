@@ -633,7 +633,7 @@ void test_m10_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_
 
 void test_m10_export_and_refusals() {
   const fs::path dir =
-      fs::temp_directory_path() / "wf_advance75_m10_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit";
+      fs::temp_directory_path() / "wf_advance75_m10_digest";
   std::error_code ec;
   fs::remove_all(dir, ec);
   const auto base = base74_fixture();
@@ -643,7 +643,7 @@ void test_m10_export_and_refusals() {
   CHECK(out.ok());
   CHECK(out.stages.size() == 90);
   const fs::path file =
-      dir / "batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_audit_digest.json";
+      dir / "digest_chain_advance75.json";
   CHECK(fs::exists(file));
   {
     std::ifstream in(file, std::ios::binary);
@@ -729,7 +729,7 @@ void test_m10_export_and_refusals() {
   CHECK(!bad_export.ok());
   CHECK(!fs::exists(
       dir2 /
-      "batch_index_audit_export_full_summary_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_digest_audit_audit_digest.json"));
+      "digest_chain_advance75.json"));
   fs::remove_all(dir2, ec);
 }
 
