@@ -131,6 +131,7 @@
 #include "weftforge/editor/editor_autorepair205.h"
 #include "weftforge/editor/editor_fuelstation206.h"
 #include "weftforge/editor/editor_parking207.h"
+#include "weftforge/editor/editor_transit209.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1677,6 +1678,15 @@ struct EcologyState {
   // in the registry.
   parking207::State207 parking207 =
       parking207::make_default_state207();
+  // 209th cut: bus / metro transit
+  // definition section state (transit facility
+  // definitions, node table with authored
+  // service-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // parking207 section. No new panel exists
+  // in the registry.
+  transit209::State209 transit209 =
+      transit209::make_default_state209();
 };
 
 struct EcologyResult {
@@ -1876,6 +1886,10 @@ struct EcologyResult {
   // draw_ecology (section of that panel,
   // registry stays 68).
   parking207::Probe207 parking207_probe;
+  // 209th cut: bus / metro transit
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  transit209::Probe209 transit209_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2920,6 +2934,24 @@ inline EcologyResult draw_ecology(
       state->last_error = parking_section.error;
     if (parking_section.error.empty() &&
         state->last_error.compare(0, 10, "Parking207") == 0)
+      state->last_error.clear();
+    // 209th cut: bus / metro transit
+    // definition section (transit facility
+    // definitions, node table with authored
+    // service-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const transit209::SectionResult209
+        transit_section =
+            transit209::render_section209(
+                &state->transit209,
+                &result.transit209_probe);
+    if (!transit_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = transit_section.error;
+    if (transit_section.error.empty() &&
+        state->last_error.compare(0, 10, "Transit209") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
