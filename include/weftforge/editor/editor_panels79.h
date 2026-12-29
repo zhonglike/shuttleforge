@@ -140,6 +140,7 @@
 #include "weftforge/editor/editor_prison216.h"
 #include "weftforge/editor/editor_insurance217.h"
 #include "weftforge/editor/editor_telecom218.h"
+#include "weftforge/editor/editor_media219.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1767,6 +1768,15 @@ struct EcologyState {
   // in the registry.
   telecom218::State218 telecom218 =
       telecom218::make_default_state218();
+  // 219th cut: media / broadcast
+  // definition section state (media facility
+  // definitions, node table with authored
+  // program-category definitions, broadcast/production link table,
+  // connectivity data layer), drawn below the
+  // telecom218 section. No new panel exists
+  // in the registry.
+  media219::State219 media219 =
+      media219::make_default_state219();
 };
 
 struct EcologyResult {
@@ -2002,6 +2012,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   telecom218::Probe218 telecom218_probe;
+  // 219th cut: media / broadcast
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  media219::Probe219 media219_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3208,6 +3222,24 @@ inline EcologyResult draw_ecology(
       state->last_error = telecom_section.error;
     if (telecom_section.error.empty() &&
         state->last_error.compare(0, 10, "Telecom218") == 0)
+      state->last_error.clear();
+    // 219th cut: media / broadcast
+    // definition section (media facility
+    // definitions, node table with authored
+    // program-category definitions, broadcast/production link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const media219::SectionResult219
+        media_section =
+            media219::render_section219(
+                &state->media219,
+                &result.media219_probe);
+    if (!media_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = media_section.error;
+    if (media_section.error.empty() &&
+        state->last_error.compare(0, 8, "Media219") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
