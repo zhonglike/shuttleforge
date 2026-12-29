@@ -133,6 +133,7 @@
 #include "weftforge/editor/editor_parking207.h"
 #include "weftforge/editor/editor_transit209.h"
 #include "weftforge/editor/editor_taxi210.h"
+#include "weftforge/editor/editor_courier211.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1697,6 +1698,15 @@ struct EcologyState {
   // in the registry.
   taxi210::State210 taxi210 =
       taxi210::make_default_state210();
+  // 211th cut: courier / postal
+  // definition section state (courier facility
+  // definitions, node table with authored
+  // parcel-class definitions, route link table,
+  // connectivity data layer), drawn below the
+  // taxi210 section. No new panel exists
+  // in the registry.
+  courier211::State211 courier211 =
+      courier211::make_default_state211();
 };
 
 struct EcologyResult {
@@ -1904,6 +1914,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   taxi210::Probe210 taxi210_probe;
+  // 211th cut: courier / postal
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  courier211::Probe211 courier211_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -2984,6 +2998,24 @@ inline EcologyResult draw_ecology(
       state->last_error = taxi_section.error;
     if (taxi_section.error.empty() &&
         state->last_error.compare(0, 7, "Taxi210") == 0)
+      state->last_error.clear();
+    // 211th cut: courier / postal
+    // definition section (courier facility
+    // definitions, node table with authored
+    // parcel-class definitions, route link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const courier211::SectionResult211
+        courier_section =
+            courier211::render_section211(
+                &state->courier211,
+                &result.courier211_probe);
+    if (!courier_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = courier_section.error;
+    if (courier_section.error.empty() &&
+        state->last_error.compare(0, 10, "Courier211") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
