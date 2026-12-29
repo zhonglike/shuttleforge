@@ -135,6 +135,7 @@
 #include "weftforge/editor/editor_taxi210.h"
 #include "weftforge/editor/editor_courier211.h"
 #include "weftforge/editor/editor_bank212.h"
+#include "weftforge/editor/editor_civic213.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1717,6 +1718,15 @@ struct EcologyState {
   // in the registry.
   bank212::State212 bank212 =
       bank212::make_default_state212();
+  // 213th cut: civic / municipal
+  // definition section state (civic facility
+  // definitions, node table with authored
+  // matter-class definitions, service link table,
+  // connectivity data layer), drawn below the
+  // bank212 section. No new panel exists
+  // in the registry.
+  civic213::State213 civic213 =
+      civic213::make_default_state213();
 };
 
 struct EcologyResult {
@@ -1932,6 +1942,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   bank212::Probe212 bank212_probe;
+  // 213th cut: civic / municipal
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  civic213::Probe213 civic213_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3048,6 +3062,24 @@ inline EcologyResult draw_ecology(
       state->last_error = bank_section.error;
     if (bank_section.error.empty() &&
         state->last_error.compare(0, 7, "Bank212") == 0)
+      state->last_error.clear();
+    // 213th cut: civic / municipal
+    // definition section (civic facility
+    // definitions, node table with authored
+    // matter-class definitions, service link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const civic213::SectionResult213
+        civic_section =
+            civic213::render_section213(
+                &state->civic213,
+                &result.civic213_probe);
+    if (!civic_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = civic_section.error;
+    if (civic_section.error.empty() &&
+        state->last_error.compare(0, 8, "Civic213") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
