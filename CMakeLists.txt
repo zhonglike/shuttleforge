@@ -8738,6 +8738,68 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor218_tests)
   add_test(NAME weftforge_editor218_tests
     COMMAND weftforge_editor218_tests)
+  # editor219 media / broadcast data layer (media facility
+  # network definitions kind studio/production_center/
+  # transmission_tower/streaming_center/broadcast_center/
+  # radio_station/news_center/tv_station with
+  # coverage-span/site-area/operational-power/daily-
+  # broadcast-demand/daily-broadcast-capacity/
+  # resource-inbound/resource-outbound/resource-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # resource conservation, node table
+  # control_room/ingest_gate/playout_point/
+  # archive_hall/scheduling_lane/audience_kiosk/
+  # program_bank/channel_bank kinds with
+  # broadcast readiness share, signed net resource flow,
+  # channel_bank assigned-presenter/presenter-capacity
+  # constraints and channel_bank/program_bank authored
+  # program-category definitions program-stage/scheduling-
+  # need/presenter-need/temperature-window, broadcast/production link
+  # table broadcast_route/production_route/connector/
+  # distribution_trunk/archive_route/audience_route kinds with
+  # on_demand_streaming/crew_shuttle/equipment_vehicle/
+  # viewer_access/control_console/remote_monitoring
+  # channel_classes, from/to nodes, length/leg-count/
+  # crew-capacity/signal-radius/scheduling-loss-share/
+  # scheduling-flow/scheduling-capacity/scheduling-loss
+  # parameters, scheduling-loss agreement, component/
+  # connectivity/resource pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/scheduling-loss conflict/
+  # resource imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/presenter saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # telecom218 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime broadcast/program scheduling
+  # NOT_DONE, program/channel simulation NOT_DONE,
+  # persistence NOT_DONE, real window / real click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor219_tests
+    tests/test_editor219.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor219_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor219_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor219_tests)
+  add_test(NAME weftforge_editor219_tests
+    COMMAND weftforge_editor219_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -11441,6 +11503,42 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance218_aicl_m11_tests)
   add_test(NAME weftforge_advance218_aicl_m11_tests
     COMMAND weftforge_advance218_aicl_m11_tests)
+  # advance219 tests (M9 fortieth-round
+  # synthetic_static rotation156, real ffmpeg
+  # strict-VBV window<=cap PSNR held, M10 378
+  # stages; real GPU NOT_VERIFIED). Include chain depth
+  # crossed GCC default 200 at advance195, so
+  # GNU/Clang get -fmax-include-depth=400 on
+  # these targets. The m9m10 suite runs on a
+  # 512MB-stack worker thread (fixture nesting;
+  # Windows branch included, NOT_VERIFIED on
+  # Windows).
+  add_executable(weftforge_advance219_m9m10_tests
+    tests/test_m8_m11_advance219_m9m10.cpp)
+  target_include_directories(weftforge_advance219_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance219_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance219_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance219_m9m10_tests)
+  add_test(NAME weftforge_advance219_m9m10_tests
+    COMMAND weftforge_advance219_m9m10_tests)
+  add_executable(weftforge_advance219_aicl_m11_tests
+    tests/test_m8_m11_advance219_aicl_m11.cpp)
+  target_include_directories(weftforge_advance219_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance219_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance219_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance219_aicl_m11_tests)
+  add_test(NAME weftforge_advance219_aicl_m11_tests
+    COMMAND weftforge_advance219_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
