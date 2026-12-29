@@ -138,6 +138,7 @@
 #include "weftforge/editor/editor_civic213.h"
 #include "weftforge/editor/editor_court214.h"
 #include "weftforge/editor/editor_prison216.h"
+#include "weftforge/editor/editor_insurance217.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1747,6 +1748,15 @@ struct EcologyState {
   // in the registry.
   prison216::State216 prison216 =
       prison216::make_default_state216();
+  // 217th cut: insurance / social-security
+  // definition section state (insurance facility
+  // definitions, node table with authored
+  // cover-class definitions, policy/claim link table,
+  // connectivity data layer), drawn below the
+  // prison216 section. No new panel exists
+  // in the registry.
+  insurance217::State217 insurance217 =
+      insurance217::make_default_state217();
 };
 
 struct EcologyResult {
@@ -1974,6 +1984,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   prison216::Probe216 prison216_probe;
+  // 217th cut: insurance / social-security
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  insurance217::Probe217 insurance217_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3144,6 +3158,24 @@ inline EcologyResult draw_ecology(
       state->last_error = prison_section.error;
     if (prison_section.error.empty() &&
         state->last_error.compare(0, 9, "Prison216") == 0)
+      state->last_error.clear();
+    // 217th cut: insurance / social-security
+    // definition section (insurance facility
+    // definitions, node table with authored
+    // cover-class definitions, policy/claim link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const insurance217::SectionResult217
+        insurance_section =
+            insurance217::render_section217(
+                &state->insurance217,
+                &result.insurance217_probe);
+    if (!insurance_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = insurance_section.error;
+    if (insurance_section.error.empty() &&
+        state->last_error.compare(0, 12, "Insurance217") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
