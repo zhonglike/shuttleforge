@@ -11111,6 +11111,42 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance214_aicl_m11_tests)
   add_test(NAME weftforge_advance214_aicl_m11_tests
     COMMAND weftforge_advance214_aicl_m11_tests)
+  # advance215 tests (M9 thirty-ninth-round
+  # camera_motion rotation153 real ffmpeg
+  # strict-VBV default_2m, M10 370 stages;
+  # real GPU NOT_VERIFIED). Include chain depth
+  # crossed the GCC default 200 at advance195
+  # (observed in the m9m10 TU), so GNU/Clang get
+  # -fmax-include-depth=400 on these targets.
+  # The m9m10 suite runs on a 512MB-stack worker
+  # thread (fixture nesting; Windows branch
+  # included, NOT_VERIFIED on Windows).
+  add_executable(weftforge_advance215_m9m10_tests
+    tests/test_m8_m11_advance215_m9m10.cpp)
+  target_include_directories(weftforge_advance215_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance215_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance215_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance215_m9m10_tests)
+  add_test(NAME weftforge_advance215_m9m10_tests
+    COMMAND weftforge_advance215_m9m10_tests)
+  add_executable(weftforge_advance215_aicl_m11_tests
+    tests/test_m8_m11_advance215_aicl_m11.cpp)
+  target_include_directories(weftforge_advance215_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance215_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance215_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance215_aicl_m11_tests)
+  add_test(NAME weftforge_advance215_aicl_m11_tests
+    COMMAND weftforge_advance215_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
@@ -11334,6 +11370,66 @@ if(WF_BUILD_TESTS)
       endif()
     endforeach()
   endforeach()
+  # 215th cut B group: Windows reverify8 original
+  # /WX build FAILed in tests/test_editor79.cpp
+  # with fatal error C1128 (COFF section count over
+  # the format limit): the panels79 header chain
+  # (grown through the 207th cut) is included by
+  # the editor test TUs, but only the
+  # weftforge_editor library carried /bigobj (107th
+  # cut, same C1128 in editor_app.cpp); the
+  # editor/advance test targets never got it. The
+  # patched copy applied exactly this -- /bigobj
+  # on weftforge_(editor|advance)[0-9]+.*_tests --
+  # and then built the full chain PASS (1648/1648,
+  # warnings 0); this loop is that patch upstream,
+  # covering every present and future numbered
+  # editor/advance test target (advance plain,
+  # m9m10 and aicl_m11 kinds) plus the four
+  # unnumbered editor test targets, MSVC-only.
+  # /bigobj changes no codegen semantics (object
+  # file section-count format only); Linux/GNU/
+  # Clang builds are untouched. The STATUS line
+  # reports the matched target count at configure
+  # time on every platform; the flag itself is
+  # applied MSVC-only. Windows NOT_VERIFIED until
+  # Windows reverify9 builds the original tree
+  # with no copy patch; red thresholds unchanged.
+  set(wf_bigobj_count 0)
+  foreach(wf_bigobj_n RANGE 1 999)
+    foreach(wf_bigobj_target IN ITEMS
+        weftforge_editor${wf_bigobj_n}_tests
+        weftforge_advance${wf_bigobj_n}_tests
+        weftforge_advance${wf_bigobj_n}_m9m10_tests
+        weftforge_advance${wf_bigobj_n}_aicl_m11_tests)
+      if(TARGET ${wf_bigobj_target})
+        math(EXPR wf_bigobj_count
+          "${wf_bigobj_count} + 1")
+        if(MSVC)
+          target_compile_options(${wf_bigobj_target}
+            PRIVATE /bigobj)
+        endif()
+      endif()
+    endforeach()
+  endforeach()
+  foreach(wf_bigobj_target IN ITEMS
+      weftforge_editor_shell_adnl51_tests
+      weftforge_editor_gui52_tests
+      weftforge_editor_cocoa89_tests
+      weftforge_editor_cocoa90_tests)
+    if(TARGET ${wf_bigobj_target})
+      math(EXPR wf_bigobj_count
+        "${wf_bigobj_count} + 1")
+      if(MSVC)
+        target_compile_options(${wf_bigobj_target}
+          PRIVATE /bigobj)
+      endif()
+    endif()
+  endforeach()
+  message(STATUS
+    "215th cut /bigobj: ${wf_bigobj_count} "
+    "editor/advance test targets matched "
+    "(flag applied MSVC-only)")
 endif()
 
 # ---------------------------------------------------------------------------
