@@ -134,6 +134,7 @@
 #include "weftforge/editor/editor_transit209.h"
 #include "weftforge/editor/editor_taxi210.h"
 #include "weftforge/editor/editor_courier211.h"
+#include "weftforge/editor/editor_bank212.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1707,6 +1708,15 @@ struct EcologyState {
   // in the registry.
   courier211::State211 courier211 =
       courier211::make_default_state211();
+  // 212th cut: bank / finance
+  // definition section state (bank facility
+  // definitions, node table with authored
+  // business-class definitions, service link table,
+  // connectivity data layer), drawn below the
+  // courier211 section. No new panel exists
+  // in the registry.
+  bank212::State212 bank212 =
+      bank212::make_default_state212();
 };
 
 struct EcologyResult {
@@ -1918,6 +1928,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   courier211::Probe211 courier211_probe;
+  // 212th cut: bank / finance
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  bank212::Probe212 bank212_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3016,6 +3030,24 @@ inline EcologyResult draw_ecology(
       state->last_error = courier_section.error;
     if (courier_section.error.empty() &&
         state->last_error.compare(0, 10, "Courier211") == 0)
+      state->last_error.clear();
+    // 212th cut: bank / finance
+    // definition section (bank facility
+    // definitions, node table with authored
+    // business-class definitions, service link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const bank212::SectionResult212
+        bank_section =
+            bank212::render_section212(
+                &state->bank212,
+                &result.bank212_probe);
+    if (!bank_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = bank_section.error;
+    if (bank_section.error.empty() &&
+        state->last_error.compare(0, 7, "Bank212") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
