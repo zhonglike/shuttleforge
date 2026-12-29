@@ -136,6 +136,7 @@
 #include "weftforge/editor/editor_courier211.h"
 #include "weftforge/editor/editor_bank212.h"
 #include "weftforge/editor/editor_civic213.h"
+#include "weftforge/editor/editor_court214.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1727,6 +1728,15 @@ struct EcologyState {
   // in the registry.
   civic213::State213 civic213 =
       civic213::make_default_state213();
+  // 214th cut: court / judicial
+  // definition section state (court facility
+  // definitions, node table with authored
+  // case-class definitions, case link table,
+  // connectivity data layer), drawn below the
+  // civic213 section. No new panel exists
+  // in the registry.
+  court214::State214 court214 =
+      court214::make_default_state214();
 };
 
 struct EcologyResult {
@@ -1946,6 +1956,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   civic213::Probe213 civic213_probe;
+  // 214th cut: court / judicial
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  court214::Probe214 court214_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3080,6 +3094,24 @@ inline EcologyResult draw_ecology(
       state->last_error = civic_section.error;
     if (civic_section.error.empty() &&
         state->last_error.compare(0, 8, "Civic213") == 0)
+      state->last_error.clear();
+    // 214th cut: court / judicial
+    // definition section (court facility
+    // definitions, node table with authored
+    // case-class definitions, case link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const court214::SectionResult214
+        court_section =
+            court214::render_section214(
+                &state->court214,
+                &result.court214_probe);
+    if (!court_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = court_section.error;
+    if (court_section.error.empty() &&
+        state->last_error.compare(0, 8, "Court214") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
