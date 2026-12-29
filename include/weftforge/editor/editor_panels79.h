@@ -137,6 +137,7 @@
 #include "weftforge/editor/editor_bank212.h"
 #include "weftforge/editor/editor_civic213.h"
 #include "weftforge/editor/editor_court214.h"
+#include "weftforge/editor/editor_prison216.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1737,6 +1738,15 @@ struct EcologyState {
   // in the registry.
   court214::State214 court214 =
       court214::make_default_state214();
+  // 216th cut: prison / correctional
+  // definition section state (prison facility
+  // definitions, node table with authored
+  // custody-class definitions, custody link table,
+  // connectivity data layer), drawn below the
+  // court214 section. No new panel exists
+  // in the registry.
+  prison216::State216 prison216 =
+      prison216::make_default_state216();
 };
 
 struct EcologyResult {
@@ -1960,6 +1970,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   court214::Probe214 court214_probe;
+  // 216th cut: prison / correctional
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  prison216::Probe216 prison216_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3112,6 +3126,24 @@ inline EcologyResult draw_ecology(
       state->last_error = court_section.error;
     if (court_section.error.empty() &&
         state->last_error.compare(0, 8, "Court214") == 0)
+      state->last_error.clear();
+    // 216th cut: prison / correctional
+    // definition section (prison facility
+    // definitions, node table with authored
+    // custody-class definitions, custody link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const prison216::SectionResult216
+        prison_section =
+            prison216::render_section216(
+                &state->prison216,
+                &result.prison216_probe);
+    if (!prison_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = prison_section.error;
+    if (prison_section.error.empty() &&
+        state->last_error.compare(0, 9, "Prison216") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
