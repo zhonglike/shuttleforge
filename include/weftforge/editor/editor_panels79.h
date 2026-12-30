@@ -148,6 +148,7 @@
 #include "weftforge/editor/editor_customs224.h"
 #include "weftforge/editor/editor_quality225.h"
 #include "weftforge/editor/editor_meteorology226.h"
+#include "weftforge/editor/editor_seismic227.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1847,6 +1848,15 @@ struct EcologyState {
   // in the registry.
   meteorology226::State226 meteorology226 =
       meteorology226::make_default_state226();
+  // 227th cut: seismic / geological
+  // definition section state (seismic/geological
+  // facility definitions, node table with authored
+  // monitoring-category definitions, seismic/geological link table,
+  // connectivity data layer), drawn below the
+  // meteorology226 section. No new panel exists
+  // in the registry.
+  seismic227::State227 seismic227 =
+      seismic227::make_default_state227();
 };
 
 struct EcologyResult {
@@ -2114,6 +2124,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   meteorology226::Probe226 meteorology226_probe;
+  // 227th cut: seismic / geological
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  seismic227::Probe227 seismic227_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3464,6 +3478,24 @@ inline EcologyResult draw_ecology(
       state->last_error = meteorology_section.error;
     if (meteorology_section.error.empty() &&
         state->last_error.compare(0, 14, "Meteorology226") == 0)
+      state->last_error.clear();
+    // 227th cut: seismic / geological
+    // definition section (seismic/geological facility
+    // definitions, node table with authored
+    // monitoring-category definitions, seismic/geological link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const seismic227::SectionResult227
+        seismic_section =
+            seismic227::render_section227(
+                &state->seismic227,
+                &result.seismic227_probe);
+    if (!seismic_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = seismic_section.error;
+    if (seismic_section.error.empty() &&
+        state->last_error.compare(0, 10, "Seismic227") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
