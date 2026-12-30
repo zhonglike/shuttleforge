@@ -142,6 +142,7 @@
 #include "weftforge/editor/editor_telecom218.h"
 #include "weftforge/editor/editor_media219.h"
 #include "weftforge/editor/editor_datacenter220.h"
+#include "weftforge/editor/editor_ecommerce221.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1787,6 +1788,15 @@ struct EcologyState {
   // in the registry.
   datacenter220::State220 datacenter220 =
       datacenter220::make_default_state220();
+  // 221st cut: ecommerce / warehouse-distribution
+  // definition section state (ecommerce warehouse
+  // facility definitions, node table with authored
+  // order-category definitions, parcel/conveyor link table,
+  // connectivity data layer), drawn below the
+  // datacenter220 section. No new panel exists
+  // in the registry.
+  ecommerce221::State221 ecommerce221 =
+      ecommerce221::make_default_state221();
 };
 
 struct EcologyResult {
@@ -2030,6 +2040,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   datacenter220::Probe220 datacenter220_probe;
+  // 221st cut: ecommerce / warehouse-distribution
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  ecommerce221::Probe221 ecommerce221_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3272,6 +3286,24 @@ inline EcologyResult draw_ecology(
       state->last_error = datacenter_section.error;
     if (datacenter_section.error.empty() &&
         state->last_error.compare(0, 13, "Datacenter220") == 0)
+      state->last_error.clear();
+    // 221st cut: ecommerce / warehouse-distribution
+    // definition section (ecommerce warehouse facility
+    // definitions, node table with authored
+    // order-category definitions, parcel/conveyor link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const ecommerce221::SectionResult221
+        ecommerce_section =
+            ecommerce221::render_section221(
+                &state->ecommerce221,
+                &result.ecommerce221_probe);
+    if (!ecommerce_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = ecommerce_section.error;
+    if (ecommerce_section.error.empty() &&
+        state->last_error.compare(0, 12, "Ecommerce221") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
