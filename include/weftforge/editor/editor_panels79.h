@@ -145,6 +145,7 @@
 #include "weftforge/editor/editor_ecommerce221.h"
 #include "weftforge/editor/editor_freight222.h"
 #include "weftforge/editor/editor_coldchain223.h"
+#include "weftforge/editor/editor_customs224.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1817,6 +1818,15 @@ struct EcologyState {
   // in the registry.
   coldchain223::State223 coldchain223 =
       coldchain223::make_default_state223();
+  // 224th cut: customs / port
+  // definition section state (customs
+  // facility definitions, node table with authored
+  // declaration-category definitions, customs/inspection link table,
+  // connectivity data layer), drawn below the
+  // coldchain223 section. No new panel exists
+  // in the registry.
+  customs224::State224 customs224 =
+      customs224::make_default_state224();
 };
 
 struct EcologyResult {
@@ -2072,6 +2082,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   coldchain223::Probe223 coldchain223_probe;
+  // 224th cut: customs / port
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  customs224::Probe224 customs224_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3368,6 +3382,24 @@ inline EcologyResult draw_ecology(
       state->last_error = coldchain_section.error;
     if (coldchain_section.error.empty() &&
         state->last_error.compare(0, 12, "Coldchain223") == 0)
+      state->last_error.clear();
+    // 224th cut: customs / port
+    // definition section (customs facility
+    // definitions, node table with authored
+    // declaration-category definitions, customs/inspection link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const customs224::SectionResult224
+        customs_section =
+            customs224::render_section224(
+                &state->customs224,
+                &result.customs224_probe);
+    if (!customs_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = customs_section.error;
+    if (customs_section.error.empty() &&
+        state->last_error.compare(0, 10, "Customs224") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
