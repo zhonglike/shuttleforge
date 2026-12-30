@@ -144,6 +144,7 @@
 #include "weftforge/editor/editor_datacenter220.h"
 #include "weftforge/editor/editor_ecommerce221.h"
 #include "weftforge/editor/editor_freight222.h"
+#include "weftforge/editor/editor_coldchain223.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1807,6 +1808,15 @@ struct EcologyState {
   // in the registry.
   freight222::State222 freight222 =
       freight222::make_default_state222();
+  // 223rd cut: coldchain / fresh-goods
+  // definition section state (coldchain
+  // facility definitions, node table with authored
+  // fresh-category definitions, coldchain/transfer link table,
+  // connectivity data layer), drawn below the
+  // freight222 section. No new panel exists
+  // in the registry.
+  coldchain223::State223 coldchain223 =
+      coldchain223::make_default_state223();
 };
 
 struct EcologyResult {
@@ -2058,6 +2068,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   freight222::Probe222 freight222_probe;
+  // 223rd cut: coldchain / fresh-goods
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  coldchain223::Probe223 coldchain223_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3336,6 +3350,24 @@ inline EcologyResult draw_ecology(
       state->last_error = freight_section.error;
     if (freight_section.error.empty() &&
         state->last_error.compare(0, 10, "Freight222") == 0)
+      state->last_error.clear();
+    // 223rd cut: coldchain / fresh-goods
+    // definition section (coldchain facility
+    // definitions, node table with authored
+    // fresh-category definitions, coldchain/transfer link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const coldchain223::SectionResult223
+        coldchain_section =
+            coldchain223::render_section223(
+                &state->coldchain223,
+                &result.coldchain223_probe);
+    if (!coldchain_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = coldchain_section.error;
+    if (coldchain_section.error.empty() &&
+        state->last_error.compare(0, 12, "Coldchain223") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
