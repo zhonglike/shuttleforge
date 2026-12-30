@@ -147,6 +147,7 @@
 #include "weftforge/editor/editor_coldchain223.h"
 #include "weftforge/editor/editor_customs224.h"
 #include "weftforge/editor/editor_quality225.h"
+#include "weftforge/editor/editor_meteorology226.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1837,6 +1838,15 @@ struct EcologyState {
   // in the registry.
   quality225::State225 quality225 =
       quality225::make_default_state225();
+  // 226th cut: meteorology / monitoring
+  // definition section state (meteorology
+  // facility definitions, node table with authored
+  // observation-category definitions, meteorology/monitoring link table,
+  // connectivity data layer), drawn below the
+  // quality225 section. No new panel exists
+  // in the registry.
+  meteorology226::State226 meteorology226 =
+      meteorology226::make_default_state226();
 };
 
 struct EcologyResult {
@@ -2100,6 +2110,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   quality225::Probe225 quality225_probe;
+  // 226th cut: meteorology / monitoring
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  meteorology226::Probe226 meteorology226_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3432,6 +3446,24 @@ inline EcologyResult draw_ecology(
       state->last_error = quality_section.error;
     if (quality_section.error.empty() &&
         state->last_error.compare(0, 10, "Quality225") == 0)
+      state->last_error.clear();
+    // 226th cut: meteorology / monitoring
+    // definition section (meteorology facility
+    // definitions, node table with authored
+    // observation-category definitions, meteorology/monitoring link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const meteorology226::SectionResult226
+        meteorology_section =
+            meteorology226::render_section226(
+                &state->meteorology226,
+                &result.meteorology226_probe);
+    if (!meteorology_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = meteorology_section.error;
+    if (meteorology_section.error.empty() &&
+        state->last_error.compare(0, 14, "Meteorology226") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
