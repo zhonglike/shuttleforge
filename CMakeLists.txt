@@ -8986,6 +8986,68 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor222_tests)
   add_test(NAME weftforge_editor222_tests
     COMMAND weftforge_editor222_tests)
+  # editor223 coldchain / fresh-goods data layer (coldchain facility
+  # network definitions kind cold_storage/central_kitchen_coldchain/
+  # refrigerated_warehouse/pharma_coldchain_warehouse/fresh_distribution_center/
+  # coldchain_transfer_station/front_cold_warehouse/frozen_warehouse with
+  # service-span/site-area/refrigeration-power/daily-
+  # coldchain-demand/daily-coldchain-capacity/
+  # resource-inbound/resource-outbound/resource-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # resource conservation, node table
+  # dispatch_office/inbound_gate/precool_point/
+  # overflow_cold_yard/transfer_lane/supplier_kiosk/
+  # cold_bank/fresh_bank kinds with
+  # cold readiness share, signed net resource flow,
+  # fresh_bank assigned-operator/operator-capacity
+  # constraints and fresh_bank/cold_bank authored
+  # fresh-category definitions fresh-handling-stage/scheduling-
+  # need/operator-need/temperature-window, coldchain/transfer link
+  # table coldchain_route/transfer_route/connector/
+  # trunk_route/backup_route/supplier_route kinds with
+  # refrigerated_truck/insulated_shuttle/reefer_container/
+  # supplier_access/pharma_dispatch/temperature_telemetry
+  # channel_classes, from/to nodes, length/leg-count/
+  # crew-capacity/service-radius/scheduling-loss-share/
+  # scheduling-flow/scheduling-capacity/scheduling-loss
+  # parameters, scheduling-loss agreement, component/
+  # connectivity/resource pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/scheduling-loss conflict/
+  # resource imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/operator saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # freight222 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime coldchain scheduling
+  # NOT_DONE, temperature-control simulation NOT_DONE,
+  # persistence NOT_DONE, real window / real click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor223_tests
+    tests/test_editor223.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor223_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor223_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor223_tests)
+  add_test(NAME weftforge_editor223_tests
+    COMMAND weftforge_editor223_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -11837,6 +11899,44 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance222_aicl_m11_tests)
   add_test(NAME weftforge_advance222_aicl_m11_tests
     COMMAND weftforge_advance222_aicl_m11_tests)
+  # advance223 tests (M9 fortieth-round closure
+  # summary rotation156-159, NO real encode
+  # real_encode=false forced, held 4/4 guarantees
+  # true 4 dual 2 bound 2 dry false disclosed
+  # never upgraded, max window 2067320 min PSNR
+  # 36.34, M10 386 stages; real GPU
+  # NOT_VERIFIED). Include chain depth crossed
+  # GCC default 200 at advance195, so GNU/Clang
+  # get -fmax-include-depth=400 on these targets.
+  # Both suites run on a 512MB-stack worker thread
+  # (fixture nesting; Windows branch included,
+  # NOT_VERIFIED on Windows).
+  add_executable(weftforge_advance223_m9m10_tests
+    tests/test_m8_m11_advance223_m9m10.cpp)
+  target_include_directories(weftforge_advance223_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance223_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance223_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance223_m9m10_tests)
+  add_test(NAME weftforge_advance223_m9m10_tests
+    COMMAND weftforge_advance223_m9m10_tests)
+  add_executable(weftforge_advance223_aicl_m11_tests
+    tests/test_m8_m11_advance223_aicl_m11.cpp)
+  target_include_directories(weftforge_advance223_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance223_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance223_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance223_aicl_m11_tests)
+  add_test(NAME weftforge_advance223_aicl_m11_tests
+    COMMAND weftforge_advance223_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
