@@ -146,6 +146,7 @@
 #include "weftforge/editor/editor_freight222.h"
 #include "weftforge/editor/editor_coldchain223.h"
 #include "weftforge/editor/editor_customs224.h"
+#include "weftforge/editor/editor_quality225.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1827,6 +1828,15 @@ struct EcologyState {
   // in the registry.
   customs224::State224 customs224 =
       customs224::make_default_state224();
+  // 225th cut: quality / testing
+  // definition section state (quality
+  // facility definitions, node table with authored
+  // sample-category definitions, quality/testing link table,
+  // connectivity data layer), drawn below the
+  // customs224 section. No new panel exists
+  // in the registry.
+  quality225::State225 quality225 =
+      quality225::make_default_state225();
 };
 
 struct EcologyResult {
@@ -2086,6 +2096,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   customs224::Probe224 customs224_probe;
+  // 225th cut: quality / testing
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  quality225::Probe225 quality225_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3400,6 +3414,24 @@ inline EcologyResult draw_ecology(
       state->last_error = customs_section.error;
     if (customs_section.error.empty() &&
         state->last_error.compare(0, 10, "Customs224") == 0)
+      state->last_error.clear();
+    // 225th cut: quality / testing
+    // definition section (quality facility
+    // definitions, node table with authored
+    // sample-category definitions, quality/testing link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const quality225::SectionResult225
+        quality_section =
+            quality225::render_section225(
+                &state->quality225,
+                &result.quality225_probe);
+    if (!quality_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = quality_section.error;
+    if (quality_section.error.empty() &&
+        state->last_error.compare(0, 10, "Quality225") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
