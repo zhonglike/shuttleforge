@@ -141,6 +141,7 @@
 #include "weftforge/editor/editor_insurance217.h"
 #include "weftforge/editor/editor_telecom218.h"
 #include "weftforge/editor/editor_media219.h"
+#include "weftforge/editor/editor_datacenter220.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1777,6 +1778,15 @@ struct EcologyState {
   // in the registry.
   media219::State219 media219 =
       media219::make_default_state219();
+  // 220th cut: internet / datacenter
+  // definition section state (datacenter facility
+  // definitions, node table with authored
+  // compute-category definitions, data/fabric link table,
+  // connectivity data layer), drawn below the
+  // media219 section. No new panel exists
+  // in the registry.
+  datacenter220::State220 datacenter220 =
+      datacenter220::make_default_state220();
 };
 
 struct EcologyResult {
@@ -2016,6 +2026,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   media219::Probe219 media219_probe;
+  // 220th cut: internet / datacenter
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  datacenter220::Probe220 datacenter220_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3240,6 +3254,24 @@ inline EcologyResult draw_ecology(
       state->last_error = media_section.error;
     if (media_section.error.empty() &&
         state->last_error.compare(0, 8, "Media219") == 0)
+      state->last_error.clear();
+    // 220th cut: internet / datacenter
+    // definition section (datacenter facility
+    // definitions, node table with authored
+    // compute-category definitions, data/fabric link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const datacenter220::SectionResult220
+        datacenter_section =
+            datacenter220::render_section220(
+                &state->datacenter220,
+                &result.datacenter220_probe);
+    if (!datacenter_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = datacenter_section.error;
+    if (datacenter_section.error.empty() &&
+        state->last_error.compare(0, 13, "Datacenter220") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
