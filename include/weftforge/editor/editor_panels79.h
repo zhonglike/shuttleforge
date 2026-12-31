@@ -152,6 +152,7 @@
 #include "weftforge/editor/editor_hydrology228.h"
 #include "weftforge/editor/editor_forestry229.h"
 #include "weftforge/editor/editor_ocean230.h"
+#include "weftforge/editor/editor_mining_admin231.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1887,6 +1888,15 @@ struct EcologyState {
   // in the registry.
   ocean230::State230 ocean230 =
       ocean230::make_default_state230();
+  // 231st cut: natural-resource / mining-administration
+  // definition section state (natural-resource/mining-administration
+  // facility definitions, node table with authored
+  // mineral-category definitions, natural-resource/mining-administration link table,
+  // connectivity data layer), drawn below the
+  // ocean230 section. No new panel exists
+  // in the registry.
+  miningadmin231::State231 miningadmin231 =
+      miningadmin231::make_default_state231();
 };
 
 struct EcologyResult {
@@ -2170,6 +2180,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   ocean230::Probe230 ocean230_probe;
+  // 231st cut: natural-resource / mining-administration
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  miningadmin231::Probe231 miningadmin231_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3592,6 +3606,24 @@ inline EcologyResult draw_ecology(
       state->last_error = ocean_section.error;
     if (ocean_section.error.empty() &&
         state->last_error.compare(0, 8, "Ocean230") == 0)
+      state->last_error.clear();
+    // 231st cut: natural-resource / mining-administration
+    // definition section (natural-resource/mining-administration facility
+    // definitions, node table with authored
+    // mineral-category definitions, natural-resource/mining-administration link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const miningadmin231::SectionResult231
+        miningadmin_section =
+            miningadmin231::render_section231(
+                &state->miningadmin231,
+                &result.miningadmin231_probe);
+    if (!miningadmin_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = miningadmin_section.error;
+    if (miningadmin_section.error.empty() &&
+        state->last_error.compare(0, 14, "MiningAdmin231") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
