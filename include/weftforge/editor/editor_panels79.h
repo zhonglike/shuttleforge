@@ -151,6 +151,7 @@
 #include "weftforge/editor/editor_seismic227.h"
 #include "weftforge/editor/editor_hydrology228.h"
 #include "weftforge/editor/editor_forestry229.h"
+#include "weftforge/editor/editor_ocean230.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1877,6 +1878,15 @@ struct EcologyState {
   // in the registry.
   forestry229::State229 forestry229 =
       forestry229::make_default_state229();
+  // 230th cut: ocean / fishery-administration
+  // definition section state (ocean/fishery-administration
+  // facility definitions, node table with authored
+  // sea-category definitions, ocean/fishery-administration link table,
+  // connectivity data layer), drawn below the
+  // forestry229 section. No new panel exists
+  // in the registry.
+  ocean230::State230 ocean230 =
+      ocean230::make_default_state230();
 };
 
 struct EcologyResult {
@@ -2156,6 +2166,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   forestry229::Probe229 forestry229_probe;
+  // 230th cut: ocean / fishery-administration
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  ocean230::Probe230 ocean230_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3560,6 +3574,24 @@ inline EcologyResult draw_ecology(
       state->last_error = forestry_section.error;
     if (forestry_section.error.empty() &&
         state->last_error.compare(0, 11, "Forestry229") == 0)
+      state->last_error.clear();
+    // 230th cut: ocean / fishery-administration
+    // definition section (ocean/fishery-administration facility
+    // definitions, node table with authored
+    // sea-category definitions, ocean/fishery-administration link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const ocean230::SectionResult230
+        ocean_section =
+            ocean230::render_section230(
+                &state->ocean230,
+                &result.ocean230_probe);
+    if (!ocean_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = ocean_section.error;
+    if (ocean_section.error.empty() &&
+        state->last_error.compare(0, 8, "Ocean230") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
