@@ -150,6 +150,7 @@
 #include "weftforge/editor/editor_meteorology226.h"
 #include "weftforge/editor/editor_seismic227.h"
 #include "weftforge/editor/editor_hydrology228.h"
+#include "weftforge/editor/editor_forestry229.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1867,6 +1868,15 @@ struct EcologyState {
   // in the registry.
   hydrology228::State228 hydrology228 =
       hydrology228::make_default_state228();
+  // 229th cut: forestry / forest-fire
+  // definition section state (forestry/forest-fire
+  // facility definitions, node table with authored
+  // forestry-category definitions, forestry/forest-fire link table,
+  // connectivity data layer), drawn below the
+  // hydrology228 section. No new panel exists
+  // in the registry.
+  forestry229::State229 forestry229 =
+      forestry229::make_default_state229();
 };
 
 struct EcologyResult {
@@ -2142,6 +2152,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   hydrology228::Probe228 hydrology228_probe;
+  // 229th cut: forestry / forest-fire
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  forestry229::Probe229 forestry229_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3528,6 +3542,24 @@ inline EcologyResult draw_ecology(
       state->last_error = hydrology_section.error;
     if (hydrology_section.error.empty() &&
         state->last_error.compare(0, 12, "Hydrology228") == 0)
+      state->last_error.clear();
+    // 229th cut: forestry / forest-fire
+    // definition section (forestry/forest-fire facility
+    // definitions, node table with authored
+    // forestry-category definitions, forestry/forest-fire link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const forestry229::SectionResult229
+        forestry_section =
+            forestry229::render_section229(
+                &state->forestry229,
+                &result.forestry229_probe);
+    if (!forestry_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = forestry_section.error;
+    if (forestry_section.error.empty() &&
+        state->last_error.compare(0, 11, "Forestry229") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
