@@ -156,6 +156,7 @@
 #include "weftforge/editor/editor_eco_admin232.h"
 #include "weftforge/editor/editor_emergency233.h"
 #include "weftforge/editor/editor_safety234.h"
+#include "weftforge/editor/editor_market235.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1927,6 +1928,15 @@ struct EcologyState {
   // in the registry.
   safety234::State234 safety234 =
       safety234::make_default_state234();
+  // 235th cut: market-regulation / market-supervision
+  // definition section state (market-regulation/market-supervision
+  // facility definitions, node table with authored
+  // license-category definitions, market-regulation/market-supervision link table,
+  // connectivity data layer), drawn below the
+  // safety234 section. No new panel exists
+  // in the registry.
+  market235::State235 market235 =
+      market235::make_default_state235();
 };
 
 struct EcologyResult {
@@ -2226,6 +2236,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   safety234::Probe234 safety234_probe;
+  // 235th cut: market-regulation / market-supervision
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  market235::Probe235 market235_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3720,6 +3734,24 @@ inline EcologyResult draw_ecology(
       state->last_error = safety_section.error;
     if (safety_section.error.empty() &&
         state->last_error.compare(0, 9, "Safety234") == 0)
+      state->last_error.clear();
+    // 235th cut: market-regulation / market-supervision
+    // definition section (market-regulation/market-supervision facility
+    // definitions, node table with authored
+    // license-category definitions, market-regulation/market-supervision link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const market235::SectionResult235
+        market_section =
+            market235::render_section235(
+                &state->market235,
+                &result.market235_probe);
+    if (!market_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = market_section.error;
+    if (market_section.error.empty() &&
+        state->last_error.compare(0, 9, "Market235") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
