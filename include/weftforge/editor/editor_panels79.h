@@ -153,6 +153,7 @@
 #include "weftforge/editor/editor_forestry229.h"
 #include "weftforge/editor/editor_ocean230.h"
 #include "weftforge/editor/editor_mining_admin231.h"
+#include "weftforge/editor/editor_eco_admin232.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1897,6 +1898,15 @@ struct EcologyState {
   // in the registry.
   miningadmin231::State231 miningadmin231 =
       miningadmin231::make_default_state231();
+  // 232nd cut: eco-inspection / emission-supervision
+  // definition section state (eco-inspection/emission-supervision
+  // facility definitions, node table with authored
+  // emission-category definitions, eco-inspection/emission-supervision link table,
+  // connectivity data layer), drawn below the
+  // miningadmin231 section. No new panel exists
+  // in the registry.
+  ecoadmin232::State232 ecoadmin232 =
+      ecoadmin232::make_default_state232();
 };
 
 struct EcologyResult {
@@ -2184,6 +2194,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   miningadmin231::Probe231 miningadmin231_probe;
+  // 232nd cut: eco-inspection / emission-supervision
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  ecoadmin232::Probe232 ecoadmin232_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3624,6 +3638,24 @@ inline EcologyResult draw_ecology(
       state->last_error = miningadmin_section.error;
     if (miningadmin_section.error.empty() &&
         state->last_error.compare(0, 14, "MiningAdmin231") == 0)
+      state->last_error.clear();
+    // 232nd cut: eco-inspection / emission-supervision
+    // definition section (eco-inspection/emission-supervision facility
+    // definitions, node table with authored
+    // emission-category definitions, eco-inspection/emission-supervision link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const ecoadmin232::SectionResult232
+        ecoadmin_section =
+            ecoadmin232::render_section232(
+                &state->ecoadmin232,
+                &result.ecoadmin232_probe);
+    if (!ecoadmin_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = ecoadmin_section.error;
+    if (ecoadmin_section.error.empty() &&
+        state->last_error.compare(0, 11, "EcoAdmin232") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
