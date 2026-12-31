@@ -9547,6 +9547,69 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor231_tests)
   add_test(NAME weftforge_editor231_tests
     COMMAND weftforge_editor231_tests)
+  # editor232 eco-inspection / emission-supervision data layer (eco-inspection facility
+  # network definitions kind eco_inspection_center/emission_supervision_station/
+  # pollution_source_inspection_station/emission_appraisal_center/discharge_monitoring_station/
+  # air_quality_monitoring_station/eco_restoration_inspection_station/
+  # emission_permit_registry_station with
+  # service-span/site-area/inspection-power/daily-
+  # inspection-demand/daily-inspection-capacity/
+  # emission-inbound/emission-outbound/emission-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # emission conservation, node table
+  # inspection_office/plant_gate/sampling_bench/
+  # effluent_staging_yard/sealed_sample_lane/reagent_kiosk/
+  # emission_bank/quota_bank kinds with
+  # inspection readiness share, signed net emission transfer,
+  # quota_bank assigned-inspector/inspector-capacity
+  # constraints and quota_bank/emission_bank authored
+  # emission-category definitions inspection-stage/scheduling-
+  # need/inspector-need/temperature-window, eco-inspection/emission-supervision link
+  # table eco_inspection_route/supervision_route/quota_connector/plant_road/
+  # backup_supervision_route/monitoring_supply_route kinds with
+  # patrol_vehicle/crew_shuttle/sample_container/
+  # supply_access/heavy_emission_dispatch/emission_telemetry
+  # channel_classes, from/to nodes, length/leg-count/
+  # crew-capacity/service-radius/scheduling-loss-share/
+  # scheduling-transfer/scheduling-capacity/scheduling-loss
+  # parameters, scheduling-loss agreement, component/
+  # connectivity/emission pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/scheduling-loss conflict/
+  # emission imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/inspector saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # miningadmin231 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime emission supervision scheduling
+  # NOT_DONE, runtime quota simulation NOT_DONE,
+  # persistence NOT_DONE, real window / real click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor232_tests
+    tests/test_editor232.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor232_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor232_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor232_tests)
+  add_test(NAME weftforge_editor232_tests
+    COMMAND weftforge_editor232_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -12770,6 +12833,49 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance231_aicl_m11_tests)
   add_test(NAME weftforge_advance231_aicl_m11_tests
     COMMAND weftforge_advance231_aicl_m11_tests)
+  # advance232 tests (M9 forty-second-round
+  # camera_fresh_rerender rotation167 real ffmpeg
+  # strict-VBV default_2m window 1943448
+  # <=cap 3000000 PSNR 33.89 held=true
+  # guarantees=true bound-checked bound==cap,
+  # dry fresh guarantees=false disclosed never
+  # upgraded never dual-checked, synthetic CPU
+  # fresh per-frame re-render frames disclosed
+  # not capture, legacy red 3031632 retained,
+  # hardware encode NOT_VERIFIED, M10 404 stages
+  # mismatched=3; real GPU NOT_VERIFIED).
+  # Include chain depth crossed GCC default 200
+  # at advance195, so GNU/Clang get
+  # -fmax-include-depth=400 on these targets.
+  # Both suites run on a 512MB-stack worker thread
+  # (fixture nesting; Windows branch included,
+  # NOT_VERIFIED on Windows).
+  add_executable(weftforge_advance232_m9m10_tests
+    tests/test_m8_m11_advance232_m9m10.cpp)
+  target_include_directories(weftforge_advance232_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance232_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance232_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance232_m9m10_tests)
+  add_test(NAME weftforge_advance232_m9m10_tests
+    COMMAND weftforge_advance232_m9m10_tests)
+  add_executable(weftforge_advance232_aicl_m11_tests
+    tests/test_m8_m11_advance232_aicl_m11.cpp)
+  target_include_directories(weftforge_advance232_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance232_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance232_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance232_aicl_m11_tests)
+  add_test(NAME weftforge_advance232_aicl_m11_tests
+    COMMAND weftforge_advance232_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
