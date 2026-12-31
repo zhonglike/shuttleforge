@@ -154,6 +154,7 @@
 #include "weftforge/editor/editor_ocean230.h"
 #include "weftforge/editor/editor_mining_admin231.h"
 #include "weftforge/editor/editor_eco_admin232.h"
+#include "weftforge/editor/editor_emergency233.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1907,6 +1908,15 @@ struct EcologyState {
   // in the registry.
   ecoadmin232::State232 ecoadmin232 =
       ecoadmin232::make_default_state232();
+  // 233rd cut: emergency-management / rescue
+  // definition section state (emergency-management/rescue
+  // facility definitions, node table with authored
+  // rescue-category definitions, emergency-management/rescue link table,
+  // connectivity data layer), drawn below the
+  // ecoadmin232 section. No new panel exists
+  // in the registry.
+  emergency233::State233 emergency233 =
+      emergency233::make_default_state233();
 };
 
 struct EcologyResult {
@@ -2198,6 +2208,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   ecoadmin232::Probe232 ecoadmin232_probe;
+  // 233rd cut: emergency-management / rescue
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  emergency233::Probe233 emergency233_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3656,6 +3670,24 @@ inline EcologyResult draw_ecology(
       state->last_error = ecoadmin_section.error;
     if (ecoadmin_section.error.empty() &&
         state->last_error.compare(0, 11, "EcoAdmin232") == 0)
+      state->last_error.clear();
+    // 233rd cut: emergency-management / rescue
+    // definition section (emergency-management/rescue facility
+    // definitions, node table with authored
+    // rescue-category definitions, emergency-management/rescue link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const emergency233::SectionResult233
+        emergency_section =
+            emergency233::render_section233(
+                &state->emergency233,
+                &result.emergency233_probe);
+    if (!emergency_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = emergency_section.error;
+    if (emergency_section.error.empty() &&
+        state->last_error.compare(0, 12, "Emergency233") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
