@@ -9610,6 +9610,69 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor232_tests)
   add_test(NAME weftforge_editor232_tests
     COMMAND weftforge_editor232_tests)
+  # editor233 emergency-management / rescue data layer (emergency-management facility
+  # network definitions kind emergency_command_center/fire_rescue_station/
+  # flood_control_rescue_station/earthquake_rescue_team/mine_rescue_station/
+  # water_rescue_station/aviation_rescue_station/
+  # supply_reserve_depot with
+  # service-span/site-area/rescue-power/daily-
+  # rescue-demand/daily-rescue-capacity/
+  # resource-inbound/resource-outbound/resource-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # resource conservation, node table
+  # command_office/dispatch_gate/rescue_bench/
+  # equipment_staging_yard/sealed_supply_lane/supply_kiosk/
+  # rescue_bank/supply_bank kinds with
+  # rescue readiness share, signed net resource transfer,
+  # supply_bank assigned-rescuer/rescuer-capacity
+  # constraints and supply_bank/rescue_bank authored
+  # rescue-category definitions rescue-stage/scheduling-
+  # need/rescuer-need/temperature-window, emergency-management/rescue link
+  # table emergency_dispatch_route/rescue_route/supply_connector/station_road/
+  # backup_rescue_route/relief_supply_route kinds with
+  # rescue_vehicle/crew_shuttle/supply_container/
+  # supply_access/heavy_rescue_dispatch/rescue_telemetry
+  # channel_classes, from/to nodes, length/leg-count/
+  # crew-capacity/service-radius/scheduling-loss-share/
+  # scheduling-transfer/scheduling-capacity/scheduling-loss
+  # parameters, scheduling-loss agreement, component/
+  # connectivity/resource pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/scheduling-loss conflict/
+  # resource imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/rescuer saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # ecoadmin232 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime emergency dispatch scheduling
+  # NOT_DONE, runtime rescue simulation NOT_DONE,
+  # persistence NOT_DONE, real window / real click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor233_tests
+    tests/test_editor233.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor233_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor233_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor233_tests)
+  add_test(NAME weftforge_editor233_tests
+    COMMAND weftforge_editor233_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -12876,6 +12939,47 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance232_aicl_m11_tests)
   add_test(NAME weftforge_advance232_aicl_m11_tests
     COMMAND weftforge_advance232_aicl_m11_tests)
+  # advance233 tests (M9 forty-second-round
+  # closure summary rotation164-167 NO real
+  # encode real_encode=false forced, held 4/4
+  # guarantees true4 dual2 bound2 dry false2
+  # disclosed never upgraded, max window
+  # 1943448 <=cap 3000000 min PSNR 33.89,
+  # legacy red 3031632 retained, hardware
+  # encode NOT_VERIFIED, M10 406 stages
+  # mismatched=3; real GPU NOT_VERIFIED).
+  # Include chain depth crossed GCC default 200
+  # at advance195, so GNU/Clang get
+  # -fmax-include-depth=400 on these targets.
+  # Both suites run on a 512MB-stack worker thread
+  # (fixture nesting; Windows branch included,
+  # NOT_VERIFIED on Windows).
+  add_executable(weftforge_advance233_m9m10_tests
+    tests/test_m8_m11_advance233_m9m10.cpp)
+  target_include_directories(weftforge_advance233_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance233_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance233_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance233_m9m10_tests)
+  add_test(NAME weftforge_advance233_m9m10_tests
+    COMMAND weftforge_advance233_m9m10_tests)
+  add_executable(weftforge_advance233_aicl_m11_tests
+    tests/test_m8_m11_advance233_aicl_m11.cpp)
+  target_include_directories(weftforge_advance233_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance233_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance233_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance233_aicl_m11_tests)
+  add_test(NAME weftforge_advance233_aicl_m11_tests
+    COMMAND weftforge_advance233_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
