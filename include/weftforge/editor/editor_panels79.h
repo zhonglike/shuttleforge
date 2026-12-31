@@ -155,6 +155,7 @@
 #include "weftforge/editor/editor_mining_admin231.h"
 #include "weftforge/editor/editor_eco_admin232.h"
 #include "weftforge/editor/editor_emergency233.h"
+#include "weftforge/editor/editor_safety234.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1917,6 +1918,15 @@ struct EcologyState {
   // in the registry.
   emergency233::State233 emergency233 =
       emergency233::make_default_state233();
+  // 234th cut: workplace-safety / safety-supervision
+  // definition section state (workplace-safety/safety-supervision
+  // facility definitions, node table with authored
+  // hazard-category definitions, workplace-safety/safety-supervision link table,
+  // connectivity data layer), drawn below the
+  // emergency233 section. No new panel exists
+  // in the registry.
+  safety234::State234 safety234 =
+      safety234::make_default_state234();
 };
 
 struct EcologyResult {
@@ -2212,6 +2222,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   emergency233::Probe233 emergency233_probe;
+  // 234th cut: workplace-safety / safety-supervision
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  safety234::Probe234 safety234_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3688,6 +3702,24 @@ inline EcologyResult draw_ecology(
       state->last_error = emergency_section.error;
     if (emergency_section.error.empty() &&
         state->last_error.compare(0, 12, "Emergency233") == 0)
+      state->last_error.clear();
+    // 234th cut: workplace-safety / safety-supervision
+    // definition section (workplace-safety/safety-supervision facility
+    // definitions, node table with authored
+    // hazard-category definitions, workplace-safety/safety-supervision link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const safety234::SectionResult234
+        safety_section =
+            safety234::render_section234(
+                &state->safety234,
+                &result.safety234_probe);
+    if (!safety_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = safety_section.error;
+    if (safety_section.error.empty() &&
+        state->last_error.compare(0, 9, "Safety234") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
