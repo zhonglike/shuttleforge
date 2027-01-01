@@ -10051,6 +10051,69 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor239_tests)
   add_test(NAME weftforge_editor239_tests
     COMMAND weftforge_editor239_tests)
+  # editor240 civil affairs / relief data layer (civil-affairs facility
+  # network definitions kind civil_affairs_bureau/relief_station/
+  # marriage_registry_station/funeral_service_station/community_service_station/
+  # welfare_home/disaster_relief_supply_station/
+  # subsistence_review_station with
+  # service-span/site-area/response-power/daily-
+  # relief-demand/daily-relief-capacity/
+  # resource-inbound/resource-outbound/resource-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # resource conservation, node table
+  # relief_office/registry_gate/case_review_bench/
+  # relief_archive_yard/assistance_lane/service_kiosk/
+  # registry_bank/relief_bank kinds with
+  # civil-affairs readiness share, signed net resource transfer,
+  # relief_bank assigned-caseworker/caseworker-capacity
+  # constraints and relief_bank/registry_bank authored
+  # relief-category definitions relief-stage/scheduling-
+  # need/caseworker-need/temperature-window, civil-affairs/relief link
+  # table relief_dispatch_route/registry_route/relief_connector/civil_station_road/
+  # backup_registry_route/assistance_route kinds with
+  # relief_vehicle/caseworker_shuttle/records_container/
+  # registry_access/emergency_relief_dispatch/civil_telemetry
+  # channel_classes, from/to nodes, length/leg-count/
+  # caseworker-capacity/service-radius/scheduling-loss-share/
+  # scheduling-transfer/scheduling-capacity/scheduling-loss
+  # parameters, scheduling-loss agreement, component/
+  # connectivity/resource pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/scheduling-loss conflict/
+  # resource imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/caseworker saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # education_admin239 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime civil-affairs scheduling
+  # NOT_DONE, runtime relief simulation NOT_DONE,
+  # persistence NOT_DONE, real window / real click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor240_tests
+    tests/test_editor240.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor240_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor240_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor240_tests)
+  add_test(NAME weftforge_editor240_tests
+    COMMAND weftforge_editor240_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -13619,6 +13682,50 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance239_aicl_m11_tests)
   add_test(NAME weftforge_advance239_aicl_m11_tests
     COMMAND weftforge_advance239_aicl_m11_tests)
+  # advance240 tests (M9 forty-fourth-round
+  # camera_motion rotation173 real ffmpeg
+  # strict-VBV window 1405824 <=cap 3000000
+  # avg 1139436 PSNR 52.65 held=true
+  # guarantees=true bound-checked only bound==cap
+  # dry camera guarantees=false disclosed never
+  # upgraded never claimed dual-checked,
+  # synthetic derived pan-crop disclosed not
+  # capture not fresh, legacy red 3031632
+  # retained, hardware encode NOT_VERIFIED,
+  # M10 420 stages
+  # mismatched=3; real GPU NOT_VERIFIED).
+  # Include chain depth crossed GCC default 200
+  # at advance195, so GNU/Clang get
+  # -fmax-include-depth=400 on these targets.
+  # Both suites run on a 512MB-stack worker thread
+  # (fixture nesting; Windows branch included,
+  # NOT_VERIFIED on Windows).
+  add_executable(weftforge_advance240_m9m10_tests
+    tests/test_m8_m11_advance240_m9m10.cpp)
+  target_include_directories(weftforge_advance240_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance240_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance240_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance240_m9m10_tests)
+  add_test(NAME weftforge_advance240_m9m10_tests
+    COMMAND weftforge_advance240_m9m10_tests)
+  add_executable(weftforge_advance240_aicl_m11_tests
+    tests/test_m8_m11_advance240_aicl_m11.cpp)
+  target_include_directories(weftforge_advance240_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance240_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance240_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance240_aicl_m11_tests)
+  add_test(NAME weftforge_advance240_aicl_m11_tests
+    COMMAND weftforge_advance240_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
