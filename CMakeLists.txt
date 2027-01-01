@@ -10240,6 +10240,69 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor242_tests)
   add_test(NAME weftforge_editor242_tests
     COMMAND weftforge_editor242_tests)
+  # editor243 housing construction / urban construction data layer (housing-construction facility
+  # network definitions kind housing_construction_bureau/quality_inspection_station/
+  # construction_permit_station/property_management_station/urban_renewal_station/
+  # housing_fund_station/emergency_construction_center/
+  # community_housing_station with
+  # service-span/site-area/response-power/daily-
+  # construction-demand/daily-construction-capacity/
+  # resource-inbound/resource-outbound/resource-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # resource conservation, node table
+  # housing_office/inspection_gate/quality_inspection_bench/
+  # permit_archive_yard/property_service_lane/housing_kiosk/
+  # inspection_bank/construction_bank kinds with
+  # housing-construction readiness share, signed net resource transfer,
+  # construction_bank assigned-inspector/inspector-capacity
+  # constraints and construction_bank/inspection_bank authored
+  # construction-category definitions construction-stage/inspection-
+  # need/inspector-need/temperature-window, housing-construction/urban-construction link
+  # table construction_dispatch_route/quality_inspection_route/housing_connector/housing_construction_station_road/
+  # backup_inspection_route/property_service_route kinds with
+  # construction_vehicle/inspector_shuttle/permit_container/
+  # inspection_access/emergency_construction_dispatch/housing_construction_telemetry
+  # channel_classes, from/to nodes, length/leg-count/
+  # inspector-capacity/service-radius/inspection-loss-share/
+  # inspection-transfer/inspection-capacity/inspection-loss
+  # parameters, inspection-loss agreement, component/
+  # connectivity/resource pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/inspection-loss conflict/
+  # resource imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/inspector saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # medical_insurance242 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime housing-construction scheduling
+  # NOT_DONE, runtime urban-construction simulation NOT_DONE,
+  # persistence NOT_DONE, real window / real click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor243_tests
+    tests/test_editor243.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor243_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor243_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor243_tests)
+  add_test(NAME weftforge_editor243_tests
+    COMMAND weftforge_editor243_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -13944,6 +14007,51 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance242_aicl_m11_tests)
   add_test(NAME weftforge_advance242_aicl_m11_tests
     COMMAND weftforge_advance242_aicl_m11_tests)
+  # advance243 tests (M9 forty-fourth-round
+  # closure summary rotation172-175, no real
+  # encode this cut real_encode=false forced,
+  # held 4/4 guarantees true 4 dual-checked 2
+  # synthetic/beach bound-checked 2 camera/fresh
+  # dry true 2 dry false 2 disclosed never
+  # upgraded never claimed dual-checked,
+  # max window 2116728 <=cap 3000000
+  # min PSNR 36.82, frame sources synthetic
+  # disclosed, legacy red 3031632
+  # retained, hardware encode NOT_VERIFIED,
+  # M10 426 stages
+  # mismatched=3; real GPU NOT_VERIFIED).
+  # Include chain depth crossed GCC default 200
+  # at advance195, so GNU/Clang get
+  # -fmax-include-depth=400 on these targets.
+  # Both suites run on a 512MB-stack worker thread
+  # (fixture nesting; Windows branch included,
+  # NOT_VERIFIED on Windows).
+  add_executable(weftforge_advance243_m9m10_tests
+    tests/test_m8_m11_advance243_m9m10.cpp)
+  target_include_directories(weftforge_advance243_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance243_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance243_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance243_m9m10_tests)
+  add_test(NAME weftforge_advance243_m9m10_tests
+    COMMAND weftforge_advance243_m9m10_tests)
+  add_executable(weftforge_advance243_aicl_m11_tests
+    tests/test_m8_m11_advance243_aicl_m11.cpp)
+  target_include_directories(weftforge_advance243_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance243_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance243_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance243_aicl_m11_tests)
+  add_test(NAME weftforge_advance243_aicl_m11_tests
+    COMMAND weftforge_advance243_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
