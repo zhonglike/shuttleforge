@@ -163,6 +163,7 @@
 #include "weftforge/editor/editor_education_admin239.h"
 #include "weftforge/editor/editor_civil_affairs240.h"
 #include "weftforge/editor/editor_human_resources241.h"
+#include "weftforge/editor/editor_medical_insurance242.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -2003,6 +2004,17 @@ struct EcologyState {
   // in the registry.
   human_resources241::State241 human_resources241 =
       human_resources241::make_default_state241();
+  // 242nd cut: medical insurance / settlement
+  // definition section state
+  // (medical-insurance/settlement
+  // facility definitions, node table with authored
+  // insurance-category definitions,
+  // medical-insurance/settlement link
+  // table, connectivity data layer), drawn below
+  // the human_resources241 section. No new panel exists
+  // in the registry.
+  medical_insurance242::State242 medical_insurance242 =
+      medical_insurance242::make_default_state242();
 };
 
 struct EcologyResult {
@@ -2333,6 +2345,11 @@ struct EcologyResult {
   // filled by draw_ecology (section of that
   // panel, registry stays 68).
   human_resources241::Probe241 human_resources241_probe;
+  // 242nd cut: medical insurance / settlement
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68,
+  // English copy only).
+  medical_insurance242::Probe242 medical_insurance242_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3962,6 +3979,27 @@ inline EcologyResult draw_ecology(
     if (human_resources_section.error.empty() &&
         state->last_error.compare(0, 17,
                                   "HumanResources241") == 0)
+      state->last_error.clear();
+    // 242nd cut: medical insurance / settlement
+    // definition section
+    // (medical-insurance/settlement
+    // facility definitions, node table with
+    // authored insurance-category definitions,
+    // medical-insurance/settlement link
+    // table, named diagnostics) inside this
+    // Ecology / Foliage panel; not registered,
+    // registry stays 68.
+    const medical_insurance242::SectionResult242
+        medical_insurance_section =
+            medical_insurance242::render_section242(
+                &state->medical_insurance242,
+                &result.medical_insurance242_probe);
+    if (!medical_insurance_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = medical_insurance_section.error;
+    if (medical_insurance_section.error.empty() &&
+        state->last_error.compare(0, 19,
+                                  "MedicalInsurance242") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
