@@ -162,6 +162,7 @@
 #include "weftforge/editor/editor_health238.h"
 #include "weftforge/editor/editor_education_admin239.h"
 #include "weftforge/editor/editor_civil_affairs240.h"
+#include "weftforge/editor/editor_human_resources241.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1991,6 +1992,17 @@ struct EcologyState {
   // in the registry.
   civil_affairs240::State240 civil_affairs240 =
       civil_affairs240::make_default_state240();
+  // 241st cut: human resources / employment
+  // definition section state
+  // (human-resources/employment
+  // facility definitions, node table with authored
+  // employment-category definitions,
+  // human-resources/employment link
+  // table, connectivity data layer), drawn below
+  // the civil_affairs240 section. No new panel exists
+  // in the registry.
+  human_resources241::State241 human_resources241 =
+      human_resources241::make_default_state241();
 };
 
 struct EcologyResult {
@@ -2316,6 +2328,11 @@ struct EcologyResult {
   // filled by draw_ecology (section of that
   // panel, registry stays 68).
   civil_affairs240::Probe240 civil_affairs240_probe;
+  // 241st cut: human resources / employment
+  // definition section probe,
+  // filled by draw_ecology (section of that
+  // panel, registry stays 68).
+  human_resources241::Probe241 human_resources241_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3924,6 +3941,27 @@ inline EcologyResult draw_ecology(
     if (civil_affairs_section.error.empty() &&
         state->last_error.compare(0, 15,
                                   "CivilAffairs240") == 0)
+      state->last_error.clear();
+    // 241st cut: human resources / employment
+    // definition section
+    // (human-resources/employment
+    // facility definitions, node table with
+    // authored employment-category definitions,
+    // human-resources/employment link
+    // table, named diagnostics) inside this
+    // Ecology / Foliage panel; not registered,
+    // registry stays 68.
+    const human_resources241::SectionResult241
+        human_resources_section =
+            human_resources241::render_section241(
+                &state->human_resources241,
+                &result.human_resources241_probe);
+    if (!human_resources_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = human_resources_section.error;
+    if (human_resources_section.error.empty() &&
+        state->last_error.compare(0, 17,
+                                  "HumanResources241") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
