@@ -161,6 +161,7 @@
 #include "weftforge/editor/editor_urban237.h"
 #include "weftforge/editor/editor_health238.h"
 #include "weftforge/editor/editor_education_admin239.h"
+#include "weftforge/editor/editor_civil_affairs240.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1979,6 +1980,17 @@ struct EcologyState {
   // in the registry.
   education_admin239::State239 education_admin239 =
       education_admin239::make_default_state239();
+  // 240th cut: civil affairs / relief
+  // definition section state
+  // (civil-affairs/relief
+  // facility definitions, node table with authored
+  // relief-category definitions,
+  // civil-affairs/relief link
+  // table, connectivity data layer), drawn below
+  // the education_admin239 section. No new panel exists
+  // in the registry.
+  civil_affairs240::State240 civil_affairs240 =
+      civil_affairs240::make_default_state240();
 };
 
 struct EcologyResult {
@@ -2299,6 +2311,11 @@ struct EcologyResult {
   // filled by draw_ecology (section of that
   // panel, registry stays 68).
   education_admin239::Probe239 education_admin239_probe;
+  // 240th cut: civil affairs / relief
+  // definition section probe,
+  // filled by draw_ecology (section of that
+  // panel, registry stays 68).
+  civil_affairs240::Probe240 civil_affairs240_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3886,6 +3903,27 @@ inline EcologyResult draw_ecology(
     if (education_admin_section.error.empty() &&
         state->last_error.compare(0, 17,
                                   "EducationAdmin239") == 0)
+      state->last_error.clear();
+    // 240th cut: civil affairs / relief
+    // definition section
+    // (civil-affairs/relief
+    // facility definitions, node table with
+    // authored relief-category definitions,
+    // civil-affairs/relief link
+    // table, named diagnostics) inside this
+    // Ecology / Foliage panel; not registered,
+    // registry stays 68.
+    const civil_affairs240::SectionResult240
+        civil_affairs_section =
+            civil_affairs240::render_section240(
+                &state->civil_affairs240,
+                &result.civil_affairs240_probe);
+    if (!civil_affairs_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = civil_affairs_section.error;
+    if (civil_affairs_section.error.empty() &&
+        state->last_error.compare(0, 15,
+                                  "CivilAffairs240") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
