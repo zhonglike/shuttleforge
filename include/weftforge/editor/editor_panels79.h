@@ -159,6 +159,7 @@
 #include "weftforge/editor/editor_market235.h"
 #include "weftforge/editor/editor_traffic236.h"
 #include "weftforge/editor/editor_urban237.h"
+#include "weftforge/editor/editor_health238.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1957,6 +1958,15 @@ struct EcologyState {
   // in the registry.
   urban237::State237 urban237 =
       urban237::make_default_state237();
+  // 238th cut: public-health / disease-control
+  // definition section state (public-health/disease-control
+  // facility definitions, node table with authored
+  // case-category definitions, public-health/disease-control link table,
+  // connectivity data layer), drawn below the
+  // urban237 section. No new panel exists
+  // in the registry.
+  health238::State238 health238 =
+      health238::make_default_state238();
 };
 
 struct EcologyResult {
@@ -2268,6 +2278,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   urban237::Probe237 urban237_probe;
+  // 238th cut: public-health / disease-control
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  health238::Probe238 health238_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3816,6 +3830,24 @@ inline EcologyResult draw_ecology(
       state->last_error = urban_section.error;
     if (urban_section.error.empty() &&
         state->last_error.compare(0, 8, "Urban237") == 0)
+      state->last_error.clear();
+    // 238th cut: public-health / disease-control
+    // definition section (public-health/disease-control facility
+    // definitions, node table with authored
+    // case-category definitions, public-health/disease-control link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const health238::SectionResult238
+        health_section =
+            health238::render_section238(
+                &state->health238,
+                &result.health238_probe);
+    if (!health_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = health_section.error;
+    if (health_section.error.empty() &&
+        state->last_error.compare(0, 9, "Health238") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
