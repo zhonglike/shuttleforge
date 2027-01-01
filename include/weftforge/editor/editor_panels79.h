@@ -164,6 +164,7 @@
 #include "weftforge/editor/editor_civil_affairs240.h"
 #include "weftforge/editor/editor_human_resources241.h"
 #include "weftforge/editor/editor_medical_insurance242.h"
+#include "weftforge/editor/editor_housing_construction243.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -2015,6 +2016,17 @@ struct EcologyState {
   // in the registry.
   medical_insurance242::State242 medical_insurance242 =
       medical_insurance242::make_default_state242();
+  // 243rd cut: housing construction / urban
+  // construction definition section state
+  // (housing-construction/urban-construction
+  // facility definitions, node table with authored
+  // construction-category definitions,
+  // housing-construction/urban-construction link
+  // table, connectivity data layer), drawn below
+  // the medical_insurance242 section. No new panel
+  // exists in the registry.
+  housing_construction243::State243 housing_construction243 =
+      housing_construction243::make_default_state243();
 };
 
 struct EcologyResult {
@@ -2350,6 +2362,11 @@ struct EcologyResult {
   // (section of that panel, registry stays 68,
   // English copy only).
   medical_insurance242::Probe242 medical_insurance242_probe;
+  // 243rd cut: housing construction / urban
+  // construction definition section probe, filled by
+  // draw_ecology (section of that panel, registry
+  // stays 68, English copy only).
+  housing_construction243::Probe243 housing_construction243_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -4000,6 +4017,27 @@ inline EcologyResult draw_ecology(
     if (medical_insurance_section.error.empty() &&
         state->last_error.compare(0, 19,
                                   "MedicalInsurance242") == 0)
+      state->last_error.clear();
+    // 243rd cut: housing construction / urban
+    // construction definition section
+    // (housing-construction/urban-construction
+    // facility definitions, node table with
+    // authored construction-category definitions,
+    // housing-construction/urban-construction link
+    // table, named diagnostics) inside this
+    // Ecology / Foliage panel; not registered,
+    // registry stays 68.
+    const housing_construction243::SectionResult243
+        housing_construction_section =
+            housing_construction243::render_section243(
+                &state->housing_construction243,
+                &result.housing_construction243_probe);
+    if (!housing_construction_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = housing_construction_section.error;
+    if (housing_construction_section.error.empty() &&
+        state->last_error.compare(0, 22,
+                                  "HousingConstruction243") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
