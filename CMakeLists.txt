@@ -9925,6 +9925,69 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor237_tests)
   add_test(NAME weftforge_editor237_tests
     COMMAND weftforge_editor237_tests)
+  # editor238 public-health / disease-control data layer (disease-control facility
+  # network definitions kind disease_control_center/epidemiology_station/
+  # lab_testing_center/vaccination_station/health_supervision_station/
+  # quarantine_station/emergency_health_center/
+  # community_health_station with
+  # service-span/site-area/response-power/daily-
+  # investigation-demand/daily-investigation-capacity/
+  # resource-inbound/resource-outbound/resource-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # resource conservation, node table
+  # investigation_office/screening_gate/sample_review_bench/
+  # specimen_yard/isolation_lane/vaccination_kiosk/
+  # survey_bank/case_bank kinds with
+  # public-health readiness share, signed net resource transfer,
+  # case_bank assigned-investigator/investigator-capacity
+  # constraints and case_bank/survey_bank authored
+  # case-category definitions case-stage/scheduling-
+  # need/investigator-need/temperature-window, public-health/disease-control link
+  # table investigation_dispatch_route/sampling_route/case_connector/health_station_road/
+  # backup_sampling_route/disinfection_route kinds with
+  # sampling_vehicle/investigator_shuttle/specimen_container/
+  # screening_access/ambulance_dispatch/health_telemetry
+  # channel_classes, from/to nodes, length/leg-count/
+  # investigator-capacity/service-radius/scheduling-loss-share/
+  # scheduling-transfer/scheduling-capacity/scheduling-loss
+  # parameters, scheduling-loss agreement, component/
+  # connectivity/resource pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/scheduling-loss conflict/
+  # resource imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/investigator saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # urban237 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime disease-control scheduling
+  # NOT_DONE, runtime epidemiological-investigation simulation NOT_DONE,
+  # persistence NOT_DONE, real window / real click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor238_tests
+    tests/test_editor238.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor238_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor238_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor238_tests)
+  add_test(NAME weftforge_editor238_tests
+    COMMAND weftforge_editor238_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -13408,6 +13471,48 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance237_aicl_m11_tests)
   add_test(NAME weftforge_advance237_aicl_m11_tests
     COMMAND weftforge_advance237_aicl_m11_tests)
+  # advance238 tests (M9 forty-third-round
+  # closure summary rotation168-171, no real
+  # encode this cut real_encode=false forced,
+  # held 4/4 guarantees true 4 dual 2 bound 2
+  # dry false 2 disclosed never upgraded,
+  # max window 2024096 <=cap 3000000
+  # min PSNR 36.83, legacy red 3031632
+  # retained, hardware encode NOT_VERIFIED,
+  # M10 416 stages mismatched=3; real GPU
+  # NOT_VERIFIED).
+  # Include chain depth crossed GCC default 200
+  # at advance195, so GNU/Clang get
+  # -fmax-include-depth=400 on these targets.
+  # Both suites run on a 512MB-stack worker thread
+  # (fixture nesting; Windows branch included,
+  # NOT_VERIFIED on Windows).
+  add_executable(weftforge_advance238_m9m10_tests
+    tests/test_m8_m11_advance238_m9m10.cpp)
+  target_include_directories(weftforge_advance238_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance238_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance238_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance238_m9m10_tests)
+  add_test(NAME weftforge_advance238_m9m10_tests
+    COMMAND weftforge_advance238_m9m10_tests)
+  add_executable(weftforge_advance238_aicl_m11_tests
+    tests/test_m8_m11_advance238_aicl_m11.cpp)
+  target_include_directories(weftforge_advance238_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance238_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance238_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance238_aicl_m11_tests)
+  add_test(NAME weftforge_advance238_aicl_m11_tests
+    COMMAND weftforge_advance238_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
