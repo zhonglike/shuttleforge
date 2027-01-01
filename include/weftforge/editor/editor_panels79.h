@@ -157,6 +157,7 @@
 #include "weftforge/editor/editor_emergency233.h"
 #include "weftforge/editor/editor_safety234.h"
 #include "weftforge/editor/editor_market235.h"
+#include "weftforge/editor/editor_traffic236.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1937,6 +1938,15 @@ struct EcologyState {
   // in the registry.
   market235::State235 market235 =
       market235::make_default_state235();
+  // 236th cut: traffic-enforcement / traffic-police
+  // definition section state (traffic-enforcement/traffic-police
+  // facility definitions, node table with authored
+  // violation-category definitions, traffic-enforcement/traffic-police link table,
+  // connectivity data layer), drawn below the
+  // market235 section. No new panel exists
+  // in the registry.
+  traffic236::State236 traffic236 =
+      traffic236::make_default_state236();
 };
 
 struct EcologyResult {
@@ -2240,6 +2250,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   market235::Probe235 market235_probe;
+  // 236th cut: traffic-enforcement / traffic-police
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  traffic236::Probe236 traffic236_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3752,6 +3766,24 @@ inline EcologyResult draw_ecology(
       state->last_error = market_section.error;
     if (market_section.error.empty() &&
         state->last_error.compare(0, 9, "Market235") == 0)
+      state->last_error.clear();
+    // 236th cut: traffic-enforcement / traffic-police
+    // definition section (traffic-enforcement/traffic-police facility
+    // definitions, node table with authored
+    // violation-category definitions, traffic-enforcement/traffic-police link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const traffic236::SectionResult236
+        traffic_section =
+            traffic236::render_section236(
+                &state->traffic236,
+                &result.traffic236_probe);
+    if (!traffic_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = traffic_section.error;
+    if (traffic_section.error.empty() &&
+        state->last_error.compare(0, 10, "Traffic236") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
