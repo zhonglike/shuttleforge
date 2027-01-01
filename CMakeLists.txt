@@ -10177,6 +10177,69 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor241_tests)
   add_test(NAME weftforge_editor241_tests
     COMMAND weftforge_editor241_tests)
+  # editor242 medical insurance / settlement data layer (medical-insurance facility
+  # network definitions kind medical_insurance_bureau/settlement_center/
+  # insurance_review_station/fund_audit_station/drug_catalog_station/
+  # remote_settlement_station/emergency_medical_fund_center/
+  # community_medical_station with
+  # service-span/site-area/response-power/daily-
+  # settlement-demand/daily-settlement-capacity/
+  # resource-inbound/resource-outbound/resource-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # resource conservation, node table
+  # settlement_office/review_gate/audit_review_bench/
+  # claim_archive_yard/reimbursement_lane/settlement_kiosk/
+  # review_bank/settlement_bank kinds with
+  # medical-insurance readiness share, signed net resource transfer,
+  # settlement_bank assigned-reviewer/reviewer-capacity
+  # constraints and settlement_bank/review_bank authored
+  # insurance-category definitions settlement-stage/adjudication-
+  # need/reviewer-need/temperature-window, medical-insurance/settlement link
+  # table settlement_dispatch_route/insurance_review_route/settlement_connector/medical_insurance_station_road/
+  # backup_review_route/reimbursement_route kinds with
+  # settlement_vehicle/reviewer_shuttle/records_container/
+  # review_access/emergency_settlement_dispatch/medical_insurance_telemetry
+  # channel_classes, from/to nodes, length/leg-count/
+  # reviewer-capacity/service-radius/adjudication-loss-share/
+  # adjudication-transfer/adjudication-capacity/adjudication-loss
+  # parameters, adjudication-loss agreement, component/
+  # connectivity/resource pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/adjudication-loss conflict/
+  # resource imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/reviewer saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # human_resources241 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime medical-insurance scheduling
+  # NOT_DONE, runtime settlement simulation NOT_DONE,
+  # persistence NOT_DONE, real window / real click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor242_tests
+    tests/test_editor242.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor242_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor242_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor242_tests)
+  add_test(NAME weftforge_editor242_tests
+    COMMAND weftforge_editor242_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -13835,6 +13898,52 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance241_aicl_m11_tests)
   add_test(NAME weftforge_advance241_aicl_m11_tests
     COMMAND weftforge_advance241_aicl_m11_tests)
+  # advance242 tests (M9 forty-fourth-round
+  # camera_fresh_rerender rotation175 real ffmpeg
+  # strict-VBV window 2116728 <=cap 3000000
+  # avg 2010302 PSNR 38.57 held=true
+  # guarantees=true bound-checked only
+  # bound==cap, dry camera_fresh_rerender
+  # guarantees=false disclosed never upgraded
+  # never claimed dual-checked,
+  # synthetic CPU per-frame re-render disclosed
+  # not derived not capture not advance26 tri
+  # frames, legacy red 3031632
+  # retained, hardware encode NOT_VERIFIED,
+  # M10 424 stages
+  # mismatched=3; real GPU NOT_VERIFIED).
+  # Include chain depth crossed GCC default 200
+  # at advance195, so GNU/Clang get
+  # -fmax-include-depth=400 on these targets.
+  # Both suites run on a 512MB-stack worker thread
+  # (fixture nesting; Windows branch included,
+  # NOT_VERIFIED on Windows).
+  add_executable(weftforge_advance242_m9m10_tests
+    tests/test_m8_m11_advance242_m9m10.cpp)
+  target_include_directories(weftforge_advance242_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance242_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance242_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance242_m9m10_tests)
+  add_test(NAME weftforge_advance242_m9m10_tests
+    COMMAND weftforge_advance242_m9m10_tests)
+  add_executable(weftforge_advance242_aicl_m11_tests
+    tests/test_m8_m11_advance242_aicl_m11.cpp)
+  target_include_directories(weftforge_advance242_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance242_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance242_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance242_aicl_m11_tests)
+  add_test(NAME weftforge_advance242_aicl_m11_tests
+    COMMAND weftforge_advance242_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
