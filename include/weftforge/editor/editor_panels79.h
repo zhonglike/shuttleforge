@@ -160,6 +160,7 @@
 #include "weftforge/editor/editor_traffic236.h"
 #include "weftforge/editor/editor_urban237.h"
 #include "weftforge/editor/editor_health238.h"
+#include "weftforge/editor/editor_education_admin239.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1967,6 +1968,17 @@ struct EcologyState {
   // in the registry.
   health238::State238 health238 =
       health238::make_default_state238();
+  // 239th cut: education supervision /
+  // teaching-research definition section state
+  // (education-supervision/teaching-research
+  // facility definitions, node table with authored
+  // supervision-category definitions,
+  // education-supervision/teaching-research link
+  // table, connectivity data layer), drawn below
+  // the health238 section. No new panel exists
+  // in the registry.
+  education_admin239::State239 education_admin239 =
+      education_admin239::make_default_state239();
 };
 
 struct EcologyResult {
@@ -2282,6 +2294,11 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   health238::Probe238 health238_probe;
+  // 239th cut: education supervision /
+  // teaching-research definition section probe,
+  // filled by draw_ecology (section of that
+  // panel, registry stays 68).
+  education_admin239::Probe239 education_admin239_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3848,6 +3865,27 @@ inline EcologyResult draw_ecology(
       state->last_error = health_section.error;
     if (health_section.error.empty() &&
         state->last_error.compare(0, 9, "Health238") == 0)
+      state->last_error.clear();
+    // 239th cut: education supervision /
+    // teaching-research definition section
+    // (education-supervision/teaching-research
+    // facility definitions, node table with
+    // authored supervision-category definitions,
+    // education-supervision/teaching-research link
+    // table, named diagnostics) inside this
+    // Ecology / Foliage panel; not registered,
+    // registry stays 68.
+    const education_admin239::SectionResult239
+        education_admin_section =
+            education_admin239::render_section239(
+                &state->education_admin239,
+                &result.education_admin239_probe);
+    if (!education_admin_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = education_admin_section.error;
+    if (education_admin_section.error.empty() &&
+        state->last_error.compare(0, 17,
+                                  "EducationAdmin239") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
