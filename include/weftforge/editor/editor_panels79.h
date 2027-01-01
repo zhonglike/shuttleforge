@@ -158,6 +158,7 @@
 #include "weftforge/editor/editor_safety234.h"
 #include "weftforge/editor/editor_market235.h"
 #include "weftforge/editor/editor_traffic236.h"
+#include "weftforge/editor/editor_urban237.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -1947,6 +1948,15 @@ struct EcologyState {
   // in the registry.
   traffic236::State236 traffic236 =
       traffic236::make_default_state236();
+  // 237th cut: urban-enforcement / city-appearance
+  // definition section state (urban-enforcement/city-appearance
+  // facility definitions, node table with authored
+  // case-category definitions, urban-enforcement/city-appearance link table,
+  // connectivity data layer), drawn below the
+  // traffic236 section. No new panel exists
+  // in the registry.
+  urban237::State237 urban237 =
+      urban237::make_default_state237();
 };
 
 struct EcologyResult {
@@ -2254,6 +2264,10 @@ struct EcologyResult {
   // definition section probe, filled by draw_ecology
   // (section of that panel, registry stays 68).
   traffic236::Probe236 traffic236_probe;
+  // 237th cut: urban-enforcement / city-appearance
+  // definition section probe, filled by draw_ecology
+  // (section of that panel, registry stays 68).
+  urban237::Probe237 urban237_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -3784,6 +3798,24 @@ inline EcologyResult draw_ecology(
       state->last_error = traffic_section.error;
     if (traffic_section.error.empty() &&
         state->last_error.compare(0, 10, "Traffic236") == 0)
+      state->last_error.clear();
+    // 237th cut: urban-enforcement / city-appearance
+    // definition section (urban-enforcement/city-appearance facility
+    // definitions, node table with authored
+    // case-category definitions, urban-enforcement/city-appearance link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const urban237::SectionResult237
+        urban_section =
+            urban237::render_section237(
+                &state->urban237,
+                &result.urban237_probe);
+    if (!urban_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = urban_section.error;
+    if (urban_section.error.empty() &&
+        state->last_error.compare(0, 8, "Urban237") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
