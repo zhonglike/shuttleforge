@@ -10114,6 +10114,69 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor240_tests)
   add_test(NAME weftforge_editor240_tests
     COMMAND weftforge_editor240_tests)
+  # editor241 human resources / employment data layer (human-resources facility
+  # network definitions kind human_resources_bureau/employment_service_center/
+  # social_security_station/labor_inspection_station/vocational_training_station/
+  # talent_market/arbitration_station/
+  # community_employment_station with
+  # service-span/site-area/response-power/daily-
+  # employment-demand/daily-employment-capacity/
+  # resource-inbound/resource-outbound/resource-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # resource conservation, node table
+  # employment_office/social_gate/inspection_review_bench/
+  # employment_archive_yard/assistance_lane/service_kiosk/
+  # social_bank/employment_bank kinds with
+  # human-resources readiness share, signed net resource transfer,
+  # employment_bank assigned-counselor/counselor-capacity
+  # constraints and employment_bank/social_bank authored
+  # employment-category definitions employment-stage/scheduling-
+  # need/counselor-need/temperature-window, human-resources/employment link
+  # table employment_dispatch_route/social_security_route/employment_connector/human_resources_station_road/
+  # backup_social_route/assistance_route kinds with
+  # employment_vehicle/counselor_shuttle/records_container/
+  # social_access/emergency_employment_dispatch/human_resources_telemetry
+  # channel_classes, from/to nodes, length/leg-count/
+  # counselor-capacity/service-radius/scheduling-loss-share/
+  # scheduling-transfer/scheduling-capacity/scheduling-loss
+  # parameters, scheduling-loss agreement, component/
+  # connectivity/resource pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/scheduling-loss conflict/
+  # resource imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/counselor saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # civil_affairs240 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime human-resources scheduling
+  # NOT_DONE, runtime employment simulation NOT_DONE,
+  # persistence NOT_DONE, real window / real click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor241_tests
+    tests/test_editor241.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor241_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor241_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor241_tests)
+  add_test(NAME weftforge_editor241_tests
+    COMMAND weftforge_editor241_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -13726,6 +13789,52 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance240_aicl_m11_tests)
   add_test(NAME weftforge_advance240_aicl_m11_tests
     COMMAND weftforge_advance240_aicl_m11_tests)
+  # advance241 tests (M9 forty-fourth-round
+  # beach_v17 rotation174 real ffmpeg
+  # strict-VBV window 1448032 <=cap 3000000
+  # avg 1148178 PSNR 52.68 held=true
+  # guarantees=true dual-checked bound==cap
+  # + dry beach guarantees=true disclosed,
+  # dry guarantees=false classes never
+  # upgraded never claimed dual-checked,
+  # synthetic derived pan-crop disclosed not
+  # capture not fresh not original beach
+  # frames, legacy red 3031632
+  # retained, hardware encode NOT_VERIFIED,
+  # M10 422 stages
+  # mismatched=3; real GPU NOT_VERIFIED).
+  # Include chain depth crossed GCC default 200
+  # at advance195, so GNU/Clang get
+  # -fmax-include-depth=400 on these targets.
+  # Both suites run on a 512MB-stack worker thread
+  # (fixture nesting; Windows branch included,
+  # NOT_VERIFIED on Windows).
+  add_executable(weftforge_advance241_m9m10_tests
+    tests/test_m8_m11_advance241_m9m10.cpp)
+  target_include_directories(weftforge_advance241_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance241_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance241_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance241_m9m10_tests)
+  add_test(NAME weftforge_advance241_m9m10_tests
+    COMMAND weftforge_advance241_m9m10_tests)
+  add_executable(weftforge_advance241_aicl_m11_tests
+    tests/test_m8_m11_advance241_aicl_m11.cpp)
+  target_include_directories(weftforge_advance241_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance241_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance241_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance241_aicl_m11_tests)
+  add_test(NAME weftforge_advance241_aicl_m11_tests
+    COMMAND weftforge_advance241_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
