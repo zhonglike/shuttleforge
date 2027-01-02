@@ -10429,6 +10429,69 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor245_tests)
   add_test(NAME weftforge_editor245_tests
     COMMAND weftforge_editor245_tests)
+  # editor246 water affairs / hydrology data layer (water-affairs facility
+  # network definitions kind water_bureau/hydrology_station/
+  # reservoir_management_station/flood_control_station/irrigation_station/
+  # water_supply_station/emergency_water_center/
+  # community_water_station with
+  # service-span/site-area/response-power/daily-
+  # water-demand/daily-water-capacity/
+  # resource-inbound/resource-outbound/resource-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # resource conservation, node table
+  # water_office/sluice_gate/hydrology_review_bench/
+  # reservoir_archive_yard/water_permit_lane/water_kiosk/
+  # reservoir_bank/hydrology_bank kinds with
+  # water-affairs readiness share, signed net resource transfer,
+  # hydrology_bank assigned-keeper/keeper-capacity
+  # constraints and hydrology_bank/reservoir_bank authored
+  # water-category definitions water-stage/hydrology-
+  # need/keeper-need/temperature-window, water-affairs/hydrology link
+  # table water_sluice_route/hydrology_review_route/water_connector/water_station_channel/
+  # backup_hydrology_route/water_permit_route kinds with
+  # sluice_boat/keeper_shuttle/supply_container/
+  # hydrology_access/emergency_water_sluice/water_telemetry
+  # channel_classes, from/to nodes, length/leg-count/
+  # keeper-capacity/service-radius/hydrology-loss-share/
+  # hydrology-transfer/hydrology-capacity/hydrology-loss
+  # parameters, hydrology-loss agreement, component/
+  # connectivity/resource pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/hydrology-loss conflict/
+  # resource imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/keeper saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # transport_operations245 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime water-affairs scheduling
+  # NOT_DONE, runtime hydrology simulation NOT_DONE,
+  # persistence NOT_DONE, real window / real click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor246_tests
+    tests/test_editor246.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor246_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor246_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor246_tests)
+  add_test(NAME weftforge_editor246_tests
+    COMMAND weftforge_editor246_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -14269,6 +14332,52 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance245_aicl_m11_tests)
   add_test(NAME weftforge_advance245_aicl_m11_tests
     COMMAND weftforge_advance245_aicl_m11_tests)
+  # advance246 tests (M9 forty-fifth-round
+  # beach_v17 rotation178 real ffmpeg
+  # strict-VBV default_2m window 1435992
+  # <=cap 3000000 avg 1141300 PSNR 52.91
+  # held=true guarantees=true bound-checked
+  # only, dry beach guarantees=true disclosed
+  # dry false classes never upgraded never
+  # claimed dual-checked, frame source
+  # synthetic derived pan-crop from v244
+  # still disclosed not capture not fresh,
+  # legacy red 3031632 retained, hardware
+  # encode NOT_VERIFIED, M10 432 stages
+  # mismatched=3; AICL A3 unauthorized;
+  # M11 formal=0; real GPU NOT_VERIFIED).
+  # Include chain depth crossed GCC default 200
+  # at advance195, so GNU/Clang get
+  # -fmax-include-depth=400 on these targets.
+  # Both suites run on a 512MB-stack worker thread
+  # (fixture nesting; Windows branch included,
+  # NOT_VERIFIED on Windows).
+  add_executable(weftforge_advance246_m9m10_tests
+    tests/test_m8_m11_advance246_m9m10.cpp)
+  target_include_directories(weftforge_advance246_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance246_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance246_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance246_m9m10_tests)
+  add_test(NAME weftforge_advance246_m9m10_tests
+    COMMAND weftforge_advance246_m9m10_tests)
+  add_executable(weftforge_advance246_aicl_m11_tests
+    tests/test_m8_m11_advance246_aicl_m11.cpp)
+  target_include_directories(weftforge_advance246_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance246_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance246_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance246_aicl_m11_tests)
+  add_test(NAME weftforge_advance246_aicl_m11_tests
+    COMMAND weftforge_advance246_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
