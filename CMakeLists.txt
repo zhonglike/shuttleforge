@@ -10492,6 +10492,69 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_editor246_tests)
   add_test(NAME weftforge_editor246_tests
     COMMAND weftforge_editor246_tests)
+  # editor247 agriculture rural affairs / agricultural technology data layer (agriculture-rural facility
+  # network definitions kind agriculture_rural_bureau/agricultural_technology_station/
+  # livestock_veterinary_station/plant_protection_station/agricultural_machinery_station/
+  # seed_station/emergency_agriculture_center/
+  # community_agriculture_station with
+  # service-span/site-area/response-power/daily-
+  # agriculture-demand/daily-agriculture-capacity/
+  # resource-inbound/resource-outbound/resource-
+  # losses/availability-share/temperature parameters
+  # in stated legal domains, facility-kind
+  # agreement, exact inbound-outbound-losses
+  # resource conservation, node table
+  # agriculture_office/field_gate/agritech_review_bench/
+  # seed_archive_yard/agriculture_permit_lane/agriculture_kiosk/
+  # seed_bank/agritech_bank kinds with
+  # agriculture-rural readiness share, signed net resource transfer,
+  # agritech_bank assigned-keeper/keeper-capacity
+  # constraints and agritech_bank/seed_bank authored
+  # agriculture-category definitions agriculture-stage/agritech-
+  # need/keeper-need/temperature-window, agriculture-rural/agritech link
+  # table field_access_route/agritech_review_route/agriculture_connector/agriculture_station_channel/
+  # backup_agritech_route/agriculture_permit_route kinds with
+  # field_vehicle/keeper_shuttle/supply_container/
+  # agritech_access/emergency_agriculture_vehicle/agriculture_telemetry
+  # channel_classes, from/to nodes, length/leg-count/
+  # keeper-capacity/service-radius/agritech-loss-share/
+  # agritech-transfer/agritech-capacity/agritech-loss
+  # parameters, agritech-loss agreement, component/
+  # connectivity/resource pure functions withheld
+  # by name, named diagnostics duplicate/empty
+  # name/parameter out of range/facility-kind
+  # conflict/duplicate node/duplicate link/
+  # topology conflict/agritech-loss conflict/
+  # resource imbalance/dangling node/isolated
+  # node/disconnected component/capacity/
+  # congestion risk/keeper saturation risk/
+  # temperature conflict healed one at a time,
+  # transactional named refusals; section of the
+  # existing Ecology panel panels79 below the
+  # water246 section, not registered, registry
+  # stays 68, English copy matching the panel so
+  # CJK merge unchanged, runtime agriculture-rural scheduling
+  # NOT_DONE, runtime agritech simulation NOT_DONE,
+  # persistence NOT_DONE, real window / real click /
+  # GPU NOT_VERIFIED).
+  add_executable(weftforge_editor247_tests
+    tests/test_editor247.cpp
+    src/editor/ui_context.cpp
+    src/editor/id.cpp
+    src/editor/document.cpp
+    src/core/result.cpp
+    src/core/math.cpp
+    src/scene/scene.cpp)
+  target_include_directories(weftforge_editor247_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_SOURCE_DIR}/third_party/imgui
+    ${CMAKE_SOURCE_DIR}/third_party/stb
+    ${CMAKE_SOURCE_DIR}/third_party)
+  target_link_libraries(weftforge_editor247_tests
+    PRIVATE weftforge_imgui)
+  wf_apply_warnings(weftforge_editor247_tests)
+  add_test(NAME weftforge_editor247_tests
+    COMMAND weftforge_editor247_tests)
   add_executable(weftforge_advance109_m9m10_tests
     tests/test_m8_m11_advance109_m9m10.cpp)
   target_include_directories(weftforge_advance109_m9m10_tests
@@ -14378,6 +14441,52 @@ if(WF_BUILD_TESTS)
   wf_apply_warnings(weftforge_advance246_aicl_m11_tests)
   add_test(NAME weftforge_advance246_aicl_m11_tests
     COMMAND weftforge_advance246_aicl_m11_tests)
+  # advance247 tests (M9 forty-fifth-round
+  # camera_fresh_rerender rotation179 real ffmpeg
+  # strict-VBV default_2m window 1971952
+  # <=cap 3000000 avg 1636856 PSNR 35.56
+  # held=true guarantees=true bound-checked
+  # only, dry fresh guarantees=false disclosed
+  # never upgraded never claimed dual-checked,
+  # frame source synthetic CPU per-frame
+  # re-render phase offset +409 disclosed fresh
+  # not capture not derived, legacy red 3031632
+  # retained, hardware encode NOT_VERIFIED,
+  # M10 434 stages mismatched=3; AICL A3
+  # unauthorized; M11 formal=0; real GPU
+  # NOT_VERIFIED).
+  # Include chain depth crossed GCC default 200
+  # at advance195, so GNU/Clang get
+  # -fmax-include-depth=400 on these targets.
+  # Both suites run on a 512MB-stack worker thread
+  # (fixture nesting; Windows branch included,
+  # NOT_VERIFIED on Windows).
+  add_executable(weftforge_advance247_m9m10_tests
+    tests/test_m8_m11_advance247_m9m10.cpp)
+  target_include_directories(weftforge_advance247_m9m10_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance247_m9m10_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance247_m9m10_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance247_m9m10_tests)
+  add_test(NAME weftforge_advance247_m9m10_tests
+    COMMAND weftforge_advance247_m9m10_tests)
+  add_executable(weftforge_advance247_aicl_m11_tests
+    tests/test_m8_m11_advance247_aicl_m11.cpp)
+  target_include_directories(weftforge_advance247_aicl_m11_tests
+    PRIVATE ${CMAKE_SOURCE_DIR}/include)
+  target_link_libraries(weftforge_advance247_aicl_m11_tests
+    PRIVATE Threads::Threads)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(weftforge_advance247_aicl_m11_tests
+      PRIVATE -fmax-include-depth=400)
+  endif()
+  wf_apply_warnings(weftforge_advance247_aicl_m11_tests)
+  add_test(NAME weftforge_advance247_aicl_m11_tests
+    COMMAND weftforge_advance247_aicl_m11_tests)
   # ninety-first cut B group: VK_EXT_metal_surface
   # wiring data layer tests (extension probe, create
   # parameter validation, swapchain format/present/
