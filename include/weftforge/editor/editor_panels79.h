@@ -166,6 +166,7 @@
 #include "weftforge/editor/editor_medical_insurance242.h"
 #include "weftforge/editor/editor_housing_construction243.h"
 #include "weftforge/editor/editor_natural_resources_planning244.h"
+#include "weftforge/editor/editor_transport_operations245.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -2039,6 +2040,17 @@ struct EcologyState {
   // exists in the registry.
   natural_resources_planning244::State244 natural_resources_planning244 =
       natural_resources_planning244::make_default_state244();
+  // 245th cut: transport operations / transport
+  // management definition section state
+  // (transport-operations/transport-management
+  // facility definitions, node table with authored
+  // transport-category definitions,
+  // transport-operations/transport-management link
+  // table, connectivity data layer), drawn below
+  // the natural_resources_planning244 section. No new panel
+  // exists in the registry.
+  transport_operations245::State245 transport_operations245 =
+      transport_operations245::make_default_state245();
 };
 
 struct EcologyResult {
@@ -2384,6 +2396,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel, registry
   // stays 68, English copy only).
   natural_resources_planning244::Probe244 natural_resources_planning244_probe;
+  // 245th cut: transport operations / transport
+  // management definition section probe, filled by
+  // draw_ecology (section of that panel, registry
+  // stays 68, English copy only).
+  transport_operations245::Probe245 transport_operations245_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -4076,6 +4093,27 @@ inline EcologyResult draw_ecology(
     if (natural_resources_planning_section.error.empty() &&
         state->last_error.compare(0, 27,
                                   "NaturalResourcesPlanning244") == 0)
+      state->last_error.clear();
+    // 245th cut: transport operations / transport
+    // management definition section
+    // (transport-operations/transport-management
+    // facility definitions, node table with
+    // authored transport-category definitions,
+    // transport-operations/transport-management link
+    // table, named diagnostics) inside this
+    // Ecology / Foliage panel; not registered,
+    // registry stays 68.
+    const transport_operations245::SectionResult245
+        transport_operations_section =
+            transport_operations245::render_section245(
+                &state->transport_operations245,
+                &result.transport_operations245_probe);
+    if (!transport_operations_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = transport_operations_section.error;
+    if (transport_operations_section.error.empty() &&
+        state->last_error.compare(0, 22,
+                                  "TransportOperations245") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
