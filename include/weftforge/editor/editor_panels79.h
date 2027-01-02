@@ -168,6 +168,7 @@
 #include "weftforge/editor/editor_natural_resources_planning244.h"
 #include "weftforge/editor/editor_transport_operations245.h"
 #include "weftforge/editor/editor_water246.h"
+#include "weftforge/editor/editor_agriculture_rural247.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -2063,6 +2064,17 @@ struct EcologyState {
   // exists in the registry.
   water246::State246 water246 =
       water246::make_default_state246();
+  // 247th cut: agriculture rural affairs /
+  // agricultural technology definition section
+  // state (agriculture-rural/agritech facility
+  // definitions, node table with authored
+  // agriculture-category definitions,
+  // agriculture-rural/agritech link table,
+  // connectivity data layer), drawn below the
+  // water246 section. No new panel exists in
+  // the registry.
+  agriculture_rural247::State247 agriculture_rural247 =
+      agriculture_rural247::make_default_state247();
 };
 
 struct EcologyResult {
@@ -2418,6 +2430,12 @@ struct EcologyResult {
   // draw_ecology (section of that panel, registry
   // stays 68, English copy only).
   water246::Probe246 water246_probe;
+  // 247th cut: agriculture rural affairs /
+  // agricultural technology definition section
+  // probe, filled by draw_ecology (section of
+  // that panel, registry stays 68, English copy
+  // only).
+  agriculture_rural247::Probe247 agriculture_rural247_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -4152,6 +4170,27 @@ inline EcologyResult draw_ecology(
     if (water_section.error.empty() &&
         state->last_error.compare(0, 8,
                                   "Water246") == 0)
+      state->last_error.clear();
+    // 247th cut: agriculture rural affairs /
+    // agricultural technology definition section
+    // (agriculture-rural/agritech facility
+    // definitions, node table with authored
+    // agriculture-category definitions,
+    // agriculture-rural/agritech link table,
+    // named diagnostics) inside this Ecology /
+    // Foliage panel; not registered, registry
+    // stays 68.
+    const agriculture_rural247::SectionResult247
+        agriculture_rural_section =
+            agriculture_rural247::render_section247(
+                &state->agriculture_rural247,
+                &result.agriculture_rural247_probe);
+    if (!agriculture_rural_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = agriculture_rural_section.error;
+    if (agriculture_rural_section.error.empty() &&
+        state->last_error.compare(0, 19,
+                                  "AgricultureRural247") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
