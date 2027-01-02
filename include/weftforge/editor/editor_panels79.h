@@ -167,6 +167,7 @@
 #include "weftforge/editor/editor_housing_construction243.h"
 #include "weftforge/editor/editor_natural_resources_planning244.h"
 #include "weftforge/editor/editor_transport_operations245.h"
+#include "weftforge/editor/editor_water246.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -2051,6 +2052,17 @@ struct EcologyState {
   // exists in the registry.
   transport_operations245::State245 transport_operations245 =
       transport_operations245::make_default_state245();
+  // 246th cut: water affairs / hydrology
+  // definition section state
+  // (water-affairs/hydrology
+  // facility definitions, node table with authored
+  // water-category definitions,
+  // water-affairs/hydrology link
+  // table, connectivity data layer), drawn below
+  // the transport_operations245 section. No new panel
+  // exists in the registry.
+  water246::State246 water246 =
+      water246::make_default_state246();
 };
 
 struct EcologyResult {
@@ -2401,6 +2413,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel, registry
   // stays 68, English copy only).
   transport_operations245::Probe245 transport_operations245_probe;
+  // 246th cut: water affairs / hydrology
+  // definition section probe, filled by
+  // draw_ecology (section of that panel, registry
+  // stays 68, English copy only).
+  water246::Probe246 water246_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -4114,6 +4131,27 @@ inline EcologyResult draw_ecology(
     if (transport_operations_section.error.empty() &&
         state->last_error.compare(0, 22,
                                   "TransportOperations245") == 0)
+      state->last_error.clear();
+    // 246th cut: water affairs / hydrology
+    // definition section
+    // (water-affairs/hydrology
+    // facility definitions, node table with
+    // authored water-category definitions,
+    // water-affairs/hydrology link
+    // table, named diagnostics) inside this
+    // Ecology / Foliage panel; not registered,
+    // registry stays 68.
+    const water246::SectionResult246
+        water_section =
+            water246::render_section246(
+                &state->water246,
+                &result.water246_probe);
+    if (!water_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = water_section.error;
+    if (water_section.error.empty() &&
+        state->last_error.compare(0, 8,
+                                  "Water246") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
