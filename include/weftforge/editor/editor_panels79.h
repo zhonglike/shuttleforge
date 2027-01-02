@@ -165,6 +165,7 @@
 #include "weftforge/editor/editor_human_resources241.h"
 #include "weftforge/editor/editor_medical_insurance242.h"
 #include "weftforge/editor/editor_housing_construction243.h"
+#include "weftforge/editor/editor_natural_resources_planning244.h"
 #include "weftforge/editor/editor_ecology65.h"
 #include "weftforge/editor/editor_encounter157.h"
 #include "weftforge/editor/editor_inventory155.h"
@@ -2027,6 +2028,17 @@ struct EcologyState {
   // exists in the registry.
   housing_construction243::State243 housing_construction243 =
       housing_construction243::make_default_state243();
+  // 244th cut: natural resources planning /
+  // territorial planning definition section state
+  // (natural-resources-planning/territorial-planning
+  // facility definitions, node table with authored
+  // planning-category definitions,
+  // natural-resources-planning/territorial-planning link
+  // table, connectivity data layer), drawn below
+  // the housing_construction243 section. No new panel
+  // exists in the registry.
+  natural_resources_planning244::State244 natural_resources_planning244 =
+      natural_resources_planning244::make_default_state244();
 };
 
 struct EcologyResult {
@@ -2367,6 +2379,11 @@ struct EcologyResult {
   // draw_ecology (section of that panel, registry
   // stays 68, English copy only).
   housing_construction243::Probe243 housing_construction243_probe;
+  // 244th cut: natural resources planning /
+  // territorial planning definition section probe, filled by
+  // draw_ecology (section of that panel, registry
+  // stays 68, English copy only).
+  natural_resources_planning244::Probe244 natural_resources_planning244_probe;
 };
 
 inline EcologyResult draw_ecology(
@@ -4038,6 +4055,27 @@ inline EcologyResult draw_ecology(
     if (housing_construction_section.error.empty() &&
         state->last_error.compare(0, 22,
                                   "HousingConstruction243") == 0)
+      state->last_error.clear();
+    // 244th cut: natural resources planning /
+    // territorial planning definition section
+    // (natural-resources-planning/territorial-planning
+    // facility definitions, node table with
+    // authored planning-category definitions,
+    // natural-resources-planning/territorial-planning link
+    // table, named diagnostics) inside this
+    // Ecology / Foliage panel; not registered,
+    // registry stays 68.
+    const natural_resources_planning244::SectionResult244
+        natural_resources_planning_section =
+            natural_resources_planning244::render_section244(
+                &state->natural_resources_planning244,
+                &result.natural_resources_planning244_probe);
+    if (!natural_resources_planning_section.error.empty() &&
+        state->last_error.empty())
+      state->last_error = natural_resources_planning_section.error;
+    if (natural_resources_planning_section.error.empty() &&
+        state->last_error.compare(0, 27,
+                                  "NaturalResourcesPlanning244") == 0)
       state->last_error.clear();
     detail::error_line(state->last_error);
     ImGui::TextDisabled("%s",
